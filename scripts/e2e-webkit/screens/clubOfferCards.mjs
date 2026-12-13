@@ -44,15 +44,15 @@ async function checkBusyFooter(page, screen, action, dialog, cancel, tag) {
   await touchCenter(page, page.locator(button), button);
   const preview = page.locator(dialog);
   await preview.waitFor({ state: 'visible', timeout: 5000 });
-  await checkQueue(dialog, [notice]);
-  await preview.locator(cancel).tap();
-  await preview.waitFor({ state: 'detached' });
+  await checkQueue(dialog, [notice, `${dialog} ${cancel}`]);
   for (const [i, label] of ['lineup', 'kit'].entries()) {
     await touchCenter(page, page.locator(notice), label);
     if (!await receipts.evaluate((taps, index) => taps[index], i))
       throw new Error(`${tag}: ${label} notice did not close on a trusted tap`);
   }
   await receipts.dispose();
+  await preview.locator(cancel).tap();
+  await preview.waitFor({ state: 'detached' });
   if (await page.evaluate(() => !!document.querySelector('.nrl-toast-lane > .nrl-toast, .nrl-toast-reserve') ||
       document.documentElement.style.getPropertyValue('--nrl-toast-lift')))
     throw new Error(`${tag}: notice or reserved space remains after dismissal`);
