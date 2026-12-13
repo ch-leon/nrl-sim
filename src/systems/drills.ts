@@ -27,13 +27,25 @@ export interface DrillClub {
   perkPrice?: Readonly<Partial<Record<DrillId, number>>>;
 }
 
+/**
+ * Drills price by the division the club plays in. That stays true through the next-season
+ * choice, where the saved division still exists, so the same session does not cost more
+ * between seasons and less again once the league is accepted. Before the first choice there
+ * is no division yet, so the cap tier stands in.
+ */
+function drillTier(state: GameState): FinanceTier {
+  const phase = state.competitions?.leagueCareer?.phase;
+  if (phase !== 'active' && phase !== 'next-season-choice') return state.capAccount.tier;
+  try { return matchIncomeTier(state); } catch { return state.capAccount.tier; }
+}
+
 export function drillClub(state: GameState): DrillClub {
   const { electrolytes, smarts, snags } = state.clubLoop;
   const wearer = state.clubLoop.gear.worn.moonBoot;
   const boot = wearer && wornGear(state, wearer.playerId);
   const perkPrice = sponsorDrillPrices(state);
   return {
-    tier: state.competitions?.leagueCareer?.phase === 'active' ? matchIncomeTier(state) : state.capAccount.tier,
+    tier: drillTier(state),
     squad: state.squad, facilities: state.facilities, balance: { electrolytes, smarts, snags }, away: awayPlayerIds(state),
     ...(Object.keys(perkPrice).length ? { perkPrice } : {}),
     ...(boot?.wornIn && boot.item.id === 'moonBoot' ? { moonBootWearerId: boot.assignment.playerId } : {}),

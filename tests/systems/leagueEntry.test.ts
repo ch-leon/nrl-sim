@@ -126,6 +126,8 @@ describe('League entry quotes and atomic candidates', () => {
     const down = accept(settleWithTitle(third, false), local);
     expect(down.capAccount.tier).toBe('premier');
     expect(drillClub(down).tier).toBe('local');
+    // Between seasons the club still plays Local, so drills keep the Local price while the retained Premier cap stays.
+    expect(drillClub(settleWithTitle(down, false)).tier).toBe('local');
   });
 
   it('offers a Premier champion a frozen best-of-three and pays only the two trials on their original weeks', async () => {
