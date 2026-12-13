@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Two weeks on the stairs.** In standard League, [pay the fitness guru $8,000](../specs/club-mini-missions.md#two-weeks-on-the-stairs) for Workhorse I and bench a young starter twice in three games for Workhorse II and up to six Stamina. Compare the XP he gives up with his next training award. Drills and point spending warn before cutting the bonus. [#1362](https://github.com/ch-leon/nrl-sim/issues/1362)
+
 - **Android Back.** Close a dialog, a sheet or Office one at a time. During live play, Back brings up the pause menu. [#623](https://github.com/ch-leon/nrl-sim/issues/623)
 - Match Lab keeps the play/pause button’s text node stable while playback syncs, and the replay check verifies the stopped tick, interpolation and picture ([#1525](https://github.com/ch-leon/nrl-sim/issues/1525)).
 
