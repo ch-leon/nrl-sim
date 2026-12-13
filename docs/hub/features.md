@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-12
+Last updated: 2026-12-13
 
 What's in the game, with the PR that added each.
 
@@ -78,6 +78,8 @@ What's in the game, with the PR that added each.
 - **What’s new.** Returning players see the latest release notes once after an update. Settings lists every release. [#1186](https://github.com/ch-leon/nrl-sim/issues/1186)
 
 - **Club mini missions.** Save version 64 makes room for [decision stories](../specs/club-mini-missions.md) in League and Card Week. Older careers start with an empty record. The game offers no mini missions yet. [#1353](https://github.com/ch-leon/nrl-sim/issues/1353)
+
+- **Grounds startup.** Phaser skips creating the unused Pre FX render targets and shaders when the game starts in WebGL. [#1468](https://github.com/ch-leon/nrl-sim/issues/1468)
 
 - **Watch the last line of defence.** Tap Replay for a try-saver, a hold over the line, a 40/20 or a field goal. See who gets under the ball when a runner crosses the line. The defending fans roar, the same bloke can save another and every so often the hill chips in. In the last minute the scoreboard tells you what would draw level or take the lead, including the five-point bonus try. [PR #1284](https://github.com/ch-leon/nrl-sim/pull/1284)
 
@@ -773,3 +775,4 @@ Newest first; merge dates in UTC.
 - **Retired Classic saves.** Settings keeps every retired save available to export or delete, even after you start a League career in the same slot. Importing a Classic file shows the retirement message.
 - Loading a career keeps its Open Cup prizes and winning squads intact. Saves can now also record a competition salary-cap award for a future season.
 - Facility upgrades now add one unit a week, supporters give one Snag per 400, and first Championship and Premier titles pay $50,000 and $75,000. Past prizes stay on the books.
+- Finance sells one salary cap upgrade per season from the Championship onwards. Drills cost 25% more in the Championship and 50% more in Premier, rounded up.
