@@ -45,3 +45,6 @@ export const ROGUELITE_DECK_SAVE_VERSION = 62;
 
 /** First save format with a permanent Champions Series score. */
 export const CAREER_SCORE_SAVE_VERSION = 63;
+
+/** First save format with the separate club decision mini missions (#1353). */
+export const MINI_MISSIONS_SAVE_VERSION = 64;
