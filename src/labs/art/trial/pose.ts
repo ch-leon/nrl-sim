@@ -15,6 +15,8 @@ export interface PitchPicture extends PlayerPicture {
   jump?: 'receive' | 'chase';
   sole?: P;
   stop?: 'near' | 'far';
+  followThrough?: true;
+  runUp?: 1 | 2;
   jink?: 0 | 1 | 2 | 3;
   blink?: true;
   breathe?: true;

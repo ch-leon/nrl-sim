@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { rollSource, turfRoll } from './heel';
+import { BALL_CENTRE_Y } from '../../../match/view/aerialBall';
+import { bootRelease, kickBeat } from './strike';
 import { CONTACT_FOOT, CONTACT_H, CONTACT_W, CONTACT_X, offloadBallCentre, standContact } from '../../../art/prototype/contact';
 import type { ContactAnimation } from '../../../match/view/contactAnimation';
 import type { ContactLayout } from '../../../match/view/contactLayout';
@@ -68,6 +70,7 @@ class Drawing {
   private pairDraws = 0;
   private grip: Sight | undefined;
   private roll: ReturnType<typeof turfRoll>;
+  private strike: ReturnType<typeof bootRelease>;
   private draws = 0;
   private trials = 0;
   private unavailable = 0;
@@ -102,6 +105,15 @@ class Drawing {
     if (choice !== 'game') this.tiles = new Tiles(this.scene, choice, options);
   }
 
+  launch(s: Snapshot, prev = s, alpha = 1) {
+    if (!this.tiles || this.failure || s.ball.flight?.via !== 'kick') return;
+    return bootRelease(prev, s, alpha, this.screenDir, (x, y) => this.scene.fieldToWorld(x, y));
+  }
+
+  get strikeTip() {
+    return this.candidate ? this.strike : undefined;
+  }
+
   begin(prev: Snapshot, s: Snapshot, alpha: number) {
     this.previous = prev;
     this.draws++;
@@ -111,6 +123,7 @@ class Drawing {
     this.pending = 0;
     this.waiting = false;
     this.grip = undefined;
+    this.strike = this.launch(s, prev, alpha);
     this.roll = this.tiles && s.phase?.kind === 'ruck'
       ? turfRoll(prev, s, alpha, (x, y) => this.scene.fieldToWorld(x, y)) : undefined;
     this.reason = !this.tiles ? 'game' : this.failure ? 'unavailable' : passage(s) && (!s.contact || this.scene.contact) ? '' : 'scene';
@@ -190,6 +203,7 @@ class Drawing {
       const watching = watchKick(handling, player, this.snapshot, this.screenDir);
       r.picture = movement(watching, player, this.snapshot.tick,
         { x: r.actor.sprite.x, y: r.actor.groundY }, (fx, fy) => this.scene.fieldToWorld(fx, fy));
+      r.picture = kickBeat(r.picture, player, this.snapshot.tick);
       r.hidden = !!layout?.feet.some(f => f.player.side === player.side && f.player.slot === player.slot);
       r.who = who;
     }
@@ -236,6 +250,12 @@ class Drawing {
   /** Keep the original ground anchor and velocity for the match camera. */
   readonly ball: BallView = {
     place: (x, y, lift, depth, motion) => {
+      const tip = this.strikeTip;
+      if (tip && motion) {
+        return this.scene.ball.place(x, y, lift, depth, {
+          ...motion, offsetX: tip.x - x, offsetY: tip.y - (y - lift + BALL_CENTRE_Y),
+        });
+      }
       const roll = this.candidate && this.roll;
       if (!roll || !motion) return this.scene.ball.place(x, y, lift, depth, motion);
       // Dummy half can be moving across the original target. Follow that
@@ -359,11 +379,17 @@ export class TrialView extends LiveView {
 
   override get largePlayers(): boolean { return this.drawing.usingTrial; }
 
+  override kickPoint(s: Snapshot, previous = s) {
+    return this.drawing.launch(s) ?? super.kickPoint(s, previous);
+  }
+
   override draw(...args: Parameters<LiveView['draw']>) {
     const release = rollSource(args[1]);
     if (release) this.rememberHand(release);
     this.drawing.begin(args[0], args[1], args[2]);
     super.draw(...args);
+    const tip = this.drawing.strikeTip;
+    if (tip) this.kickTip = { ...tip, tick: args[1].tick };
     // Only now are both the independent flight and the shared grip positioned.
     if (!this.drawing.protect()) {
       this.drawing.begin(args[0], args[1], args[2]);

@@ -45,6 +45,14 @@ and big-moment animation work follow that release and phone play-test.
   sidestep marks and chasing players' stamina bars pass behind the shirts.
   The runner's own bar stays in front. Both the lab and live playback
   clear the shared ground marks on every frame, including fallback.
+- The trial kick (#1423) uses one contact point for the final drop, boot,
+  free ball and start of the trail. Plant the supporting foot before
+  swinging through. The kicking leg rises after contact, staying low for a
+  grubber. The last beat of the goal routine includes a drive, a stride and
+  a plant over the stationary tee. The free ball takes over at the strike.
+  Its visual offset returns to zero within four ticks. Ground position,
+  lift, spin, camera and outcome still come from the match. Rebuild the
+  contact point from the recorded kick when seeking straight into it.
 - Contact variety (#674): the picture is chosen from the snapshot's own geometry,
   not a hash. `contactApproach` takes the line from the first defender to the
   carrier against the carrier's heading (the sim's own tackle-angle geometry):
