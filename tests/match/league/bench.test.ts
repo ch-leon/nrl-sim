@@ -3,6 +3,7 @@
 // try with a jog to the sideline, at half-time in the sheds), and a rotating
 // side finishing on better legs than the same side without a bench.
 import { describe, it, expect, beforeAll } from 'vitest';
+import { revision33Odds } from '../../helpers/revision33';
 import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { BENCH, benchRecover, pickSwaps } from '../../../src/match/league/bench';
 import { LiveSim } from '../../../src/match/league/live';
@@ -107,6 +108,8 @@ describe('interchanges in the live sim', () => {
   }
   let on: Game[];
   let off: Game[];
+  // Hold the frequency of forced rests (bins) and stoppages fixed for this comparison.
+  beforeAll(revision33Odds);
   beforeAll(() => {
     ({ on, off } = compareRotation());
   });

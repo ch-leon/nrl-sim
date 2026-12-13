@@ -1,4 +1,5 @@
 // The open-side movements are found on seeds (6, 11) chosen on the 100m field.
+import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
 import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';
 import { describe, expect, it, onTestFinished } from 'vitest';

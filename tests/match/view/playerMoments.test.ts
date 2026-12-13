@@ -1,4 +1,5 @@
 // The pinned seed-8 aerial and try handoffs were recorded on the 100m field.
+import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
 import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';

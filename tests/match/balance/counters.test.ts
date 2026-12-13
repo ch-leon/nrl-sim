@@ -1,4 +1,5 @@
 // The two-seed cell's results were recorded on the 100m field.
+import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
 import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';

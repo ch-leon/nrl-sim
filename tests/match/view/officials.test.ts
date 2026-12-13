@@ -3,6 +3,7 @@
 // keeps off the carrier and is never drawn over him; the bench follows interchanges; a
 // binned man walks off and then sits in his side's bin.
 // The interchange (seed 3) and sin-bin seeds were chosen on the 100m field.
+import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
 import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';
 import { describe, it, expect, onTestFinished } from 'vitest';

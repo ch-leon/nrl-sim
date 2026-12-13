@@ -1140,9 +1140,9 @@ describe('a League week with the card week on', () => {
     // Revision 33's short-kick chase and revised club decisions change both careers' fingerprints.
     // Revision 35 (#1460): a binned player no longer pushes his teammate in match 16
     // of seed 577 (match seed 1895445406, 8–12 to 8–15). Seed 911 is unchanged.
-    // Revision 36 changes the matches in both careers through projected runs and fullback positioning.
-    [577, '35bb5460195bbee89c15e8ea4193a20b5683c57c8b50f2e7f5c53d7f3a2ff08c'],
-    [911, '4784f725b6d43fe7e8df928e88ec9912a4321e42ab26863282d9249d739b10ee'],
+    // Revision 37 (#1262) changes the matches in both careers through projected runs and fullback positioning.
+    [577, '93600882e281799f36cd00e2d999574ed8c119b4525f1e866f6a5495c44650c7'],
+    [911, '4b6dda15f4cf5f2e2e64ca46bf30981e5666742d1a22c8321f24fcbbf6ae6d94'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
     const run = (hook: boolean): string[] => {

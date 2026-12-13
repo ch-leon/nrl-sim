@@ -1,4 +1,5 @@
 // The named plays reproduced here were found on seeds played on the 100m field.
+import '../helpers/stagedReplay';
 import '../helpers/onField100';
 import { BEFORE_RUNNING_LINES } from '../helpers/runningLines';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';

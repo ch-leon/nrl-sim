@@ -1,4 +1,5 @@
 // Event/RNG fingerprints in this file were recorded on the 100m field.
+import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
 import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';
 import { afterEach, describe, expect, it } from 'vitest';

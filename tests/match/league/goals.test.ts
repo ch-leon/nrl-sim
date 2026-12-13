@@ -1,8 +1,8 @@
 // tests/match/league/goals.test.ts — goal kicking (BAK-207 §5.1 2c): where a
 // conversion is taken from, the odds by angle, distance, Skill and Big Boot,
 // a conversion after every try, and field goals late with the scores close.
-// The bonus-try seeds (3, 5, 15) and drop-goal seeds were chosen on the 100m field.
-import '../../helpers/onField100';
+// The bonus-try seeds (29, 38, 15) and drop-goal seeds were chosen on the 100m field.
+import '../../helpers/stagedReplay';
 import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { GOALS, conversionSpot, goalChance, inBonusZone, postsAngleDeg, postsFor } from '../../../src/match/league/goals';

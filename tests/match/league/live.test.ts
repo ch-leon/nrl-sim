@@ -15,6 +15,7 @@ import { SET_TACKLES } from '../../../src/config';
 import type { TeamSheet } from '../../../src/sim/events';
 import type { Snapshot } from '../../../src/match/core/snapshot';
 import { advanceContactAnimation, type ContactAnimation } from '../../../src/match/view/contactAnimation';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 
 const POSITIONS = ['fullback', 'winger', 'winger', 'centre', 'five-eighth', 'halfback', 'hooker', 'prop', 'second-row'] as const;
 
@@ -291,6 +292,8 @@ describe('LiveSim', () => {
   });
 
   it('a set is five tackles: the fifth brings a handover unless a kick came first', () => {
+
+    replayBeforeRunningLines();
     const { kinds, snaps } = collect(factory(4), 360);
     const labels = snaps.map((s) => s.label);
     expect(labels.some((l) => l.includes(`tackle ${SET_TACKLES - 1}/${SET_TACKLES} · last`))).toBe(true);
