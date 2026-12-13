@@ -506,9 +506,8 @@ async function checkPlayerCombination(page) {
     s.lineup.plays = ['cut-out-winger'];
     s.cardWeek.hand = [];
     s.cardWeek.offers = [];
-    // A fixed signing can tie the starter after a seeded career and be
-    // projected on the card but sit on the bench in Lineup. Set a clear gap
-    // to the fit bench Playmaker so the signing actually starts here.
+    // The card must beat the bench Playmaker's rating even before rounding.
+    // Leave a clear gap to the starter so rounded lineup ratings cannot tie.
     bench.position = 'halfback';
     bench.traits = [{ id: 'playmaker', level: 1 }];
     bench.injuredWeeks = 0;
@@ -516,7 +515,7 @@ async function checkPlayerCombination(page) {
     starter.traits = starter.traits.filter(trait => trait.id !== 'playmaker');
     for (const p of s.squad) {
       if (p.position === 'halfback' || p === starter) {
-        for (const stat of Object.keys(p.stats)) p.stats[stat] = p === starter ? 30 : 45;
+        for (const stat of Object.keys(p.stats)) p.stats[stat] = p === starter ? 40 : 45;
       }
     }
     return { winger: wing.name, benchHalfback: bench.name };
