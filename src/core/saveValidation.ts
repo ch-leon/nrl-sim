@@ -460,6 +460,12 @@ export function hasSponsorFields(v: Record<string, unknown>): boolean {
   return record(v.clubLoop) && 'sponsors' in v.clubLoop;
 }
 
+/** Fields introduced together in v65, including empty or malformed values. */
+export function hasEconomySinkFields(v: Record<string, unknown>): boolean {
+  return record(v.clubLoop) && ('camp' in v.clubLoop
+    || record(v.clubLoop.sponsors) && 'renewed' in v.clubLoop.sponsors);
+}
+
 export function hasBootDealFields(v: Record<string, unknown>): boolean {
   return Array.isArray(v.matchIncome) && v.matchIncome.some(r => record(r) && record(r.receipt) && 'bootDeal' in r.receipt);
 }

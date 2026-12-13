@@ -298,6 +298,8 @@ sheet after Card Week player bonuses and is capped at STAT_MAX. Saved player
 stats stay unchanged.
 
 Use the values in `src/data/economySinks.ts`. Protein uses `electrolytes`.
-Save v64 adds `clubLoop.camp` with the purchase season, number used and start
+Save v65 adds `clubLoop.camp` with the purchase season, number used and start
 slot. Older saves start unused. Count settled club receipts after that slot,
 including across a season boundary. A new season refreshes the allowance.
+Imports claiming an older format must not contain camp or sponsor renewal fields;
+reject them before migration without changing the current career or its save.

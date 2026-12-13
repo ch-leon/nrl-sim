@@ -307,9 +307,10 @@ Multiply the sit-down price by the number of sit-downs and the tier rate in
 | Big Reg's | 75 | 105 | 150 |
 | All eight | 240 | 350 | 475 |
 
-Save v64 records the last covered season by signed ID in `clubLoop.sponsors.renewed`.
+Save v65 records the last covered season by signed ID in `clubLoop.sponsors.renewed`.
 Older saves get the current season free for every signed sponsor. Taking a sign
 down clears its renewal. Card Week deals run independently.
+An older version label carrying renewal or camp fields is rejected before migration.
 
 ## The Long Lunch
 
@@ -627,7 +628,7 @@ Stage 3b adds one part to `GameState.clubLoop`.
 | Key | Holds |
 | --- | --- |
 | `sponsors.signed` | The ids of signed sponsors, in the order they signed. The order decides who holds a sign space |
-| `sponsors.renewed` | Last season covered by signing or renewal for each signed sponsor, from v64 |
+| `sponsors.renewed` | Last season covered by signing or renewal for each signed sponsor, from v65 |
 | `sponsors.steps` | For each sponsor being courted: the steps of its bar filled, from 1 to one short of its total |
 | `sponsors.lastSitDown` | The slot the last sit-down ran in, as `{ season, elapsedIntervals }` like `lastPaidSlot` (the calendar count spans seasons). The key is absent until one has run |
 | `sponsors.quests` | For each quest (`winDerby`, `outreachDays`, `physioCentre`), always all three: its count so far, from 0 to its target (0 to 3 for `winDerby`, one per qualifying win; see Quests). A quest at the top of its count is done and stays done |
