@@ -1371,6 +1371,8 @@ body.nrl-match-active .nrl-hub-chips { display: none; }
 .nrl-home-events-title { color: var(--nrl-accent); font-weight: 700; font-size: .875rem; }
 .nrl-home-events-names { font-size: .8125rem; }
 .nrl-home-events-detail { font-size: .75rem; color: var(--nrl-text-2); }
+.nrl-home-events[data-home-career-path] { min-height: 44px; }
+.nrl-home-career-next { font-size: .8125rem; overflow-wrap: anywhere; }
 .nrl-home-mission-deadline { display: block; }
 .nrl-home-events:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
 .nrl-opportunities-modal { max-width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 110px); overflow: auto; }
@@ -1735,6 +1737,8 @@ body.nrl-match-active .nrl-hub-chips { display: none; }
 @keyframes nrl-toast-in { from { opacity: 0; transform: translateY(calc(var(--nrl-rise) / -3)); } }
 
 /* ── Update bar (N7, #181): a new build is waiting; never during a match ── */
+.nrl-store-update .nrl-btn { min-width: 44px; min-height: 44px; }
+body:has(.nrl-release-notes) .nrl-store-update { display: none; }
 .nrl-update-toast {
   pointer-events: auto;
   position: fixed;
@@ -1759,6 +1763,13 @@ body.nrl-match-active .nrl-hub-chips { display: none; }
   white-space: nowrap;
 }
 .nrl-update-toast .nrl-btn { flex: 0 0 auto; }
+.nrl-modal.nrl-release-notes { width: min(90vw, 620px); max-width: 100%; line-height: 1.35; }
+.nrl-release-notes ul { padding-left: 1.4em; margin: 8px 0; }
+.nrl-release-notes li { margin-bottom: 4px; }
+.nrl-release-notes .nrl-btn, .nrl-btn.nrl-all-changes { min-height: 44px; min-width: 44px; }
+.nrl-whats-new .nrl-btn-primary { float: right; }
+body:has(.nrl-release-notes) .nrl-update-toast,
+body.nrl-match-active .nrl-modal-backdrop:has(.nrl-whats-new),
 body.nrl-match-active .nrl-update-toast { display: none; }
 /* Top-right, clear of the decisions and board chips: while it shows, they stop short of it. */
 body:has(.nrl-update-toast) .nrl-hub-chips { max-width: calc(100vw - 32px - 310px - var(--nrl-safe-l) - var(--nrl-safe-r)); }
