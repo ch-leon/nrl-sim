@@ -15,6 +15,7 @@ import { lessonPrice } from '../training';
 import { awayPlayerIds } from '../playerAvailability';
 import { miniMissionSelection } from './offers';
 import { curfewCover } from './curfew';
+import { projectedMissionPlayers } from './selection';
 import { closeMiniMission, miniMissionRoster } from './participants';
 import { validMiniMissions } from './validation';
 import { miniMissionVariant, type MiniMissionVariant } from './variants';
@@ -76,13 +77,16 @@ export function quoteMiniMission(s: GameState, eventId: string, choice: number |
   const booked = bookDecision(applied);
   const after = booked.state;
   if (s.money - after.money !== terms.cost) return refuse('unavailable', 'The price has changed.');
-  const cover = terms.kind === 'missedCurfew' ? curfewCover(s,s.squad.find(p => p.id === terms.people[0].id)!) : undefined;
+  const {away,squad} = terms.kind === 'missedCurfew' ? projectedMissionPlayers(s,'league') : {away:awayPlayerIds(s),squad:s.squad};
+  const lineup = resolveLineup(s.lineup,squad,away);
+  const cover = terms.kind === 'missedCurfew'
+    ? curfewCover(squad.find(p => p.id === terms.people[0].id)!,lineup,
+      resolveLineup(s.lineup,squad,new Set([...away,terms.people[0].id]))) : undefined;
   if (cover) {
     if (!applied.mouthguardUsed && applied.banned?.weeks !== 1) return refuse('unavailable', 'The stand-down has changed.');
     selection.run.curfew = {incidentId:eventId,ruling:applied.mouthguardUsed ? 'mouthguard' : 'ban',slot:cover.slot};
   }
   booked.state = { ...after, miniMissions: { ...after.miniMissions, active: selection.run } };
-  const lineup = resolveLineup(s.lineup, s.squad, awayPlayerIds(s));
   const people = terms.people.map((p, i) => {
     const before = miniMissionRoster(s, terms, i)!.find(player => player.id === p.id)!;
     const joined = after.squad.find(player => player.id === p.id)!;

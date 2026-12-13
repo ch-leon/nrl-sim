@@ -415,6 +415,9 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
     if (row.proof === goals[won]) won++;
   }
   if (won !== r.won || used !== r.used) return false;
+  // Only the calendar's settled intervals belong here. A match in progress
+  // has no row yet, but a missing tail must never reopen a missed step.
+  if (t.kind === 'missedCurfew' && active && last !== now) return false;
   if ((t.kind === 'councilClinics' || t.kind === 'stormDamage') && won > t.people.length) return false;
   if (r.phase === 'active') return active && possible() && t.season === s.season && livePeople(s, t, r);
   return !active && count(r.closedAt, last, end) && text(r.reason) && typeof r.reviewed === 'boolean'

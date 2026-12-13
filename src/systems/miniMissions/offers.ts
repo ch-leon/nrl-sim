@@ -60,9 +60,10 @@ export function miniMissionSelection(s: GameState, terms: MiniMissionTerms, vari
   }
   const run: MiniMissionRun = { terms, acceptedAt: s.competitions!.calendar!.elapsedIntervals + fromWeek - s.week,
     phase: 'active', won: 0, used: 0, log: [] };
-  // Project as if the coach started the story first. Counting a camp,
-  // contest or away job as an absence here would hide a double booking.
-  const dates = miniMissionDates(roster, run, fromWeek, undefined, []);
+  // Keep teammates' trips in the cover forecast. Treat only the required
+  // players as present so a clash blocks the offer instead of moving a step.
+  const otherBookings = bookings.filter(b => !required.some(p => p.id === b.playerId));
+  const dates = miniMissionDates(roster, run, fromWeek, undefined, otherBookings);
   for (const booking of bookings) {
     const clash = miniMissionBookedDate(run, dates, booking.playerId, week => reservationCovers(booking, week));
     if (clash) return `${booking.title} clashes with this commitment in Week ${clash.week}.`;

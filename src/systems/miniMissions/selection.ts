@@ -2,7 +2,7 @@
 // same proof and step as settlement. They never write a sheet or a log entry.
 import { elapsedInterval } from '../../core/season';
 import type { GameState } from '../../core/state';
-import { MINI_MISSIONS, type MiniMissionRun } from '../../data/miniMissions';
+import { MINI_MISSIONS, type MiniMissionRun, type MiniMissionUnit } from '../../data/miniMissions';
 import { kickerAndCaptain } from '../../match/league/sheets';
 import { getCurrentFixture } from '../fixtures';
 import { isSelectable, LINEUP_SLOTS, resolveLineup, learningProp, statsAt } from '../lineup';
@@ -15,6 +15,14 @@ import { miniMissionLastChance, stepMiniMission } from './progress';
 import { miniMissionSchedule } from './settle';
 import { miniMissionVariant } from './variants';
 
+/** Quotes and the tracker must see the same departures, automatic spending
+ * and injury recoveries before deciding who can fill an empty spot. */
+export function projectedMissionPlayers(s: GameState, unit: MiniMissionUnit, reservations = clubReservations(s)) {
+  const away = new Set(reservations.filter(r => reservationCovers(r, s.week)).map(r => r.playerId));
+  const squad = unit === 'league' ? recoveredSquad(s,trainedSquad(s,away)).squad : s.squad;
+  return {away,squad};
+}
+
 export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   const {terms: t, won, used} = run;
   const {unit, goals} = MINI_MISSIONS[t.kind];
@@ -23,10 +31,7 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   const {dates,unplayed} = miniMissionSchedule(s, run, s.week, bookings?.standDown, reservations);
   const today = dates[0]?.week === s.week ? dates[0] : undefined;
   const slot = elapsedInterval(s);
-  const away = new Set(reservations.filter(r => reservationCovers(r, s.week)).map(r => r.playerId));
-  // Automatic point spending and veteran decline can change the order of
-  // the injury replacements. Resolve the team after both pre-match ticks.
-  const squad = unit === 'league' ? recoveredSquad(s,trainedSquad(s,away)).squad : s.squad;
+  const {away,squad} = projectedMissionPlayers(s,unit,reservations);
   const returning = today?.fixtureId ? squad.filter((p,i) =>
     s.squad[i].injuredWeeks > 0 && !p.junior && !p.departed && isSelectable(p,away)) : [];
   const fixture = returning.length ? getCurrentFixture(s,s.clubId) : undefined;

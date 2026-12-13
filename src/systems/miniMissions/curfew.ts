@@ -4,8 +4,8 @@ import { elapsedInterval } from '../../core/season';
 import type { GameState, Player } from '../../core/state';
 import { CURFEW_EXCHANGES, type CurfewRecord, type CurfewSource, type CurfewTerms, type MiniMissionResult, type MiniMissionRun } from '../../data/miniMissions';
 import { hasTrait, traitLevel, traitLabel, type TraitId } from '../../data/traits';
-import { isFieldable, LINEUP_SLOTS, playerFit, resolveLineup } from '../lineup';
-import { awayPlayerIds, scheduledClubFixtures } from '../playerAvailability';
+import { isFieldable, LINEUP_SLOTS, playerFit, type Resolved } from '../lineup';
+import { scheduledClubFixtures } from '../playerAvailability';
 import { lessonConflict } from './mentoring';
 import type { MiniMissionVariant } from './variants';
 
@@ -96,10 +96,7 @@ export function expireCurfewChoice(s: GameState, advancing = false) {
 
 /** Freeze the jumper to compare when he earns his start. A reserve can
  * challenge for his best position, and a starter for the slot he held. */
-export function curfewCover(s: GameState, player: Player) {
-  const away = awayPlayerIds(s);
-  const before = resolveLineup(s.lineup,s.squad,away);
-  const after = resolveLineup(s.lineup,s.squad,new Set([...away,player.id]));
+export function curfewCover(player: Player, before: Resolved, after: Resolved) {
   const starting = before.starters.findIndex(p => p?.id === player.id);
   const fit = LINEUP_SLOTS.map(pos => playerFit(player,pos));
   const slot = starting >= 0 ? starting : fit.indexOf(Math.max(...fit));

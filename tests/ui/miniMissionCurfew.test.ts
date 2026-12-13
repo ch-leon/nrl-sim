@@ -3,7 +3,7 @@ import { bus, type Events } from '../../src/core/events';
 import { getState } from '../../src/core/state';
 import { advanceWeek, clearHeldWeek } from '../../src/core/time';
 import { runMatch } from '../../src/match/league/match';
-import { chooseCurfewTrait } from '../../src/systems/miniMissionCommit';
+import { chooseCurfewTrait, setCurfewOmission } from '../../src/systems/miniMissionCommit';
 import { initMatchReport } from '../../src/ui/screens/matchReport';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { playerScoutingRoster } from '../../src/systems/rivalRound';
@@ -36,6 +36,29 @@ beforeEach(() => {
   vi.stubGlobal('cancelAnimationFrame',() => {});
 });
 afterEach(() => { closeModal(); closeScreen(); });
+
+it('reports the fit youngster missing from the starting nine without inventing an injury',async () => {
+  await drawCurfew('hothead',true);
+  startCurfew();
+  expect(setCurfewOmission(active().terms.runKey,true)).toBeNull();
+  const offReport = initMatchReport();
+  let match: Events['match:started'] | undefined;
+  const off = bus.on('match:started',m => {match=m;});
+  try {
+    advanceWeek();
+    if (!match) throw Error('Expected a League game');
+    const {fixture} = match;
+    const home = fixture.homeId === getState().clubId;
+    bus.emit('match:finished',{fixture,result:{
+      homeScore:home ? 0 : 4,awayScore:home ? 4 : 0,weather:'clear',injuries:[],events:[],momentumTimeline:[],
+      stats:{possession:[50,50],errors:[0,0],tackles:[10,10],tries:home ? [0,1] : [1,0]},
+    }});
+    const reasons = q('[data-why-lost]')?.textContent;
+    expect(reasons).toContain(`${kid().name} didn’t start`);
+    expect(reasons).not.toMatch(/injured|banned/);
+    expect(reload().miniMissions.active?.won).toBe(1);
+  } finally {off();offReport();}
+});
 
 it.each([true,false])('quotes the ordinary stand-down with protection %s',async protectedByGear => {
   await drawCurfew('hothead',protectedByGear);

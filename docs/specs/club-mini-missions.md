@@ -141,6 +141,8 @@ The saved teacher and transfer spell must match the signed story. The transfer r
 
 [Issue #1361](https://github.com/ch-leon/nrl-sim/issues/1361) gives **Curfew went missing** a third option in standard League. A fit first-grader aged 21 or under must own a risky trait and lack its replacement. If several pairs qualify, choose which one to put on the line. The preview names the likely cover, explains what each trait does and lists three available regular games.
 
+The preview uses this week’s training, recovery and booked departures to show who can cover the spot. A teammate’s trip can leave too few players for a bench and push the second step back. A trip for the youngster that clashes with a required game blocks the second booking in either order.
+
 | Current trait | What the coach gives up | Replacement at the same level |
 | --- | --- | --- |
 | Hothead | More big hits, with a risk of getting beaten | Brick Wall reduces busts and offloads with support in the tackle. |
@@ -154,6 +156,8 @@ The saved teacher and transfer spell must match the signed story. The transfer r
 3. **Start.** Compare him with the named player who covered his spot during the bench game. The [match record](../../src/systems/matchday.ts) tracks that starter’s tackles, tries and line breaks by player ID. Starting anywhere in the nine completes the mission.
 
 Only settled regular games count, including losses and skipped matches. Forced absences, unrelated bans and non-League dates pause the sequence. Missing a step voluntarily ends it. Ending the mission cancels a voluntary omission and leaves the original ruling in place. There is no second ban.
+
+An active save needs a dated entry for every settled week since acceptance, including byes and forced pauses. A live match gets its entry only when it finishes.
 
 **Choose before advancing.** Completion frees the active slot. The [earned choice](../../src/systems/miniMissions/curfew.ts) remains available in the result and on the player page. Keep, departure or advancing without choosing leaves the original trait intact. Swap rechecks the exact level and replaces one trait in one saved change. An offered or active **Pass it on** lesson for the same skill blocks the exchange until resolved. A failed write leaves the choice available. The outcome names both traits. Traits and Record retain a dated exchange after the result leaves the twelve-entry history.
 

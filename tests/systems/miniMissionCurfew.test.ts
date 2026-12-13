@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { migrateState } from '../../src/core/save';
 import { bus, type Events } from '../../src/core/events';
-import { advanceWeek } from '../../src/core/time';
+import { advanceWeek, clearHeldWeek } from '../../src/core/time';
 import { runMatch } from '../../src/match/league/match';
 import { lessonCommentary } from '../../src/match/view/commentary';
 import { slotKey } from '../../src/core/storageKeys';
@@ -10,6 +10,7 @@ import { traitLevel, TRAITS } from '../../src/data/traits';
 import { releasedState } from '../../src/systems/freeagency';
 import { getState, setState } from '../../src/core/state';
 import { chooseEvent, eventChoiceProblem } from '../../src/systems/events';
+import { changeChallenge } from '../../src/systems/individualChallenges';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { captureMiniMissionAbandon, captureMiniMissionPreview, chooseCurfewTrait, confirmMiniMission, setCurfewOmission } from '../../src/systems/miniMissionCommit';
 import { miniMissionRisk } from '../../src/systems/miniMissions/advance';
@@ -36,6 +37,114 @@ function kickOff() {
 }
 
 describe('Earn the jumper back (#1361)', () => {
+  it('rejects a missing final week that would reopen a missed curfew step',async () => {
+    await drawCurfew('hothead',true);
+    const original = startCurfew().miniMissions.active!;
+    playSlot();
+    const ended = reload();
+    expect(ended.miniMissions.results[0]).toMatchObject({phase:'ended',log:[{proof:'miss'}]});
+    const forged = clone(ended);
+    forged.miniMissions.results = [];
+    forged.miniMissions.active = original;
+    expect.soft(migrateState(clone(forged)).ok).toBe(false);
+    const saved = bytes.get(slotKey(1));
+    setState(forged);
+    expect.soft(setCurfewOmission(original.terms.runKey,true)).toBeTruthy();
+    expect(bytes.get(slotKey(1)) === saved).toBe(true);
+    expect(reload().miniMissions.active).toBeNull();
+  });
+
+  it('requires every settled week, including forced pauses and byes, but no row for the live game',async () => {
+    await drawCurfew('hothead',true);
+    startCurfew();
+    expect(setCurfewOmission(active().terms.runKey,true)).toBeNull();
+    const {live} = kickOff();
+    expect(live.onProgress?.([],25,[])).toBe(true);
+    clearHeldWeek();
+    expect(reload().miniMissions.active?.log).toEqual([]);
+    playSlot();
+    const first = reload();
+    const short = clone(first);
+    Object.assign(short.miniMissions.active!,{log:[],used:0,won:0});
+    expect.soft(migrateState(short).ok).toBe(false);
+    setState(withSuspension(first,kid().id,1).state);
+    for (const week of [6,7]) {
+      playSlot();
+      const settled = reload();
+      const missing = clone(settled);
+      expect(missing.miniMissions.active!.log.pop()).toMatchObject({slot:week,proof:'pause'});
+      expect.soft(migrateState(missing).ok).toBe(false);
+    }
+    expect(active()).toMatchObject({won:1,used:1,log:[{proof:'out'},{proof:'pause'},{proof:'pause'}]});
+  });
+
+  it.each(['before','after'])('projects the same cover when a teammate books Showground %s acceptance',async order => {
+    const s = await drawCurfew();
+    const participantId = s.squad.find(p => p.name === 'Mick Barrow')!.id;
+    expect(participantId).not.toBe(kid().id);
+    const first = curfewQuote();
+    expect(first.dates.map(d => d.week)).toEqual([5,6,8]);
+    if (order === 'after') startCurfew();
+    const reserved = changeChallenge(getState(),'showground',{kind:'book',participantId});
+    if (!reserved.ok) throw Error(reserved.message);
+    setState(reserved.state);
+    if (order === 'before') {
+      const updated = confirmMiniMission(first);
+      expect(updated).toMatchObject({ok:false,reason:'changed'});
+      expect(curfewQuote().dates.map(d => d.week)).toEqual([5,8,9]);
+      startCurfew();
+    }
+    expect(miniMissionSelectionView(getState(),active()).dates.map(d => d.week)).toEqual([5,8,9]);
+  });
+
+  it('quotes the substitute who recovers before kickoff and really takes the empty spot',async () => {
+    const s = await drawCurfew();
+    const sub = s.squad.find(p => p.name === 'Kade Bumpus')!;
+    expect(s.lineup.bench).toEqual([sub.id]);
+    setState({squad:s.squad.map(p => p.id === sub.id ? {...p,injuredWeeks:1} : p)});
+    const q = curfewQuote();
+    expect(q.cover).toMatchObject({short:false,slot:8,starter:{id:sub.id,injuredWeeks:0}});
+    expect(q.bench.map(p => p.id)).toContain(sub.id);
+    expect(getState().squad.find(p => p.id === sub.id)!.injuredWeeks).toBe(1);
+    const started = startCurfew();
+    const selection = miniMissionSelectionView(started,active());
+    expect(selection.starters[q.cover!.slot]).toBe(sub.id);
+    playSlot();
+    const sheet = reload().miniMissions.sheets.slice(-1)[0];
+    expect(sheet.starters.filter(Boolean)).toHaveLength(9);
+    expect(sheet.starters[q.cover!.slot]).toBe(sub.id);
+  });
+
+  it('excludes a scheduled departure from cover on the day the trip starts',async () => {
+    const s = await drawCurfew();
+    const participantId = s.squad.find(p => p.name === 'Mick Barrow')!.id;
+    const reserved = changeChallenge(s,'showground',{kind:'book',participantId});
+    if (!reserved.ok) throw Error(reserved.message);
+    setState(reserved.state);
+    playSlot();
+    expect(getState().week).toBe(6);
+    const q = curfewQuote();
+    expect(q.cover?.short).toBe(true);
+    expect(q.starters.map(p => p?.id)).not.toContain(participantId);
+    expect(q.bench.map(p => p.id)).not.toContain(participantId);
+  });
+
+  it('still rejects a Showground trip for the named youngster in either booking order',async () => {
+    const s = await drawCurfew('hothead',true);
+    const action = {kind:'book' as const,participantId:kid().id};
+    const booking = changeChallenge(s,'showground',action);
+    if (!booking.ok) throw Error(booking.message);
+    setState(booking.state);
+    expect(captureMiniMissionPreview(s.miniMissions.invitation!.terms.eventId)).toMatchObject({
+      ok:false,reason:'unavailable',message:expect.stringMatching(/clashes.*Week 6/),
+    });
+    setState(s);
+    const started = startCurfew();
+    expect(changeChallenge(started,'showground',action)).toMatchObject({
+      ok:false,reason:'ineligible',message:expect.stringMatching(/Earn the jumper back.*Week 6/),
+    });
+  });
+
   it('excludes an already-owned destination and refuses incomplete invitations and active rulings',async () => {
     const s = await drawCurfew();
     const t = s.miniMissions.invitation!.terms;
