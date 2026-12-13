@@ -16,7 +16,7 @@ import { LINEUP_SLOTS } from '../lineup';
 import { plausibleLessonXp } from '../training';
 import { discoveryUpgrade } from '../potential';
 import { conversionAgreement, conversionAvailable } from './conversion';
-import { curfewDecision, curfewEligible } from './curfew';
+import { curfewEligible } from './curfew';
 import { miniMissionDiscoveryRoll } from './discovery';
 import { forcedStarterReason, regularMiniMissionGames } from './facts';
 import { clubsAt, miniMissionAgeAt, miniMissionMember, miniMissionRoster, requiredMiniMissionPeople } from './participants';
@@ -293,8 +293,9 @@ function validCurfewRun(s: GameState, r: MiniMissionRun | MiniMissionResult, sta
   if ('omitAt' in c && (!active || r.won || c.omitAt !== now + 1 || c.ruling === 'ban' && !c.servedAt
     || !regularMiniMissionGames(s).some(f => f.slot === s.week && (f.status === 'scheduled' || f.status === 'completed')))) return false;
   if (r.phase === 'complete') {
+    // The claim and exchange record prove the choice. Keep the historical
+    // wording saved at the time, even when the trait labels change.
     if (!c.decision || !['pending','swap','keep','default','left'].includes(c.decision)
-      || r.reason !== curfewDecision(r,c.decision).reason
       || (c.decision === 'pending') !== m.choices.some(claim => claim?.kind === 'curfew' && claim.runKey === t.runKey)
       || (c.decision === 'swap') !== !!m.exchanges?.some(x => x?.runKey === t.runKey)) return false;
     if (c.decision === 'pending' && !livePeople(s,t)) return false;

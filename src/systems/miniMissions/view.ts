@@ -8,7 +8,7 @@ import { TRAITS } from '../../data/traits';
 import { effectiveRating, LINEUP_SLOTS, playerFit, spotOf, type Spot } from '../lineup';
 import { regularMiniMissionGames } from './facts';
 import { miniMissionRoster } from './participants';
-import { miniMissionSelectionView, type MiniMissionSelection } from './selection';
+import { miniMissionBenchSwap, miniMissionSelectionView, type MiniMissionSelection } from './selection';
 import type { MiniMissionDate } from './settle';
 import { xpText } from '../training';
 import { miniMissionVariant } from './variants';
@@ -57,11 +57,12 @@ interface Instruction {
   next: string;
   action?: MiniMissionAction;
   spot?: Spot;
+  cover?: {id:string; name:string; fitByKickoff:boolean};
   checks?: string[];
 }
 function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelection, people: MiniMissionPerson[]): Instruction {
   const {terms: t, won, used} = run;
-  const {starters, bench} = side;
+  const {starters} = side;
   const vote = t.kind === 'tvFeature' ? t.votes[used] : undefined;
   const a = vote ? people.find(p => p.id === vote.reserveId) : people[t.kind === 'councilClinics' || t.kind === 'stormDamage' ? won : 0];
   const b = people[1];
@@ -104,7 +105,12 @@ function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelecti
     }
     case 'out': return { ...subject, next:side.proof === 'out' && side.absent ? `${a!.name} serves the curfew ban today`
       : side.proof === 'out' ? `${a!.name} is out of the squad today` : `Leave ${a!.name} out of the squad`, action:'swap' };
-    case 'bench': return { ...subject, next:`Name ${a!.name} on the bench`, action:'swap', spot:{kind:'bench', index:Math.max(0,bench.indexOf(a!.id))} };
+    case 'bench': {
+      const swap = miniMissionBenchSwap(s,side,a!.id);
+      const next = 'cover' in swap ? `Start ${swap.cover.name} at ${slotName(swap.spot.slot)} to bench ${a!.name}`
+        : `Name ${a!.name} on the bench`;
+      return {...subject,...swap,next,action:'swap'};
+    }
     case 'homeStart': return start(bestSlot(), `Start ${a!.name} at home`);
     case 'leave': return { ...subject, next:`Give ${a!.name} leave for this game`, action:'leave' };
     case 'vote': return start(vote!.slot, `Start ${a!.name} at ${slotName(vote!.slot)}`, vote!.starterId);
@@ -179,7 +185,7 @@ export function miniMissionView(s: GameState, run: MiniMissionProgress,
     lostValue:selection?.irreversible && t.kind !== 'missedCurfew' ? reward : undefined,
     projected:selection?.projected ?? earned, blocked:selection?.blocked ?? null, absent:!!selection?.absent, irreversible:!!selection?.irreversible,
     spendsSpare:!!selection?.spendsSpare, next:selection?.blocked ?? plan.next, instruction:plan.next, checks:plan.checks,
-    action:plan.action, spot, log:entries, last:entries[entries.length - 1], outcome:run.phase === 'active' ? undefined : run.reason,
+    action:plan.action, spot, cover:plan.cover, log:entries, last:entries[entries.length - 1], outcome:run.phase === 'active' ? undefined : run.reason,
     closedWeek:run.phase === 'active' ? undefined : run.closedAt - start,
   };
 }

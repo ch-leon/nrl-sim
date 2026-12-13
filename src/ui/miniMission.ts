@@ -172,15 +172,15 @@ export function curfewOmissionButton(v: MiniMissionView) {
   return pick;
 }
 
-export function markMiniMission(node: HTMLElement, id: string, v: MiniMissionView | null) {
-  if (!v || !v.people.some(p => p.id === id && p.relevant)) return;
+export function markMiniMission(node: HTMLElement, id: string, v: MiniMissionView | null, pickingCover = false) {
+  if (!v || (pickingCover ? v.cover?.id !== id : !v.people.some(p => p.id === id && p.relevant))) return;
   node.setAttribute('data-mini-marker', id);
   node.setAttribute('aria-label', `${node.getAttribute('aria-label') ?? node.textContent}. Mini mission · ${v.title}`);
 }
 
 export function miniMissionComparison(v: MiniMissionView, from?: MiniMissionOrigin) {
   const row = miniMissionLink(v.run, '', 'data-mini-comparison', from ?? { label:'Club', back:closeScreen });
-  const position = v.run.terms.kind === 'rivalUnsettled' ? v.instruction : v.subject && v.unit === 'league' ? `${v.subject.name} · ${v.subject.position}` : v.instruction;
+  const position = v.cover || v.run.terms.kind === 'rivalUnsettled' ? v.instruction : v.subject && v.unit === 'league' ? `${v.subject.name} · ${v.subject.position}` : v.instruction;
   row.append(el('strong',{text:`${miniMissionCount(v)} earned · ${position}`}),
     el('span',{text:miniMissionForecast(v)}));
   return row;

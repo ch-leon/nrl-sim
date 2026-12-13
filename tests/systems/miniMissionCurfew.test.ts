@@ -433,6 +433,24 @@ describe('Earn the jumper back (#1361)', () => {
     }
   });
 
+  it('preserves historical wording but still checks the recorded decision against its claim and receipt',async () => {
+    const earned = await earnCurfew();
+    expect(chooseCurfewTrait(earned.miniMissions.choices[0].runKey,'swap')).toBeNull();
+    for (const state of [earned,reload()]) {
+      const old = clone(state);
+      const result = old.miniMissions.results[0];
+      const reason = result.curfew!.decision === 'pending' ? 'Earned a trait choice.' : 'Traded Hothead for Brick Wall.';
+      result.reason = reason;
+      const migrated = migrateState(clone(old));
+      expect.soft(migrated.ok && migrated.state.miniMissions.results[0].reason).toBe(reason);
+      result.reason = ' ';
+      expect(migrateState(clone(old)).ok).toBe(false);
+      result.reason = reason;
+      result.curfew!.decision = 'keep';
+      expect(migrateState(clone(old)).ok).toBe(false);
+    }
+  });
+
   it.each(['keep','default','left'] as const)('leaves both names on the record after %s without changing the trait',async decision => {
     const s = await earnCurfew();
     const {runKey} = s.miniMissions.choices[0];

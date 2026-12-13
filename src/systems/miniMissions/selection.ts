@@ -3,9 +3,10 @@
 import { elapsedInterval } from '../../core/season';
 import type { GameState } from '../../core/state';
 import { MINI_MISSIONS, type MiniMissionRun, type MiniMissionUnit } from '../../data/miniMissions';
+import { BENCH } from '../../match/league/bench';
 import { kickerAndCaptain } from '../../match/league/sheets';
 import { getCurrentFixture } from '../fixtures';
-import { isSelectable, LINEUP_SLOTS, resolveLineup, learningProp, statsAt } from '../lineup';
+import { effectiveRating, isSelectable, LINEUP_SLOTS, placeAt, resolveLineup, learningProp, statsAt, type Spot } from '../lineup';
 import { clubReservations, lineupAbsences, reservationCovers } from '../playerAvailability';
 import { lessonXp, recoveredSquad, trainedSquad } from '../training';
 import { weeklyRecovery } from '../weeklyFatigue';
@@ -37,7 +38,8 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   const fixture = returning.length ? getCurrentFixture(s,s.clubId) : undefined;
   const fitByKickoff = fixture && fixture.id === today?.fixtureId && fixture.competitionId === today?.competitionId
     ? returning.map(p => p.id) : [];
-  const side = resolveLineup(s.lineup, squad, lineupAbsences(s,away));
+  const absences = lineupAbsences(s,away);
+  const side = resolveLineup(s.lineup, squad, absences);
   const nine = side.starters.flatMap((p, i) => p ? [{ ...p, position: LINEUP_SLOTS[i], stats: statsAt(p, LINEUP_SLOTS[i], learningProp(s)) }] : []);
   const captain = kickerAndCaptain(nine, side).captain;
   const starters = side.starters.map(p => p?.id ?? null);
@@ -75,7 +77,7 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   const miss = !paused && next.won === won;
   const final = miniMissionLastChance(run, dates.length);
   return {
-    dates, squad, starters, bench, captain, film, fitByKickoff, clinicLoss: clinic?.clinicLoss ?? 0, lessonXp: pupil ? lessonXp(s, pupil) : 0,
+    dates, squad, absences, starters, bench, captain, film, fitByKickoff, clinicLoss: clinic?.clinicLoss ?? 0, lessonXp: pupil ? lessonXp(s, pupil) : 0,
     blocked: paused ? blocked() : null, absent: !!missing, projected: next.won, final, proof: fact?.proof,
     irreversible: miss && (next.phase === 'ended' || final),
     spendsSpare: miss && next.phase === 'active' && miniMissionLastChance(next, dates.length - 1),
@@ -83,3 +85,34 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
 }
 
 export type MiniMissionSelection = ReturnType<typeof miniMissionSelectionView>;
+
+/** Swap edits the saved seats. Check the resulting kick-off sheet before
+ * recommending one. An automatic starter needs cover for his vacancy. */
+export function miniMissionBenchSwap(s: GameState, side: MiniMissionSelection, id: string) {
+  const {lineup} = s;
+  const {bench,starters,squad} = side;
+  const saved = lineup.bench.indexOf(id);
+  const seat = (index: number): Spot => ({kind:'bench',index});
+  const fallback = {spot:seat(Math.max(0,saved))};
+  if (side.blocked || bench.includes(id)) return fallback;
+  const current = starters.indexOf(id);
+  const promoted = current >= 0 && lineup.starters[current] !== id;
+  const away = lineupAbsences(s);
+  if (!promoted && saved < 0) {
+    for (let i = 0; i < BENCH.size && i <= lineup.bench.length; i++) {
+      const next = placeAt(lineup,seat(i),id,away);
+      if (resolveLineup(next,squad,side.absences).bench.some(p => p.id === id)) return {spot:seat(i)};
+    }
+  }
+  // A direct swap can create another vacancy. Fill the existing ones one
+  // at a time and let the coach confirm each replacement.
+  const vacancy = starters.findIndex((p,i) => p && p !== lineup.starters[i]);
+  const slot = promoted ? current : vacancy >= 0 ? vacancy : current;
+  if (slot < 0) return fallback;
+  const rating = (p: typeof squad[number]) => effectiveRating(p,LINEUP_SLOTS[slot]);
+  const cover = squad.filter(p => bench.includes(p.id) && isSelectable(p,away))
+    .sort((a,b) => rating(b) - rating(a))[0];
+  if (!cover) return fallback;
+  return {spot:{kind:'starter' as const,slot},
+    cover:{id:cover.id,name:cover.name,fitByKickoff:side.fitByKickoff.includes(cover.id)}};
+}

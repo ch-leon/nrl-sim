@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
-import { getState } from '../../src/core/state';
+import { getState, setState } from '../../src/core/state';
 import { advanceWeek, clearHeldWeek } from '../../src/core/time';
 import { runMatch } from '../../src/match/league/match';
+import { signPlayer } from '../../src/systems/freeagency';
+import { effectiveRating } from '../../src/systems/lineup';
+import { miniMissionSelectionView } from '../../src/systems/miniMissions/selection';
 import { chooseCurfewTrait, setCurfewOmission } from '../../src/systems/miniMissionCommit';
 import { initMatchReport } from '../../src/ui/screens/matchReport';
 import { setCareerNamespace } from '../../src/core/storage/local';
@@ -114,6 +117,96 @@ it('leaves the player out only today, including all previews, then offers the ac
   tap('[data-mini-swap]');
   tap(`[data-mini-start="${kid().id}"]`);
   expect(getState().lineup.starters).toContain(kid().id);
+});
+
+it.each(['warning','detail','reserve'])('opens the real cover vacancy from %s when auto-fill promotes the named bench player',async entry => {
+  await drawCurfew();
+  startCurfew();
+  playSlot();
+  pick({kind:'bench',index:0});
+  const s = getState();
+  const reserve = entry === 'reserve';
+  const vacancy = reserve ? 4 : 8;
+  const position = reserve ? 'five-eighth' : 'second-row';
+  const cover = [...s.freeAgents].sort((a,b) => (reserve ? -1 : 1) * (effectiveRating(a,position) - effectiveRating(b,position)))
+    .find(p => signPlayer(s,p.id).ok)!;
+  const injured = s.lineup.starters[vacancy];
+  const bench = reserve ? [kid().id] : entry === 'warning' ? [kid().id,cover.id] : [cover.id,kid().id];
+  setState({lineup:{...s.lineup,bench},squad:getState().squad.map(p => p.id === injured ? {...p,injuredWeeks:3}
+    : entry === 'detail' && p.id === cover.id ? {...p,injuredWeeks:1} : p)});
+  const before = miniMissionSelectionView(getState(),active());
+  expect(before.starters[vacancy]).toBe(kid().id);
+  expect(before.bench).toEqual([cover.id]);
+  if (entry === 'warning') {
+    askBeforeAdvance(1,vi.fn());
+    tap('[data-mini-fix]');
+  } else {
+    openMiniMissionDetail(active().terms.runKey);
+    tap('[data-mini-swap]');
+  }
+  expect(getState().lineup.bench).toEqual(bench);
+  expect(q('[data-mini-comparison]')?.textContent).toMatch(/mission ends at 1\/3/);
+  const row = q(`[data-mini-cover="${cover.id}"]`);
+  expect(row).toBeTruthy();
+  expect(q('[data-mini-comparison]')?.textContent).toContain(position);
+  if (entry === 'detail') expect(row!.textContent).toContain('Fit by kickoff');
+  row!.click();
+  expect(getState().lineup.starters[vacancy]).toBe(cover.id);
+  expect(getState().lineup.bench).toContain(kid().id);
+  expect(q('[data-mini-comparison]')?.textContent).toContain('Projected 2/3');
+  closeScreen();
+  expect(miniMissionSelectionView(reload(),active()).proof).toBe('bench');
+  playSlot();
+  const saved = reload();
+  expect(saved.miniMissions.sheets[1].bench).toContain(kid().id);
+  expect(saved.miniMissions.active?.won).toBe(2);
+});
+
+it('shows the next vacancy after a cover choice until two absent starters are replaced',async () => {
+  await drawCurfew();
+  startCurfew();
+  playSlot();
+  pick({kind:'bench',index:0});
+  for (let i = 0; i < 2; i++) {
+    const s = getState();
+    expect(s.freeAgents.some(p => signPlayer(s,p.id).ok)).toBe(true);
+  }
+  const s = getState();
+  const vacancies = [4,8];
+  setState({squad:s.squad.map(p => vacancies.includes(s.lineup.starters.indexOf(p.id)) ? {...p,injuredWeeks:3} : p)});
+  openMiniMissionDetail(active().terms.runKey);
+  tap('[data-mini-swap]');
+  for (const slot of vacancies) {
+    const cover = q('[data-mini-cover]')?.getAttribute('data-mini-cover');
+    expect(cover).toBeTruthy();
+    expect(q('.nrl-swap-list')!.children[0].getAttribute('data-player')).toBe(cover);
+    tap('[data-mini-cover]');
+    expect(getState().lineup.starters[slot]).toBe(cover);
+  }
+  expect(q('[data-mini-cover]')).toBeNull();
+  expect(q('[data-mini-comparison]')?.textContent).toContain('Projected 2/3');
+  closeScreen();
+  playSlot();
+  expect(reload().miniMissions.active?.won).toBe(2);
+});
+
+it('uses the next saved bench seat if swapping the first would pull the starter straight back in',async () => {
+  await drawCurfew();
+  startCurfew();
+  playSlot();
+  const s = getState();
+  const cover = s.freeAgents.find(p => signPlayer(s,p.id).ok)!;
+  const out = s.lineup.bench[0];
+  setState({lineup:{...s.lineup,bench:[out,cover.id]},
+    squad:getState().squad.map(p => p.id === out ? {...p,injuredWeeks:3} : p)});
+  openMiniMissionDetail(active().terms.runKey);
+  tap('[data-mini-swap]');
+  tap(`[data-mini-bench="${kid().id}"]`);
+  expect(getState().lineup.bench).toEqual([out,kid().id]);
+  expect(q('[data-mini-comparison]')?.textContent).toContain('Projected 2/3');
+  closeScreen();
+  playSlot();
+  expect(reload().miniMissions.active?.won).toBe(2);
 });
 
 it('keeps the choice accessible after review and confirms the change under Traits and Record',async () => {

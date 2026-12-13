@@ -407,11 +407,13 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     render();
   };
 
-  /** A mission can name its player for this exact fixture when the next
+  /** A mission can name its player or cover for this fixture when the next
    * recovery tick clears the injury. The saved injury still runs its course. */
-  const fitByKickoff = (id: string): boolean => !!mission && mission.action === 'swap'
-    && mission.subject?.id === id && mission.subject.fitByKickoff && !!mission.spot
-    && sameSpot(swapping,mission.spot) && !missionHeldProblem();
+  const fitByKickoff = (id: string): boolean => {
+    const pick = mission?.cover ?? mission?.subject;
+    return !!mission && mission.action === 'swap' && pick?.id === id && pick.fitByKickoff
+      && !!mission.spot && sameSpot(swapping,mission.spot) && !missionHeldProblem();
+  };
 
   /** A tap on a candidate in the swap panel: into the spot being swapped. */
   const tapPlayer = (id: string): void => {
@@ -434,9 +436,16 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     }
     const lineup = s.lineup;
     const next = placeAt(lineup, swapping, p.id, away);
+    const covering = missionEdit && mission?.run.terms.runKey === missionEdit.runKey
+      && mission.cover?.id === id && mission.spot && sameSpot(swapping,mission.spot);
     swapping = null;
-    if (next !== lineup) commitLineup(next);
-    else render();
+    if (next === lineup || !commitLineup(next)) { render(); return; }
+    // Each choice changes the projected nine. A second vacancy can pull
+    // him in again, so show the next swap until he is actually benched.
+    if (covering && mission?.spot && !mission.blocked && mission.projected === mission.earned) {
+      swapping = mission.spot;
+      render();
+    }
   };
 
   // Who kicks and who captains today (N11): the coach's picks, or the defaults.
@@ -547,7 +556,10 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     const away = lineupAbsences(s);
     const trips = clubReservations(s);
     const today = resolveLineup(s.lineup, s.squad, away);
-    if (today.changed) {
+    // Topping up a saved bench can change who fills an injury vacancy.
+    // Keep the reviewed side intact until the coach chooses his cover.
+    const benchEdit = missionEdit && mission?.run.terms.runKey === missionEdit.runKey && mission.stage === 'bench';
+    if (today.changed && !benchEdit) {
       // Subscribe first (openLineupScreen): a short bench topped up from a reserve used to
       // commit and return here before any listener was attached, leaving the pitch blank.
       if (commitLineup(today.lineup, 'repair')) return; // state:changed renders again
@@ -627,8 +639,9 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       const slotPos = target.kind === 'starter' ? LINEUP_SLOTS[target.slot]! : null;
       const what = slotPos ? positionLabel(slotPos) : `bench seat ${(target as { index: number }).index + 1}`;
       const occupantId = occupant(lineup, target);
-      const intended = missionEdit && mission?.run.terms.runKey === missionEdit.runKey
-        && mission.spot && sameSpot(target, mission.spot) ? mission.subject?.id : undefined;
+      const guided = missionEdit && mission?.run.terms.runKey === missionEdit.runKey
+        && mission.spot && sameSpot(target, mission.spot) ? mission : undefined;
+      const intended = guided?.cover?.id ?? guided?.subject?.id;
       const rows = s.squad.filter((p) => p.id !== occupantId).sort((a, b) => {
         if (intended && (a.id === intended || b.id === intended)) return a.id === intended ? -1 : 1;
         const fa = slotPos ? playerFit(a, slotPos) : 1;
@@ -671,8 +684,10 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
         if (trip) row.setAttribute(tripAttr(trip), p.id);
         row.title = reservationText(trips,p.id) ?? (slotPos ? `Rating at ${positionLabel(slotPos)}: ${effectiveRating(p, slotPos)} (overall ${Math.round(overallRating(p))})` : `Overall ${Math.round(overallRating(p))}`);
         if (s.cardWeek) appendFatigueBar(row, p, weeklyFatigueOf(s, p.id));
-        markMiniMission(row, p.id, mission);
-        if (intended === p.id && mission?.run.terms.kind === 'missedCurfew') row.setAttribute(`data-mini-${mission.stage}`,p.id);
+        markMiniMission(row, p.id, mission, !!guided?.cover);
+        if (intended === p.id && guided?.cover) row.setAttribute('data-mini-cover',p.id);
+        else if (intended === p.id && (guided?.run.terms.kind === 'missedCurfew' || guided?.stage === 'bench'))
+          row.setAttribute(`data-mini-${guided.stage}`,p.id);
         return row;
       }));
       hintScroll(list);
