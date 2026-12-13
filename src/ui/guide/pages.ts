@@ -148,6 +148,11 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         text: `A League career’s year is ${INITIAL_CALENDAR.length} calendar weeks: ${INITIAL_TRIAL_SLOTS.length} pre-season trials (try a lineup, earn a small match payment, no ladder points), ${LOCAL.regularRounds} league rounds, then finals for the top ${LOCAL.finalsSize}, with quiet weeks between. Play Week runs one week: training and injuries, income, any scheduled match and the rivals’, the ladder, the free-agent pool (it refreshes every 4 weeks), then an autosave.`,
       },
       {
+        heading: 'Career path',
+        text: 'From Club, tap Career path to open League. The path shows your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional. After a Series win, the path links to your first win in History.',
+        link: 'ladder',
+      },
+      {
         heading: 'Champions Series',
         text: 'In a League career with Card Week off, win the Premier finals and confirm Premier again to face its strongest rival. Play at home in Week 1, away in Week 3 and at home in Week 4 if a decider is needed. The regular season opens in Week 5. Played Games 1 and 2 earn the usual trial payments in Weeks 1 and 4. Win twice to complete your career and earn a banner in History. Lose and you can qualify again.',
       },
@@ -367,7 +372,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Rivals',
-        text: 'Every rival keeps a real squad: it signs from the free-agent pool when a position is thin or the squad is short (the news reports signings from the top of the pool), its players develop and age, juniors arrive, and its strength is the mean of its best nine. On Hard every rival you play is a little better on the day than that rating says, on Easy a little worse.',
+        text: 'Rival squads age and develop. Each club’s rating comes from its best nine. At the start of a new season, rivals renew or release players. Clubs with cash and salary-cap room can sign free agents to fill gaps. Rivals play a little above their rating on Hard and below it on Easy.',
       },
     ],
   },
