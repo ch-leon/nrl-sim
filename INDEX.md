@@ -552,3 +552,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261212-141416-match-realism-preset-validation | match realism preset validation | 1d38cad8 | match-realism | [report](runs/20261212-141416-match-realism-preset-validation/report.md) |
 | 20261212-223436-standard | standard | 25e6b41 | main | [report](runs/20261212-223436-standard/report.md) |
 | 20261213-060832-standard | standard | 3acad7c | main | [report](runs/20261213-060832-standard/report.md) |
+| 20261213-071938-standard | standard | 43a804a | main | [report](runs/20261213-071938-standard/report.md) |
