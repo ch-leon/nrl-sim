@@ -9,6 +9,8 @@ import {
   type MiniMissionPreview, type MiniMissionAbandonPreview, type MiniMissionRefusal,
 } from './miniMissions/preview';
 import { validMiniMissions } from './miniMissions/validation';
+import { miniMissionSelectionView } from './miniMissions/selection';
+import { resolveCurfewChoice } from './miniMissions/curfew';
 import { commitUndo, currentOffer } from './undo';
 
 type Preview = MiniMissionPreview | MiniMissionAbandonPreview;
@@ -19,6 +21,40 @@ type Confirmation =
   | MiniMissionRefusal;
 interface Owner { slot: number; namespace: string | null; installation: number; source: GameState; quote: string }
 const owners = new WeakMap<Preview, Owner>();
+
+/** Like reviewing a result, keep the current screen installation. Save the
+ * entire candidate first so a refused write cannot strand a partial edit. */
+function commitCurfew(change: (s: GameState) => GameState | string): string | null {
+  const held = missionHeldProblem();
+  if (held) return held.message;
+  commitUndo();
+  const s = getState();
+  if (s.sacked || s.competitions?.leagueCareer?.phase !== 'active' || !validMiniMissions(s)) return 'Check the player and mission again.';
+  const next = change(s);
+  if (typeof next === 'string') return next;
+  if (!validMiniMissions(next) || !saveIfChanged(next,true) || getState() !== s) return 'Couldn’t save the choice. Try again.';
+  setState({squad:next.squad,miniMissions:next.miniMissions});
+  return null;
+}
+
+export function setCurfewOmission(runKey: string, omit: boolean) {
+  return commitCurfew(s => {
+    const run = s.miniMissions.active;
+    if (run?.terms.runKey !== runKey || run.terms.kind !== 'missedCurfew' || run.won || !run.curfew)
+      return 'This omission is no longer available.';
+    const {omitAt,...curfew} = run.curfew;
+    if (omit === !!omitAt) return 'This selection has changed.';
+    const side = miniMissionSelectionView(s,run);
+    if (omit && (side.blocked || side.absent || !side.starters.some(id => id && id !== run.terms.people[0]!.id)))
+      return 'Choose a League game with available cover.';
+    const next = omit ? {...curfew,omitAt:s.competitions!.calendar!.elapsedIntervals + 1} : curfew;
+    return {...s,miniMissions:{...s.miniMissions,active:{...run,curfew:next}}};
+  });
+}
+
+export function chooseCurfewTrait(runKey: string, choice: 'keep' | 'swap') {
+  return commitCurfew(s => resolveCurfewChoice(s,runKey,choice));
+}
 
 /** Viewing a result only dismisses the reminder. Keep the same installation so
  * the week receipt, Card Week hand and the coach's other screens keep ownership. */

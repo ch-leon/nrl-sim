@@ -14,6 +14,8 @@ In standard League, [Give me three games](club-mini-missions.md#give-me-three-ga
 
 **A rival wants out** can offer [Make me a prop](club-mini-missions.md#make-me-a-prop) for an affordable lock or second-row forward. **Bring him over** signs him on his existing agreement without the commitment. **Leave him there** remains the default. The mission adds a choice of teacher and checks the current shortlist, fee and cap again before signing. If the mission price changes, the coach sees a fresh quote. [#1360](https://github.com/ch-leon/nrl-sim/issues/1360)
 
+**Curfew went missing** can offer [Earn the jumper back](club-mini-missions.md#earn-the-jumper-back) in standard League. Take the existing stand-down once, then work the youngster back into the side. The coach earns a choice of traits. Both ordinary replies still close the invitation. **Talk it through** remains the default. [#1361](https://github.com/ch-leon/nrl-sim/issues/1361)
+
 ## What a choice commits
 
 - Cash, season books and the answer commit together. An unavailable paid choice leaves the other answer open. The fitness guru requires a fit eligible player below Workhorse III. The rival transfer shows the fee, lineup fit, annual salary, expiry and any queued renewal and rechecks the actual transfer terms when selected. The trip's price badge says “No upfront cost” and its incident line shows the possible bill. [Choice checks](../../src/systems/events.ts) · [Player transfers](../../src/systems/playerTransfers.ts)
@@ -49,7 +51,7 @@ Standard League careers use bookable outreach and named sponsor deals in place o
 | Bring your gumboots · `matchDayStorm` | Open the gates. −3 squad morale and +30 supporters. | Chip in for refunds. −$4,000, +2 squad morale and +90 supporters. The named fixture is played behind closed gates. |
 | The bin was offside · `captainFuming` | Keep it in the sheds. +10 player morale. | Film the replay. +7 squad morale and +90 supporters, with a 15% risk of a one-fixture ban for the named player. |
 | The club cap went boating · `jetSki` | Keep it personal. +6 player morale and +30 supporters. | Share it on the club feed. +90 supporters and −4 player morale. |
-| Curfew went missing · `missedCurfew` | Talk it through. +8 player morale. | Stand him down. A one-fixture ban and −5 morale for the player, +5 for the rest of the squad, and +60 supporters. |
+| Curfew went missing · `missedCurfew` | Talk it through. +8 player morale. | Stand him down. A one-fixture ban and −5 morale for the player, +5 for the rest of the squad, and +60 supporters. A worn-in Quiet Mouthguard prevents the ban. |
 | Crest the wrong way up · `dodgyTattoo` | Keep the ink. −3 for the player and +4 for the rest of the squad. | Fix the ink. −$1,200 and +8 player morale. |
 | Bali with the boys / Weekend with the lads · `baliTrip` | Have a club send-off. +3 squad morale. | Give them the trip. +8 squad morale and a 20% risk of missed transport home. An incident can cost −$2,500, −60 supporters and a one-fixture ban, and can prompt a sponsor call. |
 | The sponsor got the video · `baliHangover` | Front up in person. +30 supporters. | Put on an open session. −$3,000, +90 supporters and +2 squad morale. Follows the trip's missed-transport incident. |

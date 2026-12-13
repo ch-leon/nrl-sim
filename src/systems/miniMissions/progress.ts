@@ -5,7 +5,13 @@ export interface MiniMissionFact extends MiniMissionLogEntry { unit: MiniMission
 type Progress = MiniMissionRun | MiniMissionResult;
 
 export function endMiniMission(run: Progress, closedAt: number, reason: string): MiniMissionResult {
-  return run.phase === 'active' ? { ...run, phase: 'ended', closedAt, reason, reviewed: false } : run;
+  if (run.phase !== 'active') return run;
+  const result: MiniMissionResult = { ...run, phase:'ended', closedAt, reason, reviewed:false };
+  if (run.curfew?.omitAt !== undefined) {
+    const {omitAt,...curfew} = run.curfew;
+    result.curfew = curfew;
+  }
+  return result;
 }
 
 export function miniMissionLastChance(run: Progress, opportunities = Infinity): boolean {

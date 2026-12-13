@@ -9,7 +9,7 @@ import { signingFee } from '../systems/freeagency';
 import { capRoomFor, salaryDemand } from '../systems/cap';
 import { potentialStars } from '../systems/potential';
 import { LINEUP_SLOTS, POSITION_SHORT, playerFit, effectiveRating, resolveLineup, placeSigning } from '../systems/lineup';
-import { awayPlayerIds } from '../systems/playerAssignments';
+import { lineupAbsences } from '../systems/playerAvailability';
 import { ordinal } from '../utils/ordinal';
 
 /** Cash for the fee and room under this season's cap, with a squad place free. */
@@ -38,7 +38,7 @@ export interface FitContext {
 }
 
 export function recruitFitContext(state: GameState): FitContext {
-  const away = awayPlayerIds(state);
+  const away = lineupAbsences(state);
   return { squad: state.squad, starters: resolveLineup(state.lineup, state.squad, away).starters, away };
 }
 

@@ -503,7 +503,7 @@ describe('selection forecast uses the same rules as settlement', () => {
     const run = s.miniMissions.active!;
     const a = person(player), b = person(starter);
     const read = (terms: MiniMissionTerms, won: number) => miniMissionView(s, {...run,terms,won,used:won});
-    const curfew = { ...header('missedCurfew'),kind:'missedCurfew', people:[a], from:'hothead', level:1 } satisfies MiniMissionTerms;
+    const curfew = { ...header('missedCurfew'),kind:'missedCurfew', people:[a], from:'hothead', to:'brickWall', level:1 } satisfies MiniMissionTerms;
     expect(read(curfew,1).spot?.kind).toBe('bench');
     expect(read(curfew,2)).toMatchObject({stage:'start', action:'swap', spot:{kind:'starter'}, subject:a});
     expect(read({...header('homesick'),kind:'homesick',people:[a,b]},2)).toMatchObject({stage:'homeStart', spot:{kind:'starter'}});

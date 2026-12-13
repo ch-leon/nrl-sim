@@ -6,7 +6,7 @@ import { MINI_MISSIONS, type MiniMissionRun } from '../../data/miniMissions';
 import { kickerAndCaptain } from '../../match/league/sheets';
 import { getCurrentFixture } from '../fixtures';
 import { isSelectable, LINEUP_SLOTS, resolveLineup, learningProp, statsAt } from '../lineup';
-import { clubReservations, reservationCovers } from '../playerAvailability';
+import { clubReservations, lineupAbsences, reservationCovers } from '../playerAvailability';
 import { lessonXp, recoveredSquad, trainedSquad } from '../training';
 import { weeklyRecovery } from '../weeklyFatigue';
 import { commitmentMatches, miniMissionFixtureFact, miniMissionTickFact } from './facts';
@@ -32,7 +32,7 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   const fixture = returning.length ? getCurrentFixture(s,s.clubId) : undefined;
   const fitByKickoff = fixture && fixture.id === today?.fixtureId && fixture.competitionId === today?.competitionId
     ? returning.map(p => p.id) : [];
-  const side = resolveLineup(s.lineup, squad, away);
+  const side = resolveLineup(s.lineup, squad, lineupAbsences(s,away));
   const nine = side.starters.flatMap((p, i) => p ? [{ ...p, position: LINEUP_SLOTS[i], stats: statsAt(p, LINEUP_SLOTS[i], learningProp(s)) }] : []);
   const captain = kickerAndCaptain(nine, side).captain;
   const starters = side.starters.map(p => p?.id ?? null);
@@ -48,6 +48,8 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   const blocked = () => {
     if (unplayed === 'forfeit') return 'No fit players · Forfeit';
     if (unplayed === 'walkover') return 'Walkover · No game this week';
+    if (unplayed === 'noBench') return 'No bench this week. Every available player has to start.';
+    if (unplayed === 'noCover') return 'He’s the only fit player. He has to start.';
     if (missing) {
       const p = squad.find(p => p.id === missing.id);
       const reason = away.has(missing.id) ? 'away' : p?.injuredWeeks ? 'injured' : p?.suspendedWeeks ? 'suspended' : 'unavailable';

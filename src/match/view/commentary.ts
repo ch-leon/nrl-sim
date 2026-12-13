@@ -37,6 +37,11 @@ const lessonMove = {
   offload:'finds support', kick:'kicks long', step:'steps past his man', fend:'fends him off', 'break-tackle':'breaks a tackle',
 };
 export function lessonCommentary(fixture: MissionFixture, play: MissionPlay): string | undefined {
+  if (play.skill === 'brickWall') {
+    const wall = fixture.walls?.find(row => row.actorId === play.actorId);
+    if (wall && play.teammateId !== play.actorId) return `${wall.name} and ${play.teammate} stop him together! ${wall.label}`;
+    return;
+  }
   const l = fixture.lessons.find(row => row.actorId === play.actorId && row.skill === play.skill);
   if (!l) return;
   return `${l.pupil} ${lessonMove[play.kind]}! ${TRAITS[l.skill].name} I · Taught by ${l.teacher}`;

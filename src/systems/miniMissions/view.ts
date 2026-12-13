@@ -40,7 +40,7 @@ export function miniMissionGoal(t: MiniMissionTerms, people: MiniMissionPerson[]
     case 'unhappyTalk': return `Start ${first!.name} in three of four available League games at ${roles(t).join(' or ')}.`;
     case 'veteranMentor': return `${first!.name} teaches ${other!.name} ${TRAITS[t.skill].name} I over two training weeks. Both can still play. An absence pauses the lesson.`;
     case 'rivalUnsettled': return `Start ${first!.name} at second-row beside ${other!.name} at prop. Then start him twice at prop. You have up to four League games.`;
-    case 'missedCurfew': return `${first!.name} sits out one game, takes the bench next, then starts.`;
+    case 'missedCurfew': return `Leave ${first!.name} out of the squad, name him on the bench, then start him. Three available League games in order.`;
     case 'preseasonCamp': return `Start ${first!.name} at ${slotName(t.slots[0])} and ${other!.name} at ${slotName(t.slots[1])} together twice in three games.`;
     case 'specialistCoach': return `Name ${first!.name} on the bench twice in three games.`;
     case 'tvFeature': return 'Follow the fans’ selection for two of the next three games.';
@@ -79,6 +79,8 @@ function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelecti
   };
   switch (MINI_MISSIONS[t.kind].goals[won]) {
     case 'start': {
+      if (t.kind === 'missedCurfew' && run.curfew)
+        return start(starters.includes(a!.id) ? bestSlot() : run.curfew.slot, `Start ${a!.name} in the nine`);
       if (t.kind !== 'unhappyTalk') return start(bestSlot(), `Start ${a!.name} in the nine`);
       const valid = roles(t);
       const incumbent = starters.indexOf(b!.id);
@@ -100,7 +102,8 @@ function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelecti
       const next = `${a!.name} at ${slotName(left)} with ${b!.name} at ${slotName(right)}`;
       return starters[left] === a!.id ? { ...start(right, next, a!.id), subjectId:b!.id } : start(left, next, b!.id);
     }
-    case 'out': return { ...subject, next:`Leave ${a!.name} out of the side`, action:'swap' };
+    case 'out': return { ...subject, next:side.proof === 'out' && side.absent ? `${a!.name} serves the curfew ban today`
+      : side.proof === 'out' ? `${a!.name} is out of the squad today` : `Leave ${a!.name} out of the squad`, action:'swap' };
     case 'bench': return { ...subject, next:`Name ${a!.name} on the bench`, action:'swap', spot:{kind:'bench', index:Math.max(0,bench.indexOf(a!.id))} };
     case 'homeStart': return start(bestSlot(), `Start ${a!.name} at home`);
     case 'leave': return { ...subject, next:`Give ${a!.name} leave for this game`, action:'leave' };
@@ -154,7 +157,7 @@ export function miniMissionView(s: GameState, run: MiniMissionProgress,
     : choice ? 'Before you advance' : dates.length ? `By Week ${dates[dates.length - 1].week}` : '';
   const participants = run.phase === 'active' ? currentMiniMissionPeople(s,t) : t.people;
   const plan: Instruction = run.phase === 'active' ? instruction(s,run,selection!,participants)
-    : choice ? { action:choice.kind, next:choice.kind === 'junior' ? 'Choose a junior' : 'Review the player’s choice' }
+    : choice ? { action:choice.kind, next:choice.kind === 'junior' ? 'Choose a junior' : 'Choose a trait before advancing' }
     : { next:run.reason };
   const {people, subject, comparison, occupantId} = selections(s, participants, plan, selection);
   const status = run.phase === 'complete' ? 'Complete' : run.phase === 'ended' ? 'Ended' : selection?.blocked ? 'Paused'
@@ -173,7 +176,7 @@ export function miniMissionView(s: GameState, run: MiniMissionProgress,
     forgoneXp:log.reduce((sum,row) => sum + (row.xp ?? 0),0),
     people, subject, comparison, occupantId, positions:roles(t), dates, remaining:dates.length, deadline, status, choice, reward, cost:t.cost,
     selectionKey:selection && [selection.starters, selection.bench, selection.captain],
-    lostValue:selection?.irreversible ? reward : undefined,
+    lostValue:selection?.irreversible && t.kind !== 'missedCurfew' ? reward : undefined,
     projected:selection?.projected ?? earned, blocked:selection?.blocked ?? null, absent:!!selection?.absent, irreversible:!!selection?.irreversible,
     spendsSpare:!!selection?.spendsSpare, next:selection?.blocked ?? plan.next, instruction:plan.next, checks:plan.checks,
     action:plan.action, spot, log:entries, last:entries[entries.length - 1], outcome:run.phase === 'active' ? undefined : run.reason,

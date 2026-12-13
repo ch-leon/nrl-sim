@@ -11,9 +11,12 @@ import type { KickKind, MatchEvent, MatchEventKind, MissionEvidence, MissionFixt
  * contract drops some of these events, so collect before converting them. */
 export function recordMissionPlay(out: MissionEvidence[], fixture: MissionFixture, teamId: string, e: SimEvent, matchSeconds: number) {
   const play = e.missionPlay;
-  if (!play || e.recalled || teamId !== fixture.teamId || out.length >= fixture.lessons.length) return;
+  if (!play || e.recalled || teamId !== fixture.teamId || out.length >= fixture.lessons.length + (fixture.walls?.length ?? 0)) return;
   const matches = (row: {actorId: string; skill:string}) => row.actorId === play.actorId && row.skill === play.skill;
-  if (!fixture.lessons.some(matches) || out.some(matches)) return;
+  const eligible = play.skill === 'brickWall'
+    ? play.teammateId !== play.actorId && fixture.walls?.some(row => row.actorId === play.actorId)
+    : fixture.lessons.some(matches);
+  if (!eligible || out.some(matches)) return;
   const {competitionId,fixtureId,season,week} = fixture;
   out.push({...play,competitionId,fixtureId,season,week,teamId,tick:e.tick,
     minute:Math.floor(matchSeconds / 60),second:Math.floor(matchSeconds % 60)});
@@ -81,6 +84,7 @@ export function toMatchEvent(e: SimEvent, snap: Snapshot, ids: Record<Side, stri
   const t = snap.clock ? snap.clock.minute : minuteOf(e.tick);
   const ev: MatchEvent = { t, kind, teamId: ids[side], x: Math.round(f.fx), y: Math.round(f.fy) };
   if (e.player) ev.player = e.player;
+  if (e.playerId) ev.playerId = e.playerId;
   if (e.cardWeekPlay) ev.cardWeekPlay = e.cardWeekPlay;
   if (e.kind === 'kick') ev.detail = KICK_DETAIL[e.detail ?? 'long'] ?? 'find-touch';
   if (e.kind === '40-20') ev.detail = '40-20';

@@ -16,11 +16,12 @@ import { LINEUP_SLOTS } from '../lineup';
 import { plausibleLessonXp } from '../training';
 import { discoveryUpgrade } from '../potential';
 import { conversionAgreement, conversionAvailable } from './conversion';
+import { curfewDecision, curfewEligible } from './curfew';
 import { miniMissionDiscoveryRoll } from './discovery';
-import { regularMiniMissionGames } from './facts';
+import { forcedStarterReason, regularMiniMissionGames } from './facts';
 import { clubsAt, miniMissionAgeAt, miniMissionMember, miniMissionRoster, requiredMiniMissionPeople } from './participants';
 import {
-  type ConversionTerms, LESSON_MAX_PUPIL_AGE, LESSON_MIN_TEACHER_AGE, type LessonSkill,
+  CURFEW_EXCHANGES, type CurfewExchange, type ConversionTerms, LESSON_MAX_PUPIL_AGE, LESSON_MIN_TEACHER_AGE, type LessonSkill,
   MINI_MISSIONS, MINI_MISSION_HISTORY_LIMIT, MINI_MISSION_OFFER_LIMIT, TEACHABLE_TRAITS, type MiniMissionLesson,
   miniMissionFixtureKey, miniMissionRunKey, miniMissionTickKey,
   type MiniMissionChoice, type MiniMissionDiscovery, type MiniMissionInvitation, type MiniMissionLogEntry, type MiniMissionKind, type MiniMissionPerson,
@@ -97,8 +98,13 @@ function validTerms(s: GameState, t: MiniMissionTerms): boolean {
       return !!player && player.position === t.position && !!teacher && POSITION_GROUPS[teacher.position] === 'forwards'
         && playedHere(s,teacher.id,week,week,t.season) && clubsAt(s,player.id,t.season,week).includes(t.rivalId);
     }
-    case 'missedCurfew':
-      return fields('from', 'level') && ids.length === 1 && ['hothead', 'gambler', 'razzleDazzle'].includes(t.from) && count(t.level, 1, 3);
+    case 'missedCurfew': {
+      const player = miniMissionMember(s,ids[0]);
+      return fields('from','to','level') && ids.length === 1 && t.cost === 0 && typeof t.from === 'string'
+        && Object.prototype.hasOwnProperty.call(CURFEW_EXCHANGES,t.from) && t.to === CURFEW_EXCHANGES[t.from]
+        && count(t.level,1,3) && !!player && count(miniMissionAgeAt(s,player,t.season),1,21)
+        && playedHere(s,player.id,offerWeek(t),offerWeek(t),t.season);
+    }
     case 'preseasonCamp':
       return fields('slots') && ids.length === 2 && Array.isArray(t.slots) && t.slots.length === 2 && t.slots.every(role) && unique(t.slots);
     case 'specialistCoach': case 'captainFuming':
@@ -130,6 +136,7 @@ function livePeople(s: GameState, t: MiniMissionTerms, run?: MiniMissionRun): bo
       return playedHere(s, p.id, acceptedWeek, s.week);
     }
     if (!player) return false;
+    if (t.kind === 'missedCurfew') return curfewEligible(player,t);
     if (t.kind === 'rivalUnsettled' && i === 0) return !player.learnedProp && (!!run
       || conversionAvailable(s,t));
     if (i !== 0 || t.kind !== 'unhappyTalk') return true;
@@ -158,6 +165,8 @@ function validInvitation(s: GameState, invitation: MiniMissionInvitation): boole
     || e.expiresAt !== offeredAt + EVENTS.ANSWER_WEEKS || e.expiresAt < elapsedInterval(s)) return false;
   if ('alternatives' in invitation && (!Array.isArray(invitation.alternatives) || !invitation.alternatives.length)) return false;
   const options = [t, ...(invitation.alternatives ?? [])];
+  if (t.kind === 'missedCurfew' && (!options.every(o => validTerms(s,o) && o.kind === t.kind && o.people[0].name === t.people[0].name)
+    || !unique(options.map(o => o.kind === 'missedCurfew' && o.from)))) return false;
   if ('otherMentors' in invitation) {
     const others = invitation.otherMentors;
     if (t.kind !== 'veteranMentor' || !Array.isArray(others) || !others.length
@@ -211,7 +220,7 @@ function validSheet(s: GameState, sheet: MiniMissionSheet, f: CompetitionFixture
 
 /** Previous-season draws survive one annual entry. After pruning, a
  * regular fixture still has a canonical ordinal and a dated League round. */
-function archivedPropFixture(s: GameState, season: number, week: number, fixtureId: string, rivalId?: string): boolean {
+function archivedRegularFixture(s: GameState, season: number, week: number, fixtureId: string, rivalId?: string): boolean {
   const year = s.history.find(h => h.season === season)?.league;
   if (!year || !count(week,1,year.slotCount)) return false;
   const matches = year.fieldSize / 2;
@@ -233,7 +242,7 @@ function archivedPropFixture(s: GameState, season: number, week: number, fixture
 
 function validFactKey(s: GameState, t: MiniMissionTerms, row: MiniMissionLogEntry): boolean {
   const {slot,key} = row;
-  const dated = t.kind === 'unhappyTalk' || t.kind === 'rivalUnsettled';
+  const dated = t.kind === 'unhappyTalk' || t.kind === 'rivalUnsettled' || t.kind === 'missedCurfew';
   if (t.kind === 'veteranMentor' && row.proof === 'lesson') {
     if (typeof row.xp !== 'number' || !plausibleLessonXp(row.xp,1)) return false;
   } else if ('xp' in row) return false;
@@ -252,15 +261,57 @@ function validFactKey(s: GameState, t: MiniMissionTerms, row: MiniMissionLogEntr
   try {
     const tuple: unknown = JSON.parse(key);
     return !!year && Array.isArray(tuple) && text(tuple[2]) && key === miniMissionFixtureKey(t.runKey, year.instanceId, tuple[2])
-      && (t.kind !== 'rivalUnsettled' || archivedPropFixture(s,t.season,slot - year.startInterval,tuple[2]));
+      && (t.kind !== 'rivalUnsettled' && t.kind !== 'missedCurfew' || archivedRegularFixture(s,t.season,slot - year.startInterval,tuple[2]));
   } catch { return false; }
 }
 
+function validCurfewRun(s: GameState, r: MiniMissionRun | MiniMissionResult, start: number, now: number): boolean {
+  const {terms:t} = r;
+  if (t.kind !== 'missedCurfew') return false;
+  const active = r.phase === 'active';
+  const m = s.miniMissions;
+  const c = r.curfew;
+  const id = t.people[0].id;
+  const week = r.acceptedAt - start + 1;
+  if (!c || !record(c) || !exact(c,'incidentId','ruling','slot',...('servedAt' in c ? ['servedAt'] : []),
+    ...('omitAt' in c ? ['omitAt'] : []),...(r.won >= 2 ? ['replacement'] : []),
+    ...(r.phase === 'complete' ? ['decision'] : [])) || c.incidentId !== t.eventId || !role(c.slot)
+    || (c.ruling !== 'ban' && c.ruling !== 'mouthguard') || !playedHere(s,id,week,week,t.season)) return false;
+  if ('servedAt' in c) {
+    if (c.ruling !== 'ban') return false;
+    if (c.servedAt !== 'replaced') {
+      // The suspension tick runs before settlement. At that boundary the
+      // result is already official but the calendar still shows last week.
+      const first = Math.min(...s.competitions!.instances.filter(i => i.season === t.season)
+        .flatMap(i => i.fixtures).filter(f => f.slot && f.slot >= week && f.status === 'completed' && f.result
+          && (f.homeId === s.clubId || f.awayId === s.clubId)).map(f => start + f.slot!));
+      const end = r.phase !== 'active' ? r.closedAt : first === now + 1 ? first : now;
+      if (!count(c.servedAt!,r.acceptedAt + 1,end) || t.season >= s.season - 1 && c.servedAt !== first) return false;
+    }
+  }
+  if (c.ruling === 'ban' && c.servedAt === undefined && (r.won || active && s.squad.find(p => p.id === id)?.suspendedWeeks !== 1)) return false;
+  if ('omitAt' in c && (!active || r.won || c.omitAt !== now + 1 || c.ruling === 'ban' && !c.servedAt
+    || !regularMiniMissionGames(s).some(f => f.slot === s.week && (f.status === 'scheduled' || f.status === 'completed')))) return false;
+  if (r.phase === 'complete') {
+    if (!c.decision || !['pending','swap','keep','default','left'].includes(c.decision)
+      || r.reason !== curfewDecision(r,c.decision).reason
+      || (c.decision === 'pending') !== m.choices.some(claim => claim?.kind === 'curfew' && claim.runKey === t.runKey)
+      || (c.decision === 'swap') !== !!m.exchanges?.some(x => x?.runKey === t.runKey)) return false;
+    if (c.decision === 'pending' && !livePeople(s,t)) return false;
+  }
+  const member = miniMissionMember(s,id)!;
+  if (c.decision !== 'swap' && traitLevel(member.traits,t.from) < t.level
+    && !m.exchanges?.some(x => x?.player?.id === id && x.from === t.from && x.season > t.season && x.level >= t.level)) return false;
+  return true;
+}
+
 function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: boolean, now: number): boolean {
-  if (!record(r) || !exact(r, 'terms', 'acceptedAt', 'phase', 'won', 'used', 'log', ...('firstAgainst' in r ? ['firstAgainst'] : []), ...(active ? [] : ['closedAt', 'reason', 'reviewed']))
+  if (!record(r) || !exact(r, 'terms', 'acceptedAt', 'phase', 'won', 'used', 'log', ...('firstAgainst' in r ? ['firstAgainst'] : []),
+    ...('curfew' in r ? ['curfew'] : []), ...(active ? [] : ['closedAt', 'reason', 'reviewed']))
     || !validTerms(s, r.terms) || !Array.isArray(r.log)) return false;
   const t = r.terms;
   if ('firstAgainst' in r && t.kind !== 'rivalUnsettled') return false;
+  if (('curfew' in r) !== (t.kind === 'missedCurfew')) return false;
   const season = t.season === s.season ? s.competitions!.leagueCareer!.accepted : s.history.find(h => h.season === t.season)?.league;
   const end = season && 'endingInterval' in season ? season.endingInterval : now;
   if (!season || s.eventDeck.pending.some(e => e.id === t.eventId && e.season === t.season)) return false;
@@ -292,7 +343,7 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
       } else {
         const year = s.history.find(h => h.season === f.season)?.league;
         if (!year || f.competitionId !== year.instanceId
-          || !archivedPropFixture(s,f.season,f.week,f.fixtureId,t.rivalId)) return false;
+          || !archivedRegularFixture(s,f.season,f.week,f.fixtureId,t.rivalId)) return false;
       }
     }
     // Contracts can promote a queued term before annual entry. Check any
@@ -306,6 +357,7 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
     }
     if ((r.phase === 'complete') !== (player.learnedProp?.runKey === t.runKey)) return false;
   }
+  if (t.kind === 'missedCurfew' && !validCurfewRun(s,r,season.startInterval,now)) return false;
   if (t.kind === 'veteranMentor') {
     const acceptedWeek = r.acceptedAt - season.startInterval + 1;
     if (!t.people.every(p => playedHere(s,p.id,acceptedWeek,acceptedWeek,t.season))) return false;
@@ -317,8 +369,29 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
   for (const row of r.log) {
     if (!possible() || !record(row) || !exact(row, 'slot', 'key', 'proof', 'reason', ...('opponent' in row ? ['opponent'] : []), ...('xp' in row ? ['xp'] : [])) || !count(row.slot, last + 1, end) || !text(row.reason)
       || !text(row.key) || seen.has(row.key) || !validFactKey(s, t, row)) return false;
+    // Curfew writes a row for every week, including byes, trial dates
+    // and forced absences. A missing week could conceal a missed step.
+    if (t.kind === 'missedCurfew' && row.slot !== last + 1) return false;
     seen.add(row.key);
     last = row.slot;
+    if (t.kind === 'missedCurfew') {
+      const id = t.people[0].id;
+      const sheet = m.sheets.find(f => f.slot === row.slot);
+      const week = row.slot - season.startInterval;
+      if (!playedHere(s,id,week,week,t.season) || row.proof !== 'pause' && row.proof !== 'miss' && row.proof !== goals[won]) return false;
+      if (row.proof === 'bench') {
+        const cover = r.curfew!.replacement;
+        if (!cover || !exact(cover,'id','name','tries','tackles','lineBreaks') || !text(cover.name) || !text(cover.id)
+          || cover.id === id || !playedHere(s,cover.id,week,week,t.season)
+          || sheet && sheet.starters[r.curfew!.slot] !== cover.id
+          || !count(cover.tries) || !count(cover.tackles) || !count(cover.lineBreaks)) return false;
+      }
+      if (sheet) {
+        const actual = sheet.starters.includes(id) ? 'start' : sheet.bench.includes(id) ? 'bench' : 'out';
+        const forcedStart = actual === 'start' && forcedStarterReason(goals[won],sheet.starters.filter(Boolean).length + sheet.bench.length);
+        if (row.proof === 'pause' ? actual !== 'out' && !forcedStart : forcedStart || (row.proof !== 'miss') !== (actual === goals[won])) return false;
+      }
+    }
     if (t.kind === 'rivalUnsettled') {
       const sheet = m.sheets.find(f => f.slot === row.slot);
       if (row.proof === 'pause') {
@@ -353,10 +426,41 @@ function validChoice(s: GameState, choice: MiniMissionChoice, now: number): bool
   const owner = s.miniMissions.results.find(r => r.terms.runKey === choice.runKey);
   if (!owner || owner.phase !== 'complete' || owner.terms.season !== s.season) return false;
   if (choice.kind === 'curfew') return exact(choice, 'kind', 'runKey', 'playerId', 'expiresAt')
-    && owner.terms.kind === 'missedCurfew' && owner.terms.people[0].id === choice.playerId
+    && owner.terms.kind === 'missedCurfew' && owner.curfew?.decision === 'pending' && owner.terms.people[0].id === choice.playerId
     && s.squad.some(p => p.id === choice.playerId) && choice.expiresAt === owner.closedAt + 1 && now < choice.expiresAt;
   return choice.kind === 'junior' && exact(choice, 'kind', 'runKey', 'picksLeft')
     && owner.terms.kind === 'councilClinics' && count(choice.picksLeft, 1, 2);
+}
+
+function validExchange(s: GameState, x: CurfewExchange) {
+  if (!record(x) || !exact(x,'runKey','player','season','week','from','to','level',...('firstUse' in x ? ['firstUse'] : []))
+    || !person(x.player) || !text(x.runKey) || !count(x.season,1,s.season) || !count(x.week,4)
+    || 'firstUse' in x && !validFirstUse(s,x)
+    || !count(x.level,1,3) || typeof x.from !== 'string' || !Object.prototype.hasOwnProperty.call(CURFEW_EXCHANGES,x.from)
+    || x.to !== CURFEW_EXCHANGES[x.from]) return false;
+  const id = x.player.id;
+  const p = miniMissionMember(s,id);
+  if (!p || !count(miniMissionAgeAt(s,p,x.season),1,21) || !playedHere(s,id,x.week,x.week,x.season)
+    || hasTrait(p.traits,x.from) || traitLevel(p.traits,x.to) < x.level || p.traits.filter(t => t.id === x.to).length !== 1
+    || s.miniMissions.lessons?.some(l => l?.pupil?.id === id && l.skill === x.to)) return false;
+  const {results} = s.miniMissions;
+  const owner = results.find(r => r.terms.runKey === x.runKey);
+  const year = s.history.find(h => h.season === x.season)?.league;
+  if (owner) {
+    const t = owner.terms;
+    const start = x.season === s.season ? s.competitions!.leagueCareer!.accepted!.startInterval : year?.startInterval;
+    return start !== undefined && owner.phase === 'complete' && owner.curfew?.decision === 'swap' && t.kind === 'missedCurfew'
+      && t.season === x.season && owner.closedAt === start + x.week && t.from === x.from && t.to === x.to && t.level === x.level
+      && canonicalLeagueJson(t.people[0]) === canonicalLeagueJson(x.player);
+  }
+  if (!year || results.length !== MINI_MISSION_HISTORY_LIMIT || year.startInterval + x.week > results[results.length-1].acceptedAt
+    || year.startInterval + x.week > year.endingInterval) return false;
+  let event: unknown;
+  try { event = JSON.parse(x.runKey); } catch { return false; }
+  if (!Array.isArray(event) || typeof event[2] !== 'string') return false;
+  const week = Number(event[2].split('w').pop());
+  return count(week,1,x.week - 3) && playedHere(s,id,week,week,x.season)
+    && x.runKey === miniMissionRunKey(x.season,s.clubId,`missedCurfew-s${x.season}w${week}`);
 }
 
 function validBars(before: MiniMissionDiscovery['before']): boolean {
@@ -432,7 +536,7 @@ function validLearnedProp(s: GameState, player: Player | RetiredPlayerRecord): b
       && spells[i - 1]?.clubId === d.rivalId && playedHere(s,teacher.id,spell.start.week,spell.start.week,d.season));
 }
 
-function validFirstUse(s: GameState, l: MiniMissionLesson): boolean {
+function validFirstUse(s: GameState, l: MiniMissionLesson | CurfewExchange): boolean {
   if (!l.firstUse || !record(l.firstUse)) return false;
   const {opponent,...play} = l.firstUse;
   if (!text(opponent) || !validLessonPlay(s,l,play)) return false;
@@ -477,7 +581,8 @@ function validLesson(s: GameState, l: MiniMissionLesson): boolean {
 export function validMiniMissions(s: GameState): boolean {
   const m = s.miniMissions;
   if (!record(m) || !exact(m, 'season', 'offered', 'lastOfferedAt', 'eligibleDrawsPassed', 'sheets', 'invitation', 'active', 'results', 'choices',
-    ...('discoveries' in m ? ['discoveries'] : []), ...('lessons' in m ? ['lessons'] : []))
+    ...('discoveries' in m ? ['discoveries'] : []), ...('lessons' in m ? ['lessons'] : []), ...('exchanges' in m ? ['exchanges'] : []))
+    || 'exchanges' in m && (!Array.isArray(m.exchanges) || !m.exchanges.length || !!s.cardWeek)
     || 'lessons' in m && (!Array.isArray(m.lessons) || !m.lessons.length || !!s.cardWeek)
     || 'discoveries' in m && (!Array.isArray(m.discoveries) || !m.discoveries.length || !!s.cardWeek)
     || m.season !== s.season || !count(m.eligibleDrawsPassed, 0, 2) || !Array.isArray(m.offered) || m.offered.length > MINI_MISSION_OFFER_LIMIT
@@ -487,7 +592,7 @@ export function validMiniMissions(s: GameState): boolean {
   const roles = [...s.squad,...s.freeAgents,...s.playerPopulation.retired,...s.league.clubs.flatMap(c => c.squad ?? [])]
     .filter(p => 'learnedProp' in p);
   if (roles.length && (!league?.accepted || s.cardWeek)) return false;
-  if (!league?.accepted) return !m.lessons && !m.discoveries && m.invitation === null && m.active === null && m.lastOfferedAt === null
+  if (!league?.accepted) return !m.lessons && !m.discoveries && !m.exchanges && m.invitation === null && m.active === null && m.lastOfferedAt === null
     && !m.eligibleDrawsPassed && !m.offered.length && !m.sheets.length && !m.results.length && !m.choices.length;
   const now = s.competitions!.calendar!.elapsedIntervals;
   const start = league.accepted.startInterval;
@@ -501,6 +606,9 @@ export function validMiniMissions(s: GameState): boolean {
   if (m.invitation !== null && (m.active !== null || !validInvitation(s, m.invitation))) return false;
   if (m.active !== null && !validRun(s, m.active, true, now)) return false;
   if (!m.results.every((r, i) => validRun(s, r, false, now) && (!i || r.closedAt <= m.results[i - 1]!.acceptedAt))) return false;
+  const exchanges = m.exchanges ?? [];
+  if (!exchanges.every(x => validExchange(s,x)) || !unique(exchanges.map(x => x.season))
+    || !unique(exchanges.map(x => JSON.stringify([x.player.id,x.from])))) return false;
   if (!roles.every(p => validLearnedProp(s,p)) || !unique(roles.map(p => p.learnedProp!.season))) return false;
   const live = m.invitation ?? m.active;
   const lessons = m.lessons ?? [];

@@ -2,10 +2,27 @@ import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import type { GameState, Player } from '../../core/state';
-import type { MiniMissionPerson, MiniMissionUnit } from '../../data/miniMissions';
+import type { CurfewTerms, MiniMissionPerson, MiniMissionUnit } from '../../data/miniMissions';
+import { curfewLabels } from '../../systems/miniMissions/curfew';
 import type { MiniMissionDate } from '../../systems/miniMissions/settle';
 import { miniMissionDateLabel } from '../../systems/miniMissions/view';
 import { button, el } from '../dom';
+
+export function curfewComparison(t: CurfewTerms) {
+  const {from,to} = curfewLabels(t);
+  const edge = {
+    hothead:'More big hits, but rushing out leaves him easier to beat.',
+    gambler:'More intercepts, but a bad read leaves him beaten.',
+    razzleDazzle:'More miracle offloads, with a risk of spilling the ball.',
+  };
+  const gain = {
+    brickWall:'With a teammate in the tackle he cuts down busts and offloads.',
+    lastLine:'Quicker chasing a break and harder to beat one on one.',
+    offloadKing:'Safer offloads in the tackle, with a smaller boost.',
+  };
+  return el('div',{},el('p',{text:`Keep ${from} · ${edge[t.from]}`}),
+    el('p',{class:'nrl-mini-reward',text:`Trade it for ${to} · ${gain[t.to]}`}));
+}
 
 export function miniPerson(s: GameState, who: MiniMissionPerson, player: Player | undefined, line: string, inspect?: () => void) {
   const club = s.league.clubs.find(c => c.squad?.some(p => p.id === who.id)) ?? s.league.clubs.find(c => c.id === s.clubId);

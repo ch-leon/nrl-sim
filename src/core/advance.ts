@@ -19,7 +19,8 @@ import { getState, stateInstallation, type GameState } from './state';
 import { advanceWeek, failedIntervalProblem, weekHeld, withFastForward, type TickTaskScheduler } from './time';
 import { miniMissionRisk, type MiniMissionRisk } from '../systems/miniMissions/advance';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
-import { awayPlayerIds, projectCampDeparture } from '../systems/playerAssignments';
+import { projectCampDeparture } from '../systems/playerAssignments';
+import { lineupAbsences } from '../systems/playerAvailability';
 import { isPlayableLeagueCareer, structuralAdvanceProblem } from '../systems/competitionCalendar';
 import { getCurrentFixture, PLAYER_ID } from '../systems/fixtures';
 import { fitSquadCount, playerMatchPending } from '../systems/matchday';
@@ -191,7 +192,7 @@ async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, ackno
 
       // Forfeit risk is checked before the tick, the only point it can be avoided.
       const camp = before.competitions?.assignments?.find(r => r.season === before.season && r.clubId === before.clubId && r.status === 'booked' && r.rules.departureWeek === before.week);
-      const absent = awayPlayerIds(before);
+      const absent = lineupAbsences(before);
       const pre = forfeitRisk({
         fitCount: camp?.booking ? projectCampDeparture(before,camp.booking).fitCount : fitSquadCount(before.squad.filter(p=>!absent.has(p.id))),
         playerFixturePending: playerFixturePending(),

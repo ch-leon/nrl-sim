@@ -31,7 +31,8 @@ export function miniMissionReport(fixture: MissionFixture | undefined, route: Mi
       return;
     }
     const v = miniMissionView(s,run);
-    const label = `${fact.reason.replace(/\.$/, '')} · ${miniMissionCount(v)} · ${v.outcome ? v.status : miniMissionTime(v)}`;
+    const next = run.terms.kind === 'missedCurfew' ? v.next : v.outcome ? v.status : miniMissionTime(v);
+    const label = `${fact.reason.replace(/\.$/, '')} · ${miniMissionCount(v)} · ${next}`;
     const link = button(label, () => {
       if (!owns() || !row.isConnected) return;
       // Leave a live match first. From a dialog on the grounds, keep it open
@@ -62,6 +63,10 @@ export function miniMissionWeekUpdate(s: GameState, since?: number): MiniMission
   if (!run) return;
   const v = miniMissionView(s,run);
   const progress = miniMissionCount(v);
+  if (run.terms.kind === 'missedCurfew') {
+    const note = v.outcome ?? `${v.last?.reason ?? ''} ${v.instruction}.`;
+    return {key:run.terms.runKey,text:`${progress} · ${note}`};
+  }
   if (run.terms.kind === 'rivalUnsettled') {
     const note = v.outcome ?? (v.last?.proof === 'beside' ? `Learned beside ${v.people[1].name}`
       : v.last?.proof === 'pause' || v.last?.proof === 'miss' ? v.last.reason : 'Started at prop');

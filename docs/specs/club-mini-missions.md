@@ -137,6 +137,28 @@ In the [Australian career test](../../tests/systems/miniMissionConversion.test.t
 
 The saved teacher and transfer spell must match the signed story. The transfer receipt records the signed dates and amounts, including zero salaries. Extra legacy fields stay with the player. Both prop and discovery receipts freeze the six player stats. A discovery at prop shows full fit only if the player had already earned it. Check the agreement against the management year while it is in force. At the next league choice, Contracts can replace an expired deal or promote a queued renewal and agree another season. A completed run leaves a dated `learnedProp` record on the player, including his original bars and teacher. **Record** shows the original gain alongside his current rating. The role travels with him through a sale, later seasons, declining stats and retirement. Loading never reapplies a gain. Version 64 permits the role only with evidence of a completed conversion. Older versions reject it.
 
+## Earn the jumper back
+
+[Issue #1361](https://github.com/ch-leon/nrl-sim/issues/1361) gives **Curfew went missing** a third option in standard League. A fit first-grader aged 21 or under must own a risky trait and lack its replacement. If several pairs qualify, choose which one to put on the line. The preview names the likely cover, explains what each trait does and lists three available regular games.
+
+| Current trait | What the coach gives up | Replacement at the same level |
+| --- | --- | --- |
+| Hothead | More big hits, with a risk of getting beaten | Brick Wall reduces busts and offloads with support in the tackle. |
+| Gambler | More interceptions, with a risk of a bad read | Last Line improves the chase and one-on-one defence. |
+| Razzle Dazzle | More miracle offloads, with a risk of spills | Offload King gives a smaller, safer offload boost. |
+
+**Start** costs no cash. It applies [Stand him down](club-decisions.md) once, including morale, supporters and any protection from a worn-in Quiet Mouthguard. The save records the incident, actual ruling and original spot. The two ordinary answers and the default still close the offer.
+
+1. **Out of the whole side.** Serving this incident’s ban in the first regular game counts. If a trial or Cup tie used it up, or gear prevented it, use **Leave out this game** from the detail or Swap. The fit player keeps training. The saved side stays intact while this game’s starting nine, bench, auto-fill and previews leave him out. **Undo omission** restores his availability before kickoff.
+2. **Bench.** Select him as a substitute. He can come on during play. With nine or fewer fit players the bench step pauses because all must start.
+3. **Start.** Compare him with the named player who covered his spot during the bench game. The [match record](../../src/systems/matchday.ts) tracks that starter’s tackles, tries and line breaks by player ID. Starting anywhere in the nine completes the mission.
+
+Only settled regular games count, including losses and skipped matches. Forced absences, unrelated bans and non-League dates pause the sequence. Missing a step voluntarily ends it. Ending the mission cancels a voluntary omission and leaves the original ruling in place. There is no second ban.
+
+**Choose before advancing.** Completion frees the active slot. The [earned choice](../../src/systems/miniMissions/curfew.ts) remains available in the result and on the player page. Keep, departure or advancing without choosing leaves the original trait intact. Swap rechecks the exact level and replaces one trait in one saved change. An offered or active **Pass it on** lesson for the same skill blocks the exchange until resolved. A failed write leaves the choice available. The outcome names both traits. Traits and Record retain a dated exchange after the result leaves the twelve-entry history.
+
+Brick Wall needs support. The first credited team tackle requires the modifier to apply and a second defender to join. Commentary, the match report and Record name the teammate. A solo tackle earns no credit. In the [replay test](../../tests/ui/miniMissionCurfew.test.ts), Lachie Cobbleton and Hayden Paewai make the same stop after a restart.
+
 ## Next steps
 
-[Earn the jumper back](https://github.com/ch-leon/nrl-sim/issues/1361) follows a missed curfew.
+[Two weeks on the stairs](https://github.com/ch-leon/nrl-sim/issues/1362) follows the fitness guru’s offer.

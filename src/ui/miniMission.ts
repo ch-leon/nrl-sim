@@ -5,6 +5,7 @@ import { getActiveSlot, pendingLeagueSaveProblem } from '../core/save';
 import { getState, stateInstallation, type GameState } from '../core/state';
 import { careerNamespace } from '../core/storage/local';
 import { leagueIntervalStart } from '../core/time';
+import { setCurfewOmission } from '../systems/miniMissionCommit';
 import { findMiniMission, miniMissionView, trackedMiniMission, type MiniMissionProgress, type MiniMissionView } from '../systems/miniMissions/view';
 import { button, closeScreen, el, onDialogChange, onScreenChange } from './dom';
 import './miniMission.css';
@@ -54,7 +55,7 @@ export function openMiniMission(runKey: string, from?: MiniMissionOrigin): void 
 }
 
 export function miniMissionCount(v: MiniMissionView, count = v.earned) {
-  if (v.choice) return v.deadline;
+  if (v.choice?.kind === 'junior') return v.deadline;
   if (v.run.terms.kind === 'rivalUnsettled') return !v.earned ? `${count}/1 beside` : `${count-1}/2 at prop`;
   return `${count}/${v.target}`;
 }
@@ -154,6 +155,21 @@ export function miniMissionRows(s: GameState, from: MiniMissionOrigin): HTMLElem
 
 export function activeMiniMission(s: GameState) {
   return s.miniMissions?.active && !miniMissionPending() ? miniMissionView(s, s.miniMissions.active) : null;
+}
+
+export function curfewOmissionButton(v: MiniMissionView) {
+  const {run} = v;
+  if (run.terms.kind !== 'missedCurfew' || run.phase !== 'active' || v.stage !== 'out') return;
+  const omitted = !!run.curfew?.omitAt;
+  if (!omitted && (v.blocked || v.absent)) return;
+  const owns = miniMissionOwner();
+  const pick = button(omitted ? 'Undo omission' : 'Leave out this game',() => {
+    if (!pick.isConnected || !owns()) return;
+    const message = setCurfewOmission(run.terms.runKey,!omitted);
+    if (message) bus.emit('ui:notify',{text:message,kind:'danger'});
+  },{class:'nrl-btn-outline'});
+  pick.setAttribute('data-mini-omit','');
+  return pick;
 }
 
 export function markMiniMission(node: HTMLElement, id: string, v: MiniMissionView | null) {

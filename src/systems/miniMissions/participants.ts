@@ -4,6 +4,7 @@ import {
   MINI_MISSION_HISTORY_LIMIT, type MiniMissionPerson, type MiniMissionRun, type MiniMissionTerms,
 } from '../../data/miniMissions';
 import { endMiniMission } from './progress';
+import { expireCurfewChoice } from './curfew';
 
 // Older player records may carry unrelated fields. Freeze only the six
 // supported stats while leaving the original player intact.
@@ -62,9 +63,8 @@ export function closeMiniMission(s: GameState, run: MiniMissionRun, reason: stri
 
 /** Reconcile in the same candidate as a move, before the next save or settlement. */
 export function reconcileMiniMissionRoster(s: GameState): GameState {
-  const m = s.miniMissions;
-  if (!m.active && !m.invitation && !m.choices.length) return s;
-  const choices = m.choices.filter(c => c.kind !== 'curfew' || s.squad.some(p => p.id === c.playerId));
+  const m = expireCurfewChoice(s);
+  if (!m.active && !m.invitation && m === s.miniMissions) return s;
   let invitation = m.invitation;
   if (invitation) {
     const options = [invitation.terms, ...(invitation.alternatives ?? [])];
@@ -76,8 +76,8 @@ export function reconcileMiniMissionRoster(s: GameState): GameState {
         ...(otherMentors?.length ? {otherMentors} : {}) } : null;
     }
   }
-  const next = choices.length === m.choices.length && invitation === m.invitation ? s
-    : { ...s, miniMissions: { ...m, choices, invitation } };
+  const next = m === s.miniMissions && invitation === m.invitation ? s
+    : { ...s, miniMissions: { ...m, invitation } };
   const gone = m.active && missingMiniMissionPlayer(s, m.active);
   return gone && m.active ? closeMiniMission(next, m.active, `${gone.name} left the club.`) : next;
 }

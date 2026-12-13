@@ -3,6 +3,7 @@ import type { GameState, PlayerStats } from '../../core/state';
 import type { ImmediateEffect } from '../../data/events';
 import type { MiniMissionHeader, MiniMissionKind, MiniMissionRun, MiniMissionTerms } from '../../data/miniMissions';
 import { conversion } from './conversion';
+import { curfew } from './curfew';
 import { mentoring } from './mentoring';
 import { discovery } from './discovery';
 import type { MiniMissionMatch } from './facts';
@@ -29,6 +30,7 @@ export function miniMissionVariant(kind: MiniMissionKind): MiniMissionVariant | 
     case 'unhappyTalk': return discovery;
     case 'veteranMentor': return mentoring;
     case 'rivalUnsettled': return conversion;
+    case 'missedCurfew': return curfew;
     default: return undefined;
   }
 }

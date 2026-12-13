@@ -43,7 +43,7 @@ import { miniMissionRisk, type MiniMissionRisk } from '../systems/miniMissions/a
 import { missionHeldProblem } from '../systems/missionCommit';
 import { openLineupScreen } from './screens/lineup';
 import { selectMiniMissionMentor } from '../systems/miniMissionCommit';
-import { loadMiniMission, miniMissionOwner } from './miniMission';
+import { loadMiniMission, miniMissionOwner, openMiniMission } from './miniMission';
 
 // ── View-model (pure) ─────────────────────────────────────────────────────────
 
@@ -127,7 +127,7 @@ export function decisionViews(state: GameState): DecisionView[] {
       choices: card.choices.map((c, index) => {
         const signs = c.effects.some(e => e.kind === 'signSubject');
         const fee = signs ? ev.fee : undefined;
-        const { sure, risks, cash, cashRate } = describeChoice(c.effects, { welfare, cashBadge: true, subject });
+        const { sure, risks, cash, cashRate } = describeChoice(c.effects, { welfare, cashBadge: true, subject, state });
         const cashRisk = c.effects.some(e => e.kind === 'chance' && e.hit.some(hit => hit.kind === 'money' && hit.amount < 0));
         const amount = fee === undefined ? cash : -fee;
         const price: CardPrice = amount !== undefined && amount !== 0
@@ -402,7 +402,7 @@ export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlyS
     return;
   }
   const list = el('ul', { class: 'nrl-ask-list' });
-  if (risk) list.append(el('li',{class:'nrl-ask-row nrl-ask-due',attrs:{'data-mini-warning':risk.irreversible ? 'ends' : risk.lineup ? 'spare' : 'spend'}},
+  if (risk) list.append(el('li',{class:'nrl-ask-row nrl-ask-due',attrs:{'data-mini-warning':risk.irreversible ? 'ends' : risk.lineup ? 'spare' : risk.choice ? 'choice' : 'spend'}},
     el('span',{class:'nrl-ask-title',text:risk.text}),el('span',{class:'nrl-ask-note',text:risk.fix})));
   for (const r of ask?.rows ?? []) {
     list.append(el('li', { class: `nrl-ask-row${r.due ? ' nrl-ask-due' : ''}`, attrs: { 'data-ask-row': r.id } },
@@ -443,6 +443,14 @@ export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlyS
   const actions = el('div',{class:'nrl-decisions-actions'},go,...more);
   if (risk) {
     go.setAttribute('data-mini-continue','');
+    if (risk.choiceKey) {
+      const key = risk.choiceKey;
+      const review = button('Review traits', () => { if (reviewed(review)) openMiniMission(key); },{class:'nrl-btn-primary'});
+      review.setAttribute('data-mini-review-traits','');
+      actions.append(review);
+    }
+  }
+  if (risk?.fix) {
     const fix = button(risk.lineup ? 'Fix line-up' : 'Settings', () => {
       if (!reviewed(fix)) return;
       if (risk.lineup) openLineupScreen({runKey:risk.runKey});

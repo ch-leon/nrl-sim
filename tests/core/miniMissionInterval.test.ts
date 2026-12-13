@@ -498,7 +498,7 @@ describe('remaining opportunities', () => {
   it('does not invent a booking or count an unrelated suspension as the curfew omission', async () => {
     const s = await regular();
     const [subject] = s.squad;
-    activate({ ...header('missedCurfew'), kind: 'missedCurfew', people: [person(subject)], from: 'hothead', level: 1 });
+    activate({ ...header('missedCurfew'), kind: 'missedCurfew', people: [person(subject)], from: 'hothead', to: 'brickWall', level: 1 });
     const state = clone(getState());
     state.squad[0].suspendedWeeks = 1;
     for (const game of regularMiniMissionGames(state).sort((a,b) => a.slot! - b.slot!).slice(3)) game.status = 'cancelled';
@@ -552,7 +552,7 @@ function run(kind: MiniMissionKind): MiniMissionRun {
     veteranMentor: {...h, kind:'veteranMentor', people:[a,b], skill:'bigBoot',teacherLevel:2,cost:3000},
     rivalUnsettled: {...h, kind:'rivalUnsettled', people:[a,b], rivalId:'rival', position:'lock', cost:15200,
       deal:{salary:15200,startSeason:1,endSeason:1}},
-    missedCurfew: {...h, kind:'missedCurfew', people:[a], from:'hothead', level:1},
+    missedCurfew: {...h, kind:'missedCurfew', people:[a], from:'hothead', to:'brickWall', level:1},
     preseasonCamp: {...h, kind:'preseasonCamp', people:[a,b], slots:[8,7]},
     specialistCoach: {...h, kind:'specialistCoach', people:[a]},
     tvFeature: {...h, kind:'tvFeature', people:[a,b], votes:[vote, {...vote, slot:7}, vote]},

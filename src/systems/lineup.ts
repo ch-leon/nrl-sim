@@ -12,7 +12,7 @@ import { getState, setState, type GameState, type Lineup, type Player, type Play
 import { bus } from '../core/events';
 import { save } from '../core/save';
 import { overallRating } from '../data/player';
-import { awayPlayerIds } from './playerAvailability';
+import { lineupAbsences } from './playerAvailability';
 import { awaitingCampReplay } from './parkedLeagueFixture';
 import { BENCH, DEFAULT_ROTATION, isRotation, type Rotation } from '../match/league/bench';
 import { DEFAULT_TACTICS, isAttackPreset, isDefencePreset, type TeamTactics } from '../match/league/presets';
@@ -263,11 +263,12 @@ export function setCaptain(lineup: Lineup, id: string, away?: LineupAvailability
 }
 
 /** One line for the news: who filled in where, and why. */
-export function describeFills(fills: readonly Fill[]): string {
+export function describeFills(fills: readonly Fill[], omitted?: string): string {
   const parts = fills.map((f) => {
     const at = f.position;
     if (f.why === 'injured' && f.out) return `${f.player.name} fills in at ${at} for the injured ${f.out}`;
     if (f.why === 'suspended' && f.out) return `${f.player.name} fills in at ${at} for ${f.out}, who is suspended`;
+    if (f.why === 'away' && omitted && f.out === omitted) return `${f.player.name} covers ${at} while ${omitted} sits out`;
     if (f.why === 'away' && f.out) return `${f.player.name} fills in at ${at} for ${f.out}, who is away`;
     return `${f.player.name} comes in at ${at}`;
   });
@@ -447,7 +448,7 @@ export function commitLineup(next: Lineup, source: 'coach' | 'repair' = 'coach')
   const state = getState();
   const previous = state.lineup;
   if (next === previous || awaitingCampReplay(state)) return false;
-  for (const id of awayPlayerIds(state)) {
+  for (const id of lineupAbsences(state)) {
     if ((next.kicker === id && previous.kicker !== id) || (next.captain === id && previous.captain !== id)
       || next.starters.some((p,slot) => p === id && previous.starters[slot] !== id)
       || (next.bench.includes(id) && !previous.bench.includes(id))) return false;

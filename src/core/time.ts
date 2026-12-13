@@ -20,7 +20,7 @@ import { inTrials } from './season';
 import { demoStops } from '../commercial/demo';
 import { hasStructuralCalendar, isPlayableLeagueCareer, settleStructuralCalendar, structuralAdvanceProblem, structuralSeasonResolved } from '../systems/competitionCalendar';
 import { closeLeagueSeason } from '../systems/leagueCareer';
-import { withLessonUses, type UsedLesson } from '../systems/miniMissions/evidence';
+import { withLessonUses, type MissionUse } from '../systems/miniMissions/evidence';
 import { acceptedMiniMissionMatch, type MiniMissionMatch } from '../systems/miniMissions/facts';
 import type { MiniMissionFact } from '../systems/miniMissions/progress';
 import { projectedMiniMissionSheets, settleMiniMissions } from '../systems/miniMissions/settle';
@@ -203,7 +203,7 @@ interface LeagueInterval extends IntervalCheckpoint {
   runningCamp?: RunningCamp;
   runningChallenge?: import('../data/individualChallenges').IndividualChallengeRecord;
   miniMissionMatch?: MiniMissionMatch;
-  lessonUses?: UsedLesson[];
+  lessonUses?: MissionUse[];
   miniMissionTick?: MiniMissionFact;
   miniMissionDraw?: MiniMissionDraw;
   matchGear?: { fixture: Fixture; bootDeal?: string; whiteBoots?: string };
@@ -238,14 +238,14 @@ export function recordLeagueMiniMissionMatch(applied: GameState, match: MiniMiss
 }
 
 /** The report reads the same accepted plays that will save with this interval. */
-export function recordLeagueLessonUses(s: GameState, uses: UsedLesson[]): void {
+export function recordLeagueLessonUses(s: GameState, uses: MissionUse[]): void {
   const interval = miniMissionOwner(s);
   if (interval && !interval.lessonUses && uses.length) interval.lessonUses = structuredClone(uses);
 }
 
-export function matchLessonUses(s: GameState, fixture: Fixture, season: number): UsedLesson[] {
-  const uses = miniMissionOwner(s)?.lessonUses ?? s.miniMissions.lessons ?? [];
-  return structuredClone(uses.filter((l): l is UsedLesson => !!l.firstUse && l.firstUse.season === season
+export function matchLessonUses(s: GameState, fixture: Fixture, season: number): MissionUse[] {
+  const uses = miniMissionOwner(s)?.lessonUses ?? [...(s.miniMissions.lessons ?? []),...(s.miniMissions.exchanges ?? [])];
+  return structuredClone(uses.filter((l): l is MissionUse => !!l.firstUse && l.firstUse.season === season
     && l.firstUse.teamId === s.clubId && l.firstUse.competitionId === fixture.competitionId
     && l.firstUse.fixtureId === fixture.id && l.firstUse.week === fixture.slot));
 }

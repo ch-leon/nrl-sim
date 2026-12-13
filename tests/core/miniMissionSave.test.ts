@@ -6,8 +6,9 @@ import { validateInput } from '../../src/core/saveValidation';
 import { createNewGame, getState, loadState, newCardWeek, resetForNewSeason, SAVE_VERSION, setState, type GameState, type Player } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
-import { MINI_MISSIONS, miniMissionRunKey, type MiniMissionTerms, type MiniMissionsState } from '../../src/data/miniMissions';
+import { MINI_MISSIONS, miniMissionRunKey, miniMissionTickKey, type MiniMissionLogEntry, type MiniMissionTerms, type MiniMissionsState } from '../../src/data/miniMissions';
 import { validMiniMissions } from '../../src/systems/miniMissions/validation';
+import { curfewDecision } from '../../src/systems/miniMissions/curfew';
 import { cardById } from '../../src/data/events';
 import { releasedState, signPlayer } from '../../src/systems/freeagency';
 import { asOldSave, registerAllSystems } from '../../src/qa/soak';
@@ -99,15 +100,25 @@ function started(s: GameState): GameState {
 function earned(s: GameState): GameState {
   const eventId = 'missedCurfew-s1w5';
   const runKey = JSON.stringify([s.season, s.clubId, eventId]);
-  const subject = person(s.squad[0]!);
+  const [bench,start] = s.miniMissions.sheets;
+  const slot = start.starters.findIndex((id,i) => !!id && i !== 7 && id !== bench.captain && bench.starters[i] === id);
+  const player = s.squad.find(p => p.id === start.starters[slot])!;
+  player.age = 20;
+  player.traits = [{id:'hothead',level:2}];
+  const subject = person(player);
+  const cover = s.squad.find(p => p.id === bench.bench[0])!;
+  bench.starters[slot] = cover.id;
+  bench.bench[0] = player.id;
   const t: MiniMissionTerms = { ruleVersion: 1, kind: 'missedCurfew', clubId: s.clubId, season: s.season,
-    eventId, runKey, cost: 0, people: [subject], from: 'hothead', level: 2 };
+    eventId, runKey, cost: 0, people: [subject], from: 'hothead', to: 'brickWall', level: 2 };
   const proofs = ['out', 'bench', 'start'] as const;
-  const log = games(s).slice(-3).map((f, i) => ({ slot: f.slot!, key: JSON.stringify([runKey, f.competitionId, f.id]),
+  const log: MiniMissionLogEntry[] = games(s).slice(-3).map((f, i) => ({ slot: f.slot!, key: JSON.stringify([runKey, f.competitionId, f.id]),
     proof: proofs[i]!, reason: proofs[i]! }));
+  log.splice(1,0,{slot:7,key:miniMissionTickKey(runKey,s.season,7),proof:'pause',reason:'Bye'});
   const acceptedAt = log[0]!.slot - 1;
   s.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: acceptedAt, sheets: s.miniMissions.sheets,
-    results: [{ terms: t, acceptedAt, phase: 'complete', won: 3, used: 3, log, closedAt: now(s), reason: 'Started', reviewed: false }],
+    results: [curfewDecision({ terms:t, acceptedAt, phase:'complete', won:3, used:3, log, closedAt:now(s), reason:'', reviewed:false,
+      curfew:{incidentId:eventId,ruling:'ban',servedAt:log[0].slot,slot,replacement:{...person(cover),tries:0,tackles:0,lineBreaks:0}} },'pending')],
     choices: [{ kind: 'curfew', runKey, playerId: subject.id, expiresAt: now(s) + 1 }] };
   return s;
 }
@@ -352,9 +363,10 @@ describe('mini mission save boundary (#1353)', () => {
 
   it('frees the slot for another invitation without consuming the earned choice', async () => {
     const s = earned(await career());
-    const pending = invite(clone(s));
+    // His bench game displaced the young reserve who normally draws a discovery.
+    const pending = invite(clone(s),coach(s,now(s)));
     s.eventDeck = pending.eventDeck;
-    s.miniMissions = { ...pending.miniMissions, offered: ['missedCurfew', 'unhappyTalk'],
+    s.miniMissions = { ...pending.miniMissions, offered: ['missedCurfew', 'specialistCoach'],
       results: s.miniMissions.results, choices: s.miniMissions.choices };
     roundTrip(s);
   });

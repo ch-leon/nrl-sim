@@ -80,6 +80,7 @@ export interface ReportRow {
 export interface MatchReport {
   miniMission?: MissionFixture;
   lessons?: string[];
+  walls?: string[];
   /** Saved stage decides whether this result can move the regular ladder. */
   regularLeagueMatch?: boolean;
   finals?: { round: string; outcome: string; won: boolean; endsSeason: boolean };
@@ -737,6 +738,7 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     'div',
     { class: 'nrl-rp-scroll' },
     ...(r.lessons ?? []).map(text => el('p', { class: 'nrl-report-lesson', text, attrs: { 'data-lesson-report': '' } })),
+    ...(r.walls ?? []).map(text => el('p', { class:'nrl-report-lesson', text, attrs:{'data-curfew-credit':''} })),
     ...(mission ? [mission.row] : []),
     sideBlock(r.home, colours.home, r.home.score >= r.away.score, r.home.id === PLAYER_ID),
     sideBlock(r.away, colours.away, r.away.score >= r.home.score, r.away.id === PLAYER_ID),
@@ -852,8 +854,11 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     if (accepted && actual?.status === 'completed' && actual.result && actual.result.decider !== 'forfeit') {
       const mission = miniMissionFixture(state, fixture);
       if (mission) report.miniMission = mission;
-      const lessons = matchLessonUses(state, fixture, accepted.instance.season);
+      const uses = matchLessonUses(state,fixture,accepted.instance.season);
+      const lessons = uses.filter(l => 'pupil' in l);
+      const walls = uses.filter(l => 'player' in l);
       if (lessons.length) report.lessons = lessons.map(lessonReport);
+      if (walls.length) report.walls = walls.map(lessonReport);
     }
     // The isolated calendar keeps its existing report copy, but its Cup
     // rounds still have a saved stage and must never use the legacy round fallback.

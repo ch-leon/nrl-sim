@@ -16,7 +16,7 @@ import { aiCoachSides } from '../match/league/calls';
 import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../match/league/sheets';
 import type { RivalPlanContext } from '../match/league/ai';
 import type { StyleEntry, TeamTactics } from '../match/league/presets';
-import { awayPlayerIds } from './playerAssignments';
+import { lineupAbsences } from './playerAvailability';
 import { autoPick, isFieldable, isSelectable, learningProp, resolveLineup, type LineupAvailability } from './lineup';
 import { applyMatchStats } from './stats';
 import { injureRivalPlayers } from './rivals';
@@ -59,7 +59,8 @@ type ScoutingState = Pick<GameState, 'clubId' | 'clubName' | 'lineup' | 'squad' 
 
 /** Read today's positional fit before cards or boosters. A club with nobody
  * available has no side to scout. A signed trainee uses the kick-off precision. */
-export function playerScoutingRoster(state: ScoutingState, away: LineupAvailability = awayPlayerIds(state)) {
+export function playerScoutingRoster(state: ScoutingState, absent?: LineupAvailability) {
+  const away = lineupAbsences(state,absent);
   if (!state.squad.some(p => isSelectable(p,away))) return [];
   const selection = resolveLineup(state.lineup ?? autoPick(state.squad),state.squad,away);
   return teamSheetFromSquad(state.squad,state.clubId,state.clubName,DEFAULT_PLAYER_COLORS,

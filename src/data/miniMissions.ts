@@ -32,6 +32,9 @@ export const LESSON_MIN_TEACHER_AGE = 30;
 export const LESSON_MAX_PUPIL_AGE = 21;
 export const TEACHABLE_TRAITS = ['offloadKing', 'bigBoot', 'finisher'] as const;
 export type LessonSkill = typeof TEACHABLE_TRAITS[number];
+export const CURFEW_EXCHANGES = { hothead:'brickWall', gambler:'lastLine', razzleDazzle:'offloadKing' } as const;
+export type CurfewSource = keyof typeof CURFEW_EXCHANGES;
+export type CurfewTarget = typeof CURFEW_EXCHANGES[CurfewSource];
 type Pair = [MiniMissionPerson, MiniMissionPerson];
 export interface MiniMissionVote { reserveId: string; starterId: string; slot: number }
 
@@ -44,7 +47,7 @@ export type MiniMissionTerms = MiniMissionHeader & { cost: number } & (
   | { kind: 'unhappyTalk'; people: Pair; profile: PositionGroup; slot: number }
   | { kind: 'veteranMentor'; people: Pair; skill: LessonSkill; teacherLevel: TraitLevel }
   | { kind: 'rivalUnsettled'; people: Pair; rivalId: string; position: 'lock' | 'second-row'; deal: NonNullable<Player['deal']> }
-  | { kind: 'missedCurfew'; people: [MiniMissionPerson]; from: 'hothead' | 'gambler' | 'razzleDazzle'; level: TraitLevel }
+  | { kind: 'missedCurfew'; people: [MiniMissionPerson]; from: CurfewSource; to: CurfewTarget; level: TraitLevel }
   | { kind: 'preseasonCamp'; people: Pair; slots: [number, number] }
   | { kind: 'specialistCoach'; people: [MiniMissionPerson] }
   | { kind: 'tvFeature'; people: MiniMissionPerson[]; votes: [MiniMissionVote, MiniMissionVote, MiniMissionVote] }
@@ -65,8 +68,19 @@ export interface MiniMissionInvitation {
 }
 export type MiniMissionDraw = Pick<MiniMissionsState, 'offered' | 'lastOfferedAt' | 'eligibleDrawsPassed' | 'invitation'>;
 export interface MiniMissionLogEntry { slot: number; key: string; proof: MiniMissionProof; reason: string; opponent?: string; xp?: number }
+export interface CurfewRecord {
+  incidentId: string; ruling: 'ban' | 'mouthguard'; slot: number;
+  /** The first club fixture can be a trial or Cup tie. */
+  servedAt?: number | 'replaced';
+  /** One voluntary omission on a particular League date. */
+  omitAt?: number;
+  /** The actual starter in his spot in the game he spent on the bench. */
+  replacement?: MiniMissionPerson & {tries:number; tackles:number; lineBreaks:number};
+  decision?: 'pending' | 'keep' | 'swap' | 'default' | 'left';
+}
 interface MiniMissionProgress {
   terms: MiniMissionTerms; acceptedAt: number; won: number; used: number; log: MiniMissionLogEntry[];
+  curfew?: CurfewRecord;
   /** The new forward's first regular start against his former club. */
   firstAgainst?: { season: number; week: number; fixtureId: string; competitionId: string };
 }
@@ -96,6 +110,12 @@ export interface LearnedProp {
   before: Pick<Player, 'position' | 'stats' | 'ceilings'>;
 }
 export type LessonTerms = Extract<MiniMissionTerms, {kind: 'veteranMentor'}>;
+export type CurfewTerms = Extract<MiniMissionTerms, {kind: 'missedCurfew'}>;
+/** Permanent evidence for a trait exchange even after the story rolls off. */
+export interface CurfewExchange extends Pick<CurfewTerms,'runKey'|'season'|'from'|'to'|'level'> {
+  week: number; player: MiniMissionPerson;
+  firstUse?: Extract<import('../sim/events').MissionEvidence,{skill:'brickWall'}> & {opponent:string};
+}
 /** Independent of the twelve most recent stories. Both names are signed snapshots. */
 export interface MiniMissionLesson {
   runKey: string; season: number; week: number; teacher: MiniMissionPerson; pupil: MiniMissionPerson;
@@ -103,6 +123,7 @@ export interface MiniMissionLesson {
   firstUse?: import('../sim/events').MissionEvidence & { opponent: string };
 }
 export interface MiniMissionsState {
+  exchanges?: CurfewExchange[];
   discoveries?: MiniMissionDiscovery[];
   lessons?: MiniMissionLesson[];
   season: number; offered: MiniMissionKind[]; lastOfferedAt: number | null; eligibleDrawsPassed: number;

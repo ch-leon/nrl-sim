@@ -24,6 +24,7 @@ import { captureMiniMissionPreview, captureMiniMissionAbandon, confirmMiniMissio
 import { miniMissionDiscoveryCandidate, miniMissionDiscoveryRoll, miniMissionPreference } from '../../src/systems/miniMissions/offers';
 import { previewMiniMission } from '../../src/systems/miniMissions/preview';
 import { conversion } from '../../src/systems/miniMissions/conversion';
+import { curfew } from '../../src/systems/miniMissions/curfew';
 import * as variants from '../../src/systems/miniMissions/variants';
 import { regularMiniMissionGames } from '../../src/systems/miniMissions/facts';
 import { firstGradeIds, missionPlayerBlock } from '../../src/systems/missions';
@@ -48,14 +49,14 @@ function reload() {
 
 // Test-only stories. No developer override or production registration.
 function stories(...kinds: MiniMissionKind[]) {
-  return vi.spyOn(variants, 'miniMissionVariant').mockImplementation(kind => !kinds.includes(kind) ? undefined : kind === 'rivalUnsettled' ? conversion : {
+  return vi.spyOn(variants, 'miniMissionVariant').mockImplementation(kind => !kinds.includes(kind) ? undefined
+    : kind === 'rivalUnsettled' ? conversion : kind === 'missedCurfew' ? curfew : {
     options(s, base): MiniMissionTerms[] {
       const [a,b,c] = s.squad;
       switch (kind) {
         case 'unhappyTalk': return [{ ...base, kind, cost: 0, people: [person(b), person(a)], profile: 'forwards', slot: 7 }];
         case 'preseasonCamp': return [b,c].map(p => ({ ...base, kind, cost: 7000, people: [person(a),person(p)], slots: [0,1] }));
         case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, teacherLevel: 2, people: [person(a),person(p)], skill: 'finisher' }));
-        case 'missedCurfew': return [{ ...base, kind, cost: 0, people: [person(b)], from: 'hothead', level: 1 }];
         case 'specialistCoach': return [{ ...base, kind, cost: 8000, people: [person(b)] }];
         case 'councilClinics': return [{ ...base, kind, cost: 0, people: [], position: 'prop',
           prospects: [{ id: 'j1', name: 'Jon' }, { id: 'j2', name: 'Tom' }] }];
@@ -88,6 +89,7 @@ async function ready(kind?: MiniMissionKind, week = 1) {
 }
 async function offered(kind: MiniMissionKind = 'unhappyTalk', week = kind === 'unhappyTalk' ? 6 : 1) {
   const prepared = await ready(kind, week);
+  if (kind === 'missedCurfew') setState({squad:prepared.squad.map((p,i) => i === 1 ? {...p,traits:[{id:'hothead',level:1}]} : p)});
   if (kind === 'veteranMentor') setState({squad:finisherSquad(prepared)});
   stories(kind);
   playSlot();

@@ -7,15 +7,16 @@ import { miniMissionMember } from '../../systems/miniMissions/participants';
 import { formerClubStart } from '../../systems/miniMissions/conversion';
 import { discoveryUpgrade, potentialStars } from '../../systems/potential';
 import { MINI_MISSIONS, type MiniMissionDiscovery } from '../../data/miniMissions';
-import { captureMiniMissionAbandon, confirmMiniMission, reviewMiniMission } from '../../systems/miniMissionCommit';
+import { captureMiniMissionAbandon, chooseCurfewTrait, confirmMiniMission, reviewMiniMission } from '../../systems/miniMissionCommit';
+import { curfewLabels, curfewSwapProblem } from '../../systems/miniMissions/curfew';
 import { findMiniMission, miniMissionView, type MiniMissionAction, type MiniMissionView } from '../../systems/miniMissions/view';
 import { fmtMoney } from '../../utils/money';
 import { activeScreen, button, closeScreen, dialogOpen, el, openScreen } from '../dom';
-import { lessonProgress, miniMissionCount, miniMissionForecast, miniMissionOwner, miniMissionPending, miniMissionTime, type MiniMissionOrigin } from '../miniMission';
+import { curfewOmissionButton, lessonProgress, miniMissionCount, miniMissionForecast, miniMissionOwner, miniMissionPending, miniMissionTime, type MiniMissionOrigin } from '../miniMission';
 import { confirmDialog } from '../parts';
 import { openDrillsScreen } from './drills';
 import { openLineupScreen } from './lineup';
-import { miniDates, miniHeader, miniPerson } from './miniMissionParts';
+import { curfewComparison, miniDates, miniHeader, miniPerson } from './miniMissionParts';
 import { openPlayerPage } from './player';
 import './miniMission.css';
 
@@ -94,6 +95,7 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
     if (!captured.ok) { notice.textContent = captured.message; return; }
     const cost = v.run.terms.kind === 'rivalUnsettled'
       ? `${v.people[0].name} stays signed. The ${fmtMoney(v.cost)} fee stays spent. He loses the prop reward.`
+      : v.run.terms.kind === 'missedCurfew' ? 'The ruling stands. Any voluntary omission ends and he keeps his trait.'
       : v.run.terms.kind === 'unhappyTalk' ? 'You lose the ability and potential boost. Ordinary XP stays.' : v.cost ? `The ${fmtMoney(v.cost)} paid stays spent.` : 'Your ordinary gains stay with the club.';
     confirmDialog({ title:`End ${v.title}?`, line:`This stops the mission at ${miniMissionCount(v)}. ${cost}`,
       cancel:'Keep going', confirm:'End mission', destructive:true, onConfirm:() => {
@@ -134,6 +136,8 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
         el('span',{text:v.status, attrs:{'data-mini-status':v.status}})),
       el('p',{class:'nrl-mini-next', text:v.next, attrs:{'data-mini-next':''}}));
     if (active) {
+      const omit = curfewOmissionButton(v);
+      if (omit) status.append(omit);
       status.append(el('p',{text:`${miniMissionTime(v)} · ${v.deadline}`}),
         ...(v.blocked ? [el('p',{text:v.instruction})] : [el('p',{text:miniMissionForecast(v), attrs:{'data-mini-forecast':''}})]),
         ...(v.comparison ? [el('p',{text:v.comparison})] : []),
@@ -141,12 +145,39 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
         ...(v.lostValue ? [el('p',{class:'nrl-mini-alert',text:`At risk · ${v.lostValue}`})]
           : v.reward ? [el('p',{class:'nrl-mini-reward',text:v.reward})] : []));
     } else {
-      if (v.choice) status.append(el('p',{text:v.deadline}),el('p',{text:run.reason}));
+      if (v.choice?.kind === 'curfew' && run.terms.kind === 'missedCurfew') {
+        const {from,to} = curfewLabels(run.terms);
+        const problem = curfewSwapProblem(s,run.terms);
+        const action = (pick: 'keep' | 'swap',label: string) => {
+          const option = button(label,() => {
+            if (!option.isConnected || !current()) return;
+            notice.textContent = chooseCurfewTrait(key,pick) ?? '';
+            if (notice.textContent) notice.scrollIntoView({block:'nearest'});
+          },{class:'nrl-btn-outline'});
+          option.setAttribute('data-mini-curfew',pick);
+          return option;
+        };
+        const swap = action('swap',`Swap for ${to}`);
+        swap.disabled = !!problem;
+        status.append(curfewComparison(run.terms),el('p',{text:`Advance without choosing to keep ${from}.`}),
+          action('keep',`Keep ${from}`),swap);
+        if (problem) status.append(el('p',{class:'nrl-mini-alert',text:problem}));
+      } else if (v.choice) status.append(el('p',{text:v.deadline}),el('p',{text:run.reason}));
       status.append(el('p',{text:`Season ${run.terms.season} · Week ${v.closedWeek}`}));
       if (firstLook && run.phase === 'complete') {
         status.append(el('p',{class:'nrl-mini-reward', attrs:{'data-mini-reveal':''},
           text:`Final step · ${miniMissionCount(v,v.earned-1)} → ${miniMissionCount(v)}`}));
       }
+    }
+    if (run.curfew) {
+      const c = run.curfew;
+      const text = c.ruling === 'mouthguard' ? 'Quiet Mouthguard · No ban'
+        : c.servedAt === 'replaced' ? 'Curfew ban replaced by another suspension'
+        : c.servedAt ? 'Curfew ban served' : 'One-match curfew ban';
+      status.append(el('p',{text,attrs:{'data-mini-ruling':''}}));
+      const p = c.replacement;
+      if (p) status.append(el('p',{attrs:{'data-mini-replacement':p.id},
+        text:`${p.name} covered ${LINEUP_SLOTS[c.slot].replace('-', ' ')} for ${v.people[0].name} · ${p.tackles} tackles · ${p.tries} tries · ${p.lineBreaks} line breaks`}));
     }
     const first = formerClubStart(s,run);
     if (first) status.append(el('p',{text:first,attrs:{'data-mini-old-club':''}}));

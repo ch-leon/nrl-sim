@@ -7,6 +7,7 @@ import { lessonXp, xpText } from '../../systems/training';
 import { ROMAN, TRAITS } from '../../data/traits';
 import { captureMiniMissionPreview, confirmMiniMission } from '../../systems/miniMissionCommit';
 import { propGainText, propUpgrade } from '../../systems/miniMissions/conversion';
+import { curfewLabels } from '../../systems/miniMissions/curfew';
 import { miniMissionRoster } from '../../systems/miniMissions/participants';
 import { currentMiniMissionPeople, miniMissionGoal, miniMissionView } from '../../systems/miniMissions/view';
 import type { MiniMissionPreview } from '../../systems/miniMissions/preview';
@@ -14,9 +15,13 @@ import { effectiveRating, LINEUP_SLOTS, playerFit } from '../../systems/lineup';
 import { fmtMoney } from '../../utils/money';
 import { button, closeModal, el, onDialogChange } from '../dom';
 import { miniMissionOwner } from '../miniMission';
-import { miniDates, miniHeader, miniPerson } from './miniMissionParts';
+import { curfewComparison, miniDates, miniHeader, miniPerson } from './miniMissionParts';
 
 function optionLabel(s: GameState, t: MiniMissionTerms) {
+  if (t.kind === 'missedCurfew') {
+    const {from,to} = curfewLabels(t);
+    return `${t.people[0].name} · ${from} → ${to}`;
+  }
   if (t.kind === 'rivalUnsettled') {
     const teacher = s.squad.find(p => p.id === t.people[1].id);
     if (teacher) return `${teacher.name} ${effectiveRating(teacher,'prop')}`;
@@ -116,7 +121,21 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
     const details = el('section',{class:'nrl-mini-panel'});
     if (preview) {
       const view = miniMissionView(s, { phase:'active', terms, acceptedAt:s.competitions!.calendar!.elapsedIntervals, won:0, used:0, log:[] });
-      if (terms.kind === 'veteranMentor' && preview.lesson) {
+      if (terms.kind === 'missedCurfew' && preview.cover && preview.curfew) {
+        const {slot, starter, reserve, short, fewer} = preview.cover;
+        const cover = starter ? `${starter.name} covers ${LINEUP_SLOTS[slot]}.` : `No cover at ${LINEUP_SLOTS[slot]}.`;
+        const bench = short ? 'The side starts short.' : reserve ? `${reserve.name} comes onto the bench.`
+          : fewer ? 'One fewer substitute.' : 'The bench stays the same.';
+        const ruling = preview.curfew.ruling === 'mouthguard'
+          ? 'Quiet Mouthguard prevents the ban. Leaving him out is voluntary.'
+          : 'One-match ban. It counts as his first step unless a trial or Cup game uses it first.';
+        termsPanel.append(curfewComparison(terms),el('strong',{attrs:{'data-mini-sacrifice':''},text:`${cover} ${bench}`}));
+        details.append(el('h3',{text:'Stand him down · No cash cost'}),
+          el('strong',{text:ruling,attrs:{'data-mini-ruling':''}}),
+          ...preview.immediate.map(effect => el('p',{text:effect.text})),
+          el('strong',{attrs:{'data-mini-deadline':''},text:`By Week ${preview.dates[preview.dates.length-1].week} · Miss a step and it ends. Forced absences pause it.`}),
+          el('p',{text:'Decide before the next advance after his start or he keeps his trait.'}),miniDates(s,preview.dates,unit));
+      } else if (terms.kind === 'veteranMentor' && preview.lesson) {
         const {weeklyXp,totalXp,level,ordinaryLevel} = preview.lesson;
         const missed = ordinaryLevel > level ? ` Without lessons he’d reach level ${ordinaryLevel}.` : '';
         const name = people[1].name;

@@ -13,6 +13,7 @@ import { miniMissionSheetsForDraw, recordLeagueMiniMissionDraw, registerLeagueRo
 import { overallRating } from '../data/player';
 import type { MiniMissionDraw } from '../data/miniMissions';
 import { lessonConflict } from './miniMissions/mentoring';
+import { curfewTraitConflict } from './miniMissions/curfew';
 import { chooseMiniMission, miniMissionCandidates } from './miniMissions/offers';
 import { SPONSORS } from '../data/sponsors';
 import { ROMAN, TRAITS, traitLevel, withTrait, type TraitLevel } from '../data/traits';
@@ -31,7 +32,7 @@ import { hasStaff, WELFARE_CARDS } from './staff';
 import { isFieldable, isSelectable } from './lineup';
 import { awayPlayerIds } from './playerAssignments';
 import { clubReservations, scheduledClubFixtures } from './playerAvailability';
-import { reviewSuspension, withSuspension } from './suspension';
+import { endCurfewBan, reviewSuspension, suspensionAfterGear, withSuspension } from './suspension';
 import { makeRng, type Rng } from '../utils/rng';
 import { fmtMoney } from '../utils/money';
 import { supporterChangeText } from './supporters';
@@ -81,6 +82,7 @@ interface EffectDescription {
   welfare?: boolean;
   cashBadge?: boolean;
   subject?: Player | undefined;
+  state?: GameState;
 }
 
 /** Short summary of what effects do, for choice buttons and news lines. */
@@ -146,7 +148,13 @@ function effectParts(effects: readonly EventEffect[], opts?: EffectDescription):
         return [`${level} · +${increase}% XP`];
       }
       case 'signSubject': return ['sign them for the fee'];
-      case 'suspend': return [banPhrase(e.weeks)];
+      case 'suspend': {
+        if (opts?.state && opts.subject && typeof e.weeks === 'number') {
+          const ruling = suspensionAfterGear(opts.state,{playerId:opts.subject.id,weeks:e.weeks});
+          if (ruling.mouthguard) return [`${ruling.mouthguard} · ${ruling.weeks ? banPhrase(ruling.weeks) : 'no ban'}`];
+        }
+        return [banPhrase(e.weeks)];
+      }
       case 'boardPatience': return [`board patience ${signed(e.amount)}`];
       case 'flag': return [];
       case 'sponsorFollowUp': return [];
@@ -545,7 +553,7 @@ export function eventChoiceProblem(state: GameState, event: PendingEvent, effect
   if (upgrades.length) {
     if (!player || !isSelectable(player, reservedIds(state))) return 'The player is unavailable for the session.';
     for (const upgrade of upgrades) {
-      const conflict = lessonConflict(state,player.id,upgrade.trait);
+      const conflict = lessonConflict(state,player.id,upgrade.trait) ?? curfewTraitConflict(state,player.id,upgrade.trait);
       if (conflict) return conflict;
     }
     const capped = upgrades.find(effect => traitLevel(player.traits, effect.trait) === 3);
@@ -592,7 +600,7 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
       case 'playerWage': updateSubject((p) => ({ ...p, wage: Math.round(p.wage * (1 + e.pct)) })); break;
       case 'trainingXp': s = { ...s, squad:s.squad.map(trainingSession(s,e)) }; break;
       case 'playerTrait':
-        failed ??= lessonConflict(s,ctx.subjectId,e.trait);
+        failed ??= lessonConflict(s,ctx.subjectId,e.trait) ?? curfewTraitConflict(s,ctx.subjectId,e.trait);
         if (failed) break;
         updateSubject((p) => ({
           ...p, traits: withTrait(p.traits, e.trait, Math.min(3, traitLevel(p.traits, e.trait) + 1) as TraitLevel),
@@ -824,6 +832,9 @@ function tickSuspensions(state: GameState): GameState {
   if (!state.squad.some((p) => (p.suspendedWeeks ?? 0) > 0)) return state;
   // In a League career a ban is served on real fixtures, so a rest week does not count.
   if (leagueCareerEvents(state) && !clubFixtureThisWeek(state)) return state;
+  const t = state.miniMissions?.active?.terms;
+  if (t?.kind === 'missedCurfew' && state.squad.find(p => p.id === t.people[0].id)?.suspendedWeeks === 1)
+    state = endCurfewBan(state,t.people[0].id,elapsedInterval(state));
   return {
     ...state,
     squad: state.squad.map((p) => {
