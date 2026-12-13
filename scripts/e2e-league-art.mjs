@@ -85,13 +85,16 @@ async function play(browser, scheduled, size) {
     await setMatchSpeed(page, 8);
     await page.waitForFunction(() => window.__nrlGame.scene.getScene('Match').playback.tick > 180);
     await photo('play');
-    const next = page.locator('.nrl-mo-plan-go, .nrl-mo-final').first();
+    // At the final whistle the HUD is hidden under the result card. Wait for its live button.
+    const final = page.locator('.nrl-mo-ft [data-back-to-club]');
+    const go = page.locator('.nrl-mo-plan-go');
+    const next = go.or(final).first();
     let intervals = 0;
     for (;;) {
       await next.waitFor({ timeout: 720000 });
-      if (await page.locator('.nrl-mo-final').isVisible()) break;
+      if (await final.isVisible()) break;
       assert.ok(++intervals <= 2, 'Unexpected extra interval');
-      const go = page.locator('.nrl-mo-plan-go');
+      console.log(label, intervals === 1 ? 'half-time' : 'golden point');
       await go.tap();
       await go.waitFor({ state: 'detached' });
     }

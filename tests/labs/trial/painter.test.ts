@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PaintBuffer } from '../../../src/labs/art/chibi/paint';
+import { ink } from '../../../src/labs/art/chibi/ink';
+import { reduce } from '../../../src/labs/art/chibi/scale';
 import { PixelBuffer } from '../../../src/art/pixel';
 
 const pair = (w: number, h: number) => [new PaintBuffer(w, h), new PixelBuffer(w, h)] as const;
@@ -15,6 +17,34 @@ describe('PaintBuffer parity with PixelBuffer', () => {
       const [a, b] = pair(w, h);
       for (const [x, y, c, alpha] of pixels) { a.set(x, y, c, alpha); b.set(x, y, c, alpha); }
       a.outline(0x101010); b.outline(0x101010); same(a, b);
+    }
+  });
+
+  it('keeps the inside and outside of a hollow jersey to one pixel of outline', () => {
+    const [a, b] = pair(31, 17);
+    for (const p of [a, b]) {
+      p.fillRect(3, 1, 18, 2, 0xaacc22);
+      p.fillRect(3, 12, 18, 2, 0xaacc22);
+      p.fillRect(3, 3, 2, 9, 0x444444);
+      p.fillRect(19, 3, 2, 9, 0x444444);
+      p.outline(ink);
+    }
+    same(a, b);
+  });
+
+  it('keeps every 2×2 coverage pattern at the right source offset', () => {
+    const source = new PaintBuffer(8, 8);
+    for (let mask = 0; mask < 16; mask++) {
+      for (let i = 0; i < 4; i++) if (mask & (1 << i)) {
+        source.set(2 * (mask % 4) + i % 2, 2 * Math.floor(mask / 4) + Math.floor(i / 2), 0xeaa443);
+      }
+    }
+    const out = reduce(source, 2);
+    for (let mask = 0; mask < 16; mask++) {
+      const n = mask.toString(2).split('1').length - 1;
+      expect(out.get(mask % 4, Math.floor(mask / 4))).toEqual({
+        alpha: n < 2 ? 0 : 255, color: n < 2 ? 0 : n < 4 ? ink : 0xeaa443,
+      });
     }
   });
 

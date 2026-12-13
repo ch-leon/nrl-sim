@@ -56,17 +56,26 @@ export class PaintBuffer extends PixelBuffer {
   }
 
   override outline(color: number) {
-    // Snapshot only alpha. The border cannot propagate into the next row.
+    // A silhouette is mostly empty space. Collect its outside neighbours from the
+    // opaque side, then paint. Delaying writes prevents the edge growing twice.
     const { w, h, data } = this;
-    const mask = new Uint8Array(w * h);
-    for (let i = 0; i < mask.length; i++) mask[i] = data[4 * i + 3];
-    for (let y = 0; y < h; y++) {
-      let i = y * w;
-      for (let x = 0; x < w; x++, i++) {
-        if (mask[i]) continue;
-        if ((x && mask[i - 1]) || (x + 1 < w && mask[i + 1])
-          || (y && mask[i - w]) || (y + 1 < h && mask[i + w])) this.set(x, y, color);
+    const edge: number[] = [];
+    const stride = 4 * w;
+    for (let y = 0, i = 3; y < h; y++) {
+      for (let x = 0; x < w; x++, i += 4) {
+        if (!data[i]) continue;
+        if (x && !data[i - 4]) edge.push(i - 4);
+        if (x + 1 < w && !data[i + 4]) edge.push(i + 4);
+        if (y && !data[i - stride]) edge.push(i - stride);
+        if (y + 1 < h && !data[i + stride]) edge.push(i + stride);
       }
+    }
+    const r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
+    for (const i of edge) {
+      data[i - 3] = r;
+      data[i - 2] = g;
+      data[i - 1] = b;
+      data[i] = 255;
     }
   }
 }
