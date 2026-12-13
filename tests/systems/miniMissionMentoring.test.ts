@@ -17,6 +17,7 @@ import { captureMiniMissionAbandon, confirmMiniMission } from '../../src/systems
 import { regularMiniMissionGames } from '../../src/systems/miniMissions/facts';
 import { closeMiniMission } from '../../src/systems/miniMissions/participants';
 import { miniMissionVariant } from '../../src/systems/miniMissions/variants';
+import { limitMissionDraws } from '../helpers/miniMissionDraw';
 import { miniMissionView } from '../../src/systems/miniMissions/view';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
@@ -254,6 +255,7 @@ describe('Pass it on (#1359)', () => {
 
   it('requires a Finisher defender with the opposing club at the time of the fixture', async () => {
     await leagueCareer(42);
+    limitMissionDraws(1, ['veteranMentor']);
     const s = getState();
     // Exercise the Finisher evidence with a real mentorship, independently of a rival offer.
     setState({eventDeck:{...s.eventDeck,rng:7,cooldowns:{...s.eventDeck.cooldowns,rivalUnsettled:2}},

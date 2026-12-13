@@ -1139,7 +1139,10 @@ describe('a League week with the card week on', () => {
     // Revision 33's short-kick chase and revised club decisions change both careers' fingerprints.
     // #1359: the Week 11 mentor offer displaces captainFuming. Its team talk changes morale.
     // Only match 10 attack (42 to 43) and 19 defence (38 to 39) changed. All 19 results were identical.
-    [577, '764c6031431d7ade8cc2a973e3b46ebc4e53a4bfa1601f0729bfe9b439e6d89d'],
+    // #1361 adds eligible curfew players to the draw. Seed 577 now draws rival first in Week 11
+    // and mentor in Week 17. The delayed team talk changes attack for games 10, 14 and 15.
+    // All 19 results and both random streams match the previous career.
+    [577, '50f656e81f423a7665f8f2c3d43869139d072297698b9753ce5581a7fd07e295'],
     [911, '85078dc77f857f8ae7748ecc4b7bb12c772cb52fb798b4230dcb2ca05d822887'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';

@@ -8,6 +8,7 @@ import { miniMissionView } from '../../src/systems/miniMissions/view';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { potentialStars } from '../../src/systems/potential';
 import { leagueCareer, playSlot } from './clubLoopCareer';
+import { initialStories, limitMissionDraws } from './miniMissionDraw';
 
 export const ezra = (s = getState()) => s.squad.find(p => p.catalogueId === 'v1-local-037')!;
 export const cash = (s = getState()) => s.squad.find(p => p.catalogueId === 'v1-local-075')!;
@@ -21,6 +22,9 @@ export function reload() {
 
 export async function draw(seed = 151, week = 9) {
   await leagueCareer(seed);
+  // The Showground tests start before the first two sheets. Entering Ezra
+  // instead of Kane pushes the invitation back to the Week 13 draw.
+  limitMissionDraws(week === 4 ? 13 : 8, initialStories);
   const s = getState();
   const seller = s.league.clubs.find(c => c.squad?.some(p => p.catalogueId === 'v1-local-037'))!;
   const kid = seller.squad!.find(p => p.catalogueId === 'v1-local-037')!;
