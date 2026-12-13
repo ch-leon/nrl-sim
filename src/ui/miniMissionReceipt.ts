@@ -4,6 +4,7 @@ import { bus } from '../core/events';
 import { pendingLeagueSaveProblem } from '../core/save';
 import { getState, type Fixture, type GameState } from '../core/state';
 import { pendingMiniMissionKey } from '../core/time';
+import { conditioningTrainingText } from '../systems/miniMissions/conditioning';
 import { findMiniMission, miniMissionView } from '../systems/miniMissions/view';
 import { button, el } from './dom';
 import { lessonProgress, miniMissionCount, miniMissionLink, miniMissionOwner, miniMissionTime, openMiniMission, type MiniMissionOrigin } from './miniMission';
@@ -60,9 +61,18 @@ export function miniMissionWeekUpdate(s: GameState, since?: number): MiniMission
   if (since === undefined || !s.miniMissions || pendingLeagueSaveProblem()) return;
   const m = s.miniMissions;
   const run = m.active?.log.some(e => e.slot > since) ? m.active : m.results.find(r => r.closedAt > since);
-  if (!run) return;
+  if (!run) {
+    const start = s.competitions?.leagueCareer?.accepted?.startInterval;
+    const block = m.conditioning?.find(c => c.season === s.season && c.training && start !== undefined && start+c.training.week > since);
+    return block ? {key:block.runKey,text:`${block.player.name} · ${conditioningTrainingText(block)}`} : undefined;
+  }
   const v = miniMissionView(s,run);
   const progress = miniMissionCount(v);
+  if (run.terms.kind === 'specialistCoach') {
+    const next = v.remaining === 1 ? 'He must be on the bench next game.'
+      : v.status === 'Final chance' ? 'He needs both bench games.' : `${miniMissionTime(v)}.`;
+    return {key:run.terms.runKey,text:`${progress} bench games · ${v.outcome ?? `${v.last?.reason ?? ''} ${next}`}`};
+  }
   if (run.terms.kind === 'missedCurfew') {
     const note = v.outcome ?? `${v.last?.reason ?? ''} ${v.instruction}.`;
     return {key:run.terms.runKey,text:`${progress} · ${note}`};
