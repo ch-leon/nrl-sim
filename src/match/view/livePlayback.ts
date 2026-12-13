@@ -311,6 +311,7 @@ export interface LivePlaybackOptions {
 export class LivePlayback {
   private readonly runner: Runner;
   private readonly view: LiveView;
+  get largePlayers(): boolean { return this.view.largePlayers; }
   /** Ticks a break has stood still on screen (#675): the walk-off goes on behind the card and after full time. */
   private readonly breakClock = new BreakClock();
   private readonly popups: PopupLayer;

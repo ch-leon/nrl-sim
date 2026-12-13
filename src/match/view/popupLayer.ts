@@ -22,6 +22,8 @@ interface Live {
   /** A breakdown (#825): the word stays, dimmer. */
   muted: boolean;
   save?: boolean;
+  /** Large-player try shouts alone are moved aside when they cross the scorer. */
+  tryGrounding?: boolean;
   /** A trait line moves with the pop-up it belongs to. */
   parent?: Live;
 }
@@ -77,6 +79,7 @@ export class PopupLayer {
     const main: Live = {
       text, side, slot, born: this.now, ms: p.ms, lift: BASE_LIFT + stacked * 18, clear: null, lines: lines.length,
       punch: !!p.punch && !reducedMotion(), muted: !!p.muted, save: !!p.save,
+      tryGrounding: p.word === 'TRY!' || p.word === 'BONUS TRY!',
     };
     this.live.push(main);
     // The trait line is a second text so it can carry its own colour.
@@ -135,7 +138,8 @@ export class PopupLayer {
       // The text's own height, plus the stroke, so the top of the word stays inside the view.
       const localH = (l.text.height > 0 ? l.text.height : Math.max(1, l.lines) * LINE_H) + 4;
       const textH = localH / Math.max(zoom, 1e-3);
-      const pos = safe ? placePopup(raw, textH, placed, safe, zoom, l.save || clearPlayers ? at : undefined) : raw;
+      const largeTry = clearPlayers && l.tryGrounding === true;
+      const pos = safe ? placePopup(raw, textH, placed, safe, zoom, l.save || largeTry ? at : undefined, largeTry) : raw;
       l.text.setPosition(pos.x, pos.y).setScale(pop / zoom).setAlpha(alpha);
       if (view) placed.push({ x: pos.x, y: pos.y, h: textH });
     }

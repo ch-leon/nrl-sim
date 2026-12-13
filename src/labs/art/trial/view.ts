@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { rollSource, turfRoll } from './heel';
 import { BALL_CENTRE_Y } from '../../../match/view/aerialBall';
+import { CornerView, finishPicture } from './finish';
 import { bootRelease, kickBeat } from './strike';
 import { CONTACT_FOOT, CONTACT_H, CONTACT_W, CONTACT_X, offloadBallCentre, standContact } from '../../../art/prototype/contact';
 import type { ContactAnimation } from '../../../match/view/contactAnimation';
@@ -55,6 +56,7 @@ function show(r: Request, size: Size) {
  */
 class Drawing {
   private readonly cast: ReturnType<typeof matchCast>;
+  private readonly corner = new CornerView();
   private readonly requests = new Map<string, Request>();
   private readonly order: Request[] = [];
   private snapshot!: Snapshot;
@@ -115,6 +117,7 @@ class Drawing {
   }
 
   begin(prev: Snapshot, s: Snapshot, alpha: number) {
+    this.corner.restore();
     this.previous = prev;
     this.draws++;
     this.candidate = false;
@@ -203,7 +206,7 @@ class Drawing {
       const watching = watchKick(handling, player, this.snapshot, this.screenDir);
       r.picture = movement(watching, player, this.snapshot.tick,
         { x: r.actor.sprite.x, y: r.actor.groundY }, (fx, fy) => this.scene.fieldToWorld(fx, fy));
-      r.picture = kickBeat(r.picture, player, this.snapshot.tick);
+      r.picture = finishPicture(kickBeat(r.picture, player, this.snapshot.tick), player, this.snapshot, this.screenDir);
       r.hidden = !!layout?.feet.some(f => f.player.side === player.side && f.player.slot === player.slot);
       r.who = who;
     }
@@ -323,10 +326,15 @@ class Drawing {
       const flight = this.snapshot.ball.flight;
       const atRuck = this.snapshot.phase?.kind === 'ruck';
       const passing = flight?.via === 'pass' && !flight.source?.speed && flight.source?.player;
-      const active = (atRuck || passing) && this.order.find(r => !r.hidden && (atRuck
-        ? r.picture?.action === 'ptb' || r.picture?.action === 'dummyHalf'
-        : r.picture?.action === 'pass' && passing && r.picture.who === passing.who));
-      const clear = active ? { slot: active.slot, sprite: active.actor.sprite } : undefined;
+      // Keep the scorer readable as the last defender crosses the line.
+      const active = this.snapshot.phase?.kind === 'try'
+        ? this.order.find(r => !r.hidden && r.picture?.scoreAge !== undefined)
+        : (atRuck || passing) && this.order.find(r => !r.hidden && (atRuck
+          ? r.picture?.action === 'ptb' || r.picture?.action === 'dummyHalf'
+          : r.picture?.action === 'pass' && passing && r.picture.who === passing.who));
+      const clear = active ? { slot: active.slot, sprite: active.actor.sprite,
+        scoring: active.picture?.scoreAge !== undefined } : undefined;
+      if (clear?.scoring && this.scene.officials) this.corner.show(clear.sprite, this.scene.officials.sideline);
       for (const r of this.order) {
         if (!r.hidden) this.tiles.protect(r.slot, r.actor.sprite, point, clear);
       }
@@ -348,6 +356,7 @@ class Drawing {
 
   dispose(shutdown: boolean) {
     if (!shutdown) {
+      this.corner.restore();
       for (const r of this.requests.values()) restore(r);
       this.restorePair();
     }

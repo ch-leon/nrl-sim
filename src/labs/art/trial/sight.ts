@@ -51,14 +51,18 @@ export function soften(source: Uint8ClampedArray, out: Uint8ClampedArray, width:
 }
 
 /** Both shirts have the same resolution. Map each foreground texel to a
- * texel of the player at the ruck, including independently mirrored kits. */
-export function overlap(near: Surface, player: Surface) {
+ * texel of the active player, including independently mirrored kits.
+ * At a ruck only the bodies standing over the mark are cleared. During
+ * a score the dive and trailing defenders can use the full frame. */
+export function overlap(near: Surface, player: Surface, scoring = false) {
   if (!near.visible || !player.visible || near.depth <= player.depth ||
-      near.y < player.y || near.y - player.y > 8 || Math.abs(near.x - player.x) > 15 ||
+      near.y < player.y || near.y - player.y > (scoring ? 42 : 8) ||
+      Math.abs(near.x - player.x) > (scoring ? 50 : 15) ||
       near.width !== player.width || near.height !== player.height || near.scaleX !== player.scaleX) return;
   const w = near.width, h = near.height;
   const dx = Math.round((near.x - player.x) / near.scaleX + w * (player.originX - near.originX));
   const dy = Math.round((near.y - player.y) / near.scaleY + h * (player.originY - near.originY));
+  if (Math.abs(dx) >= w || Math.abs(dy) >= h) return;
   const start = dx + (near.flipX ? w - 1 : 0);
   return { x: player.flipX ? w - 1 - start : start, y: dy, step: player.flipX === near.flipX ? 1 : -1 };
 }

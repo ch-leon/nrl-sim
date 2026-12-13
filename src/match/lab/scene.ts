@@ -72,6 +72,8 @@ export class LabScene extends MatchScene {
   private previewTick = 0;
   private previewAt = 0;
 
+  protected override get largePlayers(): boolean { return this.view?.largePlayers ?? false; }
+
   constructor() {
     super('Lab');
   }

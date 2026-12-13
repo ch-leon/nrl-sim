@@ -138,7 +138,7 @@ export function momentPose(look: ChibiLook, p: PitchPicture): CarryPose | undefi
     nearHand[1] = centre[1] + (diving ? -8 : -3);
   }
   const lifted = action === 'celebrate' || action === 'fistPump' || action === 'chestBump';
-  const handsOpen = !!possession || bind || diving || action === 'groundPickup' || action === 'point';
+  const handsOpen = !!possession || bind || diving || action === 'groundPickup' || action === 'point' || action === 'celebrate';
   if (lifted && frame > 0) {
     nearHand[0] += 11;
     if (!possession) farHand[0] -= 11;
@@ -160,6 +160,18 @@ export function momentPose(look: ChibiLook, p: PitchPicture): CarryPose | undefi
     freeAngle: lifted ? 16 : -20,
     ballAngle: diving ? -12 : -52,
   };
+  if (action === 'chestBump' && !possession) {
+    // The shared action is also usable without a partner: bring both fists to
+    // his own chest so this stays a single-player authored pose.
+    const beat = [0, 1, 2, 3, 2, 1][Math.max(0, Math.min(5, Math.floor(frame)))]!;
+    q.neck[1] += beat * 2;
+    q.carry = reach(near, sum(q.neck, -7, 10 + beat), -1);
+    q.free = reach(far, sum(q.neck, 7, 10 + beat), 1);
+    q.nearHand = q.farHand = 'fist';
+    q.nearAngle = -14;
+    q.freeAngle = 166;
+    face[1] += beat;
+  }
   if (action === 'goalRoutine' && p.runUp) runUp(q, p.runUp);
   if (kicking) strike(q, action, frame, !!p.followThrough);
   return q;

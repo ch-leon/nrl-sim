@@ -115,11 +115,11 @@ export class Tiles {
     return tile.key;
   }
 
-  protect(slot: string, sprite: Surface, ball: Sight, clear?: { slot: string; sprite: Surface }) {
+  protect(slot: string, sprite: Surface, ball: Sight, clear?: { slot: string; sprite: Surface; scoring?: boolean }) {
     const tile = this.slots.get(slot);
     if (!tile) return;
     const a = inFront(sprite, ball);
-    const at = clear && overlap(sprite, clear.sprite);
+    const at = clear && overlap(sprite, clear.sprite, clear.scoring);
     if (!a && !at && !tile.mask) return;
     const shirt = at && clear && this.slots.get(clear.slot);
     let key = a ? a.x + '/' + a.y + (a.gathering ? '/g' : '') : '';

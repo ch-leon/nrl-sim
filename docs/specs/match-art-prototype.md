@@ -53,6 +53,18 @@ and big-moment animation work follow that release and phone play-test.
   Its visual offset returns to zero within four ticks. Ground position,
   lift, spin, camera and outcome still come from the match. Rebuild the
   contact point from the recorded kick when seeking straight into it.
+- Only an awarded scorer who still holds the ball uses the trial finish
+  (#1424). At the award, replay the last carry or catch using the stored
+  distance and catch tick. Turn into the in-goal, roll the oval flat under
+  the hand, then support the rise with the other arm. The last grounding
+  and first rise pictures match, as do the final rise and the first beat
+  of each celebration. The match chooses the reaction and the teammates.
+  A held-up tackle stays a tackle. No replay history is required.
+- Keep the scorer visible across the dive. Cut only the overlapping ink
+  from closer shirts, put an obstructing touch judge or corner flag behind
+  the scorer for that draw and clear the try shout to the side if needed.
+  Restore the ordinary layer order on the next draw or mode change. The
+  existing whistle, score, reduced-motion setting and restart still apply.
 - Contact variety (#674): the picture is chosen from the snapshot's own geometry,
   not a hash. `contactApproach` takes the line from the first defender to the
   carrier against the carrier's heading (the sim's own tackle-angle geometry):

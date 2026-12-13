@@ -1,5 +1,6 @@
 import { CENTRE, FOOT } from '../../../art/prototype/player';
 import { momentHandoff } from '../../../art/match/moments';
+import { finishPose } from './finish';
 import { aerialPose } from './aerial';
 import { expression, isMoment, momentPose } from './moments';
 import type { PlayerSnap } from '../../../match/core/snapshot';
@@ -17,6 +18,8 @@ export interface PitchPicture extends PlayerPicture {
   stop?: 'near' | 'far';
   followThrough?: true;
   runUp?: 1 | 2;
+  scoreAge?: number;
+  scoreEntry?: { action: 'carry' | 'airCatch' | 'catch'; frame: number; beat: number; turn: boolean };
   jink?: 0 | 1 | 2 | 3;
   blink?: true;
   breathe?: true;
@@ -149,6 +152,12 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
     if (end) return matchPose(a, { ...p, action: end, frame: 0 }, half);
   }
   const moment = momentPose(a, p);
+  if (moment && p.scoreAge !== undefined) {
+    const e = p.scoreEntry;
+    const entry = e && matchPose(a, { who: p.who, facing: p.facing, left: p.left, possession: true,
+      action: e.action, frame: e.frame, strideFrame: Math.floor(e.beat / 2) }, e.beat > 0 ? e.beat % 2 : 0);
+    return finishPose(a, p, moment, entry);
+  }
   if (moment) return moment;
   const ruck = ruckPose(a, p);
   if (ruck) return ruck;
