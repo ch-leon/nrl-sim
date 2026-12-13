@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-12
+Last updated: 2026-12-13
 
 What's in the game, with the PR that added each.
 
@@ -70,6 +70,8 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Try chibi players in a League match.** On a test build, add `?artTrial=88` or `?artTrial=44` before opening your club and play a scheduled match. Both use the normal camera, teams and controls. Reopen without the option to restore the usual players. [Instructions and replay](../plans/2026-12-chibi-art-and-animation.md#try-a-scheduled-league-match) · [#1515](https://github.com/ch-leon/nrl-sim/issues/1515)
 
 - **Matchday cover.** Your club and rivals compare bench players and reserves together for the highest combined positional rating across the open starting spots. Available picked starters stay where you put them. Bench players win only when the combined ratings tie; they get no rating bonus ([#1333](https://github.com/ch-leon/nrl-sim/issues/1333)).
 
