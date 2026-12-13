@@ -56,12 +56,17 @@ export function placeCardMotionPiece(layer: HTMLElement, node: HTMLElement, box:
   return holder;
 }
 
-function playOverlay(layer: HTMLElement, animations: Animation[], listeners?: AbortController): Playback {
+function playOverlay(layer: HTMLElement, animations: Animation[], signal?: AbortSignal, onStop?: () => void): Playback {
+  let stopped = false;
   const skip = (): void => {
-    listeners?.abort();
+    if (stopped) return;
+    stopped = true;
+    signal?.removeEventListener('abort', skip);
+    onStop?.();
     for (const animation of animations) animation.cancel();
     layer.remove();
   };
+  signal?.addEventListener('abort', skip, { once: true });
   void Promise.allSettled(animations.map(animation => animation.finished)).then(skip);
   return { active: () => layer.isConnected, skip };
 }
@@ -156,7 +161,7 @@ export function revealCards(
   // Initial scripted focus can also match :focus-visible. Only follow navigation during this reveal.
   const listeners = new AbortController();
   const options = { capture: true, signal: listeners.signal };
-  const playback = playOverlay(layer, animations, listeners);
+  const playback = playOverlay(layer, animations, undefined, () => listeners.abort());
   let tabbing = false;
   document.addEventListener('keydown', event => { tabbing = event.key === 'Tab'; }, options);
   document.addEventListener('keyup', () => { tabbing = false; }, options);
@@ -183,11 +188,13 @@ function ring(layer: HTMLElement, box: DOMRect, colour: string, delay: number, d
  * The card lifts (lift), then arcs and shrinks into `slot` (take), which rings once (slotRing).
  * `wait` holds the card where it was first; `stamp` lands a word on it then (stamp, overshoot),
  * as a signing stamps SIGNED (docs/specs/recruit-redesign.md §6). `minScale` lets a small dock
- * tab take the card down to its size. Returns when the take ends, in ms from now, or undefined.
+ * tab take the card down to its size. A signal cancels this take. Returns when the take ends,
+ * in ms from now, or undefined.
  */
 export function takeCardMotion(source: Snapshot | undefined, slot: HTMLElement | null | undefined, colour: string,
-  { wait = 0, stamp, minScale = .6 }: { wait?: number; stamp?: { text: string; at: number }; minScale?: number } = {}): number | undefined {
-  if (!source) return;
+  { wait = 0, stamp, minScale = .6, signal }:
+    { wait?: number; stamp?: { text: string; at: number }; minScale?: number; signal?: AbortSignal } = {}): number | undefined {
+  if (!source || signal?.aborted) return;
   const destination = slot?.getBoundingClientRect();
   const realSlot = destination?.width && destination.height;
   const box = realSlot ? destination : new DOMRect(innerWidth / 2 - 21, innerHeight - 125, 42, 58);
@@ -214,7 +221,7 @@ export function takeCardMotion(source: Snapshot | undefined, slot: HTMLElement |
   }
   if (illustrated) animations.push(animateCardUi(illustrated, 'card-hand-slot', fadeOut, motion.slotRing,
     { delay: finish, fade: fadeOut }));
-  playOverlay(layer, animations);
+  playOverlay(layer, animations, signal);
   return wait + motion.lift + motion.take;
 }
 

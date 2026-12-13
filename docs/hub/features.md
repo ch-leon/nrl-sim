@@ -73,9 +73,15 @@ What's in the game, with the PR that added each.
 
 - Tabbing to a card finishes the deal. Weekly recovery summarises long lists, and booster labels say when they apply just once.
 
+- Auto pick includes players who will recover by kickoff. Lineup marks them **Fit by kickoff** and counts them as fit.
+
+- **What’s new.** Returning players see the latest release notes once after an update. Settings lists every release. [#1186](https://github.com/ch-leon/nrl-sim/issues/1186)
+
 - **Career completion.** The first Champions Series win celebrates your result and saves a permanent score to History and the save slot. Keep Playing continues the club from the next week. An earlier finish earns the most points, with smaller bonuses for a sweep, titles, individual honours and difficulty. [Rules](../specs/career-competitions.md#career-completion-and-score) · [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286) · [Scoring](../specs/career-competitions.md#champions-series)
 
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
+
+- **App updates.** iPhone and Android players can update from a small banner or choose Later to skip that version. [#1187](https://github.com/ch-leon/nrl-sim/issues/1187)
 
 - **Career path.** Club opens the route from Local through Championship and Premier to the Champions Series. League shows permanent access, the next step, title rewards and Series progress. Season Review points to the annual choice, and the finished path opens the first Series banner in History. [Rules](../specs/career-competitions.md#following-the-career-path) · [PR #1346](https://github.com/ch-leon/nrl-sim/pull/1346)
 
@@ -96,6 +102,7 @@ What's in the game, with the PR that added each.
   name the partner and the incident. [Club decisions spec](../specs/club-decisions.md) · [PR #1221](https://github.com/ch-leon/nrl-sim/pull/1221)
 
 - **Save slot ownership.** If another tab replaces or deletes your career, the old tab stops saving to that slot. You can still start a new club there after deleting one. [Save validation](../specs/save-validation.md#historical-rules-and-persistence) · [#1233](https://github.com/ch-leon/nrl-sim/issues/1233)
+- **League save checks.** A current League save gets one input validation pass on admission, with the same checks for damage, required repairs and weeks in progress. [#1435](https://github.com/ch-leon/nrl-sim/issues/1435)
 - **Delete confirmation.** The two-tap Delete action is bound to the save shown on screen. If its career, metadata or parked match changes before confirmation finishes, deletion is cancelled and the slot is refreshed. [Save storage](../specs/commercial-saves.md#delete-confirmation) · [#1247](https://github.com/ch-leon/nrl-sim/issues/1247) · [PR #1254](https://github.com/ch-leon/nrl-sim/pull/1254)
 
 - **Opening a career in two tabs.** If a career is already open, the second tab stays on the title screen. Close the first tab and retry, or play another career. This works in browsers with Web Locks when both tabs have the update. [Save storage](../specs/commercial-saves.md#same-slot-browser-coordination-1256) · [#1256](https://github.com/ch-leon/nrl-sim/issues/1256)
@@ -148,6 +155,7 @@ What's in the game, with the PR that added each.
 
 - **Full-time ladder fixes.** Read the score for three seconds before the ladder appears. Large ladder moves show the finals cutoff only where it belongs, and screen readers get the standings in rank order. Round-based matches open on the previous round’s settled standings, including after Resume. [PR #1197](https://github.com/ch-leon/nrl-sim/pull/1197)
 - **Title save slots.** The title reads each career once to display its details, rank and Continue button. Continue, Delete, Import and New club check the current save again. [#1248](https://github.com/ch-leon/nrl-sim/issues/1248) · [Title layout](../specs/ui-supercooked.md#app-phase-5) · [PR #1261](https://github.com/ch-leon/nrl-sim/pull/1261)
+- **Signing from Recruit Cards.** The signing and Undo are ready as soon as you tap **Sign**. Leave Recruit or reload during the animation and the recruit is already in your squad. [#1439](https://github.com/ch-leon/nrl-sim/issues/1439)
 - **Recruit redesign.** Recruit opens on Cards, in Upgrades: the players you can sign today
   who would start, biggest gain first, with Coach's pick on the best. Can sign and All sit
   beside it with their counts, under a two-row header with cap room and squad gauges. Every
