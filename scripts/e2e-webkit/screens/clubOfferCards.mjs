@@ -15,6 +15,19 @@ async function touchCenter(page, target, label) {
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
 }
 
+async function trackTrustedDismissal(notice, key) {
+  await notice.evaluate((element, key) => {
+    element.addEventListener('click', (event) => {
+      window.__nrlToastTapReceipts[key] = event.isTrusted && !element.isConnected;
+    }, { once: true });
+  }, key);
+}
+
+async function assertTrustedDismissal(page, key, tag) {
+  const dismissed = await page.evaluate((key) => window.__nrlToastTapReceipts?.[key], key);
+  if (dismissed !== true) throw new Error(`${tag}: ${key} notice did not close on a trusted tap`);
+}
+
 export async function runClubOfferCards(browser) {
   const out = join(OUT_ROOT, 'webkit', 'club-offer-cards');
   mkdirSync(out, { recursive: true });
@@ -95,6 +108,7 @@ export async function runClubOfferCards(browser) {
           // A busy run can leave ordinary notices queued over the bottom action bar.
           // Keep them visible while trying the real control, then clear them by tapping.
           await page.waitForFunction(() => !document.querySelector('.nrl-toast-lane')?.children.length, null, { timeout: 8000 });
+          await page.evaluate(() => { window.__nrlToastTapReceipts = {}; });
           await page.evaluate(() => {
             window.__nrlNotify({ text: 'Lineup: Rafe Haumate fills in at fullback for the injured Ollie Whakarua.', kind: 'info' });
             window.__nrlNotify({ text: 'New kit note', kind: 'info' });
@@ -106,6 +120,8 @@ export async function runClubOfferCards(browser) {
           await more.waitFor({ state: 'visible', timeout: 5000 });
           if ((await more.textContent()).trim() !== '+1' || await queuedToast.count() !== 1)
             throw new Error(`${tag}: expected the lineup notice with one queued kit notice`);
+          await trackTrustedDismissal(toast, 'lineup');
+          await trackTrustedDismissal(queuedToast, 'kit');
           const actionBox = await sheet.locator(action).boundingBox();
           if (!actionBox) throw new Error(`${tag}: no box for ${action} with queued notices`);
           const hit = await page.evaluate(({ x, y }) => {
@@ -124,11 +140,11 @@ export async function runClubOfferCards(browser) {
           await preview.locator(cancel).tap();
           await preview.waitFor({ state: 'detached' });
           await touchCenter(page, toast, 'lineup notice');
-          await toast.waitFor({ state: 'detached', timeout: 3000 });
+          await assertTrustedDismissal(page, 'lineup', tag);
           await queuedToast.waitFor({ state: 'visible', timeout: 3000 });
           await touchCenter(page, queuedToast, 'kit notice');
-          await queuedToast.waitFor({ state: 'detached', timeout: 3000 });
-          await page.waitForFunction(() => !document.querySelector('.nrl-toast-lane')?.children.length, null, { timeout: 3000 });
+          await assertTrustedDismissal(page, 'kit', tag);
+          if (await page.locator('.nrl-toast-lane > .nrl-toast').count()) throw new Error(`${tag}: queued notice lane is not empty after two taps`);
           const toastSpace = await page.evaluate(() => ({
             lift: document.documentElement.style.getPropertyValue('--nrl-toast-lift'),
             reserve: document.querySelectorAll('.nrl-toast-reserve').length,
