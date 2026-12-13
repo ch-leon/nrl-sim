@@ -12,6 +12,7 @@ import type { MatchActor } from '../../../scenes/matchPlayers';
 import type { TeamSheet } from '../../../sim/events';
 import { hand, matchCast, type ClubCast, type Size, type Uniform } from './frame';
 import { approachKick, watchKick } from './aerial';
+import { hold } from './hold';
 import { aim } from './passing';
 import { movement } from './plant';
 import { canPaint, passage, sharedContact } from './passage';
@@ -148,7 +149,7 @@ class Drawing {
     if (this.waiting) {
       this.waiting = false;
       if (layout && state && sharedContact(this.snapshot, state, layout)) {
-        this.finish(layout, facing);
+        this.finish(layout, facing, state);
         if (this.candidate) return;
       } else if (!layout) {
         this.finish();
@@ -161,7 +162,7 @@ class Drawing {
     layer.paint(state, layout, facing);
   }
 
-  private finish(layout?: ContactLayout, facing: 'front' | 'back' = 'front') {
+  private finish(layout?: ContactLayout, facing: 'front' | 'back' = 'front', state?: ContactAnimation) {
     const tiles = this.tiles!;
     for (const r of this.order) {
       const picture = r.picture!;
@@ -190,6 +191,10 @@ class Drawing {
         for (const r of this.order) {
           if (!r.hidden) r.texture = tiles.prepare(r.slot, r.who!, r.picture!, substep(r.person!, r.picture!));
         }
+        if (layout && state) layout = hold(layout, state, p => {
+          const entry = this.requests.get(p.side + '-' + p.slot)!;
+          return { player: entry.person!, person: entry.who!, picture: entry.picture! };
+        }, this.screenDir);
         const pair = layout && tiles.pair(layout, p => this.cast[p.side].get(p.who)!, facing);
         for (const r of this.order) {
           if (!r.hidden) show(r, tiles.size);
@@ -315,7 +320,7 @@ export class TrialView extends LiveView {
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => drawing.dispose(true));
   }
 
-  override get clearKickTrail(): boolean { return this.drawing.usingTrial; }
+  override get largePlayers(): boolean { return this.drawing.usingTrial; }
 
   override draw(...args: Parameters<LiveView['draw']>) {
     const release = rollSource(args[1]);

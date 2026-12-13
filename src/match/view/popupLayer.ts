@@ -103,6 +103,7 @@ export class PopupLayer {
     zoom: number,
     feet: (side: Side, slot: number) => { x: number; y: number } | null,
     view?: PopupView,
+    clearPlayers = false,
   ): void {
     this.now += deltaMs;
     for (let i = this.live.length - 1; i >= 0; i--) {
@@ -134,7 +135,7 @@ export class PopupLayer {
       // The text's own height, plus the stroke, so the top of the word stays inside the view.
       const localH = (l.text.height > 0 ? l.text.height : Math.max(1, l.lines) * LINE_H) + 4;
       const textH = localH / Math.max(zoom, 1e-3);
-      const pos = safe ? placePopup(raw, textH, placed, safe, zoom, l.save ? at : undefined) : raw;
+      const pos = safe ? placePopup(raw, textH, placed, safe, zoom, l.save || clearPlayers ? at : undefined) : raw;
       l.text.setPosition(pos.x, pos.y).setScale(pop / zoom).setAlpha(alpha);
       if (view) placed.push({ x: pos.x, y: pos.y, h: textH });
     }

@@ -96,8 +96,8 @@ export class LiveView {
   private readonly s: ViewSurface;
   /** +1 when increasing x moves right on screen. */
   private readonly screenDir: number;
-  /** A replacement player renderer may need space around the receiving hands. */
-  get clearKickTrail(): boolean { return false; }
+  /** Larger players need space around catches and below clamped event labels. */
+  get largePlayers(): boolean { return false; }
 
   /** The visible end of a high kick's trail between simulation ticks. */
   kickTip: (Vec & { tick: number }) | undefined;

@@ -4,86 +4,10 @@ vi.mock('phaser', () => ({ default: { Scenes: { Events: { SHUTDOWN: 'shutdown' }
 import { LiveSim } from '../../../src/match/league/live';
 import { labSheet } from '../../../src/match/lab/sheets';
 import { sideSheet } from '../../../src/match/balance/measure';
-import type { Snapshot, Side } from '../../../src/match/core/snapshot';
-import type { MatchScene } from '../../../src/scenes/MatchScene';
+import type { Snapshot } from '../../../src/match/core/snapshot';
 import { TrialView } from '../../../src/labs/art/trial/view';
-import { BALL_CENTRE_Y } from '../../../src/match/view/aerialBall';
-import type { ActorView, BallMotion } from '../../../src/match/view/liveView';
-import { PlayerFrameCache } from '../../../src/scenes/matchPlayers';
-import { buildKit } from '../../../src/art/match/kit';
-import { fieldOffsetX, fieldToWorldPoint } from '../../../src/scenes/matchField';
 import type { PlayerPicture } from '../../../src/match/view/playerPicture';
-
-interface Sprite {
-  texture: { key: string };
-  x: number; y: number; depth: number; visible: boolean;
-  width: number; height: number; originX: number; originY: number; scaleX: number; scaleY: number; flipX: boolean;
-  setTexture(key: string): this; setScale(v: number): this; setOrigin(x: number, y: number): this;
-  setFlipX(v: boolean): this; setY(v: number): this; setPosition(x: number, y: number): this;
-  setDepth(v: number): this; setVisible(v: boolean): this;
-}
-
-function sprite(key = 'live-player'): Sprite {
-  const s: Sprite = {
-    texture: { key }, x: 0, y: 0, depth: 0, visible: true,
-    width: 44, height: 40, originX: 0, originY: 0, scaleX: 1, scaleY: 1, flipX: false,
-    setTexture(k) { s.texture.key = k; return s; }, setScale(v) { s.scaleX = s.scaleY = v; return s; },
-    setOrigin(x, y) { s.originX = x; s.originY = y; return s; }, setFlipX(v) { s.flipX = v; return s; },
-    setY(v) { s.y = v; return s; }, setPosition(x, y) { s.x = x; s.y = y; return s; },
-    setDepth(v) { s.depth = v; return s; }, setVisible(v) { s.visible = v; return s; },
-  };
-  return s;
-}
-
-function scene() {
-  const textures = new Map<string, unknown>();
-  const manager = {
-    exists: (key: string) => textures.has(key),
-    remove: (key: string) => void textures.delete(key),
-    get: (key: string) => textures.get(key),
-    createCanvas: (key: string) => {
-      const context = {
-        createImageData: (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
-        putImageData: () => {},
-      };
-      const texture = { getContext: () => context, refresh: () => {} };
-      textures.set(key, texture);
-      return texture;
-    },
-  };
-  const actors = new Map<string, { sprite: Sprite }>();
-  const makeSide = (side: Side): (ActorView & { sprite: Sprite })[] => Array.from({ length: 9 }, (_, slot) => {
-    const body = sprite(`${side}-${slot}`);
-    const entry = { sprite: body, ground: 0 };
-    const actor: ActorView & { sprite: Sprite } = {
-      sprite: body,
-      place(x: number, y: number, depth: number) { entry.ground = y; body.setPosition(x, y).setDepth(depth); },
-      play() {}, paint() {}, wear() {}, fade() {}, setSpriteVisible(visible: boolean) { body.setVisible(visible); }, setAbsent() {},
-      ballAnchor(p: PlayerPicture) { return cache.ballAnchor(p); },
-      get groundY() { return entry.ground; },
-    };
-    actors.set(`${side}/${slot}`, entry);
-    return actor;
-  });
-  const kit = buildKit(0x165b91, 0xf2c230, 'v');
-  const cache = new PlayerFrameCache({ home: kit, away: kit });
-  const ballSprite = sprite('ball');
-  const ball = {
-    sprite: ballSprite,
-    place(x: number, y: number, lift: number, depth: number, motion?: BallMotion) {
-      ballSprite.setPosition(x + (motion?.offsetX ?? 0), y - lift + BALL_CENTRE_Y + (motion?.offsetY ?? 0)).setDepth(depth);
-    },
-    setRendered(visible: boolean) { ballSprite.setVisible(visible); },
-  };
-  const fieldToWorld = (x: number, y: number) => fieldToWorldPoint(x, y, fieldOffsetX());
-  const surface = {
-    players: { home: makeSide('home'), away: makeSide('away') }, ball,
-    fieldToWorld, cut() {}, focus: { carrier() {} },
-    textures: manager,
-    events: { once() {} },
-  };
-  return { surface, actors, ballSprite };
-}
+import { scene } from './scene';
 
 /** Retain only the plant through the first loose samples. */
 function landingWindow(sim: LiveSim, test: (now: Snapshot, previous: Snapshot) => boolean) {
@@ -120,7 +44,7 @@ describe('trial chibi aerial playback', () => {
     expect(award.ball.holder).not.toBeNull();
 
     const world = scene();
-    const view = new TrialView(world.surface as unknown as MatchScene, sheets);
+    const view = new TrialView(world.surface, sheets);
     view.drawing.select(44);
     const pictures = new Map<string, PlayerPicture>();
     for (const side of ['home', 'away'] as const) view.drawing.players[side].forEach((actor, slot) => {
@@ -134,7 +58,7 @@ describe('trial chibi aerial playback', () => {
         expect(world.actors.get(`${contender.side}/${contender.slot}`)!.sprite.texture.key).toContain('lab-chibi-');
       }
       expect(view.drawing.report()).toMatchObject({ reason: 'trial', trials: 1 });
-      expect(view.clearKickTrail).toBe(true);
+      expect(view.largePlayers).toBe(true);
       expect(world.ballSprite.visible).toBe(true);
 
       // At the crossing, LiveView first draws the airborne oval to the trial hand,
@@ -157,7 +81,7 @@ describe('trial chibi aerial playback', () => {
       // A fresh view seeks straight into the catch. No earlier draw may be needed
       // to remember which participant owns the pose or where the ball should land.
       const sought = scene();
-      const cold = new TrialView(sought.surface as unknown as MatchScene, sheets);
+      const cold = new TrialView(sought.surface, sheets);
       cold.drawing.select(44);
       try {
         cold.draw(at(landing - 1), award, 1);
@@ -166,7 +90,7 @@ describe('trial chibi aerial playback', () => {
         expect(sought.ballSprite.visible).toBe(false);
         expect(cold.kickTip).toEqual(finishedHand);
         cold.drawing.select('game');
-        expect(cold.clearKickTrail).toBe(false);
+        expect(cold.largePlayers).toBe(false);
         expect([...sought.actors.values()].every(a => !a.sprite.texture.key.includes('lab-chibi-'))).toBe(true);
       } finally {
         cold.drawing.dispose(false);
@@ -187,20 +111,20 @@ describe('trial chibi aerial playback', () => {
     expect(spill.ball.holder).toBeNull();
     expect(spill.ball.flight?.spill).toMatchObject({ contested: true });
     const world = scene();
-    const view = new TrialView(world.surface as unknown as MatchScene, sheets);
+    const view = new TrialView(world.surface, sheets);
     view.drawing.select(44);
     try {
       view.draw(at(landing - 2), before, 1);
       view.draw(before, spill, 1);
       expect(view.drawing.report()).toMatchObject({ reason: 'trial' });
-      expect(view.clearKickTrail).toBe(true);
+      expect(view.largePlayers).toBe(true);
       expect(world.ballSprite.visible).toBe(true);
       const spillStart = { x: world.ballSprite.x, y: world.ballSprite.y };
       view.draw(at(landing + 1), at(landing + 2), 1);
       expect(world.ballSprite.visible).toBe(true);
       expect(Math.hypot(world.ballSprite.x - spillStart.x, world.ballSprite.y - spillStart.y)).toBeGreaterThan(0);
       view.drawing.select('game');
-      expect(view.clearKickTrail).toBe(false);
+      expect(view.largePlayers).toBe(false);
       expect([...world.actors.values()].every(a => !a.sprite.texture.key.includes('lab-chibi-'))).toBe(true);
     } finally {
       view.drawing.dispose(false);

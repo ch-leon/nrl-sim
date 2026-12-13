@@ -976,13 +976,13 @@ export class LivePlayback {
     // worldView is the visible rectangle. scrollX is not its left edge once the camera is zoomed (Phaser adds half the screen width, not half the world width).
     const v = cam.worldView;
     const view: PopupView = { left: v.x, top: v.y, width: v.width, height: v.height };
-    this.popups.update(deltaMs, zoom, feet, view);
+    this.popups.update(deltaMs, zoom, feet, view, this.view.largePlayers);
     this.zone.update(deltaMs);
     const kick = this.replay ? this.replayKicks.kick : this.kicks.kick;
     this.kickLayer.update(kick, deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), (side, slot) => {
       const actor = this.scene.players[side][slot];
       return actor ? { x: actor.sprite.x, y: actor.groundY ?? actor.sprite.y } : null;
-    }, this.view.kickTip, this.view.clearKickTrail);
+    }, this.view.kickTip, this.view.largePlayers);
     this.traits.update(deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), feet, this.replay ? 1 : this.runner.speed);
     this.contest.update(deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), feet);
     // The picture on screen is the replay's tick, not the live match still paused underneath.

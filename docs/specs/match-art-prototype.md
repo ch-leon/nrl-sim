@@ -21,6 +21,13 @@ and big-moment animation work follow that release and phone play-test.
   contact layer. Arrivals follow recorded join ticks. Low tackles, dominant hits,
   wraps, breaks and legal one-on-one steals follow the recorded result. Real field
   movement remains authoritative.
+- The optional League art trial (#1421) uses the same participants and layout.
+  At contact, the grip starts on the carrying arm and moves in with the brace.
+  At the end of a wrap the hand meets the first play-the-ball pose. A bump
+  returns the ball to the runner, a strip moves it to the first defender, and
+  a released offload leaves only the flight or the receiver drawing the ball.
+  The grip also sets the spot to keep clear of foreground shirts. A clamped
+  event label can move to the side to leave the tackle visible.
 - Contact variety (#674): the picture is chosen from the snapshot's own geometry,
   not a hash. `contactApproach` takes the line from the first defender to the
   carrier against the carrier's heading (the sim's own tackle-angle geometry):
