@@ -55,6 +55,8 @@ export interface BallView {
 export interface ViewSurface {
   players: Record<Side, readonly ActorView[]>;
   ball: BallView;
+  /** Optional adjustment to the last few screen pixels between a high kick and a different-sized actor. */
+  approachKick?(point: Vec, aboveHands: Vec, progress: number): Vec;
   fieldToWorld(fx: number, fy: number): { x: number; y: number };
   /** Bodies were put somewhere new in one tick (a half's restart): the camera goes with them instead of panning. */
   cut?(): void;
@@ -94,6 +96,9 @@ export class LiveView {
   private readonly s: ViewSurface;
   /** +1 when increasing x moves right on screen. */
   private readonly screenDir: number;
+  /** Larger players need space around catches and below clamped event labels. */
+  get largePlayers(): boolean { return false; }
+
   /** The visible end of a high kick's trail between simulation ticks. */
   kickTip: (Vec & { tick: number }) | undefined;
   private contactState: ContactAnimation | null = null;
@@ -107,6 +112,13 @@ export class LiveView {
   constructor(surface: ViewSurface) {
     this.s = surface;
     this.screenDir = Math.sign(surface.fieldToWorld(60, 50).x - surface.fieldToWorld(40, 50).x) || 1;
+  }
+
+  /** A replay can supply a release it stepped through without drawing. */
+  protected rememberHand(s: Snapshot, previous: Snapshot = s) {
+    const h = s.ball.holder;
+    const player = h && s.players.find(q => q.side === h.side && q.slot === h.slot);
+    this.held.set(s.tick, player ? (screenFacing(player, previous === s ? player : this.before(previous, player), this.screenDir).left ? -4 : 4) : 0);
   }
 
   /** Where the watch should end its trail on this tick, including the possession award. */
@@ -311,10 +323,8 @@ export class LiveView {
       motion.offsetY = tip.y - (bw.y - lift + BALL_CENTRE_Y);
     }
     // Which hand holds it, remembered per tick: a release hands the offset back over HAND_BLEND_TICKS.
-    for (const s of [prev, cur]) {
-      const hh = s.ball.holder && s.players.find((q) => q.side === s.ball.holder!.side && q.slot === s.ball.holder!.slot);
-      this.held.set(s.tick, hh ? (screenFacing(hh, s === cur ? this.before(prev, hh) : hh, this.screenDir).left ? -4 : 4) : 0);
-    }
+    this.rememberHand(prev);
+    this.rememberHand(cur, prev);
     for (const k of this.held.keys()) if (k < cur.tick - 8 || k > cur.tick + 1) this.held.delete(k);
     // The arrival snapshot has already resolved possession or set the ball down.
     // Use the previous flight for the last skip up to that tick.
