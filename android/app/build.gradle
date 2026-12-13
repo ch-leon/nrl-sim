@@ -77,6 +77,8 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // The instrumented test APK (connected launch test) is shrunk too; see the file.
+            testProguardFiles 'test-proguard-rules.pro'
         }
     }
 }
