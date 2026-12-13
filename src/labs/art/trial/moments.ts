@@ -51,7 +51,6 @@ export function momentPose(look: ChibiLook, p: PlayerPicture): CarryPose | undef
     centre[0] = 4 * (TEE_X + TEE.w / 2);
     centre[1] = 4 * (FOOT - 4.5);
   }
-  const inAir = action === 'highReach' || action === 'airCatch';
   const diving = down || action === 'dive' || action === 'tryRise';
   const kicking = action === 'kick' || action === 'grubberKick' || action === 'dropKick' || action === 'teeKick';
   const swing = kicking ? [0, -8, -24, -49, -18, 0][frame] ?? 0 : 0;
@@ -65,14 +64,14 @@ export function momentPose(look: ChibiLook, p: PlayerPicture): CarryPose | undef
     nearHand[1] = centre[1] + (diving ? -8 : -3);
   }
   const lifted = action === 'celebrate' || action === 'fistPump' || action === 'chestBump';
-  const handsOpen = inAir || !!possession || bind || diving || action === 'groundPickup' || action === 'point';
+  const handsOpen = !!possession || bind || diving || action === 'groundPickup' || action === 'point';
   if (lifted && frame > 0) {
     nearHand[0] += 11;
     if (!possession) farHand[0] -= 11;
   }
   return {
     hip, neck, centre, face, tilt,
-    headAngle: tilt * .78 - (inAir ? 10 : 0),
+    headAngle: tilt * .78,
     near: {
       hip: sum(hip, 7, 1), knee: sum(point(body.knee), 0, -10 * falling - stature),
       ankle: sum(frontFoot, 0, -10), angle: swing + (diving ? tilt * .32 : 0),
@@ -83,9 +82,9 @@ export function momentPose(look: ChibiLook, p: PlayerPicture): CarryPose | undef
     },
     carry: reach(near, nearHand, -1), free: reach(far, farHand, 1),
     nearHand: handsOpen ? 'palm' : 'fist', ...(handsOpen ? { farHand: 'palm' as const } : {}),
-    nearAngle: inAir ? -86 : diving ? -6 : lifted ? -30 : 135,
-    freeAngle: inAir ? -80 : lifted ? 16 : -20,
-    ballAngle: inAir || diving ? -12 : -52,
+    nearAngle: diving ? -6 : lifted ? -30 : 135,
+    freeAngle: lifted ? 16 : -20,
+    ballAngle: diving ? -12 : -52,
   };
 }
 

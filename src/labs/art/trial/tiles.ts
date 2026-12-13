@@ -120,7 +120,7 @@ export class Tiles {
     if (!tile) return;
     const a = inFront(sprite, ball);
     if (!a && !tile.mask) return;
-    const key = a && a.x + '/' + a.y;
+    const key = a && a.x + '/' + a.y + (a.gathering ? '/g' : '');
     if (key === tile.mask) return;
     const ctx = tile.canvas.getContext(), original = tile.image;
     const then = performance.now();

@@ -21,6 +21,16 @@ describe('keeping the lab ball in sight', () => {
     }
   });
 
+  it('lets both receiving hands show through a nearer shirt during the tuck', () => {
+    const data = new Uint8ClampedArray(4 * 44 * 42).fill(255);
+    const out = new Uint8ClampedArray(data.length);
+    expect(soften(data, out, 44, inFront(player, { ...ball, gathering: true })!)).toBe(true);
+    const alpha = (x: number) => out[(44 * 23 + x) * 4 + 3]!;
+    expect(alpha(29)).toBeLessThan(180);
+    expect(alpha(34)).toBe(255);
+    expect(data.every(x => x === 255)).toBe(true);
+  });
+
   it('softens a tiny local patch without moving the figure or changing its stored pixels', () => {
     const data = new Uint8ClampedArray(4*44*42);
     const original = data.slice();

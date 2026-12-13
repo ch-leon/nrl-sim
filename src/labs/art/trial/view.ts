@@ -11,6 +11,7 @@ import type { MatchScene } from '../../../scenes/MatchScene';
 import type { MatchActor } from '../../../scenes/matchPlayers';
 import type { TeamSheet } from '../../../sim/events';
 import { hand, matchCast, type ClubCast, type Size, type Uniform } from './frame';
+import { approachKick, watchKick } from './aerial';
 import { aim } from './passing';
 import { movement } from './plant';
 import { canPaint, passage, sharedContact } from './passage';
@@ -59,6 +60,8 @@ class Drawing {
   private pending = 0;
   private failure = '';
   private candidate = false;
+  get usingTrial(): boolean { return this.candidate; }
+  get preparing(): boolean { return this.pending > 0; }
   private waiting = false;
   private readonly originalPair: string | undefined;
   private pairDraws = 0;
@@ -176,7 +179,8 @@ class Drawing {
         break;
       }
       const handling = aim(picture, who, this.previous, this.snapshot, this.screenDir);
-      r.picture = movement(handling, player, this.snapshot.tick,
+      const watching = watchKick(handling, player, this.snapshot, this.screenDir);
+      r.picture = movement(watching, player, this.snapshot.tick,
         { x: r.actor.sprite.x, y: r.actor.groundY }, (fx, fy) => this.scene.fieldToWorld(fx, fy));
       r.hidden = !!layout?.feet.some(f => f.player.side === player.side && f.player.slot === player.slot);
       r.who = who;
@@ -258,7 +262,8 @@ class Drawing {
         if (!r) throw new Error('Missing ball owner');
         const p = r.picture!, s = r.actor.sprite;
         const at = hand(r.who!, p, substep(r.person!, p));
-        point = { x: s.x + at.x, y: s.y + at.y, depth: s.depth };
+        point = { x: s.x + at.x, y: s.y + at.y, depth: s.depth,
+          ...(p.action === 'airCatch' && p.frame < 5 ? { gathering: true } : {}) };
       }
       for (const r of this.order) {
         if (!r.hidden) this.tiles.protect(r.slot, r.actor.sprite, point);
@@ -298,6 +303,7 @@ export class TrialView extends LiveView {
     const drawing = new Drawing(scene, sheets, club);
     super({
       players: drawing.players, ball: scene.ball, focus: scene.focus,
+      approachKick: (point, above, t) => drawing.preparing ? approachKick(point, above, t) : point,
       fieldToWorld: (x, y) => scene.fieldToWorld(x, y), cut: () => scene.cut(),
       ...(scene.contact ? { contact: {
         paint: (state, layout, facing) => drawing.contact(state, layout, facing),
@@ -308,6 +314,8 @@ export class TrialView extends LiveView {
     this.drawing = drawing;
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => drawing.dispose(true));
   }
+
+  override get clearKickTrail(): boolean { return this.drawing.usingTrial; }
 
   override draw(...args: Parameters<LiveView['draw']>) {
     const release = rollSource(args[1]);

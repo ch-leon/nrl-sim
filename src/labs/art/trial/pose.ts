@@ -1,5 +1,6 @@
 import { CENTRE, FOOT } from '../../../art/prototype/player';
 import { momentHandoff } from '../../../art/match/moments';
+import { aerialPose } from './aerial';
 import { expression, isMoment, momentPose } from './moments';
 import type { PlayerSnap } from '../../../match/core/snapshot';
 import { STRIDE_METRES, type PlayerPicture } from '../../../match/view/playerPicture';
@@ -11,6 +12,7 @@ import { groundLeg } from './plant';
 import { ruckPose } from './ruck';
 
 export interface PitchPicture extends PlayerPicture {
+  jump?: 'receive' | 'chase';
   sole?: P;
   blink?: true;
   breathe?: true;
@@ -108,10 +110,14 @@ function handle(q: CarryPose, p: PitchPicture) {
 
 /** Pure pose calculation is shared by the texture and the flight's synthetic hand samples. */
 export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPose {
+  if (p.action === 'highReach' || p.action === 'airCatch') {
+    if (p.action === 'highReach' || p.frame < 4) return aerialPose(a, p);
+    const action = p.possession ? 'carry' : (p.strideFrame ?? -1) < 0 ? 'idle' : 'run';
+    const travel = matchPose(a, { ...p, action, frame: 0 }, half);
+    return p.frame === 4 ? aerialPose(a, p, travel) : travel;
+  }
   if (isMoment(p.action)) {
-    const landing = p.action === 'airCatch' && p.frame === 4;
-    const end = landing ? (p.possession ? 'carry' : (p.strideFrame ?? -1) < 0 ? 'idle' : 'run')
-      : momentHandoff(p.action, p.frame, p.possession, p.strideFrame);
+    const end = momentHandoff(p.action, p.frame, p.possession, p.strideFrame);
     if (end) return matchPose(a, { ...p, action: end, frame: 0 }, half);
   }
   const moment = momentPose(a, p);
