@@ -526,7 +526,7 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   const { version: _version, clubLoop: _clubLoop, miniMissions: _track, ...career } = getState();
   const { spendPointsMyself: _explicitLegacyPolicy, ...legacySettings } = career.settings;
   const legacyCareer = { ...career, settings: legacySettings };
-  // Revision 36 combines the on-field separation fix with projected runs and early fullback cover.
+  // Revision 37 combines the on-field separation fix with projected runs and early fullback cover.
   expect({ career: gameplayDigest(legacyCareer), match: gameplayDigest({ home: plain.home, away: plain.away, live: plain.live, result }) }).toMatchSnapshot('no cards');
 
   clearMatch();

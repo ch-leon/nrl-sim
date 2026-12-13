@@ -83,6 +83,8 @@ What's in the game, with the PR that added each.
 
 - **What’s new.** Returning players see the latest release notes once after an update. Settings lists every release. [#1186](https://github.com/ch-leon/nrl-sim/issues/1186)
 
+- **League team sheets.** The club keeps its last two regular-season starting nines, benches and captains. A trial, Cup game, final or walkover leaves those records alone. Card Week restarts a parked League match if its saved team sheet is incomplete. [Mini mission progress](../specs/club-mini-missions.md) uses the settled week and accounts for suspensions by games served. Offers remain switched off. [#1355](https://github.com/ch-leon/nrl-sim/issues/1355)
+
 - **Club mini missions.** Save version 64 makes room for [decision stories](../specs/club-mini-missions.md) in League and Card Week. Older careers start with an empty record. The game offers no mini missions yet. [#1353](https://github.com/ch-leon/nrl-sim/issues/1353)
 
 - **Grounds startup.** Phaser skips creating the unused Pre FX render targets and shaders when the game starts in WebGL. [#1468](https://github.com/ch-leon/nrl-sim/issues/1468)
@@ -115,6 +117,8 @@ What's in the game, with the PR that added each.
   Other queued matches can still finish ([#1232](https://github.com/ch-leon/nrl-sim/issues/1232)).
 
 - **Half-time tactics.** On small phones with Large text, the defence names stay in view when the summary and a long attack name both wrap. [#1263](https://github.com/ch-leon/nrl-sim/issues/1263)
+
+- **Art lab.** In `/#artlab`, choose [Chibi lineup](../specs/match-art-prototype.md#study-06-chibi-lineup) to compare four ball carriers with the released players at match size and up close. The study leaves career and match art unchanged. [#1400](https://github.com/ch-leon/nrl-sim/issues/1400)
 
 - **Finance.** The money tile, Board and weekly summary skip an unused forecast. Opening Finance still shows the weekly net and projections. [#1244](https://github.com/ch-leon/nrl-sim/issues/1244)
 

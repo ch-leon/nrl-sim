@@ -192,7 +192,7 @@ the written orientation.
 
 Run `balance/plans/carrier-cover.json` to compare the previous movement settings with projected
 running lines at four early fullback settings. `balance/plans/carrier-presets.json`
-checks the revision 36 defaults against those settings in six flat preset matchups.
+checks the revision 37 defaults against those settings in six flat preset matchups.
 Both plans keep ball-watching on at 0.35 and use the normal contact rules.
 
 ## Watchability (#648)

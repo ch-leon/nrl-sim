@@ -209,15 +209,17 @@ read. The dummy takes a share of the existing carry roll after the pass decision
 Coach calls, manual controls and scripted plays use their usual paths.
 `live.dummyChance:0` restores the previous carry. See tuning §5.
 
-**Projected running lines** (revision 36, `runningLines.on:1`). On an ordinary
+**Projected running lines** (revision 37, `runningLines.on:1`). On an ordinary
 carry, the runner weighs going straight or aiming for a nearby seam. He estimates
 his route with his current pace and turn rate and projects defenders along their
 current motion. He switches if the route gives him enough room to avoid contact
 and more clearance than his usual running line. Pass decisions and contact use
 the existing rules. See tuning §2.
 
-**Early fullback positioning** (revision 36). On tackles 1–3 in ordinary play
-the uncommitted fullback holds closer to the middle. At the new
+**Early fullback positioning** (revision 37). While the ball is in open play
+(not during a tackle or ruck) on every tackle except the last two, the
+uncommitted fullback holds closer to the middle; he returns to the old 0.6 pull
+inside tackles and rucks, so the balance figures below measure exactly this. At the new
 `live.fullbackEarlyPull` default of 0.25, a ball 20 m off centre draws him
 5 m across instead of 12 m. Depth, committed pursuit, kick cover and the
 16 m clean-break threshold stay the same.
