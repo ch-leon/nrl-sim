@@ -49,3 +49,35 @@ export function soften(source: Uint8ClampedArray, out: Uint8ClampedArray, width:
   }
   return changed;
 }
+
+/** Both shirts have the same resolution. Map each foreground texel to a
+ * texel of the player at the ruck, including independently mirrored kits. */
+export function overlap(near: Surface, player: Surface) {
+  if (!near.visible || !player.visible || near.depth <= player.depth ||
+      near.y < player.y || near.y - player.y > 8 || Math.abs(near.x - player.x) > 15 ||
+      near.width !== player.width || near.height !== player.height || near.scaleX !== player.scaleX) return;
+  const w = near.width, h = near.height;
+  const dx = Math.round((near.x - player.x) / near.scaleX + w * (player.originX - near.originX));
+  const dy = Math.round((near.y - player.y) / near.scaleY + h * (player.originY - near.originY));
+  const start = dx + (near.flipX ? w - 1 : 0);
+  return { x: player.flipX ? w - 1 - start : start, y: dy, step: player.flipX === near.flipX ? 1 : -1 };
+}
+
+/** Clear only ink directly over the active player's silhouette. Neither
+ * sprite changes depth, and the original texture remains ready for reuse. */
+export function reveal(source: Uint8ClampedArray, out: Uint8ClampedArray, width: number,
+  player: Uint8ClampedArray, at: NonNullable<ReturnType<typeof overlap>>, changed = false) {
+  const height = player.length / (4 * width);
+  for (let y = Math.max(0, -at.y); y < Math.min(height, height - at.y); y++) {
+    for (let x = 0, px = at.x; x < width; x++, px += at.step) {
+      if (px < 0 || px >= width) continue;
+      const i = (y * width + x) * 4 + 3;
+      if (!source[i]) continue;
+      const opacity = player[((y + at.y) * width + px) * 4 + 3]!;
+      if (!opacity) continue;
+      if (!changed) { out.set(source); changed = true; }
+      out[i] = Math.round(out[i]! * (255 - opacity) / 255);
+    }
+  }
+  return changed;
+}

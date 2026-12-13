@@ -28,6 +28,14 @@ and big-moment animation work follow that release and phone play-test.
   a released offload leaves only the flight or the receiver drawing the ball.
   The grip also sets the spot to keep clear of foreground shirts. A clamped
   event label can move to the side to leave the tackle visible.
+- On a trial play-the-ball (#1411) the last held pose has already put the
+  oval on the ground. The independent roll starts at the heel with zero lift.
+  It turns along the grass and follows the actual dummy half into the pickup,
+  including the last fraction of a tick. The ball's ground coordinates and
+  velocity still drive the camera. During a close overlap a foreground shirt
+  clears just the silhouette of the active player at the ruck. Original pixels,
+  sort depth, ring and shadow stay in place. A pause or seek reconstructs the
+  same play from its snapshots and the observed roll release.
 - Contact variety (#674): the picture is chosen from the snapshot's own geometry,
   not a hash. `contactApproach` takes the line from the first defender to the
   carrier against the carrier's heading (the sim's own tackle-angle geometry):

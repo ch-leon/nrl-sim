@@ -2,21 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ default: { Scenes: { Events: { SHUTDOWN: 'shutdown' } } } }));
 import { LiveSim } from '../../../src/match/league/live';
 import type { Snapshot, SimEvent } from '../../../src/match/core/snapshot';
-import type { TeamSheet } from '../../../src/sim/events';
 import type { ContactAnimation } from '../../../src/match/view/contactAnimation';
 import type { ContactLayout } from '../../../src/match/view/contactLayout';
 import type { PlayerPicture } from '../../../src/match/view/playerPicture';
 import { TrialView } from '../../../src/labs/art/trial/view';
-import { scene } from './scene';
-
-const POSITIONS = ['fullback', 'winger', 'winger', 'centre', 'five-eighth', 'halfback', 'hooker', 'prop', 'second-row'] as const;
-function sheet(id: string): TeamSheet {
-  return {
-    clubId: id, name: id, attack: 62, defense: 60, kicking: 60, fitness: 60, colors: ['#111', '#eee'],
-    roster: POSITIONS.map((position, i) => ({ name: `${id} ${i}`, position,
-      stats: { speed: 62, strength: 62, stamina: 60, handling: 62, kicking: 60, footyIQ: 60 } })),
-  };
-}
+import { scene, sheet } from './scene';
 
 type ClipId = 'three' | 'break' | 'strip' | 'offload';
 interface Clip { id: ClipId; event: SimEvent; frames: Map<number, Snapshot> }

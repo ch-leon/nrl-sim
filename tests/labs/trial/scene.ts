@@ -1,3 +1,4 @@
+import type { TeamSheet } from '../../../src/sim/events';
 import type { Side } from '../../../src/match/core/snapshot';
 import type { MatchScene } from '../../../src/scenes/MatchScene';
 import type { ActorView, BallMotion } from '../../../src/match/view/liveView';
@@ -6,6 +7,15 @@ import { PlayerFrameCache } from '../../../src/scenes/matchPlayers';
 import { buildKit } from '../../../src/art/match/kit';
 import { fieldOffsetX, fieldToWorldPoint } from '../../../src/scenes/matchField';
 import type { PlayerPicture } from '../../../src/match/view/playerPicture';
+
+const POSITIONS = ['fullback', 'winger', 'winger', 'centre', 'five-eighth', 'halfback', 'hooker', 'prop', 'second-row'] as const;
+export function sheet(id: string): TeamSheet {
+  return {
+    clubId: id, name: id, attack: 62, defense: 60, kicking: 60, fitness: 60, colors: ['#111', '#eee'],
+    roster: POSITIONS.map((position, i) => ({ name: `${id} ${i}`, position,
+      stats: { speed: 62, strength: 62, stamina: 60, handling: 62, kicking: 60, footyIQ: 60 } })),
+  };
+}
 
 interface Sprite {
   texture: { key: string };
