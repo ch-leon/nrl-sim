@@ -1,4 +1,5 @@
 import { gearDef, type GearId } from './data/gear';
+import { applyTuning } from './match/league/tuning';
 import { grantGear } from './systems/gear';
 import { handOverSignedSponsorGear } from './systems/sponsors';
 import Phaser from 'phaser';
@@ -82,6 +83,7 @@ import { captureInstallPrompt, initPwa } from './fx/pwa';
 import { initLandscapeGuard, sleepLoopIfPortrait } from './ui/orientation';
 import { densityScaleConfig, trackDensity } from './world/density';
 import { initFirstVisitHints, setTutorialScreens, startTutorial, whenTutorialDone, STEPS as TUTORIAL_STEPS } from './ui/tutorial';
+import { afterGuidance } from './ui/whatsNew';
 import { commitUndo, initUndo } from './systems/undo';
 import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
 import { clearLiveMatch, readLiveMatch } from './systems/liveMatchRecord';
@@ -108,9 +110,13 @@ declare const __NRL_PLATFORM__: string | undefined;
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game-root',
+  audio: { noAudio: true }, // The game's audio engine owns sound, including in dev.
   backgroundColor: BRAND.colors.app, // the page's navy (#622)
   pixelArt: true,
   roundPixels: true,
+  // Phaser allocates WebGL render targets and compiles shaders for Pre FX at boot.
+  // Re-enable this pipeline before adding a Phaser Pre FX effect.
+  disablePreFX: true,
   // #18: the canvas fills the viewport (no letterboxing); scenes re-clamp
   // their cameras on the 'resize' event. #627: at the screen's pixel density
   // (world/density.ts), so zooms are whole device px, not whole CSS px.
@@ -334,10 +340,12 @@ async function boot(): Promise<void> {
     const w = window as unknown as {
       __nrlGame?: Phaser.Game; __nrlState?: () => GameState; __nrlTutorialText?: string[];
       __nrlShowCard?: (cardId: string) => boolean; __nrlNotify?: (n: Events['ui:notify']) => void;
-      __nrlGrantGear?: (id: GearId) => void;
+      __nrlGrantGear?: (id: GearId) => void; __nrlTune?: (knobs: Record<string, number>) => void;
       __nrlShowCardWeek?: (cardId: string) => string | null;
     };
     w.__nrlGame = g;
+    // Replays a recorded run on the tuning it was recorded under (the webkit playtest's seeded scenes).
+    w.__nrlTune = knobs => { applyTuning(knobs); };
     w.__nrlState = () => getState();
     w.__nrlShowCard = plantPending;
     // Plant gear for the Kit bag journey until its rewards are wired (#1012).
@@ -566,6 +574,10 @@ async function boot(): Promise<void> {
     && pending.week === getState().week && pending.round === fixture.round
     && pending.homeId === fixture.homeId && pending.awayId === fixture.awayId) {
     const recover = showAssignmentRecovery(() => location.reload());
+    // Resuming skips league guidance, so arm the release notes for after this match.
+    if (getState().competitions?.leagueCareer) {
+      const off = bus.on('match:finished', () => { off(); afterGuidance(); });
+    }
     const resume = (): void => void setTimeout(recover ?? advanceWeek, 0);
     if (g.isBooted) resume();
     else g.events.once(Phaser.Core.Events.READY, resume);

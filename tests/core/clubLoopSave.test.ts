@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, writeSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
 import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from '../../src/core/saveVersions';
-import { createNewGame, getState, openClubLoop, SAVE_VERSION, setState, type GameState } from '../../src/core/state';
+import { createNewGame, getState, openClubLoop, openMiniMissions, SAVE_VERSION, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { addFacility } from '../../src/data/club';
@@ -34,13 +34,15 @@ describe('a new career', () => {
 });
 
 describe('v53 migration', () => {
-  it('migrates a v50 save through v51 and leaves the original untouched', () => {
+  it('migrates v50 through the v51 to v53 jump and leaves the original untouched', () => {
+    expect([ROGUELITE_OPENING_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION]).toEqual([51, 53]);
     expect(MIGRATIONS.find(m => m.to === CLUB_LOOP_SAVE_VERSION)?.from).toBe(ROGUELITE_OPENING_SAVE_VERSION);
+    expect(MIGRATIONS.some(m => m.from === 52 || m.to === 52)).toBe(false);
     const old = { ...withoutClubLoop(clone(createNewGame('Old', 9))), version: 50, season: 3 };
     const original = JSON.stringify(old);
     const result = migrateState(old);
     if (!result.ok) throw Error(result.message);
-    expect(result.state).toEqual({ ...old, version: SAVE_VERSION, clubLoop: openClubLoop(3, 0) });
+    expect(result.state).toEqual({ ...old, version: SAVE_VERSION, clubLoop: openClubLoop(3, 0), miniMissions: openMiniMissions(3) });
     expect(JSON.stringify(old)).toBe(original);
   });
 
