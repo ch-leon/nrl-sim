@@ -43,4 +43,8 @@ export const HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION = 62;
 /** First save format with a permanent Champions Series score. */
 export const CAREER_SCORE_SAVE_VERSION = 63;
 
-export const ECONOMY_SINKS_SAVE_VERSION = 64;
+/** First save format with the separate club decision mini missions (#1353). */
+export const MINI_MISSIONS_SAVE_VERSION = 64;
+
+/** First save format with sponsor renewals and the Skills Camp record (#1308). */
+export const ECONOMY_SINKS_SAVE_VERSION = 65;

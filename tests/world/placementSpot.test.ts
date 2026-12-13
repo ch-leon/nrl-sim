@@ -152,7 +152,8 @@ describe('saved facility placements (#395)', () => {
   function asV60(state: ReturnType<typeof createNewGame>) {
     const { camp: _camp, ...loop } = state.clubLoop;
     const { renewed: _renewed, ...sponsors } = loop.sponsors;
-    return { ...state, version: BOOT_DEAL_SAVE_VERSION, clubLoop: { ...loop, sponsors } };
+    const { miniMissions: _mini, ...rest } = state;
+    return { ...rest, version: BOOT_DEAL_SAVE_VERSION, clubLoop: { ...loop, sponsors } };
   }
 
 
