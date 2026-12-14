@@ -40,6 +40,7 @@ export interface LabSceneData {
   home: TeamSheet;
   away: TeamSheet;
   controller: LabController;
+  createView?: (scene: LabScene, sheets: Record<Side, TeamSheet>) => LiveView;
   /** Rain or wind on the stadium (2f), as the sim plays it. */
   weather?: WeatherKind;
 }
@@ -52,6 +53,7 @@ const CLOSEUP_MS = 1500;
 export class LabScene extends MatchScene {
   private controller!: LabController;
   private view: LiveView | null = null;
+  private createView: LabSceneData['createView'];
   private popups: PopupLayer | null = null;
   private contest: ContestLayer | null = null;
   private setPlayInk: SetPlayLayer | null = null;
@@ -80,6 +82,7 @@ export class LabScene extends MatchScene {
     super.init({ home: data.home, away: data.away, ...(data.weather ? { weather: data.weather } : {}) });
     this.labScuffles = data.scuffles;
     this.controller = data.controller;
+    this.createView = data.createView;
     this.ids = { home: data.home.clubId, away: data.away.clubId };
     this.sheets = { home: data.home, away: data.away };
   }
@@ -89,7 +92,7 @@ export class LabScene extends MatchScene {
     // No club to go back to from the lab.
     this.backBtn?.remove();
     this.backBtn = null;
-    this.view = new LiveView(this);
+    this.view = this.createView?.(this, this.sheets) ?? new LiveView(this);
     this.popups = new PopupLayer(this, DEPTH_POPUP);
     this.contest = new ContestLayer(this, DEPTH_POPUP - 3);
     this.setPlayInk = new SetPlayLayer(this, (fx, fy) => this.fieldToWorld(fx, fy));
