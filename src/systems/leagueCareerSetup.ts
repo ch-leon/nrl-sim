@@ -15,10 +15,12 @@ import { createDivisionWorld, generateOpeningSquad } from '../data/divisions';
 import { freshCapAccount, tierForRank } from './cap';
 import { competitionLadder } from './competitionCalendar';
 import { buildDivisionTrials, scheduleDivisionLeagues } from './divisionCareer';
+import { acceptLeagueEntry, previewLeagueEntry } from './leagueEntry';
 import { leagueCareerStateProblem } from './leagueEntryValidation';
 import { autoPick, LINEUP_SLOTS, resolveLineup } from './lineup';
 import { newStaffMember } from './staff';
-import { ACADEMY_SQUAD } from '../data/roguelite';
+import { ACADEMY_SQUAD, type RogueliteCareer } from '../data/roguelite';
+import { LATEST_DECK_VERSION, validDeckVersion } from '../data/rogueliteDeck';
 import { randomName } from '../data/names';
 import { clearLiveMatch } from './liveMatchRecord';
 import { admitGeneratedPeople, initialPlayerPopulation, installPlayerHistory } from './playerCareer';
@@ -31,6 +33,8 @@ export interface LeagueCareerOptions extends Omit<NewGameOptions, 'home'> {
   pack?: 'au' | 'uk';
   /** The isolated Developer Settings Playtest starts from its published allocation. */
   pinnedPlaytest?: boolean;
+  /** Replay a released catalogue for the balance harness. Zero is the unversioned control. */
+  deckVersionForQA?: number;
   prologue?: Prologue;
   clubName: string;
   seed: number;
@@ -39,6 +43,10 @@ export interface LeagueCareerOptions extends Omit<NewGameOptions, 'home'> {
 export interface LeagueCareerDestination { slot: number; expectedOriginal: string | null }
 
 export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise<GameState> {
+  // Mick offers one AU Local licence. Leave test starts and unlock shortcuts
+  // to the regular career form, even if a stale setup object still has them.
+  if (options.prologue) options = { ...options, pack: 'au', openAll: false,
+    cardWeek: false, roguelite: false, pinnedPlaytest: false };
   const preset = options.roguelite ? options.mickPreset : undefined;
   const scenario = preset ? 'silverCity' : options.pinnedPlaytest ? 'playtest' : undefined;
   const pinned = scenario ? pinnedOpeningScenario(scenario) : undefined;
@@ -131,15 +139,30 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
         : generateOpeningSquad(profile, seed, base.settings.difficulty);
       reference = { ...candidate, squad, lineup: autoPick(squad), staff: base.staff };
     }
-    const career = options.roguelite
-      ? { ...candidate, roguelite: { startingClub,
-          opening: drawRogueliteOpening(reference, seed, openingLibrary(), candidate, participantId),
-          ...(startingClub === 'local' ? { academyStartsFromSeason: 1, academyStarts: [] } : {}),
-          ...(preset && participantId ? { mick: { preset, participantId, decision: 'pending' as const } } : {}) },
-        cardWeek: { ...cardWeek!, starterLeft: 0, grants: 0 } }
-      : options.cardWeek ? startCardWeek(candidate, cardWeek!) : candidate;
+    let career = candidate;
+    if (options.roguelite) {
+      const pin = !scenario && id === 'au' && options.deckVersionForQA !== 0;
+      const deck = pin ? options.deckVersionForQA ?? LATEST_DECK_VERSION : 0;
+      if (!validDeckVersion(deck)) throw new Error('Unknown Roguelite deck.');
+      // Pin the context before any candidates (including reservations) are resolved.
+      const roguelite: RogueliteCareer = {
+        startingClub, ...(pin ? { deckVersion: deck } : {}),
+        opening: { pack: [], library: [], remaining: [], picks: [], confirmed: false },
+        ...(startingClub === 'local' ? { academyStartsFromSeason: 1, academyStarts: [] } : {}),
+        ...(preset && participantId ? { mick: { preset, participantId, decision: 'pending' as const } } : {}),
+      };
+      career = { ...candidate, roguelite, cardWeek: { ...cardWeek!, starterLeft: 0, grants: 0 } };
+      roguelite.opening = drawRogueliteOpening({ ...reference, roguelite }, seed, openingLibrary(undefined, deck), career, participantId);
+    } else if (options.cardWeek) career = startCardWeek(candidate, cardWeek!);
     const problem = leagueCareerStateProblem(career);
     if (problem) throw new Error(problem.message);
+    if (options.prologue) {
+      const quote = previewLeagueEntry(career, profile.startingDivisionId);
+      if (!quote.ok) throw new Error(quote.message);
+      const accepted = acceptLeagueEntry(career, quote.preview);
+      if (!accepted.ok) throw new Error(accepted.message);
+      return accepted.state;
+    }
     return career;
   } finally { selectPack(previous); }
 }
@@ -154,7 +177,7 @@ export async function startLeagueCareer(options: LeagueCareerOptions,
     && (!source || getState() === source) && slot === getActiveSlot() && careerNamespace() === null;
   const changed = { ok: false as const, message: 'The career or save slot changed. Choose the slot again.' };
   if (!ownsDestination()) return changed;
-  if (options.roguelite && options.startingClub === 'academy' && !academyClubUnlocked()) {
+  if (!options.prologue && options.roguelite && options.startingClub === 'academy' && !academyClubUnlocked()) {
     return { ok: false, message: 'Earn the Academy Club goal in a Local roguelite career to start here.' };
   }
   let state: GameState;

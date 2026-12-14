@@ -439,7 +439,7 @@ export class AudioEngine {
   private coaching = false;
 
   /** `ctx` injectable for tests. If omitted, one is created when available. */
-  constructor(ctx?: AudioContext) {
+  constructor(ctx?: AudioContext, private readonly preview?: { volume: number; muted: boolean }) {
     try {
       const Ctor = ctx ? null : resolveAudioCtor();
       if (Ctor) ctx = new Ctor();
@@ -448,7 +448,7 @@ export class AudioEngine {
     }
     if (!ctx) return;
 
-    const gain = masterGainFor(getState().settings);
+    const gain = masterGainFor(this.preview ?? getState().settings);
     try {
       this.master = ctx.createGain();
       this.master.gain.value = gain;
@@ -523,12 +523,12 @@ export class AudioEngine {
   /** Re-read settings and push master gain (also used after external changes). */
   applyMasterGain(): void {
     if (!this.ctx || !this.master) return;
-    const target = masterGainFor(getState().settings);
+    const target = masterGainFor(this.preview ?? getState().settings);
     this.master.gain.setValueAtTime(target, this.ctx.currentTime);
   }
 
   get commentaryVolume(): number {
-    return masterGainFor(getState().settings);
+    return masterGainFor(this.preview ?? getState().settings);
   }
 
   async loadCommentaryClip(url: string, signal: AbortSignal): Promise<AudioBuffer | null> {
@@ -569,7 +569,7 @@ export class AudioEngine {
   playSfx(name: SfxName, opts: { gain?: number; delay?: number; vary?: boolean } = {}): void {
     if (!this.ctx || !this.master) return;
     if (this.ctx.state !== 'running') return;
-    if (getState().settings.muted) return;
+    if ((this.preview ?? getState().settings).muted) return;
     const now = this.ctx.currentTime;
     // A skipped match lands the rest of its events in one go (N10.4): hundreds of the same few
     // sounds at one moment, each a fresh noise buffer, cost Skip ~200 ms of main thread at ×4
@@ -759,6 +759,10 @@ export class AudioEngine {
     this.unsubs.push(bus.on('match:event', (ev) => this.onMatchEvent(ev)));
     this.unsubs.push(bus.on('match:penalty', () => this.onPenalty()));
     this.unsubs.push(bus.on('match:clean-break', () => this.onCleanBreak()));
+    this.unsubs.push(bus.on('match:try-saved', ({ teamId }) => {
+      const swell = this.cheersFor(teamId) ? CROWD_SWELL['clean-break'] : CROWD_SWELL['big-hit'];
+      this.setCrowdBase(crowdLevel(this.ballX, this.momentum), swell);
+    }));
     this.unsubs.push(bus.on('match:goal-line-stand', ({ x }) => this.onGoalLineStand(x)));
     this.unsubs.push(bus.on('match:call-paid', () => this.playSfx('callPaid')));
     this.unsubs.push(bus.on('match:play-called', () => this.playSfx('playCalled')));
