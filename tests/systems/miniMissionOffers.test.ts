@@ -485,6 +485,24 @@ describe('one candidate snapshot', () => {
     expect(invitation().terms).toEqual(before.terms);
   });
 
+  it('rechecks a current walkover for the quote and refuses a doomed three-start offer', async () => {
+    const s = await offered('unhappyTalk',4);
+    const quote = capture();
+    const remaining = regularMiniMissionGames(s).filter(f => f.slot! >= s.week).sort((a,b) => a.slot! - b.slot!);
+    expect(quote.dates[0].week).toBe(s.week);
+    const rivalId = remaining[0].homeId === s.clubId ? remaining[0].awayId : remaining[0].homeId;
+    const nextId = remaining[1].homeId === s.clubId ? remaining[1].awayId : remaining[1].homeId;
+    setState({league:{...s.league,clubs:s.league.clubs.map(c => c.id === rivalId || c.id === nextId
+      ? {...c,squad:c.squad!.map(p => ({...p,injuredWeeks:c.id === rivalId ? 5 : 1}))} : c)}});
+    const revised = capture();
+    expect(revised.dates.map(d => d.fixtureId)).toEqual(remaining.slice(1,5).map(f => f.id));
+    for (const f of remaining.slice(3)) f.status = 'cancelled';
+    expect(captureMiniMissionPreview(quote.eventId)).toMatchObject({ok:false,reason:'unavailable',message:expect.stringContaining('Too few')});
+    expect(confirmMiniMission(revised).ok).toBe(false);
+    expect(getState().miniMissions.active).toBeNull();
+    expect(getState().eventDeck.pending).toEqual(s.eventDeck.pending);
+  });
+
   it('blocks a new away job only for a required player on a projected date', async () => {
     const s = await offered('unhappyTalk', 4);
     expect(confirmMiniMission(capture()).ok).toBe(true);
@@ -494,6 +512,11 @@ describe('one candidate snapshot', () => {
     const bye = clone(state);
     regularMiniMissionGames(bye).find(f => f.slot === bye.week)!.status = 'cancelled';
     expect(missionPlayerBlock(bye, 'roundabout', s.squad[1])?.reason).not.toBe('booked');
+    const walkover = clone(state);
+    const game = getCurrentFixture(walkover,walkover.clubId)!;
+    const rivalId = game.homeId === walkover.clubId ? game.awayId : game.homeId;
+    walkover.league.clubs.find(c => c.id === rivalId)!.squad!.forEach(p => { p.injuredWeeks = 5; });
+    expect(missionPlayerBlock(walkover, 'roundabout', s.squad[1])?.reason).not.toBe('booked');
     const abort = captureMiniMissionAbandon(bye.miniMissions.active!.terms.runKey);
     if (!abort.ok) throw Error(abort.message);
     expect(confirmMiniMission(abort.preview).ok).toBe(true);

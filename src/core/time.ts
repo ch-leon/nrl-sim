@@ -23,7 +23,7 @@ import { closeLeagueSeason } from '../systems/leagueCareer';
 import { acceptedMiniMissionMatch, type MiniMissionMatch } from '../systems/miniMissions/facts';
 import type { MiniMissionFact } from '../systems/miniMissions/progress';
 import { projectedMiniMissionSheets, settleMiniMissions } from '../systems/miniMissions/settle';
-import { MINI_MISSIONS, miniMissionTickKey, type MiniMissionDraw, type MiniMissionSheet } from '../data/miniMissions';
+import { MINI_MISSIONS, miniMissionFixtureKey, miniMissionTickKey, type MiniMissionDraw, type MiniMissionSheet } from '../data/miniMissions';
 import { settleCareerCompletion } from '../systems/careerScore';
 import { settleMinorPremiership } from '../systems/minorPremiership';
 import { CLUB_CURRENCIES, weeklyProducers } from '../data/facility';
@@ -243,6 +243,18 @@ export function recordLeagueMiniMissionTick(s: GameState, fact: MiniMissionFact)
     || fact.key !== miniMissionTickKey(active.terms.runKey, s.season, fact.slot)) return false;
   interval.miniMissionTick = fact;
   return true;
+}
+
+/** A committed fixture can have an accepted sheet or a training/recovery tick
+ * waiting for the calendar to settle. Expose only its identity until it saves. */
+export function pendingMiniMissionKey(s: GameState, fixture: Fixture): string | undefined {
+  const interval = miniMissionOwner(s);
+  const run = interval?.source.miniMissions.active;
+  if (!interval || !run || fixture.slot !== s.week || (fixture.homeId !== s.clubId && fixture.awayId !== s.clubId)) return;
+  if (MINI_MISSIONS[run.terms.kind].unit !== 'league') return interval.miniMissionTick?.key;
+  const sheet = interval.miniMissionMatch?.sheet;
+  if (!sheet || sheet.fixtureId !== fixture.id || sheet.competitionId !== fixture.competitionId) return;
+  return miniMissionFixtureKey(run.terms.runKey, sheet.competitionId, sheet.fixtureId);
 }
 
 /** The card can enter the deck now, but its offer date belongs to the settled calendar. */

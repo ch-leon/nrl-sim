@@ -1,0 +1,73 @@
+// Reports open before the interval has saved. Keep a pending line until the
+// exact fixture's log entry is durable, including a successful storage retry.
+import { bus } from '../core/events';
+import { pendingLeagueSaveProblem } from '../core/save';
+import { getState, type Fixture, type GameState } from '../core/state';
+import { pendingMiniMissionKey } from '../core/time';
+import { findMiniMission, miniMissionView } from '../systems/miniMissions/view';
+import { button, el } from './dom';
+import { miniMissionLink, miniMissionOwner, miniMissionTime, openMiniMission, type MiniMissionOrigin } from './miniMission';
+
+export interface MissionFixture { runKey: string; key: string; owns: () => boolean }
+export function miniMissionFixture(s: GameState, f: Fixture): MissionFixture | undefined {
+  const run = s.miniMissions.active;
+  const key = run && pendingMiniMissionKey(s,f);
+  if (!key) return;
+  return {runKey:run.terms.runKey, key, owns:miniMissionOwner()};
+}
+
+export function miniMissionReport(fixture: MissionFixture | undefined, route: MiniMissionOrigin | ((then: () => void) => void)) {
+  if (!fixture || !fixture.owns()) return;
+  const {runKey, key, owns} = fixture;
+  const row = el('div',{attrs:{'data-mini-report':'', role:'status'}, text:'Mini mission · Pending save'});
+  const refresh = (settled = false) => {
+    if (!owns()) { row.remove(); return; }
+    if (pendingLeagueSaveProblem()) return;
+    const s = getState();
+    const run = findMiniMission(s,runKey);
+    const fact = run?.log.find(entry => entry.key === key);
+    if (!run || !fact) {
+      if (settled) row.remove();
+      return;
+    }
+    const v = miniMissionView(s,run);
+    const label = `${fact.reason.replace(/\.$/, '')} · ${v.earned}/${v.target} · ${v.outcome ? v.status : miniMissionTime(v)}`;
+    const link = button(label, () => {
+      if (!owns() || !row.isConnected) return;
+      // Leave a live match first. From a dialog on the grounds, keep it open
+      // until the detail screen loads so its own Back action cannot race us.
+      if (typeof route === 'function') route(() => { if (owns()) openMiniMission(runKey); });
+      else openMiniMission(runKey, route);
+    }, { class:'nrl-mini-link' });
+    link.setAttribute('data-mini-report-link','');
+    row.replaceChildren(link);
+  };
+  const off = bus.on('league:fixtures-settled', ({before}) => {
+    if (before.miniMissions.active?.terms.runKey !== runKey) return;
+    off();
+    refresh(true);
+  });
+  refresh();
+  return {row, off};
+}
+
+export interface MiniMissionUpdate { key: string; text: string }
+
+/** The week covers a range when advancing several dates. Show one latest total
+ * and the next instruction, with the full sequence still available in the log. */
+export function miniMissionWeekUpdate(s: GameState, since?: number): MiniMissionUpdate | undefined {
+  if (since === undefined || !s.miniMissions || pendingLeagueSaveProblem()) return;
+  const m = s.miniMissions;
+  const run = m.active?.log.some(e => e.slot > since) ? m.active : m.results.find(r => r.closedAt > since);
+  if (!run) return;
+  const v = miniMissionView(s,run);
+  const progress = `${v.earned}/${v.target}`;
+  const what = v.outcome ? v.status : v.last?.proof === 'pause' ? 'Paused' : v.last?.proof === 'miss' ? 'Missed' : 'Counted';
+  return { key:run.terms.runKey, text:`${what} · ${progress} · ${v.next}` };
+}
+
+export function miniMissionWeekLine(update?: MiniMissionUpdate): HTMLElement[] {
+  if (!update) return [];
+  const run = findMiniMission(getState(),update.key);
+  return run ? [miniMissionLink(run, update.text, 'data-mini-week')] : [];
+}

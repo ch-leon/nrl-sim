@@ -462,7 +462,7 @@ function drawDecision(state: GameState, now: number, rng: Rng, sheets = state.mi
 export interface Applied {
   state: GameState;
   money: { amount: number; reason: string; booked?: boolean }[];
-  news: { text: string; kind: 'info' | 'success' | 'danger'; from?: 'coach' }[];
+  news: { text: string; kind: 'info' | 'success' | 'danger'; from?: 'coach'; miniMissionKey?: string }[];
   /** Why the choice couldn't go ahead (replaces its outcome line), e.g. a signing that fell through. */
   failed?: string;
   /** A ban this call actually wrote, so a chance can name the weeks. */

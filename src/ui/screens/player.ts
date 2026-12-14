@@ -23,6 +23,7 @@ import { getState, setState, stateInstallation, type GameState, type Player, typ
 import { save } from '../../core/save';
 import { marketWage, overallRating, playerStars, positionLabel, shownStats } from '../../data/player';
 import { ROMAN, TRAITS, headlineTrait, traitTip, type TraitLevel } from '../../data/traits';
+import { activeMiniMission, miniMissionComparison } from '../miniMission';
 import { PROGRESSION, MORALE, SQUAD_CAP } from '../../config';
 import { renewEarly, renewalRefusal, sellPlayer } from '../../systems/contracts';
 import { releasePlayer, signingFee, signingFeeBasis } from '../../systems/freeagency';
@@ -569,7 +570,9 @@ function fitnessPill(p: Player, pct: number): HTMLElement {
  * signing closes it). `onClose` runs once. Back and backdrop taps can return
  * to the rival squad, while navigation and replacement keep the new destination.
  */
-export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClose?: (returnToOwner: boolean) => void; spend?: boolean } = {}): HTMLElement {
+export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
+  onClose?: (returnToOwner: boolean) => void; spend?: boolean; restoreSquad?: () => void;
+} = {}): HTMLElement {
   ensurePlayerStyles();
   ensurePartsStyles();
   const content = el('div', { class: `nrl-player${ctx.kind === 'rival' ? ' nrl-player-rival' : ''}`, attrs: { 'data-player-page': player.id } });
@@ -861,6 +864,19 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
       );
     }
 
+    const mission = ctx.kind === 'squad' && activeMiniMission(state);
+    if (mission && mission.people.some(person => person.id === p.id && person.relevant)) {
+      // The mission replaces the screen under this modal. Rebuild that
+      // screen first, even when a sale means the player can no longer open.
+      const restoreSquad = opts.restoreSquad ?? openSquadScreen;
+      const link = miniMissionComparison(mission, { label:'Player', back:() => {
+        restoreSquad();
+        const live = findPlayer(p.id,ctx,getState());
+        if (live) openPlayerPage(live,ctx,{restoreSquad});
+      } });
+      link.setAttribute('data-mini-marker', p.id);
+      panel.prepend(link);
+    }
     // A redraw (a job switched, a point spent, Rename) keeps the tab's place (#614).
     const top = content.querySelector<HTMLElement>('.nrl-player-panel')?.getAttribute('data-player-panel') === tab
       ? content.querySelector<HTMLElement>('.nrl-player-panel')!.scrollTop : 0;

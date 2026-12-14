@@ -1,4 +1,4 @@
-import type { GameState } from '../../core/state';
+import type { GameState, Player } from '../../core/state';
 import { elapsedInterval } from '../../core/season';
 import {
   MINI_MISSIONS, MINI_MISSION_HISTORY_LIMIT, miniMissionTickKey,
@@ -6,6 +6,7 @@ import {
 } from '../../data/miniMissions';
 import { wornGear } from '../gear';
 import { leagueSeasonView } from '../leagueSeasonView';
+import { isFieldable } from '../lineup';
 import { missingMiniMissionPlayer, requiredMiniMissionPeople } from './participants';
 import { clubReservations, reservationCovers, scheduledClubFixtures } from '../playerAvailability';
 import { injuryRecoveryPerWeek } from '../training';
@@ -20,39 +21,42 @@ export function projectedMiniMissionSheets(s: GameState, match?: MiniMissionMatc
 }
 
 export type MiniMissionDate = { week: number; fixtureId?: string; competitionId?: string; opponentId?: string; home?: boolean };
+interface MissionSchedule { dates: MiniMissionDate[]; unplayed?: 'forfeit' | 'walkover' }
 
 /** Project opportunities against the saved draw, using the first possible date
  * for each successive goal. A booking or unavoidable injury can move that date.
  * Between weeks the next recovery is at s.week. During settlement it is at +1. */
-export function miniMissionDates(s: GameState, run: MiniMissionRun, fromWeek = s.week,
-  standDown?: MiniMissionMatch['standDown'], reservations = clubReservations(s)): MiniMissionDate[] {
+export function miniMissionSchedule(s: GameState, run: MiniMissionRun, fromWeek = s.week,
+  standDown?: MiniMissionMatch['standDown'], reservations = clubReservations(s)): MissionSchedule {
+  const schedule: MissionSchedule = {dates:[]};
+  const {dates} = schedule;
   const t = run.terms;
   const calendar = s.competitions?.calendar;
-  if (!calendar || calendar.status !== 'active' || s.season !== t.season || s.clubId !== t.clubId) return [];
+  if (!calendar || calendar.status !== 'active' || s.season !== t.season || s.clubId !== t.clubId) return schedule;
   const { unit, goals, budget } = MINI_MISSIONS[t.kind];
   const recovery = injuryRecoveryPerWeek(s.facilities);
   // Bans tick once after a club fixture. Recovery still ticks on byes.
   const scheduled = scheduledClubFixtures(s, fromWeek);
   const fixtureDates = new Set(scheduled.map(f => f.slot));
   let served = 0;
-  const available = (id: string, week: number) => {
-    const p = s.squad.find(p => p.id === id);
+  const fit = (p: Player, week: number) => {
     const before = week - fromWeek;
-    if (!p || p.junior || p.departed || (p.suspendedWeeks ?? 0) > served
-      || reservations.some(r => r.playerId === id && reservationCovers(r, week))) return false;
+    if ((p.suspendedWeeks ?? 0) > served
+      || reservations.some(r => r.playerId === p.id && reservationCovers(r, week))) return false;
     const ticks = before + Number(unit === 'league');
     if (p.injuredWeeks <= ticks * recovery) return true;
-    const gear = wornGear(s, id);
+    const gear = wornGear(s, p.id);
     if (gear?.item.id !== 'strappingTape') return false;
     const wearingIn = !gear.wornIn && fromWeek === s.week;
     return p.injuredWeeks <= ticks * recovery + Math.max(0, ticks - Number(wearingIn));
   };
+  const available = (id: string, week: number) =>
+    s.squad.some(p => p.id === id && !p.junior && !p.departed && fit(p,week));
   const view = unit === 'league' ? leagueSeasonView(s) : null;
   if (unit === 'league' && (!view || view.instance.id !== s.competitions?.leagueCareer?.accepted?.quote.definitionInstanceId
-    || view.instance.season !== s.season)) return [];
+    || view.instance.season !== s.season)) return schedule;
   const regular = new Set(view?.fixtures.filter(f => f.instance === view.instance && f.stageKind === 'league').map(f => f.fixture));
   const games = scheduled.filter(f => regular.has(f));
-  const dates: MiniMissionDate[] = [];
   for (let week = fromWeek; week <= calendar.slots.length && dates.length < budget - run.used; week++) {
     const count = dates.length;
     if (fixtureDates.has(week - 1)) served++;
@@ -63,6 +67,17 @@ export function miniMissionDates(s: GameState, run: MiniMissionRun, fromWeek = s
     if (unit === 'recovery') { dates.push({ week }); continue; }
     const game = games.find(f => f.slot === week);
     if (!game) continue;
+    const opponentId = game.homeId === s.clubId ? game.awayId : game.homeId;
+    // Only this week's kickoff is certain. Our injuries tick before the game,
+    // the rival's after it. A short player club can field one fit player.
+    if (week === s.week && view) {
+      const rival = s.league.clubs.find(c => c.id === opponentId);
+      if (!s.squad.some(p => fit(p,week))) schedule.unplayed = 'forfeit';
+      else if (rival?.squad && rival.squad.filter(isFieldable).length < view.instance.definition.lineup.minSquad) {
+        schedule.unplayed = 'walkover';
+      }
+      if (schedule.unplayed) continue;
+    }
     const goal = goals[Math.min(goals.length - 1, run.won + count)];
     if (goal === 'homeStart' && (game.homeId !== s.clubId || game.neutral)) continue;
     const id = t.kind === 'tvFeature' ? t.votes[run.used + count].reserveId
@@ -71,9 +86,13 @@ export function miniMissionDates(s: GameState, run: MiniMissionRun, fromWeek = s
     if (goal !== 'leave' && !omission && id && !available(id, week)) continue;
     if ((goal === 'beside' || goal === 'pair') && !available(t.people[1]!.id, week)) continue;
     dates.push({ week, competitionId: game.competitionId, fixtureId: game.id,
-      opponentId: game.homeId === s.clubId ? game.awayId : game.homeId, home: game.homeId === s.clubId && !game.neutral });
+      opponentId, home: game.homeId === s.clubId && !game.neutral });
   }
-  return dates;
+  return schedule;
+}
+
+export function miniMissionDates(...args: Parameters<typeof miniMissionSchedule>): MiniMissionDate[] {
+  return miniMissionSchedule(...args).dates;
 }
 
 export function miniMissionOpportunities(s: GameState, run: MiniMissionRun, fromWeek = s.week,

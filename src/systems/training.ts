@@ -256,6 +256,11 @@ export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: M
   });
 }
 
+/** The lesson preview and this week's actual deduction use the same award. */
+export function lessonXp(s: GameState, pupil: Player): number {
+  return adjustedXp(pupil, PROGRESSION.WEEKLY_XP, xpBonusFacilities(s));
+}
+
 /** Return only the pupil whose normal award this owned training tick replaces. */
 function lessonPupil(s: GameState, away: ReadonlySet<string>): string | undefined {
   const run = s.miniMissions.active;
@@ -270,7 +275,7 @@ function lessonPupil(s: GameState, away: ReadonlySet<string>): string | undefine
     return;
   }
   const pupil = s.squad.find(p => p.id === run.terms.people[1]!.id)!;
-  const xp = adjustedXp(pupil, PROGRESSION.WEEKLY_XP, xpBonusFacilities(s));
+  const xp = lessonXp(s, pupil);
   const fact = miniMissionTickFact(run, elapsedInterval(s), 'training', 'lesson', `${pupil.name} gave up ${xp} XP for the lesson.`);
   return recordLeagueMiniMissionTick(s, fact) ? pupil.id : undefined;
 }
@@ -310,6 +315,12 @@ export function recoveryTape(state: GameState, playerId: string) {
   return worn?.wornIn === true && worn.item.id === 'strappingTape' ? worn.item : null;
 }
 
+/** The same deterministic recovery runs before kickoff and in the selection forecast. */
+export function injuryTick(state: GameState, p: Player, recovery: number) {
+  const tape = recoveryTape(state, p.id) ?? undefined;
+  return { injuredWeeks: Math.max(0, p.injuredWeeks - recovery - Number(!!tape)), tape };
+}
+
 export function applyInjuries(state: GameState): GameState {
   const recovery = injuryRecoveryPerWeek(state.facilities);
 
@@ -318,11 +329,8 @@ export function applyInjuries(state: GameState): GameState {
   const squad = state.squad.map((p) => {
     if (p.injuredWeeks <= 0) return p;
     changed = true;
-    const tape = recoveryTape(state, p.id);
-    const injuredWeeks = Math.max(0, p.injuredWeeks - recovery - Number(!!tape));
-    if (tape && p.injuredWeeks > recovery) {
-      gearNews.push(`${tape.name} got ${p.name} a week back.`);
-    }
+    const { injuredWeeks, tape } = injuryTick(state, p, recovery);
+    if (tape && p.injuredWeeks > recovery) gearNews.push(`${tape.name} got ${p.name} a week back.`);
     return { ...p, injuredWeeks };
   });
   if (changed) setState({ squad });

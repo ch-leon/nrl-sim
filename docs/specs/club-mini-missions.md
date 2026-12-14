@@ -47,6 +47,24 @@ Previewing a choice leaves the card, players and books alone. A binding preview 
 
 A successful start consumes the decision, applies its immediate effects and saves the accepted terms together. The existing transfer, stand-down and Workhorse replies retain their own effects and charges. A replacement offer pays only its quoted price. A failed write leaves the original decision and balance intact. An ordinary reply or timeout clears the invitation without starting anything. Ending a run records the outcome and releases its commitments without refunding the original price. A required player leaving does the same and names that player in the result. A previous starter, a volunteer who has already served or a prop teacher who has finished his lesson can leave without ending the run. A departing player loses any pending curfew choice while the completed result stays in history.
 
+## Decision review and weekly progress
+
+[Issue #1357](https://github.com/ch-leon/nrl-sim/issues/1357) adds the shared screens on 13 December 2026. The [tracker tests](../../tests/ui/miniMissionTracker.test.ts) exercise them with saved commitments and a test invitation. No story is enabled in the live deck yet.
+
+An invitation counts as one Decision. **View mini mission** opens the people, alternatives, goal, dates and terms inside that decision. Back returns to the original replies and Later. Starting requires the priced confirmation. If the quote changes, the coach must check the new terms and confirm again. An active mission adds no Decision.
+
+The first line of Events opens the current task in one tap. **View all** keeps the ordinary event deadlines and jobs available. On a small landscape phone the regular Career path goal folds into a shortcut beside Decisions. A long decision title shortens to keep the deadline visible. Finals and live Champions Series prompts keep their details. Squad → … → Missions puts the task above the away jobs. Card Week uses the same detail and log without those jobs. On short phones its card tray gives the mission sheet more room and returns on the grounds. The usual bottom tabs stay in place.
+
+The [shared view](../../src/systems/miniMissions/view.ts) reads saved progress, the current selection, relevant players and remaining dates. Invitations and active instructions follow player renames by ID. Signed terms, earlier log entries and closed results retain the original names. Flags identify the players in Squad and Swap. A comparison on those screens and the player page updates after an edit. Opening Swap from the task selects the relevant spot and puts the requested player first. The projected total uses the same proof and progress rules as settlement. Only saved steps get a tick. Play Week indicates when a miss would use the last spare opportunity or end the mission.
+
+A known walkover or forfeit pauses League progress. Offers, the tracker and away jobs all skip that fixture when counting available dates. The club needs one fit player after recovery. The rival must meet the competition minimum before its own recovery. Future rounds keep their places in the draw. Training and clinic weeks still use their own rules.
+
+If a player already starts in the wrong role, the grounds name the positions that count. Swap can show **Fit by kickoff** for the mission player in the requested spot when this week's recovery will clear the injury before the scheduled League fixture. Picking him saves the lineup and leaves the injury untouched until recovery. A suspension, absence or longer injury still blocks the pick. Back from the player comparison restores the original Squad view, even if the player has since left the club.
+
+At full time, a recorded sheet, lesson or recovery tick can show **Pending save**. The report links to the matching saved log entry after settlement, including after a failed write and successful retry. A loss still counts. From Card Week’s Last match → Report, Back returns to Last match with the same pick waiting, even after ending the mission. League’s week-start receipt and the Card Week summary combine advances into one latest total and next action. Turning summaries off leaves the task and its history available.
+
+The detail shows the cost already paid, dated evidence and reason for the outcome. The first look at a completed run shows the change in its earned count. A successful review save clears the reminder. A failed write leaves it on the grounds. Missions and History keep the log available after review and reload. Ending early asks for confirmation and keeps the original charge.
+
 ## Next steps
 
-[Decision review and mission progress](https://github.com/ch-leon/nrl-sim/issues/1357) will connect these rules to the screens. Each story stays unavailable until its terms, progress, result and recovery work together.
+[*Give me three games*](https://github.com/ch-leon/nrl-sim/issues/1358) will add the first playable offer, the last-chance advance confirmation and the player's actual reward. Each story supplies its own bookings, choices and reward details as those rules become playable.
