@@ -472,7 +472,7 @@ describe('selection forecast uses the same rules as settlement', () => {
     tap('[data-mini-swap]');
     const row = `[data-player="${player.id}"]`;
     const roster = (injuredWeeks: number,suspendedWeeks=0) => s.squad.map(p =>
-      p.id === player.id ? {...p,injuredWeeks,suspendedWeeks} : p.id === other.id ? {...p,injuredWeeks:1} : p);
+      p.id === player.id ? {...p,injuredWeeks,suspendedWeeks} : p.id === other.id ? {...p,injuredWeeks:6} : p); // Main now treats anyone one recovery step from fit as Fit by kickoff, so the unrelated player stays out for longer than that.
     setState({squad:roster(6)});
     expect(q(row)?.hasAttribute('data-injured')).toBe(true);
     tap(row);
