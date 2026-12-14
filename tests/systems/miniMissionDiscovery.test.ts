@@ -493,7 +493,7 @@ describe('development receipts before a discovery', () => {
 });
 
 
-it('forecasts automatic spending before two injury replacements compete for the required start', async () => {
+it('forecasts automatic spending when two injury replacements compete for the required start', async () => {
   await draw();
   accept();
   playSlot();
@@ -512,12 +512,13 @@ it('forecasts automatic spending before two injury replacements compete for the 
   const before = clone(getState());
   expect(migrateState(before).ok).toBe(true);
   expect(ezra().unspentPoints).toBe(3);
-  expect(active()).toMatchObject({subject:{position:'hooker'},projected:0,irreversible:true});
-  expect(miniMissionRisk(getState(),false)?.text).toMatch(/Ezra Goalby.*hooker.*ends/i);
+  // Matchday cover now maximises combined fit across both vacancies (#1451), so
+  // automatic spending no longer moves Ezra off his required start. The forecast
+  // still matches settlement exactly.
+  expect(active()).toMatchObject({subject:{position:'second-row'},projected:1,irreversible:false});
+  expect(miniMissionRisk(getState(),false)).toBeUndefined();
   expect(getState()).toEqual(before);
   playSlot();
   const saved = reload();
-  expect(saved.miniMissions.sheets[1].starters[6]).toBe(ezra().id);
-  expect(saved.miniMissions.sheets[1].starters[8]).toBe(lenny.id);
-  expect(saved.miniMissions.results[0]).toMatchObject({phase:'ended',won:0,used:2});
+  expect(saved.miniMissions.active).toMatchObject({won:1,used:2});
 });

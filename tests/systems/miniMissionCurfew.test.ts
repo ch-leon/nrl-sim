@@ -274,7 +274,7 @@ describe('Earn the jumper back (#1361)', () => {
     pick({kind:'starter',slot:7});
     const {home,away,fixture,live,own} = kickOff();
     const result = runMatch(home,away,live);
-    expect(lessonCommentary(own.mission!,result.missionEvidence![0])).toMatch(/Lachie.*Hayden.*Brick Wall II/);
+    expect(lessonCommentary(own.mission!,result.missionEvidence![0])).toMatch(/Lachie.*Harley.*Brick Wall II/);
     bus.emit('match:finished',{fixture,result});
     const after = reload();
     const play = after.miniMissions.exchanges![0].firstUse;
