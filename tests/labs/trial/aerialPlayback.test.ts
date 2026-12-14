@@ -1,4 +1,5 @@
 import '../../helpers/stagedReplay';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ default: { Scenes: { Events: { SHUTDOWN: 'shutdown' } } } }));
 import { LiveSim } from '../../../src/match/league/live';
@@ -111,6 +112,7 @@ function landingWindow(sim: LiveSim, test: (now: Snapshot, previous: Snapshot) =
 
 describe('trial chibi aerial playback', () => {
   it('seeks into a real two-player bomb and carries one loose ball into the catcher’s painted hand', () => {
+    replayBeforeRunningLines(); // The recorded contested landing comes from the pre-projected-lines runs.
     const sheets = { home: labSheet('rival-diggers'), away: labSheet('rival-scorpions') };
     const { at, landing } = landingWindow(new LiveSim(sheets.home, sheets.away, 27), (now, before) =>
       before.bombContest?.arrivesTick === now.tick && now.events.some(e => e.kind === 'set-start' && e.detail === 'caught'));
@@ -177,6 +179,7 @@ describe('trial chibi aerial playback', () => {
   });
 
   it('keeps a spilled contested ball loose after the trial landing', () => {
+    replayBeforeRunningLines(); // The recorded contested landing comes from the pre-projected-lines runs.
     const sheets = {
       home: sideSheet('H', { rating: 60, tactics: { attack: 'kick-chase' } }),
       away: sideSheet('A', { rating: 60, tactics: { attack: 'kick-chase' } }),
