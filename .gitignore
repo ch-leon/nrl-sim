@@ -1,5 +1,8 @@
 node_modules
 dist
+/dist-knights/
+/dist-knights-offline/
+/apps/knights/work/
 *.local
 .DS_Store
 # PWA icons are generated at build time (prebuild → scripts/gen-icons.mjs);
