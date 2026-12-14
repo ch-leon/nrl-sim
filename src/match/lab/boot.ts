@@ -58,8 +58,11 @@ export function bootLab(): void {
     const Match = params.scrum === 'corner' ? CornerScrumMatch : LiveSim;
     const scuffles = params.knobs?.['scuffle.on'] ? {mode:'occasional' as const} : undefined;
     const ctrl = new LabController(
-      (h, a, seed, traits, tactics, legs, bench, weather, calls) =>
-        new Match(withPlays({ ...labSheet(h, traits, tactics.home), rotation: bench }, params.plays), withPlays({ ...labSheet(a, traits, tactics.away), rotation: bench }, params.plays), seed, { touchJudges: true, ...(scuffles ? {scuffles} : {}), energy: LEGS_ENERGY[legs], weather, calls, ...(params.ai ? { aiCoach: ['home', 'away'] as ('home' | 'away')[] } : {}), ...(params.final ? { goldenPoint: true } : {}) }),
+      (h, a, seed, traits, tactics, legs, bench, weather, calls) => {
+        // Each new match starts without the last one's scuffle result.
+        if (scuffles) delete scuffles.decision;
+        return new Match(withPlays({ ...labSheet(h, traits, tactics.home), rotation: bench }, params.plays), withPlays({ ...labSheet(a, traits, tactics.away), rotation: bench }, params.plays), seed, { touchJudges: true, ...(scuffles ? {scuffles} : {}), energy: LEGS_ENERGY[legs], weather, calls, ...(params.ai ? { aiCoach: ['home', 'away'] as ('home' | 'away')[] } : {}), ...(params.final ? { goldenPoint: true } : {}) });
+      },
       params,
     );
     const data: LabSceneData = { home, away, controller: ctrl, ...(scuffles ? {scuffles} : {}), weather: params.weather ?? 'clear' };
