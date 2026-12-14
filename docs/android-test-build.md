@@ -54,7 +54,10 @@ npx cap sync android         # copy the build into the native project
 The **Android launch and Continue** workflow runs the instrumentation test on a fresh
 Android 16 (API 36) emulator for Android project changes and on demand. It opens the
 Big Coach title, starts a named club, stops and destroys the activity, then launches a
-new WebView and continues the same club to league selection. Force-stopping the app,
+new WebView and continues the same club to league selection. The debug build is shrunk
+with R8 like release, but the test APK expects shared libraries (Kotlin stdlib, AndroidX
+lifecycle, tracing, concurrent futures) to come from the app APK, so the debug build type
+alone adds `android/app/debug-test-keep-rules.pro` to keep them (#1481). Force-stopping the app,
 restarting the phone and checking performance on a physical device need separate tests.
 
 To repeat the check locally, build and sync the web app as above and boot a fresh,
