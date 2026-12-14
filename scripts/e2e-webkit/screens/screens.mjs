@@ -615,7 +615,7 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       });
       for (const parent of (await clips.getProperties()).values()) {
         const ar = await parent.asElement().boundingBox();
-        if (!ar || r.y < ar.y - 1 || r.y + r.height > ar.y + ar.height + 1) out.push(`ancestor clips: ${label}`);
+        if (ar && (r.y < ar.y - 1 || r.y + r.height > ar.y + ar.height + 1)) out.push(`ancestor clips: ${label}`);
         await parent.dispose();
       }
       await clips.dispose();
