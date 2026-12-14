@@ -126,10 +126,12 @@ it('restores a late match quietly, then delivers the same live events, commentar
   expect(savedSpeed).toBe(8);
   expect(savedCalls).toHaveLength(1);
   const recorded = baseline.recordedEvents.slice();
-  expect(recorded.filter(e => e.kind === 'try')).toHaveLength(2);
+  // Read the score off the uninterrupted game, so an engine revision doesn't re-pin it.
+  expect(recorded.filter(e => e.kind === 'try').length).toBeGreaterThan(1);
+  const { home: homeScore, away: awayScore } = baseline.controlPicture.score!;
   node('.nrl-mo-scoreboard')!.click();
   const display = overlayState();
-  expect(display).toMatchObject({ score: '4 – 6', clock: '04:10', half: '2H' });
+  expect(display).toMatchObject({ score: homeScore + ' – ' + awayScore, clock: '04:10', half: '2H' });
   expect(display.stats).toContain('Calls paid off');
   const chip = word('.nrl-mo-tackle');
   expect(chip).toMatch(/^(Your|Their) ball · (TACKLE|LAST TACKLE)/);
@@ -223,7 +225,7 @@ it('restores a late match quietly, then delivers the same live events, commentar
   expect.soft(resumed.canPark()).toBe(true);
   expect.soft(resumed.controlsAvailable).toBe(true);
   const currentTicker = {
-    homeScore: 4, awayScore: 6, state: 'live', half: 'second', minute: 4,
+    homeScore, awayScore, state: 'live', half: 'second', minute: 4,
     clock: "2nd half 4'", moment: 'Match resumed', pose: 'carry',
   };
   expect.soft(startMatch).toHaveBeenCalledTimes(1);

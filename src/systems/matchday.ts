@@ -1,3 +1,4 @@
+import { experimentOn } from '../labs/flags';
 import { withLastMatch } from './cardWeek';
 import { CARD_SPONSOR } from '../data/cards';
 import { applyMatchWeeklyFatigue } from './weeklyFatigue';
@@ -9,13 +10,15 @@ import { freezeMatchEffects, matchIncomePatch, commitMatchState, reconcileMatchE
 // (BAK-207): the week holds at kick-off, 'match:started' hands the Match scene
 // the seed, and the result — what the player watched and called — lands with
 // the rest of the week at 'match:finished'. Fast-forward plays it headless.
+import { firstReunion, type Reunion } from '../prologue/reunion';
 import { isChampionsSeries } from '../data/championsSeries';
 import { spendsPointsMyself, applyMatchXp, xpBonusFacilities } from './training';
 import { DEFAULT_TACTICS } from '../match/league/presets';
 import type { RivalPlanContext } from '../match/league/ai';
 import { bus, type LiveMatchData } from '../core/events';
 import { getState, setState, stateInstallation, type Fixture, type GameState, type RivalClub } from '../core/state';
-import { recordLeagueMatchGear, registerTickHook, weekHeld, TICK_ORDER, type WeekRelease } from '../core/time';
+import { miniMissionKickoff, type MiniMissionMatch } from './miniMissions/facts';
+import { recordLeagueMatchGear, recordLeagueMiniMissionMatch, registerTickHook, weekHeld, TICK_ORDER, type WeekRelease } from '../core/time';
 import { belongsToFixture, clearLiveMatch, liveMatchSameRules, readLiveMatch, writeLiveMatch, type LiveMatchRecord } from './liveMatchRecord';
 import { matchEngineIdentity } from './matchEngineIdentity';
 import { NINES } from '../match/league/rules';
@@ -68,8 +71,8 @@ interface ParkedMatch {
 }
 let parked: ParkedMatch | null = null;
 
-function emitMatchStarted({ fixture, home, away, live, release }: ParkedMatch): void {
-  bus.emit('match:started', { fixture, home, away, live, weekStartLadder: release.weekStartLadder });
+function emitMatchStarted({ fixture, home, away, live, release }: ParkedMatch, reunion?: Reunion): void {
+  bus.emit('match:started', { fixture, home, away, live, ...(reunion ? { reunion } : {}), weekStartLadder: release.weekStartLadder });
 }
 
 /**
@@ -108,6 +111,9 @@ export function resumePlayerMatch(): boolean {
       live.calls = [];
       live.plans = [];
       delete live.controls;
+      // A restart replays the match from kick-off: forget the old scuffle result on both copies.
+      if (live.scuffles) live.scuffles = { mode: live.scuffles.mode };
+      if (parked.record.scuffles) parked.record.scuffles = { mode: parked.record.scuffles.mode };
       delete live.resumeAt;
       delete live.playbackSpeed;
       const restarted = { ...parked.record, calls: [], plans: [], tick: 0 };
@@ -123,6 +129,8 @@ export function resumePlayerMatch(): boolean {
     } else {
       live.calls = [...rec.calls];
       live.plans = rec.plans ? [...rec.plans] : [];
+      if (rec.scuffles) live.scuffles = parked.record.scuffles = rec.scuffles;
+      else { delete live.scuffles; delete parked.record.scuffles; }
       if (rec.controls?.length) live.controls = [...rec.controls];
       else delete live.controls;
       if (rec.tick > 0) live.resumeAt = rec.tick;
@@ -227,7 +235,7 @@ function fixtureNoticeLabel(state: GameState, fixture: Fixture): string {
  * Apply the player's match result: ladder, player stats, injuries (ours and the
  * rival's). Returns the toast to show when the player sees the final score.
  */
-function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, sim: MatchResult, presentation = false): () => void {
+function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, sim: MatchResult, missionMatch: MiniMissionMatch | undefined, presentation = false): () => void {
   // Finals draws still stamp as-is; knockoutWinner favours home (higher seed).
   const ownSheet = fixture.homeId === PLAYER_ID ? home : away;
   const playedIds = (ownSheet.roster ?? []).flatMap((r) => (r.id ? [r.id] : []));
@@ -248,6 +256,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     awayScore: sim.awayScore,
   }, youngStarters);
   if (applied === before) return () => {};
+  if (missionMatch) recordLeagueMiniMissionMatch(applied, missionMatch);
   if (context?.instance.definition.format.kind === 'league') {
     const gear = readLeagueMatchGear(before, ownSheet, sim.events, fixture.homeId === before.clubId && !context.fixture.neutral);
     if (gear.bootDeal || gear.whiteBoots) recordLeagueMatchGear(fixture, gear);
@@ -255,7 +264,11 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   const withAcademy = recordAcademyStart(before, applied, fixture, playedIds);
   const squad = applyMatchStats(before.squad, sim.events, PLAYER_ID, playedIds, before.season, participantIds);
   const seriesDecider = isChampionsSeries(context?.instance) && fixture.round === 3;
+  // The first actual result carries the receipt through the normal interval
+  // checkpoint. A rollback, walkover or forfeit doesn't spend the reunion.
+  const reunion = firstReunion(before, fixture);
   commitMatchState(withAcademy, {
+    ...(reunion ? { prologue: { ...before.prologue!, reunion: reunion.id } } : {}),
     ...(withAcademy.roguelite !== before.roguelite ? { roguelite: withAcademy.roguelite! } : {}),
     ...((structural ? context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind === 'league' : fixture.round > 0) ? { recentPlans: [{ ...(ownSheet.tactics ?? DEFAULT_TACTICS) }, ...getState().recentPlans].slice(0, 3) } : {}),
     squad: seriesDecider ? squad : applyMatchXp(squad,
@@ -374,6 +387,7 @@ export function registerPlayerMatchSystem(): void {
     const knockout = structural ? calendarKnockout(state, fixture) : isFinalsRound(fixture.round);
     const matchOpts = {
       seed,
+      ...(experimentOn('handbags') ? { scuffles:{ mode:'occasional' as const } } : {}),
       injuryRate: difficultyMultipliers(state.settings.difficulty).injuryRate,
       ...(edge ? { difficultyEdge: edge } : {}),
       ...(state.weather ? { weather: state.weather } : {}),
@@ -386,12 +400,20 @@ export function registerPlayerMatchSystem(): void {
     // A live match the app was closed in the middle of (#73): this is the same match.
     const prior = readLiveMatch();
     const sameFixture = prior && belongsToFixture(prior,state,fixture) ? prior : null;
+    // Older replay records can lack IDs or a captain. A regular League match
+    // must be able to settle the very sheet it plays, even with offers off.
+    const freshMatch = miniMissionKickoff(matchState, fixture, player, picked, awayPlayers);
+    const recordedSheets = state.cardWeek ? sameFixture?.sheets : undefined;
+    const savedMatch = recordedSheets && miniMissionKickoff(matchState, fixture,
+      fixture.homeId === state.clubId ? recordedSheets.home : recordedSheets.away, picked, awayPlayers);
     // Never replay incompatible inputs, even a call queued at tick zero.
-    const stale = !!sameFixture && (!liveMatchSameRules(sameFixture) || sameFixture.seed !== seed || !!sameFixture.sheets && !state.cardWeek);
+    const stale = !!sameFixture && (!liveMatchSameRules(sameFixture) || sameFixture.seed !== seed
+      || (state.cardWeek ? !!freshMatch && !savedMatch : !!sameFixture.sheets));
     const resumed = stale ? null : sameFixture;
-    const savedSheets = state.cardWeek ? resumed?.sheets : undefined;
+    const savedSheets = stale ? undefined : recordedSheets;
     const home = savedSheets?.home ?? (fixture.homeId === PLAYER_ID ? player : opponent);
     const away = savedSheets?.away ?? (fixture.awayId === PLAYER_ID ? player : opponent);
+    const missionMatch = savedSheets ? savedMatch : freshMatch;
     // The match on screen is the match (BAK-207; coach calls #73). The week
     // holds here; the result and the rest of the week come at full time, from
     // what the player watched (and called).
@@ -405,6 +427,9 @@ export function registerPlayerMatchSystem(): void {
         ...(resumed?.playbackSpeed !== undefined ? { playbackSpeed: resumed.playbackSpeed } : {}),
         halfMinutes: NINES.halfMinutes, engineId: matchEngineIdentity(!!state.cardWeek),
       };
+      // Snapshot the switch at kick-off. Reopening a match keeps that rule.
+      const scuffles = resumed ? resumed.scuffles : matchOpts.scuffles;
+      if (scuffles) record.scuffles = structuredClone(scuffles);
       if (state.cardWeek) record.sheets = { home, away };
       if (fixture.id) { record.fixtureId = fixture.id; record.competitionId = fixture.competitionId!; record.slot = fixture.slot!; }
       if (release.checkpointed) {
@@ -419,14 +444,14 @@ export function registerPlayerMatchSystem(): void {
         off();
         parked = null;
         if (release.checkpointed) {
-          try { release.applyResult(() => applyPlayerResult(fixture, home, away, result, true)()); }
+          try { release.applyResult(() => applyPlayerResult(fixture, home, away, result, missionMatch, true)()); }
           catch (error) { release.fail(error); return; }
           // A grouped rival hold may still fail. Retire the match only after the
           // complete interval for this installation reaches durable storage.
           release(() => clearLiveMatch());
         } else {
           clearLiveMatch();
-          applyPlayerResult(fixture, home, away, result, true)();
+          applyPlayerResult(fixture, home, away, result, missionMatch, true)();
           release();
         }
       });
@@ -439,6 +464,7 @@ export function registerPlayerMatchSystem(): void {
         ...(knockout ? { knockout: true } : {}),
         calls: record.calls,
         plans: record.plans ?? [],
+        ...(record.scuffles ? { scuffles:record.scuffles } : {}),
         ...(record.controls?.length ? { controls: record.controls } : {}),
         ...(record.tick > 0 ? { resumeAt: record.tick } : {}),
         ...(record.playbackSpeed !== undefined ? { playbackSpeed: record.playbackSpeed } : {}),
@@ -472,7 +498,8 @@ export function registerPlayerMatchSystem(): void {
       writeLiveMatch(record);
       // Replacing the sidecar is safe only after construction and the hold above.
       if (stale) explainRestart();
-      emitMatchStarted(parked);
+      // The saved live record also identifies a restart at tick zero.
+      emitMatchStarted(parked, sameFixture ? undefined : firstReunion(state, fixture));
       return;
     }
     // Fast-forward in a browser, inside the async advance (N10.3): the same match,
@@ -480,8 +507,10 @@ export function registerPlayerMatchSystem(): void {
     if (ctx.fastForward && ctx.hold && canUseWorker()) {
       const release = ctx.hold();
       const job = { home, away, opts: matchOpts };
-      void playMatchesInWorker([job], PLAYER_WORKER_TIMEOUT_MS)
-        .then(([result]) => release.applyResult(() => applyPlayerResult(fixture, home, away, result ?? playMatchFallback(job))()))
+      // The week holds one player match at a time. Keep it on the same worker
+      // as Skip so switching from a watched game to fast-forward reuses the sim.
+      void playMatchesInWorker([job], PLAYER_WORKER_TIMEOUT_MS, 'skip')
+        .then(([result]) => release.applyResult(() => applyPlayerResult(fixture, home, away, result ?? playMatchFallback(job), missionMatch)()))
         .catch((err: unknown) => {
           // An uncheckpointed developer calendar has its own forfeit rule when
           // committing a returned score fails. A failed simulation has no score.
@@ -492,6 +521,6 @@ export function registerPlayerMatchSystem(): void {
       return;
     }
     // Fast-forward elsewhere (the soak, the tests, advanceWeeks): the same match, headless, here.
-    applyPlayerResult(fixture, home, away, runMatch(home, away, matchOpts))();
+    applyPlayerResult(fixture, home, away, runMatch(home, away, matchOpts), missionMatch)();
   }, { trials: true });
 }

@@ -126,16 +126,18 @@ const TAPE = 'An injured wearer heals one extra week each week.';
  * store one sit-down from signing, the physio signed with no tape, 30 Snags.
  */
 async function checkGear(page, rec, shot) {
-  // A Moon Boot is the club's own gift after a long injury in a played match (a random event), so it can already
-  // be in the bag; only the sponsors' items are what this check follows.
-  const gearNow = () => page.evaluate(() => window.__nrlState().clubLoop.gear.owned.map((o) => o.gearId).filter((id) => id !== 'moonBoot'));
+  const gearNow = () => page.evaluate(() => window.__nrlState().clubLoop.gear.owned.map((o) => o.gearId));
   await page.evaluate(() => {
     const loop = window.__nrlState().clubLoop;
+    // A long injury in an earlier match can award a Moon Boot. Remove only that
+    // gift before signing so every subsequent check sees the entire bag.
+    loop.gear.owned = loop.gear.owned.filter((item) => item.gearId !== 'moonBoot');
     loop.snags = Math.max(loop.snags, 30);
     loop.supporters.reached = ['regulars', 'standingRoom', 'gotASong'];
     loop.sponsors.quests.physioCentre = 1;
     loop.sponsors.steps = { studsAndDuds: 3 };
     loop.sponsors.signed = ['dazzasUtes', 'crackinBacks'];
+    loop.sponsors.renewed = Object.fromEntries(loop.sponsors.signed.map(id => [id, window.__nrlState().season]));
   });
   await openNav(page, 'club');
   await openNav(page, 'sponsors');
@@ -224,6 +226,7 @@ async function checkSignDown(page, rec, shot) {
     loop.sponsors.quests.outreachDays = 3;
     loop.sponsors.steps = {};
     loop.sponsors.signed = ['crackinBacks', 'studsAndDuds', 'shedsFm'];
+    loop.sponsors.renewed = Object.fromEntries(loop.sponsors.signed.map(id => [id, window.__nrlState().season]));
     delete loop.sponsors.lastSitDown;
   });
   await openNav(page, 'club');
@@ -423,7 +426,8 @@ export async function runSponsors(browser) {
       await page.locator('[data-sitdown-done]').tap();
       const signed = await sponsorsNow(page);
       if (signed.snags !== again - 15 || signed.signed.join() !== 'dazzasUtes' || Object.keys(signed.steps).length) throw new Error(`after the second sit-down: ${JSON.stringify(signed)}`);
-      if ((await page.locator(`${DAZZA} [data-sponsor-signed]`).textContent()).trim() !== 'Signed') rec.problems.push('Dazza\'s row does not read Signed');
+      const season = await page.evaluate(() => window.__nrlState().season);
+      if ((await page.locator(`${DAZZA} [data-sponsor-signed]`).textContent()).trim() !== `Renewed for season ${season}`) rec.problems.push('Dazza\'s row does not show the current renewal season');
       await readAll(page, rec, 'large, signed');
       // A reload keeps the sign.
       await page.reload();

@@ -19,7 +19,7 @@ import { discoveredFreeAgents } from '../../systems/playerCareer';
 // for any player: yours, a free agent or a rival's. No Phaser.
 
 import { bus } from '../../core/events';
-import { getState, setState, type GameState, type Player, type PlayerStats, type RivalClub, type StatTally } from '../../core/state';
+import { getState, setState, stateInstallation, type GameState, type Player, type PlayerStats, type RivalClub, type StatTally } from '../../core/state';
 import { save } from '../../core/save';
 import { marketWage, overallRating, playerStars, positionLabel, shownStats } from '../../data/player';
 import { ROMAN, TRAITS, headlineTrait, traitTip, type TraitLevel } from '../../data/traits';
@@ -422,7 +422,7 @@ export const PLAYER_CSS = `
 .nrl-player-contract-ends { font-family: var(--nrl-f-display); font-size: 1.375rem; line-height: 1; text-transform: uppercase; letter-spacing: -0.02em; }
 .nrl-player-deal { font-size: 0.8125rem; line-height: 1.35; color: var(--nrl-text-2); }
 .nrl-player-expiring { color: var(--nrl-neg); }
-/* The deals sit in the page's foot (3f): it never scrolls, so they are always on screen. */
+/* The deals sit in the page's foot (3f), pinned while there's room for the panel. */
 .nrl-player-deal-foot { flex-direction: column; align-items: flex-end; gap: 6px; }
 .nrl-player-deal-foot .nrl-player-why { flex: 0 0 auto; align-self: stretch; }
 .nrl-player-actions { flex: 0 0 auto; display: flex; gap: 8px; }
@@ -480,6 +480,17 @@ export const PLAYER_CSS = `
   .nrl-player { display: block; overflow-y: auto; overscroll-behavior: contain; }
   .nrl-player > * + * { margin-top: 6px; }
   .nrl-player-panel { overflow-y: visible; }
+}
+/* A short Deal sheet at Larger text needs the same fallback when several
+   explanations in the footer leave too little room for contract text (#1459). */
+@media (max-height: 400px) {
+  html[data-text-size="larger"] .nrl-player:has(> .nrl-player-deal-foot .nrl-player-why > :nth-child(2)) {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  html[data-text-size="larger"] .nrl-player:has(> .nrl-player-deal-foot .nrl-player-why > :nth-child(2)) > * + * { margin-top: 6px; }
+  html[data-text-size="larger"] .nrl-player:has(> .nrl-player-deal-foot .nrl-player-why > :nth-child(2)) > .nrl-player-panel { overflow-y: visible; }
 }
 html[data-text-size] .nrl-player-name { font-size: 1.125rem; overflow-wrap: break-word; }
 @media (max-width: 760px) {
@@ -613,6 +624,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
   /** The deals (Sign / Renew / Sell / Release) as buttons, with the two-tap Release and the sale review. */
   const dealButtons = (p: Player, m: PlayerPageModel): HTMLElement | null => {
     atRest = null;
+    const renderedInstallation = stateInstallation();
     // Sell shows only once a club would buy him (SuperCOOKED 37: "No buyer" stays out of sight).
     const shown = m.actions.filter((a) => a.id !== 'sell' || a.enabled);
     if (!shown.length) return null;
@@ -622,6 +634,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
       const primary = a.id === 'renew' || a.id === 'sign';
       const ask = armed === a.id ? a.confirm : undefined;
       const btn = button(ask ?? a.label, () => {
+        if (a.id === 'sign' && (btn.disabled || !btn.isConnected || renderedInstallation !== stateInstallation())) return;
         if (a.id === 'sell') {
           arm(null);
           saleReview = saleConfirmation(p.id, {
@@ -821,14 +834,14 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
         el('div', { class: `nrl-player-deal${m.contract.expiring ? ' nrl-player-expiring' : ''}`, text: ctx.kind === 'freeAgent' ? m.contract.text : `Contract: ${m.contract.text}` }),
         ...(m.tenure ? [el('div', { class: 'nrl-player-deal', text: m.tenure })] : []));
       // What each deal costs sits under the contract; why one is shut (§3.2: disabled says why) goes
-      // above the deals in the foot, which never scrolls, so a phone (no `title`) reads it whole.
+      // above the deals in the foot, so players can see it on a phone without a tooltip.
       const whyLines = (list: typeof notes): HTMLElement => el('div', { class: 'nrl-player-why' },
         ...list.map((n) => el('div', { class: n.attn ? 'nrl-attn' : '', text: n.text, attrs: { title: n.text } })));
       const costs = notes.filter((n) => !n.attn);
       const shut = notes.filter((n) => n.attn);
       if (costs.length) card.append(whyLines(costs));
       panel.append(el('div', { class: `nrl-player-deal-tab${m.roles ? '' : ' nrl-player-deal-one'}` }, ...(m.roles ? [jobs] : []), card));
-      // The deals hold still at the foot, on screen without scrolling (3f).
+      // The deals stay beside the explanations when the whole sheet needs to scroll.
       const deals = dealButtons(p, m);
       if (deals) foot = el('div', { class: 'nrl-player-foot nrl-player-deal-foot' }, ...(shut.length ? [whyLines(shut)] : []), deals);
     } else {
