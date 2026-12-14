@@ -1210,6 +1210,8 @@ export class HeldText {
 }
 
 export interface MatchOverlayHandle {
+  /** First credited use of a taught skill. Keep scoring and replay controls free. */
+  lesson?(line: string): void;
   /** Remove the overlay and unsubscribe all bus handlers. Idempotent. */
   destroy(): void;
   /** Completed tackles before this play, or null while there is no meaningful count; `side`, whose set it is. */
@@ -1433,7 +1435,9 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   let reminder = '';
   const showReminder = (): void => stakesText.set(!banner.hidden && reminder === bannerWho.textContent ? '' : reminder);
 
-  root.append(board, tackleEl, stakesEl, statsSheet, banner, bar);
+  const lessons = el('div', { class: 'nrl-mo-lessons', attrs: { role: 'status', 'aria-live': 'polite' } });
+  const lessonTimers = new Set<ReturnType<typeof setTimeout>>();
+  root.append(board, tackleEl, stakesEl, statsSheet, banner, lessons, bar);
   mount(root);
 
   // The score bug's foot, for what hangs under it: the banner, the replay chip, the stats, the toasts.
@@ -1618,6 +1622,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       offStand();
       offFinished();
       if (bannerTimer) clearTimeout(bannerTimer);
+      for (const timer of lessonTimers) clearTimeout(timer);
       clearReplayOffer();
       replayTag?.remove();
       document.documentElement.style.removeProperty(BOARD_VAR);
@@ -1630,6 +1635,12 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       root.remove();
       document.body?.classList.remove(MATCH_ACTIVE_CLASS, MATCH_FINAL_CLASS);
       if (active === handle) active = null;
+    },
+    lesson(line): void {
+      const row = el('div', { text: line, attrs: { 'data-lesson-commentary': '' } });
+      lessons.append(row);
+      const timer = setTimeout(() => { row.remove(); lessonTimers.delete(timer); }, 4000);
+      lessonTimers.add(timer);
     },
     setCalls(made, paid): void {
       calls = { made: { ...made }, paid: { ...paid } };
@@ -2162,6 +2173,15 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
   background: var(--nrl-ink); color: var(--nrl-text); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); pointer-events: none;
 }
 .nrl-mo-banner[hidden] { display: none; }
+.nrl-mo-lessons {
+  position: fixed; top: calc(var(--nrl-mo-board, 60px) + 12px); left: 0; right: 0; margin: 0 auto;
+  z-index: 17; pointer-events: none; width: max-content; max-width: min(70vw, 38rem); text-align: center;
+}
+.nrl-mo-banner:not([hidden]) + .nrl-mo-lessons { top: calc(var(--nrl-mo-board, 60px) + 70px); }
+.nrl-mo-lessons > div {
+  padding: 6px 12px; border-radius: 10px; margin-bottom: 4px; overflow-wrap: anywhere;
+  font: 700 0.875rem/1.25 var(--nrl-f-label); color: var(--nrl-accent); background: var(--nrl-ink);
+}
 .nrl-mo-banner-head {
   display: flex; align-items: center; padding: 0 16px; background: var(--nrl-accent); color: var(--nrl-on-accent);
   font-family: var(--nrl-f-display); font-size: 1.875rem; letter-spacing: -0.03em; text-transform: uppercase; white-space: nowrap;

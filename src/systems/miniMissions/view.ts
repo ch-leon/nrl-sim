@@ -5,11 +5,12 @@ import { MINI_MISSIONS, miniMissionFixtureKey, type MiniMissionPerson, type Mini
   type MiniMissionTerms } from '../../data/miniMissions';
 import { POSITION_GROUPS } from '../../data/player';
 import { TRAITS } from '../../data/traits';
-import { effectiveRating, LINEUP_SLOTS, positionFit, spotOf, type Spot } from '../lineup';
+import { effectiveRating, LINEUP_SLOTS, playerFit, spotOf, type Spot } from '../lineup';
 import { regularMiniMissionGames } from './facts';
 import { miniMissionRoster } from './participants';
-import { miniMissionSelectionView, type MiniMissionSelection } from './selection';
+import { miniMissionBenchSwap, miniMissionSelectionView, type MiniMissionSelection } from './selection';
 import type { MiniMissionDate } from './settle';
+import { xpText } from '../training';
 import { miniMissionVariant } from './variants';
 
 export type MiniMissionProgress = MiniMissionRun | MiniMissionResult;
@@ -37,9 +38,9 @@ export function miniMissionGoal(t: MiniMissionTerms, people: MiniMissionPerson[]
   const [first, other] = people;
   switch (t.kind) {
     case 'unhappyTalk': return `Start ${first!.name} in three of four available League games at ${roles(t).join(' or ')}.`;
-    case 'veteranMentor': return `${first!.name} teaches ${other!.name} ${TRAITS[t.skill].name} over two training weeks. Each lesson costs the pupil his weekly XP.`;
-    case 'rivalUnsettled': return `Start ${first!.name} at second-row beside ${other!.name} at prop. Then give him two starts at prop in the four games.`;
-    case 'missedCurfew': return `${first!.name} sits out one game, takes the bench next, then starts.`;
+    case 'veteranMentor': return `${first!.name} teaches ${other!.name} ${TRAITS[t.skill].name} I over two training weeks. Both can still play. An absence pauses the lesson.`;
+    case 'rivalUnsettled': return `Start ${first!.name} at second-row beside ${other!.name} at prop. Then start him twice at prop. You have up to four League games.`;
+    case 'missedCurfew': return `Leave ${first!.name} out of the squad, name him on the bench, then start him. Three available League games in order.`;
     case 'preseasonCamp': return `Start ${first!.name} at ${slotName(t.slots[0])} and ${other!.name} at ${slotName(t.slots[1])} together twice in three games.`;
     case 'specialistCoach': return `Name ${first!.name} on the bench twice in three games.`;
     case 'tvFeature': return 'Follow the fans’ selection for two of the next three games.';
@@ -56,11 +57,12 @@ interface Instruction {
   next: string;
   action?: MiniMissionAction;
   spot?: Spot;
+  cover?: {id:string; name:string; fitByKickoff:boolean};
   checks?: string[];
 }
 function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelection, people: MiniMissionPerson[]): Instruction {
   const {terms: t, won, used} = run;
-  const {starters, bench} = side;
+  const {starters} = side;
   const vote = t.kind === 'tvFeature' ? t.votes[used] : undefined;
   const a = vote ? people.find(p => p.id === vote.reserveId) : people[t.kind === 'councilClinics' || t.kind === 'stormDamage' ? won : 0];
   const b = people[1];
@@ -73,20 +75,22 @@ function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelecti
     const p = s.squad.find(p => p.id === a!.id);
     if (current >= 0) return current;
     if (!p) return 0;
-    const fits = LINEUP_SLOTS.map(slot => positionFit(p.position,slot));
+    const fits = LINEUP_SLOTS.map(slot => playerFit(p,slot));
     return fits.indexOf(Math.max(...fits));
   };
   switch (MINI_MISSIONS[t.kind].goals[won]) {
     case 'start': {
+      if (t.kind === 'missedCurfew' && run.curfew)
+        return start(starters.includes(a!.id) ? bestSlot() : run.curfew.slot, `Start ${a!.name} in the nine`);
       if (t.kind !== 'unhappyTalk') return start(bestSlot(), `Start ${a!.name} in the nine`);
       const valid = roles(t);
       const incumbent = starters.indexOf(b!.id);
       const current = starters.indexOf(a!.id);
       const slot = valid.includes(LINEUP_SLOTS[current]) ? current : valid.includes(LINEUP_SLOTS[incumbent])
-        ? incumbent : LINEUP_SLOTS.findIndex(p => valid.includes(p));
+        ? incumbent : t.slot;
       return start(slot, `Start ${a!.name} at ${valid.join(' or ')}`, b!.id);
     }
-    case 'lesson': return { ...subject, partnerId:b!.id, next:`${b!.name} gives up ${side.lessonXp} XP for this lesson` };
+    case 'lesson': return { ...subject, partnerId:b!.id, next:side.blocked ? 'No weekly XP given up while paused.' : `${b!.name} gives up ${xpText(side.lessonXp)} XP for this lesson` };
     case 'beside': {
       const second = LINEUP_SLOTS.indexOf('second-row');
       const next = `${a!.name} at second-row with ${b!.name} at prop`;
@@ -99,8 +103,14 @@ function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelecti
       const next = `${a!.name} at ${slotName(left)} with ${b!.name} at ${slotName(right)}`;
       return starters[left] === a!.id ? { ...start(right, next, a!.id), subjectId:b!.id } : start(left, next, b!.id);
     }
-    case 'out': return { ...subject, next:`Leave ${a!.name} out of the side`, action:'swap' };
-    case 'bench': return { ...subject, next:`Name ${a!.name} on the bench`, action:'swap', spot:{kind:'bench', index:Math.max(0,bench.indexOf(a!.id))} };
+    case 'out': return { ...subject, next:side.proof === 'out' && side.absent ? `${a!.name} serves the curfew ban today`
+      : side.proof === 'out' ? `${a!.name} is out of the squad today` : `Leave ${a!.name} out of the squad`, action:'swap' };
+    case 'bench': {
+      const swap = miniMissionBenchSwap(s,side,a!.id);
+      const next = 'cover' in swap ? `Start ${swap.cover.name} at ${slotName(swap.spot.slot)} to bench ${a!.name}`
+        : `Name ${a!.name} on the bench`;
+      return {...subject,...swap,next,action:'swap'};
+    }
     case 'homeStart': return start(bestSlot(), `Start ${a!.name} at home`);
     case 'leave': return { ...subject, next:`Give ${a!.name} leave for this game`, action:'leave' };
     case 'vote': return start(vote!.slot, `Start ${a!.name} at ${slotName(vote!.slot)}`, vote!.starterId);
@@ -133,28 +143,29 @@ function selections(s: GameState, participants: MiniMissionPerson[], plan: Instr
   });
   const subject = people.find(p => p.id === plan.subjectId);
   const target = plan.spot?.kind === 'starter' ? plan.spot.slot : undefined;
-  const occupant = target === undefined ? undefined : s.squad.find(p => p.id === selection?.starters[target]);
+  const occupant = target === undefined ? undefined : selection?.squad.find(p => p.id === selection.starters[target]);
+  const projected = selection?.squad.find(p => p.id === subject?.id);
   const role = target !== undefined ? LINEUP_SLOTS[target] : undefined;
-  const comparison = subject?.player && role && occupant && occupant.id !== subject.id
-    ? `${subject.name} ${effectiveRating(subject.player, role)} v ${occupant.name} ${effectiveRating(occupant, role)} at ${slotName(target!)}`
+  const comparison = projected && role && occupant && occupant.id !== projected.id
+    ? `${projected.name} ${effectiveRating(projected, role)} v ${occupant.name} ${effectiveRating(occupant, role)} at ${slotName(target!)}`
     : null;
-  return { people, subject, comparison };
+  return { people, subject, comparison, occupantId:occupant?.id };
 }
 
-export function miniMissionView(s: GameState, run: MiniMissionProgress) {
+export function miniMissionView(s: GameState, run: MiniMissionProgress,
+  selection = run.phase === 'active' ? miniMissionSelectionView(s,run) : null) {
   const {terms: t, won: earned, log} = run;
   const {title, goals, unit} = MINI_MISSIONS[t.kind];
   const target = goals.length;
-  const selection = run.phase === 'active' ? miniMissionSelectionView(s,run) : null;
   const dates = selection?.dates ?? [];
   const choice = s.miniMissions.choices.find(c => c.runKey === t.runKey);
   const deadline = choice?.kind === 'junior' ? `Before ${choice.picksLeft} more pick${choice.picksLeft === 1 ? '' : 's'}`
     : choice ? 'Before you advance' : dates.length ? `By Week ${dates[dates.length - 1].week}` : '';
   const participants = run.phase === 'active' ? currentMiniMissionPeople(s,t) : t.people;
   const plan: Instruction = run.phase === 'active' ? instruction(s,run,selection!,participants)
-    : choice ? { action:choice.kind, next:choice.kind === 'junior' ? 'Choose a junior' : 'Review the player’s choice' }
+    : choice ? { action:choice.kind, next:choice.kind === 'junior' ? 'Choose a junior' : 'Choose a trait before advancing' }
     : { next:run.reason };
-  const {people, subject, comparison} = selections(s, participants, plan, selection);
+  const {people, subject, comparison, occupantId} = selections(s, participants, plan, selection);
   const status = run.phase === 'complete' ? 'Complete' : run.phase === 'ended' ? 'Ended' : selection?.blocked ? 'Paused'
     : selection?.final ? 'Final chance' : selection && selection.projected > earned ? 'Ready' : 'Needs a change';
   const start = (t.season === s.season ? s.competitions?.leagueCareer?.accepted : s.history.find(h => h.season === t.season)?.league)?.startInterval ?? 0;
@@ -162,17 +173,19 @@ export function miniMissionView(s: GameState, run: MiniMissionProgress) {
   const entries = log.map(row => {
     const week = row.slot - start;
     const game = fixtures.find(f => row.key === miniMissionFixtureKey(t.runKey, f.competitionId, f.id));
-    const opponent = game && s.league.clubs.find(c => c.id === (game.homeId === s.clubId ? game.awayId : game.homeId));
-    return { ...row, week, stamp:`S${t.season} · Week ${week}${opponent ? ` v ${opponent.name}` : ''}` };
+    const opponent = row.opponent ?? (game && s.league.clubs.find(c => c.id === (game.homeId === s.clubId ? game.awayId : game.homeId))?.name);
+    return { ...row, week, stamp:`S${t.season} · Week ${week}${opponent ? ` v ${opponent}` : ''}` };
   });
   const spot = plan.spot ?? (subject && spotOf(s.lineup, subject.id)) ?? undefined;
   const reward = selection ? miniMissionVariant(t.kind)?.reward?.(s,t) : undefined;
   return { run, title, goal:miniMissionGoal(t,participants), unit, stage:goals[earned], steps:goals.map(goal => steps[goal]), earned, target,
-    people, subject, comparison, positions:roles(t), dates, remaining:dates.length, deadline, status, choice, reward, cost:t.cost,
-    lostValue:selection?.irreversible ? reward : undefined,
-    projected:selection?.projected ?? earned, blocked:selection?.blocked ?? null, irreversible:!!selection?.irreversible,
+    forgoneXp:log.reduce((sum,row) => sum + (row.xp ?? 0),0),
+    people, subject, comparison, occupantId, positions:roles(t), dates, remaining:dates.length, deadline, status, choice, reward, cost:t.cost,
+    selectionKey:selection && [selection.starters, selection.bench, selection.captain],
+    lostValue:selection?.irreversible && t.kind !== 'missedCurfew' ? reward : undefined,
+    projected:selection?.projected ?? earned, blocked:selection?.blocked ?? null, absent:!!selection?.absent, irreversible:!!selection?.irreversible,
     spendsSpare:!!selection?.spendsSpare, next:selection?.blocked ?? plan.next, instruction:plan.next, checks:plan.checks,
-    action:plan.action, spot, log:entries, last:entries[entries.length - 1], outcome:run.phase === 'active' ? undefined : run.reason,
+    action:plan.action, spot, cover:plan.cover, log:entries, last:entries[entries.length - 1], outcome:run.phase === 'active' ? undefined : run.reason,
     closedWeek:run.phase === 'active' ? undefined : run.closedAt - start,
   };
 }

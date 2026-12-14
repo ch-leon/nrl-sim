@@ -1,9 +1,11 @@
 // Shared access points. Load portraits, offer review and actions only on demand.
+import { xpText } from '../systems/training';
 import { bus } from '../core/events';
 import { getActiveSlot, pendingLeagueSaveProblem } from '../core/save';
 import { getState, stateInstallation, type GameState } from '../core/state';
 import { careerNamespace } from '../core/storage/local';
 import { leagueIntervalStart } from '../core/time';
+import { setCurfewOmission } from '../systems/miniMissionCommit';
 import { findMiniMission, miniMissionView, trackedMiniMission, type MiniMissionProgress, type MiniMissionView } from '../systems/miniMissions/view';
 import { button, closeScreen, el, onDialogChange, onScreenChange } from './dom';
 import './miniMission.css';
@@ -52,25 +54,40 @@ export function openMiniMission(runKey: string, from?: MiniMissionOrigin): void 
   void loadMiniMission(module => module.openMiniMissionDetail(runKey, from));
 }
 
-export function miniMissionCount(v: MiniMissionView) {
-  if (v.choice) return v.deadline;
-  return `${v.earned}/${v.target}`;
+export function miniMissionCount(v: MiniMissionView, count = v.earned) {
+  if (v.choice?.kind === 'junior') return v.deadline;
+  if (v.run.terms.kind === 'rivalUnsettled') return !v.earned ? `${count}/1 beside` : `${count-1}/2 at prop`;
+  return `${count}/${v.target}`;
+}
+
+export function lessonProgress(v: MiniMissionView) {
+  return `${miniMissionCount(v)} sessions · ${xpText(v.forgoneXp)} XP forgone`;
 }
 
 export function miniMissionTime(v: MiniMissionView) {
+  if (v.absent && v.run.terms.kind === 'unhappyTalk') {
+    const needed = v.target - v.earned;
+    return `${needed} start${needed === 1 ? '' : 's'} still needed`;
+  }
   const unit = v.unit === 'league' ? 'game' : 'week';
   return `${v.remaining} ${unit}${v.remaining === 1 ? '' : 's'} left`;
 }
 
 export function miniMissionForecast(v: MiniMissionView) {
   if (v.blocked) return `Paused · ${v.blocked}`;
-  if (v.irreversible) return `Play now and the mission ends at ${v.earned}/${v.target}.`;
-  if (v.spendsSpare) return `Stays at ${v.earned}/${v.target} · Uses the last spare ${v.unit === 'league' ? 'game' : 'week'}`;
-  if (v.subject?.fitByKickoff) return `Projected ${v.projected}/${v.target} · Fit by kickoff`;
-  return `Projected ${v.projected}/${v.target} after ${v.unit === 'league' ? 'the game' : v.unit}`;
+  if (v.irreversible) return `Play now and the mission ends at ${miniMissionCount(v)}.`;
+  if (v.spendsSpare) return `Stays at ${miniMissionCount(v)} · Uses the last spare ${v.unit === 'league' ? 'game' : 'week'}`;
+  if (v.subject?.fitByKickoff) return `Projected ${miniMissionCount(v,v.projected)} · Fit by kickoff`;
+  return `Projected ${miniMissionCount(v,v.projected)} after ${v.unit === 'league' ? 'the game' : v.unit}`;
 }
 
 function shortNext(v: MiniMissionView) {
+  if (v.run.terms.kind === 'rivalUnsettled' && !v.outcome) {
+    const recruit = v.people[0].name.split(' ')[0];
+    const teacher = v.people[1].name.split(' ')[0];
+    const step = v.earned ? `Start ${recruit} at prop` : `${recruit} at second row with ${teacher} at prop`;
+    return v.blocked ? `Paused · ${step}` : step;
+  }
   if (v.choice || v.blocked) return v.next;
   if (v.outcome) return `${v.status} · View log`;
   if (v.stage === 'start' && v.subject) {
@@ -96,14 +113,14 @@ export function miniMissionHome(v: MiniMissionView) {
   const {run} = v;
   const key = run.terms.runKey;
   const active = run.phase === 'active';
-  const when = v.status === 'Final chance' && v.remaining === 1 ? 'Final chance' : miniMissionTime(v);
+  const when = v.unit === 'training' ? `${xpText(v.forgoneXp)} XP forgone` : v.status === 'Final chance' && v.remaining === 1 ? 'Final chance' : miniMissionTime(v);
   const label = [v.title, miniMissionCount(v), v.next, v.subject?.position, active && miniMissionTime(v), active && v.deadline].filter(Boolean).join('. ');
   const task = button('', () => { if (task.isConnected) openMiniMission(key); }, {class:'nrl-mini-home'});
   task.setAttribute('data-mini-home','');
   task.setAttribute('aria-label', label);
   task.append(el('span', {class:'nrl-mini-heading', text:v.title}),
     el('span', {class:'nrl-mini-due', text:[miniMissionCount(v), active && when, active && v.deadline.replace('By Week ', 'W')].filter(Boolean).join(' · ')}),
-    el('span', {text:shortNext(v)}));
+    el('span', {text:v.unit === 'training' && active && !v.blocked ? `${v.next} · View lesson` : shortNext(v)}));
   return task;
 }
 
@@ -140,15 +157,30 @@ export function activeMiniMission(s: GameState) {
   return s.miniMissions?.active && !miniMissionPending() ? miniMissionView(s, s.miniMissions.active) : null;
 }
 
-export function markMiniMission(node: HTMLElement, id: string, v: MiniMissionView | null) {
-  if (!v || !v.people.some(p => p.id === id && p.relevant)) return;
+export function curfewOmissionButton(v: MiniMissionView) {
+  const {run} = v;
+  if (run.terms.kind !== 'missedCurfew' || run.phase !== 'active' || v.stage !== 'out') return;
+  const omitted = !!run.curfew?.omitAt;
+  if (!omitted && (v.blocked || v.absent)) return;
+  const owns = miniMissionOwner();
+  const pick = button(omitted ? 'Undo omission' : 'Leave out this game',() => {
+    if (!pick.isConnected || !owns()) return;
+    const message = setCurfewOmission(run.terms.runKey,!omitted);
+    if (message) bus.emit('ui:notify',{text:message,kind:'danger'});
+  },{class:'nrl-btn-outline'});
+  pick.setAttribute('data-mini-omit','');
+  return pick;
+}
+
+export function markMiniMission(node: HTMLElement, id: string, v: MiniMissionView | null, pickingCover = false) {
+  if (!v || (pickingCover ? v.cover?.id !== id : !v.people.some(p => p.id === id && p.relevant))) return;
   node.setAttribute('data-mini-marker', id);
   node.setAttribute('aria-label', `${node.getAttribute('aria-label') ?? node.textContent}. Mini mission · ${v.title}`);
 }
 
 export function miniMissionComparison(v: MiniMissionView, from?: MiniMissionOrigin) {
   const row = miniMissionLink(v.run, '', 'data-mini-comparison', from ?? { label:'Club', back:closeScreen });
-  const position = v.subject && v.unit === 'league' ? `${v.subject.name} · ${v.subject.position}` : v.instruction;
+  const position = v.cover || v.run.terms.kind === 'rivalUnsettled' ? v.instruction : v.subject && v.unit === 'league' ? `${v.subject.name} · ${v.subject.position}` : v.instruction;
   row.append(el('strong',{text:`${miniMissionCount(v)} earned · ${position}`}),
     el('span',{text:miniMissionForecast(v)}));
   return row;

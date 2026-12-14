@@ -6,10 +6,10 @@ import { registerTickHook, type WeekRelease, advanceWeek } from '../../src/core/
 import { getState, loadState, newCardWeek, setState, type Player } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { miniMissionRunKey, type MiniMissionKind, type MiniMissionRun, type MiniMissionTerms } from '../../src/data/miniMissions';
-import { POSITION_GROUPS } from '../../src/data/player';
 import { eventOpportunities } from '../../src/systems/eventOpportunities';
 import { LINEUP_SLOTS, placeAt } from '../../src/systems/lineup';
 import { renamePlayersPatch } from '../../src/systems/rename';
+import { discovery } from '../../src/systems/miniMissions/discovery';
 import { regularMiniMissionGames } from '../../src/systems/miniMissions/facts';
 import { reconcileMiniMissionRoster } from '../../src/systems/miniMissions/participants';
 import * as variants from '../../src/systems/miniMissions/variants';
@@ -28,6 +28,8 @@ import { openSquadScreen } from '../../src/ui/screens/squad';
 import { initWeekSummary, type WeekStart } from '../../src/ui/weekSummary';
 import { initFirstVisitHints } from '../../src/ui/tutorial';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { finisherSquad } from '../helpers/miniMissionMentoring';
+import { cash, draw, ezra } from '../helpers/miniMissionDiscovery';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { StubNode, stubDocument } from './stubDom';
 
@@ -67,6 +69,9 @@ async function quietCareer() {
   await leagueCareer();
   while (getState().week < 8 || eventOpportunities(getState()).length ||
     !regularMiniMissionGames(getState()).some(f => f.slot === getState().week)) playSlot();
+  return silenceGrounds();
+}
+function silenceGrounds() {
   const s = getState();
   setState({ settings: { ...s.settings, weekSummary: false },
     eventDeck: { ...s.eventDeck, pending: [] }, clubLoop: { ...s.clubLoop, missions: { ...s.clubLoop.missions, offers: [] } } });
@@ -84,13 +89,14 @@ function track(terms: MiniMissionTerms) {
   reload();
 }
 async function benchStory() {
-  const s = await quietCareer();
-  const player = s.squad.find(p => s.lineup.bench.includes(p.id))!;
-  const profile = POSITION_GROUPS[player.position];
-  const slot = LINEUP_SLOTS.findIndex(pos => POSITION_GROUPS[pos] === profile);
-  const starter = s.squad.find(p => p.id === s.lineup.starters[slot])!;
-  track({ ...header('unhappyTalk'), kind: 'unhappyTalk', profile, people: [person(player), person(starter)] });
-  return { player, starter, slot };
+  // Weeks 5 and 6 supply the two real bench sheets. Start the tracker before
+  // consecutive League games in Weeks 8 and 9, followed by the Week 10 bye.
+  const s = await draw(151, 8);
+  const [terms] = discovery.options(s, header('unhappyTalk'));
+  if (terms?.kind !== 'unhappyTalk') throw Error('Expected a qualified reserve');
+  silenceGrounds();
+  track(terms);
+  return { player: ezra(s), starter: cash(s), slot: terms.slot };
 }
 
 describe('mini mission on the grounds', () => {
@@ -154,10 +160,8 @@ describe('mini mission on the grounds', () => {
   });
 
   it('shows the eligible roles for a wrong-position start, beside Decisions and the career path', async () => {
-    const s = await quietCareer();
-    const starter = s.squad.find(p => s.lineup.starters[LINEUP_SLOTS.indexOf('prop')] === p.id)!;
-    const player = s.squad.find(p => p.id !== starter.id && POSITION_GROUPS[p.position] === 'forwards')!;
-    track({...header('unhappyTalk'),kind:'unhappyTalk',profile:'forwards',people:[person(player),person(starter)]});
+    const {player, slot} = await benchStory();
+    const s = getState();
     setState({lineup:placeAt(s.lineup,{kind:'starter',slot:LINEUP_SLOTS.indexOf('hooker')},player.id),
       eventDeck:{...s.eventDeck,pending:[{id:'other',cardId:'fanDay',week:s.week,season:s.season,expiresAt:now()+1}]}});
     const path = vi.fn();
@@ -172,7 +176,7 @@ describe('mini mission on the grounds', () => {
     await untilOpen();
     tap('[data-mini-swap]');
     tap(`[data-player="${player.id}"]`);
-    expect(getState().lineup.starters[LINEUP_SLOTS.indexOf('prop')]).toBe(player.id);
+    expect(getState().lineup.starters[slot]).toBe(player.id);
   });
 
   it('reaches the real task after a silent reload with no event, news or pending decision', async () => {
@@ -318,7 +322,10 @@ describe('mini mission on the grounds', () => {
     tap('[data-mini-home]');
     await untilOpen();
     expect(q('[data-mini-reveal]')?.textContent).toContain('2/3 → 3/3');
-    expect(detail()!.querySelectorAll('[data-mini-log]')).toHaveLength(3);
+    const log = () => detail()!.querySelectorAll('[data-mini-log]').map(node => node.words());
+    const first = log();
+    expect(first.filter(text => text.includes('Counted ✓'))).toHaveLength(3);
+    expect(first.filter(text => text.includes('Paused'))).toEqual([expect.stringMatching(/Week 10.*Bye/)]);
     tap('[data-mini-back]');
     expect(reload().miniMissions.results[0].reviewed).toBe(true);
     expect(q('[data-mini-home]')).toBeNull();
@@ -326,7 +333,7 @@ describe('mini mission on the grounds', () => {
     tap('[data-mini-history]');
     await untilOpen();
     expect(q('[data-mini-reveal]')).toBeNull();
-    expect(detail()!.querySelectorAll('[data-mini-log]')).toHaveLength(3);
+    expect(log()).toEqual(first);
   });
 
   it('leaves an empty career and Card Week menu alone', async () => {
@@ -347,12 +354,12 @@ describe('mini mission on the grounds', () => {
 async function invite() {
   await leagueCareer();
   const s = getState();
-  setState({ money: 150000, squad: s.squad.map((p,i) => i === 0 ? { ...p, age:31 } : p),
+  setState({ money: 150000, squad: finisherSquad(s),
     eventDeck:{ ...s.eventDeck, rng:7, lastDrawn:0, pending:[], cooldowns:{} },
     miniMissions:{ ...s.miniMissions, eligibleDrawsPassed:2 } });
   vi.spyOn(variants,'miniMissionVariant').mockImplementation(kind => kind !== 'veteranMentor' ? undefined : {
     options(state, base): MiniMissionTerms[] {
-      return state.squad.slice(1,3).map(p => ({ ...base, kind, cost:3000, skill:'finisher', people:[person(state.squad[0]), person(p)] }));
+      return state.squad.slice(1,3).map(p => ({ ...base, kind, cost:3000, skill:'finisher', teacherLevel:2, people:[person(state.squad[0]), person(p)] }));
     }, problem: () => null,
   });
   playSlot();
@@ -369,7 +376,7 @@ describe('one decision, one optional commitment', () => {
     openDecisions();
     tap('[data-mini-offer]');
     await vi.waitFor(() => expect(q('[data-mini-preview]')).toBeTruthy());
-    expect(q('[data-mini-option="0"]')?.textContent).toContain('Alex Coach');
+    expect(q('[data-mini-option="0"]')?.textContent).toContain(terms.people[1]!.name);
     expect(q(`[data-mini-person="${id}"]`)?.textContent).toContain('Alex Coach');
     expect(q('[data-mini-preview]')?.textContent).toContain('Alex Coach teaches');
     tap('[data-mini-confirm]');
@@ -496,11 +503,11 @@ describe('selection forecast uses the same rules as settlement', () => {
     const run = s.miniMissions.active!;
     const a = person(player), b = person(starter);
     const read = (terms: MiniMissionTerms, won: number) => miniMissionView(s, {...run,terms,won,used:won});
-    const curfew = { ...header('missedCurfew'),kind:'missedCurfew', people:[a], from:'hothead', level:1 } satisfies MiniMissionTerms;
+    const curfew = { ...header('missedCurfew'),kind:'missedCurfew', people:[a], from:'hothead', to:'brickWall', level:1 } satisfies MiniMissionTerms;
     expect(read(curfew,1).spot?.kind).toBe('bench');
     expect(read(curfew,2)).toMatchObject({stage:'start', action:'swap', spot:{kind:'starter'}, subject:a});
     expect(read({...header('homesick'),kind:'homesick',people:[a,b]},2)).toMatchObject({stage:'homeStart', spot:{kind:'starter'}});
-    const prop = read({...header('rivalUnsettled'),kind:'rivalUnsettled',people:[a,b],rivalId:'other'},1);
+    const prop = read({...header('rivalUnsettled'),kind:'rivalUnsettled',people:[a,b],rivalId:'other',position:'lock',cost:15200,deal:player.deal!},1);
     expect(prop.spot).toEqual({kind:'starter',slot:LINEUP_SLOTS.indexOf('prop')});
     expect(prop.people.filter(p => p.relevant).map(p => p.id)).toEqual([a.id]);
     const captain = read({...header('captainFuming'),kind:'captainFuming',people:[a]},0);
@@ -561,7 +568,7 @@ describe('selection forecast uses the same rules as settlement', () => {
     expect(miniMissionView(walkover,last)).toMatchObject({status:'Paused', earned:2, projected:2, irreversible:false});
     const lineup = placeAt(s.lineup,{kind:'starter',slot},player.id);
     expect(miniMissionView({...walkover,lineup},last)).toMatchObject({status:'Paused', projected:2});
-    const lesson = {...header('veteranMentor'),kind:'veteranMentor',people:[person(starter),person(player)],skill:'finisher'} satisfies MiniMissionTerms;
+    const lesson = {...header('veteranMentor'),kind:'veteranMentor',people:[person(starter),person(player)],skill:'finisher',teacherLevel:2,cost:3000} satisfies MiniMissionTerms;
     expect(miniMissionView(walkover,{...run,terms:lesson})).toMatchObject({blocked:null, projected:1});
     const clinic = {...header('councilClinics'),kind:'councilClinics',people:[person(player)],position:'hooker',
       prospects:[{id:'jun1',name:'A'},{id:'jun2',name:'B'}]} satisfies MiniMissionTerms;
@@ -571,7 +578,8 @@ describe('selection forecast uses the same rules as settlement', () => {
     expect(q('[data-mini-home]')?.textContent).toMatch(/walkover/i);
     expect(q('[data-hud="next"]')?.hasAttribute('data-mini-risk')).toBe(false);
     expect(playSlot()).toBe(false);
-    expect(getState().miniMissions.active).toMatchObject({won:0,used:0,log:[]});
+    expect(getState().miniMissions.active).toMatchObject({won:0,used:0,
+      log:[{slot:s.week, proof:'pause', reason:expect.stringMatching(/walkover/i)}]});
     expect(miniMissionView(getState(),run).dates).toEqual(view.dates);
   });
 
@@ -645,9 +653,11 @@ describe('the saved weekly receipt', () => {
 
   it.each(['training','recovery'])('links the saved %s fact from full time before dismissing the match', async unit => {
     const s = await quietCareer();
-    const [teacher, pupil] = s.squad;
+    const squad = unit === 'training' ? finisherSquad(s) : s.squad;
+    const [teacher, pupil] = squad;
     if (unit === 'training') {
-      track({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'finisher' });
+      setState({squad});
+      track({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'finisher',teacherLevel:2,cost:3000 });
     } else {
       setState({ cardWeek:{ ...newCardWeek(16), starterLeft:0, weeklyFatigue:{[pupil.id]:11} } });
       track({ ...header('councilClinics'), kind:'councilClinics', people:[person(pupil)], position:'hooker',

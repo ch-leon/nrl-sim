@@ -14,7 +14,8 @@
 import { cardWeekPlayLine, showCardWeekPlay } from '../../match/league/cardWeekPlay';
 import { bus } from '../../core/events';
 import { getState, type Fixture, type GameState } from '../../core/state';
-import { leagueIntervalInProgress, leagueIntervalStart } from '../../core/time';
+import { lessonReport } from '../../systems/miniMissions/evidence';
+import { leagueIntervalInProgress, leagueIntervalStart, matchLessonUses } from '../../core/time';
 import type { MatchCashQuote } from '../../data/financeRules';
 import { competitionRewardPromiseId } from '../../data/competitionRewards';
 import { SPONSORS } from '../../data/sponsors';
@@ -78,6 +79,8 @@ export interface ReportRow {
 
 export interface MatchReport {
   miniMission?: MissionFixture;
+  lessons?: string[];
+  walls?: string[];
   /** Saved stage decides whether this result can move the regular ladder. */
   regularLeagueMatch?: boolean;
   finals?: { round: string; outcome: string; won: boolean; endsSeason: boolean };
@@ -735,6 +738,8 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
   const scroll = el(
     'div',
     { class: 'nrl-rp-scroll' },
+    ...(r.lessons ?? []).map(text => el('p', { class: 'nrl-report-lesson', text, attrs: { 'data-lesson-report': '' } })),
+    ...(r.walls ?? []).map(text => el('p', { class:'nrl-report-lesson', text, attrs:{'data-curfew-credit':''} })),
     ...(mission ? [mission.row] : []),
     sideBlock(r.home, colours.home, r.home.score >= r.away.score, r.home.id === PLAYER_ID),
     sideBlock(r.away, colours.away, r.away.score >= r.home.score, r.away.id === PLAYER_ID),
@@ -850,6 +855,11 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     if (accepted && actual?.status === 'completed' && actual.result && actual.result.decider !== 'forfeit') {
       const mission = miniMissionFixture(state, fixture);
       if (mission) report.miniMission = mission;
+      const uses = matchLessonUses(state,fixture,accepted.instance.season);
+      const lessons = uses.filter(l => 'pupil' in l);
+      const walls = uses.filter(l => 'player' in l);
+      if (lessons.length) report.lessons = lessons.map(lessonReport);
+      if (walls.length) report.walls = walls.map(lessonReport);
     }
     // The isolated calendar keeps its existing report copy, but its Cup
     // rounds still have a saved stage and must never use the legacy round fallback.
@@ -978,6 +988,7 @@ export const REPORT_CSS = `
 .nrl-report-payments li { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
 .nrl-report-payments strong { text-align: right; color: var(--nrl-text); }
 .nrl-report-note { margin: 0; font-size: 0.8125rem; color: var(--nrl-accent); }
+.nrl-report-lesson { margin: 0; font-size: 0.875rem; line-height: 1.35; color: var(--nrl-accent); overflow-wrap: anywhere; }
 .nrl-report-summary { margin: 0; font-size: 0.875rem; line-height: 1.45; color: #e6e9ef; }
 .nrl-report-change-one { margin: 0; font-size: 0.75rem; color: var(--nrl-muted); }
 .nrl-report-changes { font-size: 0.75rem; color: var(--nrl-muted); }

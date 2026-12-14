@@ -10,7 +10,11 @@ import { isFieldable } from '../lineup';
 import { missingMiniMissionPlayer, requiredMiniMissionPeople } from './participants';
 import { clubReservations, reservationCovers, scheduledClubFixtures } from '../playerAvailability';
 import { injuryRecoveryPerWeek } from '../training';
-import { acceptedMiniMissionMatch, commitmentMatches, miniMissionFixtureFact, type MiniMissionMatch } from './facts';
+import { acceptedMiniMissionMatch, commitmentMatches, forcedStarterReason, miniMissionFixtureFact, type MiniMissionMatch } from './facts';
+import { teachLesson, lessonOutcome } from './mentoring';
+import { conversionAvailable, learnProp, markFormerClubStart, publishConversion } from './conversion';
+import { uncoverTalent } from './discovery';
+import { curfewDecision, curfewStandDown, expireCurfewChoice } from './curfew';
 import { endMiniMission, stepMiniMission, type MiniMissionFact } from './progress';
 
 export function projectedMiniMissionSheets(s: GameState, match?: MiniMissionMatch): MiniMissionSheet[] {
@@ -21,7 +25,7 @@ export function projectedMiniMissionSheets(s: GameState, match?: MiniMissionMatc
 }
 
 export type MiniMissionDate = { week: number; fixtureId?: string; competitionId?: string; opponentId?: string; home?: boolean };
-interface MissionSchedule { dates: MiniMissionDate[]; unplayed?: 'forfeit' | 'walkover' }
+interface MissionSchedule { dates: MiniMissionDate[]; unplayed?: 'forfeit' | 'walkover' | 'noBench' | 'noCover' }
 
 /** Project opportunities against the saved draw, using the first possible date
  * for each successive goal. A booking or unavoidable injury can move that date.
@@ -34,6 +38,7 @@ export function miniMissionSchedule(s: GameState, run: MiniMissionRun, fromWeek 
   const calendar = s.competitions?.calendar;
   if (!calendar || calendar.status !== 'active' || s.season !== t.season || s.clubId !== t.clubId) return schedule;
   const { unit, goals, budget } = MINI_MISSIONS[t.kind];
+  standDown ??= curfewStandDown(s,run);
   const recovery = injuryRecoveryPerWeek(s.facilities);
   // Bans tick once after a club fixture. Recovery still ticks on byes.
   const scheduled = scheduledClubFixtures(s, fromWeek);
@@ -84,6 +89,13 @@ export function miniMissionSchedule(s: GameState, run: MiniMissionRun, fromWeek 
       : t.people[t.kind === 'stormDamage' ? run.won + count : 0]?.id;
     const omission = goal === 'out' && id && commitmentMatches(standDown, t.runKey, elapsedInterval(s) + week - s.week, id);
     if (goal !== 'leave' && !omission && id && !available(id, week)) continue;
+    if (t.kind === 'missedCurfew' && !omission) {
+      const forced = forcedStarterReason(goal,s.squad.filter(p => !p.junior && !p.departed && fit(p,week)).length);
+      if (forced) {
+        if (week === s.week) schedule.unplayed = forced;
+        continue;
+      }
+    }
     if ((goal === 'beside' || goal === 'pair') && !available(t.people[1]!.id, week)) continue;
     dates.push({ week, competitionId: game.competitionId, fixtureId: game.id,
       opponentId, home: game.homeId === s.clubId && !game.neutral });
@@ -103,7 +115,7 @@ export function miniMissionOpportunities(s: GameState, run: MiniMissionRun, from
 /** A job can use a bye or somebody else's week. A named partner is needed
  * only for the lesson, vote or shift that actually calls for that player. */
 export function miniMissionBooking(s: GameState, playerId: string, weeks: readonly number[]) {
-  const run = s.miniMissions.active;
+  const run = s.miniMissions?.active;
   if (!run || !requiredMiniMissionPeople(run.terms, run.won, run.used).some(p => p.id === playerId)) return;
   const date = miniMissionBookedDate(run, miniMissionDates(s, run), playerId, week => weeks.includes(week));
   return date ? { title: MINI_MISSIONS[run.terms.kind].title, week: date.week } : undefined;
@@ -125,15 +137,20 @@ interface IntervalFacts { match?: MiniMissionMatch; tick?: MiniMissionFact; draw
 /** One pure transition on the settled calendar, before payments and close.
  * The calling interval owns both evidence and persistence. */
 export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameState {
-  const m = s.miniMissions;
-  if (s.competitions?.leagueCareer?.phase !== 'active' || m.season !== s.season) return s;
+  if (s.competitions?.leagueCareer?.phase !== 'active' || s.miniMissions.season !== s.season) return s;
   const slot = elapsedInterval(s);
   const final = s.week === s.competitions!.calendar!.slots.length;
   const sheets = projectedMiniMissionSheets(s, facts.match);
-  const choices = m.choices.filter(c => !final && (c.kind !== 'curfew' || c.expiresAt > slot && s.squad.some(p => p.id === c.playerId)));
-  const draw = final || m.active || m.invitation ? undefined : facts.draw;
+  const expired = expireCurfewChoice(s,true);
+  if (expired !== s.miniMissions) s = {...s,miniMissions:expired};
+  const m = facts.match && sheets !== s.miniMissions.sheets ? markFormerClubStart(s,facts.match.sheet) : s.miniMissions;
+  const choices = final ? [] : [...m.choices];
+  const pending = final || m.active || m.invitation ? undefined : facts.draw;
+  const {state,draw} = pending ? publishConversion(s,pending) : {state:s,draw:undefined};
+  s = state;
   const linked = draw?.invitation ?? m.invitation;
-  const invitation = linked && !final && s.eventDeck.pending.some(e => e.id === linked.terms.eventId) ? linked : null;
+  const invitation = linked && !final && s.eventDeck.pending.some(e => e.id === linked.terms.eventId)
+    && (linked.terms.kind !== 'rivalUnsettled' || conversionAvailable(s,linked.terms)) ? linked : null;
   const run = m.active;
   if (!run && !draw && sheets === m.sheets && choices.length === m.choices.length && invitation === m.invitation) return s;
   const next = { ...m, ...draw, sheets, choices, invitation };
@@ -143,10 +160,30 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
   let fact: MiniMissionFact | undefined;
   if (unit === 'league') {
     if (facts.match && sheets !== m.sheets) fact = miniMissionFixtureFact(run, facts.match);
+    if (t.kind === 'unhappyTalk' || t.kind === 'rivalUnsettled' || t.kind === 'missedCurfew') {
+      const view = leagueSeasonView(s);
+      const game = view?.fixtures.find(f => f.slot === s.week
+        && (f.fixture.homeId === s.clubId || f.fixture.awayId === s.clubId));
+      if (fact && game) {
+        const id = game.fixture.homeId === s.clubId ? game.fixture.awayId : game.fixture.homeId;
+        const opponent = s.league.clubs.find(c => c.id === id)?.name;
+        if (opponent) fact = { ...fact, opponent };
+      } else if (!game || game.instance !== view?.instance || game.stageKind !== 'league' || game.decider === 'forfeit') {
+        const reason = game?.decider === 'forfeit' ? 'Walkover or forfeit. No game played.'
+          : game ? `${game.instance.definition.name} · No League game.` : 'Bye · No League game.';
+        fact = { unit, slot, key:miniMissionTickKey(t.runKey,t.season,slot), proof:'pause', reason };
+      }
+    }
   } else if (facts.tick?.key === miniMissionTickKey(t.runKey, t.season, slot) && facts.tick.slot === slot) {
     fact = facts.tick;
   }
   let progress = fact ? stepMiniMission(run, fact) : run;
+  if (fact?.proof === 'bench' && progress.curfew && facts.match?.replacement)
+    progress = {...progress,curfew:{...progress.curfew,replacement:facts.match.replacement}};
+  if (progress.curfew?.omitAt === slot) {
+    const {omitAt,...curfew} = progress.curfew;
+    progress = {...progress,curfew};
+  }
   // A clinic booking lasts one tick. Only credited volunteers carry over.
   if (progress !== run && t.kind === 'councilClinics' && progress.won === run.won && t.people.length > run.won) {
     progress = { ...progress, terms: { ...t, people: run.won ? [t.people[0]!] : [] } };
@@ -163,11 +200,20 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
     }
   }
   if (progress.phase === 'active') return { ...s, miniMissions: { ...next, active: progress } };
+  if (progress.phase === 'complete' && t.kind === 'unhappyTalk')
+    progress = { ...progress, reason:`Hidden talent uncovered · ${t.people[0].name}` };
+  if (progress.phase === 'complete' && t.kind === 'veteranMentor')
+    progress = { ...progress, reason:lessonOutcome(t) };
+  if (progress.phase === 'complete' && t.kind === 'missedCurfew')
+    progress = curfewDecision(progress,final ? 'default' : 'pending');
   const results = [progress, ...m.results].slice(0, MINI_MISSION_HISTORY_LIMIT);
   // The completed run is the receipt. A pending choice never occupies the active slot.
   if (progress.phase === 'complete' && !final) {
     if (t.kind === 'missedCurfew') choices.push({ kind: 'curfew', runKey: t.runKey, playerId: t.people[0].id, expiresAt: slot + 1 });
     if (t.kind === 'councilClinics') choices.push({ kind: 'junior', runKey: t.runKey, picksLeft: 2 });
   }
-  return { ...s, miniMissions: { ...next, active: null, results } };
+  const settled = { ...s, miniMissions: { ...next, active: null, results } };
+  if (t.kind === 'rivalUnsettled') return learnProp(settled,progress);
+  if (t.kind === 'veteranMentor') return teachLesson(settled,progress);
+  return t.kind === 'unhappyTalk' ? uncoverTalent(settled,progress) : settled;
 }

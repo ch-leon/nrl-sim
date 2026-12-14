@@ -41,6 +41,8 @@
 }
 .nrl-mini-link strong { color: var(--nrl-text); font-weight: 700; }
 .nrl-btn.nrl-mini-link[data-mini-comparison] { width: 100%; margin-bottom: 3px; font-size: .75rem; }
+/* On short pitches the halfway stripe can cross the line-up warning. */
+.nrl-lineup-field > [data-mini-comparison] { z-index: 1; }
 [data-mini-marker] { position: relative; }
 [data-mini-marker]::before {
   content: '⚑'; position: absolute; top: 1px; left: 1px; border-radius: 5px; padding: 1px 3px;
@@ -118,3 +120,33 @@
      Closing the picker brings all the normal Squad controls back. */
   .nrl-lineup[data-mini-edit]:has(.nrl-swap-head) > :is(.nrl-screen-head,.nrl-weekly-fatigue-heading) { display: none; }
 }
+/* One review above the dock. Keep the ways out visible even when an event
+   and both pending cards share a short landscape phone with the warning. */
+.nrl-mini-review .nrl-ask { display: flex; flex-direction: column; min-height: 0; gap: 6px; }
+.nrl-mini-review .nrl-ask h2 { flex-shrink: 0; margin: 0; }
+.nrl-mini-review .nrl-ask-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.nrl-mini-review .nrl-ask-row { flex-shrink: 0; padding: 5px 8px; }
+.nrl-mini-review .nrl-ask-title { font-size: .9375rem; line-height: 1.15; }
+.nrl-mini-review .nrl-ask .nrl-decisions-actions { flex: none; gap: 5px; margin: 0; }
+.nrl-mini-review .nrl-ask .nrl-decisions-actions .nrl-btn {
+  min-height: 44px; height: auto; padding: 4px 5px; font: 700 .875rem/1.08 var(--nrl-f-label);
+}
+@media (max-height: 420px) {
+  .nrl-dialog-region .nrl-mini-review { padding: 6px 10px; }
+  .nrl-mini-review .nrl-ask { gap: 4px; }
+  .nrl-mini-review .nrl-ask h2 { font-size: 1rem; }
+  .nrl-mini-review .nrl-ask-row { padding: 3px 6px; }
+  .nrl-mini-review .nrl-ask-title { font-size: .875rem; }
+  .nrl-mini-review .nrl-ask .nrl-decisions-actions .nrl-btn { font-size: .8125rem; }
+}
+@media (max-height: 360px) {
+  /* On a two-row dock, the install hint alone can leave less than one
+     warning line. The review may cover that transient lane until dismissed. */
+  #ui-root:has(.nrl-toast-lane[data-lane="dock"] > .nrl-toast-long:first-child) .nrl-dialog-region:has(> .nrl-mini-review) { --nrl-toast-lift: 0px; }
+  /* A covered toast would otherwise still reserve its full height as
+     a flex item beneath the action bar, squeezing the warning out. */
+  .nrl-mini-review > .nrl-modal-scroll.nrl-toast-reserve::after { display: none; }
+}
+.nrl-event-story [data-mini-mentor] { max-width: 100%; min-height: 44px; height: auto; white-space: normal; line-height: 1.15; margin-top: 4px; }
+.nrl-event-story .nrl-mini-alert:empty { display: none; }
+[data-taught-by] { font: 700 .8125rem/1.25 var(--nrl-f-body); color: var(--nrl-pos); overflow-wrap: anywhere; }
