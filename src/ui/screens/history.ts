@@ -7,6 +7,7 @@
 
 import { initCareerCelebration } from '../seasonCelebration';
 import { retiredPlayerRecords } from '../playerHistory';
+import { miniMissionHistory } from '../miniMission';
 import { getState, type GameState, type SeasonRecord, type Player } from '../../core/state';
 import { el, button, openScreen, closeScreen, screenHead, segmented, backButton } from '../dom';
 import { initSeasonReview, openSeasonReview } from './seasonReview';
@@ -337,6 +338,7 @@ export function openHistoryScreen(seriesSeason?: number): HTMLElement {
   render();
   const sheet = el('div', { class: 'nrl-screen nrl-history' },
     screenHead('History', { sub: el('span', { class: 'nrl-screen-sub', text: fmtHistorySummary(state.history) }), controls: [seg.el] }),
+    ...miniMissionHistory(state, {label:'History', back:openHistoryScreen}),
     body);
   const opened = openScreen(sheet, undefined, 'history');
   if (seriesSeason !== undefined) {
@@ -403,13 +405,6 @@ export function initSeasonEndFeedback(opts: { onChooseLeague?: (invitationLeague
   const offReview = initSeasonReview(opts);
   const offCompletion = initCareerCelebration();
   return () => { offReview(); offCompletion(); };
-}
-
-/** Latest history entry from state, if any. */
-export function latestHistoryEntry(state: GameState): SeasonHistoryEntry | undefined {
-  return state.history.length > 0
-    ? state.history[state.history.length - 1]
-    : undefined;
 }
 
 // ── Styles (History, a season's books and the season review) ─────────────────

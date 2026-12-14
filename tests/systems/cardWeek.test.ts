@@ -60,6 +60,7 @@ import { discoveredFreeAgents } from '../../src/systems/playerCareer';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { entrySnapshots } from '../data/leagueCareerFixtures';
 import { asCurrent, migratedClubLoop, withoutClubLoop } from '../helpers/clubLoop';
+import { cardWeekPickFile } from '../qa/saveCases';
 
 afterEach(() => {
   vi.restoreAllMocks(); vi.unstubAllGlobals(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); bus.clear(); setCareerNamespace(null); __setStorage(null);
@@ -1137,8 +1138,12 @@ describe('a League week with the card week on', () => {
     // Chasing late (#651, revision 30) moved both (577 was c29b97aa…, 911 was f9175d50…), and
     // ball-watching (#1203, revision 32) moved them again (577 was 1fdf7f97…, 911 was f10ec101…).
     // Revision 33's short-kick chase and revised club decisions change both careers' fingerprints.
-    [577, 'e1a760fdbffaba2b0d17240c6b34b7b6087e4df5864cdfa8511d04e37ac292b5'],
-    [911, '85078dc77f857f8ae7748ecc4b7bb12c772cb52fb798b4230dcb2ca05d822887'],
+    // Revision 35 (#1460): a binned player no longer pushes his teammate in match 16
+    // of seed 577 (match seed 1895445406, 8–12 to 8–15). Seed 911 is unchanged.
+    // Revision 37 (#1262) changes the matches in both careers through projected runs and fullback positioning.
+    // Mini missions 6-8 (#1359-#1361) change seed 577's draws (mentor and curfew offers, delayed team talks).
+    [577, 'acd7d881bce8ff15f845b88954700add2e66493ebdfc0c1f7cbea18d7d58b373'],
+    [911, '4b6dda15f4cf5f2e2e64ca46bf30981e5666742d1a22c8321f24fcbbf6ae6d94'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
     const run = (hook: boolean): string[] => {
@@ -1616,7 +1621,7 @@ describe('actual v37 save bytes', () => {
     const migrated = migrateState(raw as unknown as Record<string, unknown>);
     expect(migrated).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
     if (!migrated.ok) throw new Error(migrated.message);
-    const { version, cardWeek, staff, clubLoop, ...rest } = migrated.state;
+    const { version, cardWeek, staff, clubLoop, miniMissions: _track, ...rest } = migrated.state;
     const { version: _oldVersion, cardWeek: original, staff: oldStaff, ...originalRest } = raw;
     expect(clubLoop).toEqual(migratedClubLoop(raw));
     expect(version).toBe(SAVE_VERSION);
@@ -1824,16 +1829,18 @@ describe('weekly fatigue saves', () => {
 });
 
 describe('five-card pick saves', () => {
-  it('migrates the v40 half-used match pick with zero fatigue and honours its last keep once', () => {
-    const bytes = gunzipSync(readFileSync(new URL('../fixtures/saves/v40-card-week-half-pick.json.gz', import.meta.url))).toString();
+  it(`${cardWeekPickFile} migrates with zero fatigue and reloads after its last keep`, () => {
+    const bytes = gunzipSync(readFileSync(new URL(`../fixtures/saves/${cardWeekPickFile}`, import.meta.url))).toString();
     const storage = new Map([[slotKey(1), bytes]]);
     __setStorage({ getItem: key => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, value); },
       removeItem: key => { storage.delete(key); } });
     __unlockSaves(); setActiveSlot(1);
     const raw = JSON.parse(bytes) as GameState;
+    expect(raw.version).toBe(40);
     const loaded = loadCareer();
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
     expect(loaded.state).toEqual({ ...asCurrent(raw), cardWeek: { ...raw.cardWeek, weeklyFatigue: {} } });
+    expect(storage.get(slotKey(1))).toBe(bytes);
     const offer = raw.cardWeek!.offers.slice(-1)[0]!;
     expect(offer).toMatchObject({ kind: 'match', keptCardIds: ['assistantCoach'] });
     expect(offer.cards).toHaveLength(4);
@@ -1848,6 +1855,8 @@ describe('five-card pick saves', () => {
     expect(saved.state.cardWeek).toMatchObject({ grants: raw.cardWeek!.grants, starterLeft: 3, owed: 0 });
     expect(saved.state.cardWeek!.offers).toEqual(raw.cardWeek!.offers.slice(0, -1));
     expect(saved.state.cardWeek!.hand.map(h => h.cardId)).toEqual(['assistantCoach', first!.cardId]);
+    loadState(saved.state);
+    expect(chooseCard(0, offer.grant)).toEqual({ ok: false, reason: 'That pick is no longer waiting.' });
   });
 
   it('migrates v39 waiting picks, hand, levels, Decree and strikes without redrawing', () => {

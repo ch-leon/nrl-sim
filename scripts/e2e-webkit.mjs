@@ -1,7 +1,9 @@
+import { runWhatsNew } from './e2e-webkit/screens/whatsNew.mjs';
 import { runRogueliteOpening } from './e2e-webkit/screens/rogueliteOpening.mjs';
 import { runRoguelite } from './e2e-webkit/screens/roguelite.mjs';
 import { runManagementCards } from './e2e-webkit/screens/managementCards.mjs';
 import { runCardParts } from './e2e-webkit/screens/cardParts.mjs';
+import { runChibiLineup } from './e2e-webkit/portrait/chibiLineup.mjs';
 import { runCardPlayReview } from './e2e-webkit/screens/cardPlayReview.mjs';
 import { runCardWeek } from './e2e-webkit/screens/cardWeek.mjs';
 import { runCardTray } from './e2e-webkit/screens/cardTray.mjs';
@@ -78,6 +80,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //   npm run e2e:webkit -- --scouts-only            (#994 SEND THE SCOUTS on Recruit: off, on, confirm, reload)
 //   npm run e2e:webkit -- --missions-only          (#999 the Missions screen: offers, reasons, send, reload, call home)
 //   npm run e2e:webkit -- --sponsors-only          (#1023 Office ▸ Sponsors: no board, two sit-downs, signed, reload, match report; #1014 the two gear sponsors; #1062 taking a sign down)
+//   npm run e2e:webkit -- --lab-replay-only        (#1406 seed-1 wrap and restart)
 //   npm run e2e:webkit -- --squad-dialog-only      (#1235 player-dialog ownership and focus)
 //   npm run e2e:webkit -- --size 956x330           (or E2E_SIZES="956x330 844x390")
 //   WEBKIT_PATH=/path/to/pw_run.sh npm run e2e:webkit
@@ -99,6 +102,7 @@ import { runSize } from './e2e-webkit/portrait/size.mjs';
 import { runPortrait } from './e2e-webkit/portrait/portrait.mjs';
 import { runPauseSettings } from './e2e-webkit/match/pauseSettings.mjs';
 import { runScrums } from './e2e-webkit/match/scrums.mjs';
+import { runLabReplay } from './e2e-webkit/match/labReplay.mjs';
 import { runCornerScrumLab } from './e2e-webkit/match/cornerScrumLab.mjs';
 import { runRecruit, runRecruitTutorial } from './e2e-webkit/screens/recruit.mjs';
 import { runBuildCards } from './e2e-webkit/screens/buildCards.mjs';
@@ -114,6 +118,7 @@ import { runCoachVoice } from './e2e-webkit/screens/coachVoice.mjs';
 import { runOfficeUnlocks } from './e2e-webkit/screens/officeUnlocks.mjs';
 import { runCoachName } from './e2e-webkit/screens/coachName.mjs';
 import { runDifficulty } from './e2e-webkit/screens/difficulty.mjs';
+import { runGrandFinalWeek } from './e2e-webkit/match/grandFinalWeek.mjs';
 import { runClubSetup } from './e2e-webkit/screens/clubSetup.mjs';
 import { FLOW_RUNS, runFlow } from './e2e-webkit/screens/flow.mjs';
 import { runLargeTextTargets } from './e2e-webkit/text/largeTextTargets.mjs';
@@ -134,6 +139,7 @@ import { runMatchPlays } from './e2e-webkit/match/plays.mjs';
 const SECTIONS = [
   ['runCardMotion', (b) => runCardMotion(b)],
   ['runCardParts', (b) => runCardParts(b)],
+  ['runChibiLineup', (b) => runChibiLineup(b)],
   ['runDecisionsTraits', (b) => runDecisionsTraits(b)],
   ['runCardWeek', (b) => runCardWeek(b)],
   ['runCardPlayReview', (b) => runCardPlayReview(b)],
@@ -150,6 +156,7 @@ const SECTIONS = [
   ['runTrials', (b) => runTrials(b)],
   ['runExpansionIntro', (b) => runExpansionIntro(b)],
   ['runPlayerSales', (b) => runPlayerSales(b)],
+  ['runWhatsNew', (b) => runWhatsNew(b)],
   ['runWeekStart', (b) => runWeekStart(b)],
   ['runDrills', (b) => runDrills(b)],
   ['runKitBag', (b) => runKitBag(b)],
@@ -167,6 +174,7 @@ const SECTIONS = [
   ['runPlaytest', async (b) => (await runPlaytest(b)) + (await runPlaytest(b, 844, 390))],
   ['runPauseSettings', (b) => runPauseSettings(b)],
   ['runScrums', (b) => runScrums(b)],
+  ['runLabReplay', (b) => runLabReplay(b)],
   ['runCornerScrumLab', (b) => runCornerScrumLab(b)],
   ['runTutorialWalk', async (b) => { let f = 0; for (const run of WALK_RUNS) f += await runTutorialWalk(b, run); return f; }],
   ['runRecruit', (b) => runRecruit(b)],
@@ -194,6 +202,7 @@ const SECTIONS = [
   ['runPlaybook', (b) => runPlaybook(b, [[667, 375], [844, 390]])],
   ['runMatchPlays', (b) => runMatchPlays(b, [[844, 390], [667, 375], [568, 320]])],
   ['runLongNames', (b) => runLongNames(b)],
+  ['runGrandFinalWeek', b => runGrandFinalWeek(b)],
 ];
 /**
  * CI groups share the browser work by measured section time (#1269). The
@@ -204,9 +213,9 @@ const SECTIONS = [
 const GROUPS = {
   match: [
     'runDecisionsTraits', 'runCardTray', 'runExpansionIntro', 'runSponsorCards', 'runPlaytest',
-    'runPauseSettings', 'runScrums', 'runCornerScrumLab', 'runTutorialWalk', 'runSquadDialog',
+    'runPauseSettings', 'runScrums', 'runLabReplay', 'runCornerScrumLab', 'runTutorialWalk', 'runSquadDialog',
     'runBuildCards', 'runClubSetup', 'runCoachName', 'runCoachCalls', 'runLabsControls',
-    'runPlaybook', 'runMatchPlays',
+    'runPlaybook', 'runMatchPlays', 'runGrandFinalWeek',
   ],
   text: [
     'runLastMatchImpact', 'runRoguelite', 'runEventOpportunities', 'runCounterText', 'runTrials',
@@ -214,13 +223,14 @@ const GROUPS = {
     'runUnlocks', 'runScreens', 'runLargeTextTargets', 'runLadderForm',
   ],
   screens: [
+    'runWhatsNew',
     'runCardMotion', 'runCardWeek', 'runCardPlayReview', 'runRogueliteOpening', 'runLeagueSelection',
     'runOpenCupEntry', 'runWeekStart', 'runDrills', 'runKitBag', 'runSupporters',
     'runSponsors', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runFlow',
     'runDifficulty',
   ],
   portrait: [
-    'runCardParts', 'runPlayerAssignments', 'runIndividualChallenges', 'runFormerDerby', 'runSize',
+    'runCardParts', 'runChibiLineup', 'runPlayerAssignments', 'runIndividualChallenges', 'runFormerDerby', 'runSize',
     'runPortrait', 'runSquadCards', 'runDockTextSize', 'runOfficeUnlocks', 'runCoachSays',
     'runCoachVoice', 'runDevSettings', 'runDevUnlock', 'runStaffPlaybookCards', 'runLongNames',
   ],
@@ -247,6 +257,7 @@ const GROUPS = {
   }
 }
 
+const PROLOGUE_ONLY = argv.includes('--prologue-only');
 const ROGUELITE_ONLY = argv.includes('--roguelite-only');
 const CARDS_ONLY = argv.includes('--cards-only');
 const EVENTS_ONLY = argv.includes('--event-opportunities-only');
@@ -266,6 +277,7 @@ const CONTROLS_ONLY = argv.includes('--controls-only');
 const CALLS_ONLY = argv.includes('--coach-calls-only');
 const PLAYBOOK_ONLY = argv.includes('--playbook-only');
 const PLAYS_ONLY = argv.includes('--match-plays-only');
+const LAB_REPLAY_ONLY = argv.includes('--lab-replay-only');
 const SCRUMS_ONLY = argv.includes('--scrums-only');
 const DEV_ONLY = argv.includes('--dev-settings-only');
 const SQUAD_DIALOG_ONLY = argv.includes('--squad-dialog-only');
@@ -274,12 +286,14 @@ if (argv.includes('--group') && !GROUPS[GROUP]) {
   console.error(`bad --group "${GROUP ?? ''}": want one of ${Object.keys(GROUPS).join(', ')}`);
   process.exit(2);
 }
-if (GROUP && (ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY)) {
+if (GROUP && (PROLOGUE_ONLY || ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY || LAB_REPLAY_ONLY)) {
   console.error('--group does not combine with a dedicated --*-only option');
   process.exit(2);
 }
 /** [name, run] pairs this invocation plays, in the full run's order. */
-const plan = ROGUELITE_ONLY
+const plan = PROLOGUE_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runGrandFinalWeek')
+  : ROGUELITE_ONLY
   ? SECTIONS.filter(([n]) => n === 'runRoguelite')
   : SQUAD_DIALOG_ONLY
   ? SECTIONS.filter(([n]) => n === 'runSquadDialog')
@@ -311,6 +325,8 @@ const plan = ROGUELITE_ONLY
   ? SECTIONS.filter(([n]) => n === 'runSponsorCards' || n === 'runSponsors')
   : CALLS_ONLY
   ? [['runCoachCalls', (b) => runCoachCalls(b, [[667, 375], [844, 390]])]]
+  : LAB_REPLAY_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runLabReplay')
   : SCRUMS_ONLY
   ? SECTIONS.filter(([n]) => n === 'runScrums' || n === 'runCornerScrumLab')
   : DEV_ONLY
@@ -322,7 +338,7 @@ const plan = ROGUELITE_ONLY
     : CONTROLS_ONLY
     ? SECTIONS.filter(([n]) => n === 'runLabsControls')
     : SCREENS_ONLY
-      ? SECTIONS.filter(([n]) => ['runTutorialWalk', 'runScreens', 'runDockTextSize', 'runLargeTextTargets', 'runLongNames'].includes(n))
+      ? SECTIONS.filter(([n]) => ['runWhatsNew', 'runTutorialWalk', 'runScreens', 'runDockTextSize', 'runLargeTextTargets', 'runLongNames'].includes(n))
       : GROUP
         ? SECTIONS.filter(([n]) => GROUPS[GROUP].includes(n))
         : SECTIONS;
@@ -338,7 +354,7 @@ console.log = counted(console.log.bind(console));
 let failed = 0;
 const tally = [];
 try {
-  await startServer();
+  if (!PROLOGUE_ONLY) await startServer();
   const browser = process.env.E2E_CHROMIUM_PATH
     ? await chromium.launch({ executablePath: process.env.E2E_CHROMIUM_PATH, args: ['--no-sandbox'] })
     : await webkit.launch(process.env.WEBKIT_PATH ? { executablePath: process.env.WEBKIT_PATH } : {});
