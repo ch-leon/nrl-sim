@@ -20,7 +20,7 @@ import { SetPlayLayer } from '../view/setPlayLayer';
 import { DuelLayer } from '../view/duelLayer';
 import { HALF_BREAK, shownBreak } from '../view/lineBreak';
 import { popupFor, type PopupView } from '../view/popups';
-import { impactTier, playImpact } from '../view/impact';
+import { impactTier, playImpact, saveKind } from '../view/impact';
 import { WrestleBar } from '../view/wrestleBar';
 import { SprintLayer } from '../view/sprintLayer';
 import { TRAIT_FAST_FROM, TRAIT_SLOW_FACTOR, TRAIT_SLOW_MS, TraitLayer, TraitRoster } from '../view/traitLayer';
@@ -30,13 +30,17 @@ import type { LabController } from './controller';
 import { MATCH_PREVIEW } from '../preview';
 import { blendPace, KeyMoments, playbackPace } from '../view/livePlayback';
 import { NINES } from '../league/rules';
+import { showHandbags, type HandbagsHandle } from '../../ui/handbags';
+import type { ScuffleRecord } from '../league/scuffle';
 import type { LiveSim } from '../league/live';
 import type { WindDirection } from '../league/weather';
 
 export interface LabSceneData {
+  scuffles?: ScuffleRecord;
   home: TeamSheet;
   away: TeamSheet;
   controller: LabController;
+  createView?: (scene: LabScene, sheets: Record<Side, TeamSheet>) => LiveView;
   /** Rain or wind on the stadium (2f), as the sim plays it. */
   weather?: WeatherKind;
 }
@@ -49,6 +53,7 @@ const CLOSEUP_MS = 1500;
 export class LabScene extends MatchScene {
   private controller!: LabController;
   private view: LiveView | null = null;
+  private createView: LabSceneData['createView'];
   private popups: PopupLayer | null = null;
   private contest: ContestLayer | null = null;
   private setPlayInk: SetPlayLayer | null = null;
@@ -63,6 +68,7 @@ export class LabScene extends MatchScene {
   private closeupUntil = 0;
   /** The walk-off plays on after the full-time whistle stops the sim (#675). */
   private readonly breakClock = new BreakClock();
+  private labScuffles: ScuffleRecord | undefined;
   private previewPace = 1;
   private previewMoments = new KeyMoments();
   private previewTick = 0;
@@ -74,7 +80,9 @@ export class LabScene extends MatchScene {
 
   override init(data: LabSceneData): void {
     super.init({ home: data.home, away: data.away, ...(data.weather ? { weather: data.weather } : {}) });
+    this.labScuffles = data.scuffles;
     this.controller = data.controller;
+    this.createView = data.createView;
     this.ids = { home: data.home.clubId, away: data.away.clubId };
     this.sheets = { home: data.home, away: data.away };
   }
@@ -84,7 +92,7 @@ export class LabScene extends MatchScene {
     // No club to go back to from the lab.
     this.backBtn?.remove();
     this.backBtn = null;
-    this.view = new LiveView(this);
+    this.view = this.createView?.(this, this.sheets) ?? new LiveView(this);
     this.popups = new PopupLayer(this, DEPTH_POPUP);
     this.contest = new ContestLayer(this, DEPTH_POPUP - 3);
     this.setPlayInk = new SetPlayLayer(this, (fx, fy) => this.fieldToWorld(fx, fy));
@@ -98,6 +106,19 @@ export class LabScene extends MatchScene {
     const r = this.controller.runner;
     this.duelSim = r.current;
     r.onEvents = (events) => this.onSimEvents(events);
+    const record = this.labScuffles;
+    let scuffle: HandbagsHandle | undefined;
+    if (record) r.onStep = () => {
+      const prompt = (r.current as LiveSim).pendingScuffle;
+      if (!prompt || scuffle || record.decision?.tick === prompt.tick) return;
+      const playing = r.playing;
+      r.pause();
+      scuffle = showHandbags({
+        ...this.sheets, side:'home', prompt,
+        save:winner => { record.decision = {tick:prompt.tick, winner}; return true; },
+        resume:() => { scuffle = undefined; if (playing) r.play(); },
+      });
+    };
     const onVisibility = (): void => {
       if (MATCH_PREVIEW && document.hidden && r.playing) {
         this.controller.watchClock?.invalidate();
@@ -123,6 +144,8 @@ export class LabScene extends MatchScene {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.cut, this);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('resize', onResize);
+      r.onStep = null;
+      scuffle?.close();
       r.onEvents = null;
       this.popups?.destroy();
       this.popups = null;
@@ -157,7 +180,7 @@ export class LabScene extends MatchScene {
       const cue = this.traits?.note(e, r.cur);
       if (cue && !cue.ordinary && r.speed >= TRAIT_FAST_FROM) r.slowMo(TRAIT_SLOW_MS, TRAIT_SLOW_FACTOR);
       if (cue?.tier && playImpact(cue.tier, { runner: r, camera: this.cameras.main })) this.closeupUntil = this.time.now + CLOSEUP_MS;
-      const p = popupFor(e);
+      const p = popupFor(e, events);
       if (p && e.side !== undefined && e.slot !== undefined) {
         this.popups?.show(p, e.side, e.slot);
         const tier = impactTier(e, p);
@@ -169,6 +192,7 @@ export class LabScene extends MatchScene {
       if (ev) bus.emit('match:event', ev);
       if (e.kind === 'penalty') bus.emit('match:penalty', { tick: e.tick });
       if (e.kind === 'line-break' && e.detail !== HALF_BREAK) bus.emit('match:clean-break', { tick: e.tick });
+      if (saveKind(e) && e.side) bus.emit('match:try-saved', { side: e.side, teamId: this.ids[e.side] });
       if (e.kind === 'goal-line-stand' && e.side) bus.emit('match:goal-line-stand', { side: e.side, x: toFieldPt(r.cur.ball).fx });
     }
   }

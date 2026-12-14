@@ -1,4 +1,5 @@
 import { gearDef, type GearId } from './data/gear';
+import { applyTuning } from './match/league/tuning';
 import { grantGear } from './systems/gear';
 import { handOverSignedSponsorGear } from './systems/sponsors';
 import Phaser from 'phaser';
@@ -95,6 +96,7 @@ import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlayte
 import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
 import { devBootTarget, e2eHooksOn } from './labs/flags';
+import { loadPlayerArt } from './labs/playerArt';
 import { startAnalytics, track } from './analytics';
 import { dockTab } from './analytics/events';
 import { initGameAnalytics } from './analytics/gameEvents';
@@ -110,9 +112,13 @@ declare const __NRL_PLATFORM__: string | undefined;
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game-root',
+  audio: { noAudio: true }, // The game's audio engine owns sound, including in dev.
   backgroundColor: BRAND.colors.app, // the page's navy (#622)
   pixelArt: true,
   roundPixels: true,
+  // Phaser allocates WebGL render targets and compiles shaders for Pre FX at boot.
+  // Re-enable this pipeline before adding a Phaser Pre FX effect.
+  disablePreFX: true,
   // #18: the canvas fills the viewport (no letterboxing); scenes re-clamp
   // their cameras on the 'resize' event. #627: at the screen's pixel density
   // (world/density.ts), so zooms are whole device px, not whole CSS px.
@@ -140,11 +146,13 @@ async function boot(): Promise<void> {
     bootArtLab();
     return;
   }
+  const requestedArt = loadPlayerArt(location.search, devTool === 'lab');
+  const playerArt = requestedArt && await requestedArt;
   // BAK-207: `/#lab` opens the live match sim lab instead of the club game.
   // Its own chunk (#400): a player's first load never fetches it.
   if (devTool === 'lab') {
     const { bootLab } = await import('./match/lab/boot');
-    bootLab();
+    bootLab(playerArt);
     return;
   }
   captureInstallPrompt();
@@ -337,10 +345,12 @@ async function boot(): Promise<void> {
     const w = window as unknown as {
       __nrlGame?: Phaser.Game; __nrlState?: () => GameState; __nrlTutorialText?: string[];
       __nrlShowCard?: (cardId: string) => boolean; __nrlNotify?: (n: Events['ui:notify']) => void;
-      __nrlGrantGear?: (id: GearId) => void;
+      __nrlGrantGear?: (id: GearId) => void; __nrlTune?: (knobs: Record<string, number>) => void;
       __nrlShowCardWeek?: (cardId: string) => string | null;
     };
     w.__nrlGame = g;
+    // Replays a recorded run on the tuning it was recorded under (the webkit playtest's seeded scenes).
+    w.__nrlTune = knobs => { applyTuning(knobs); };
     w.__nrlState = () => getState();
     w.__nrlShowCard = plantPending;
     // Plant gear for the Kit bag journey until its rewards are wired (#1012).
@@ -411,7 +421,7 @@ async function boot(): Promise<void> {
     closeModal();
     g.scene.stop('IndividualChallenge');
     g.scene.stop('Grounds');
-    g.scene.start('Match', { home, away, fixture, live });
+    g.scene.start('Match', { home, away, fixture, live, ...(playerArt ? { playerArt } : {}) });
   });
 
   initPlacementBar(); // build/move instructions + Cancel (#78)

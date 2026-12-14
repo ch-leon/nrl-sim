@@ -53,6 +53,7 @@ import { CALL_RESULT_MS, COACH_CALLS, callIsBench, callMoment, callIsKickoff, ca
 import { runMatch } from '../match/league/match';
 import { canUseWorker, playMatchesInWorker } from '../systems/matchJobs';
 
+import { showHandbags, type HandbagsHandle } from '../ui/handbags';
 import { initAudio } from '../fx/audio';
 import { VoiceCommentary } from '../fx/voiceCommentary';
 import { attachMatchFx } from '../fx/particles';
@@ -75,7 +76,8 @@ import {
 import { fixtureArtKey, fixtureArtPieces, paintFixtureArt, type FixtureArt } from '../art/match/fixtureArt';
 import { CROSSBAR_AX, CROSSBAR_AY, LIGHT_DX, LIGHT_DY, SHADOW_LENGTH, UPRIGHT_H, UPRIGHT_W } from '../art/match/props';
 import { lightingForFixture, type Lighting } from '../art/match/atmosphere';
-import type { BallMotion } from '../match/view/liveView';
+import type { BallMotion, LiveView } from '../match/view/liveView';
+import type { Runner } from '../match/core/engine';
 import {
   CROWD_BASE,
   CROWD_FW,
@@ -194,7 +196,14 @@ const WAVE_REST_MS = 40_000;
 /** Width (world px) of the team ring under every player (#340); the carrier's ring is 22. */
 const CARRIER_RING_W = 22;
 
+/** Optional drawing for this browser only. It observes the same clock as the match. */
+export interface MatchArt {
+  createView(scene: MatchScene, sheets: { home: TeamSheet; away: TeamSheet }): LiveView;
+  onStep(runner: Pick<Runner, 'prev' | 'cur'>): void;
+}
+
 export interface MatchSceneData {
+  playerArt?: MatchArt;
   home: TeamSheet;
   away: TeamSheet;
   fixture?: Fixture; // carried through so `match:finished` can echo it (BAK-194)
@@ -380,6 +389,7 @@ export class MatchScene extends Phaser.Scene {
   // ── WU-12 playback + overlay ──────────────────────────────────────────────
   private controlsLayer: ControlsLayer | null = null;
   private playback: LivePlayback | null = null;
+  private playerArt: MatchArt | undefined;
   private live: LiveMatchData | undefined;
   private overlay: MatchOverlayHandle | null = null;
   private controlsEl: HTMLDivElement | null = null;
@@ -391,6 +401,7 @@ export class MatchScene extends Phaser.Scene {
   }
 
   init(data: MatchSceneData): void {
+    this.playerArt = data.playerArt;
     this.home = data.home;
     this.away = data.away;
     this.fixture = data.fixture;
@@ -615,6 +626,10 @@ export class MatchScene extends Phaser.Scene {
       });
       const voiceMode = commentaryMode();
       this.playback = new LivePlayback(this, {
+        ...(this.playerArt ? { art: {
+          view: this.playerArt.createView(this, { home: this.home, away: this.away }),
+          onStep: this.playerArt.onStep,
+        } } : {}),
         ...(voiceMode === 'off' ? {} : { voice: new VoiceCommentary(voiceMode, initAudio()) }),
         home: this.home,
         away: this.away,
@@ -624,6 +639,7 @@ export class MatchScene extends Phaser.Scene {
         ...(live.difficultyEdge ? { difficultyEdge: live.difficultyEdge } : {}),
         calls: live.calls ?? [],
         controls: live.controls ?? [],
+        ...(live.scuffles ? { scuffles:live.scuffles } : {}),
         ...(experimentOn('match-controls') && live.planSide ? { controlsSide: live.planSide } : {}),
         ...(live.planSide ? { restartSide: live.planSide } : {}),
         ...(live.plans ? { plans: live.plans } : {}),
@@ -710,6 +726,7 @@ export class MatchScene extends Phaser.Scene {
       this.refreshPlan();
     }
     this.refreshRestartKick();
+    this.refreshScuffle();
 
     this.updateReadability(delta);
 
@@ -942,7 +959,11 @@ export class MatchScene extends Phaser.Scene {
     this.time.addEvent({ delay: CROWD_TICK_MS, loop: true, callback: () => this.animateCrowd() });
     const offEvent = bus.on('match:event', (ev) => this.crowdReact(ev));
     const offStand = bus.on('match:goal-line-stand', () => this.rise(0.45, 3000));
-    this.offCrowd = () => { offEvent(); offStand(); };
+    const offSave = bus.on('match:try-saved', ({ side }) => {
+      this.hype(side, 0.8, 2200);
+      this.groan(side === 'home' ? 'away' : 'home', 0.7, 1800);
+    });
+    this.offCrowd = () => { offEvent(); offStand(); offSave(); };
   }
 
   /** Raise a side's excitement for a while (decays on the crowd tick). */
@@ -1707,6 +1728,23 @@ export class MatchScene extends Phaser.Scene {
   }
 
   // ── Restart kick selection ────────────────────────────────────────────────
+  private scuffleCard: HandbagsHandle | null = null;
+
+  private refreshScuffle(): void {
+    const pb = this.playback;
+    if (this.scuffleCard || this.finished || !(pb instanceof LivePlayback) || this.sheet) return;
+    const prompt = pb.scufflePrompt;
+    if (!prompt) return;
+    pb.hold();
+    this.toggleTray(false);
+    this.scuffleCard = showHandbags({
+      prompt, home:this.home, away:this.away, side:this.live?.coachSide ?? this.live?.planSide ?? 'home',
+      save:winner => pb.recordScuffle(winner),
+      whistle:() => initAudio().playSfx('whistle'),
+      resume:() => { this.scuffleCard = null; pb.release(); },
+    });
+  }
+
   private restartCard: PlanCardHandle | null = null;
 
   private refreshRestartKick(): void {
@@ -1868,6 +1906,8 @@ export class MatchScene extends Phaser.Scene {
     this.removeCoach();
     this.closePlan();
     this.closeRestartKick();
+    this.scuffleCard?.close();
+    this.scuffleCard = null;
     this.sheet?.close();
     this.disarmSkip();
     if (this.controlsEl) {
@@ -1950,6 +1990,8 @@ export class MatchScene extends Phaser.Scene {
     this.removeCoach();
     this.closePlan();
     this.closeRestartKick();
+    this.scuffleCard?.close();
+    this.scuffleCard = null;
     this.sheet?.close();
     this.disarmSkip();
     this.settingsWatch?.disconnect();
