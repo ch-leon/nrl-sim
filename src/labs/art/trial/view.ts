@@ -391,7 +391,8 @@ export class TrialView extends LiveView {
   override get largePlayers(): boolean { return this.drawing.usingTrial; }
 
   override kickPoint(s: Snapshot, previous = s) {
-    return this.drawing.launch(s) ?? super.kickPoint(s, previous);
+    // Only a frame painted with the trial players starts the trail at the boot; a fallback frame keeps the ordinary spot.
+    return (this.drawing.usingTrial ? this.drawing.launch(s) : undefined) ?? super.kickPoint(s, previous);
   }
 
   override draw(...args: Parameters<LiveView['draw']>) {
