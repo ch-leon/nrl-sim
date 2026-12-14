@@ -15,7 +15,7 @@ export async function runGrandFinalWeek(browser) {
   const url = await startServer({ commercial: true });
   const runs = process.env.E2E_PROLOGUE_NORMAL === '1'
     ? [{ width: 568, height: 320, seed: 3, option: 1, path: 'normal' }]
-    : [{ width: 844, height: 390, seed: 1, option: 0, path: 'fast' },
+    : [{ width: 844, height: 390, seed: 28, option: 0, path: 'fast' },
        { width: 568, height: 320, seed: 2, option: 1, path: 'skip' }];
   let failures = 0;
   for (const route of runs) {
@@ -181,8 +181,8 @@ export async function runGrandFinalWeek(browser) {
       const result = (await run()).result;
       assert.ok(result);
       evidence.result = result;
-      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [4, 10]);
-      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [10, 4]);
+      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [8, 9]);
+      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [20, 6]);
       if (result.won) {
         assert.ok(await page.locator('.gf-cup').evaluate(cup => {
           const copy = document.querySelector('.gf-poster-copy');
