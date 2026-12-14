@@ -78,18 +78,21 @@ describe('Saturday at Redcliffe (#1326)', () => {
   }, 60000);
 
   it('preserves both observed phone paths, including an earned loss after a winning scuffle', () => {
-    // The first eight hex digits of the run ID are the seed. All five days chose the top option.
-    expect(play(1,0,'tap','home').result).toEqual({scored:4,conceded:10,won:false});
-    expect(play(2,0,'tap','draw','after-move').result).toEqual({scored:14,conceded:9,won:true});
+    // Re-recorded for revision 38 (projected running lines, last-tackle draw, handbags): the first eight hex digits
+    // of the run ID are the seed. The first run chose the top option all week, took the penalty on the tap and
+    // lost narrowly after winning the scuffle; the second took Mick's call and skipped the rest.
+    expect(play(28,0,'tap','home').result).toEqual({scored:8,conceded:9,won:false});
+    expect(play(2,0,'tap','draw','after-move').result).toEqual({scored:28,conceded:6,won:true});
   },60000);
 
   it('plays a 5–5 final into golden point and honours the winning field goal', () => {
-    const { result, events } = play(30,29,'tap','away');
+    // Seed 72 reaches 5–5 on revision 38 (the old seed 30 no longer does).
+    const { result, events } = play(72,7,'goal','home');
     const extra = events.filter(e => e.kind === 'golden-point');
     expect(extra).toHaveLength(1);
     expect(extra[0]!.text).toContain('5 – 5');
     expect(events.find(e => e.kind === 'full-time')?.detail).toBe('golden-point');
-    expect(result).toEqual({scored:5,conceded:6,won:false});
+    expect(result).toEqual({scored:9,conceded:5,won:true});
   },60000);
 
   it('uses the home seed only after a level finish', () => {
