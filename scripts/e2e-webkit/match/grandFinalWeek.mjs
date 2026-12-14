@@ -50,6 +50,8 @@ export async function runGrandFinalWeek(browser) {
       const target = page.locator(selector).first();
       await target.waitFor({ state: 'visible' });
       await target.scrollIntoViewIfNeeded();
+      // A passing toast may cover the button for a moment; wait for it to clear.
+      await page.waitForFunction(() => !document.querySelector('.nrl-toast-text'), null, { timeout: 12000 }).catch(() => {});
       const issue = await target.evaluate(button => {
         const r = button.getBoundingClientRect();
         const x = r.left + r.width / 2;
