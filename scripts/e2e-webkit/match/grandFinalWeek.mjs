@@ -50,9 +50,7 @@ export async function runGrandFinalWeek(browser) {
       const target = page.locator(selector).first();
       await target.waitFor({ state: 'visible' });
       await target.scrollIntoViewIfNeeded();
-      // A passing toast may cover the button for a moment; wait for it to clear.
-      await page.waitForFunction(() => !document.querySelector('.nrl-toast-text'), null, { timeout: 12000 }).catch(() => {});
-      const issue = await target.evaluate(button => {
+      const check = () => target.evaluate(button => {
         const r = button.getBoundingClientRect();
         const x = r.left + r.width / 2;
         const y = r.top + r.height / 2;
@@ -64,6 +62,13 @@ export async function runGrandFinalWeek(browser) {
         const hit = document.elementFromPoint(x, y);
         return button.contains(hit) ? null : 'centre obscured by ' + (hit?.className ?? 'viewport');
       });
+      // A club notice may cover the button for a moment: dismiss it or let it expire, then look again.
+      let issue = await check();
+      for (let i = 0; i < 24 && issue?.includes('obscured by nrl-toast'); i++) {
+        await page.locator('.nrl-toast').first().click({ timeout: 1000 }).catch(() => {});
+        await page.waitForTimeout(500);
+        issue = await check();
+      }
       assert.equal(issue, null, selector + ' ' + issue);
       await target.tap();
     };
