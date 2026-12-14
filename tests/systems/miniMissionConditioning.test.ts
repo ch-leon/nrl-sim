@@ -196,7 +196,9 @@ describe('Two weeks on the stairs (#1362)', () => {
     const id = toby().id;
     // He is the only named substitute. The spare reserve can still
     // fill the gap if the coach explicitly picks him in the starting nine.
-    setState({lineup:{...s.lineup,bench:[id]}});
+    // Auto-fill picks the best rating (#1451). Keep the spare reserves below him so he is promoted.
+    setState({lineup:{...s.lineup,bench:[id]},squad:s.squad.map(p => s.lineup.starters.includes(p.id) || p.id === id ? p
+      : {...p,stats:Object.fromEntries(Object.entries(p.stats).map(([k,v]) => [k,Math.max(1,v-25)])) as unknown as Player['stats']})});
     const vacancy = 7;
     editPlayer({injuredWeeks:2},s.lineup.starters[vacancy]!);
     const v = active();
