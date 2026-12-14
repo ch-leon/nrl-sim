@@ -15,7 +15,7 @@ export function approachKick(point: Vec, above: Vec, progress: number): Vec {
   if (progress <= 0 || progress >= 1) return point;
   return {
     x: point.x + clamp((above.x - point.x) * progress * (2 - progress), -4, 4),
-    y: point.y + clamp(above.y - point.y, -4, 0),
+    y: point.y + clamp(above.y - point.y, -4, 0) * progress * (2 - progress),
   };
 }
 

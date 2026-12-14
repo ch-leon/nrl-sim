@@ -23,9 +23,9 @@ describe('high kick in the trial', () => {
   it('guides only the final descent and cannot move the approach more than the ball radius per axis', () => {
     const loose = { x: 7, y: -21 }, palm = { x: 11, y: -25 };
     for (const progress of [0, 1]) expect(approachKick(loose, palm, progress)).toBe(loose);
-    expect(approachKick(loose, palm, .5)).toEqual({ x: 10, y: -25 });
+    expect(approachKick(loose, palm, .5)).toEqual({ x: 10, y: -24 });
     expect(approachKick({ x: -7, y: -36 }, { x: -11, y: -25 }, .5)).toEqual({ x: -10, y: -36 });
-    expect(approachKick({ x: 0, y: 0 }, palm, .5)).toEqual({ x: 4, y: -4 });
+    expect(approachKick({ x: 0, y: 0 }, palm, .5)).toEqual({ x: 4, y: -3 });
   });
 
   it('turns the named fielder in anticipation and leaves a runner’s stride and heading alone', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ default: { Scenes: { Events: { SHUTDOWN: 'shutdown' } } } }));
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { LiveSim } from '../../../src/match/league/live';
 import type { Snapshot, SimEvent } from '../../../src/match/core/snapshot';
 import type { ContactAnimation } from '../../../src/match/view/contactAnimation';
@@ -50,6 +51,7 @@ function recordedClips(): Clip[] {
 
 describe('trial chibi contact playback', () => {
   it('joins recorded defenders and finishes real tackles, breaks, strips and offloads', () => {
+    replayBeforeRunningLines(); // Recorded before projected running lines (revision 37).
     const clips = recordedClips();
     const sides = { home: sheet('H'), away: sheet('A') };
     const output = scene({ contact: true });

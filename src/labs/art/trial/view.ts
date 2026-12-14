@@ -374,6 +374,8 @@ export class TrialView extends LiveView {
     const drawing = new Drawing(scene, sheets, club);
     super({
       players: drawing.players, ball: drawing.ball, focus: scene.focus,
+      // preparing is true exactly while this frame is being painted with the trial players (pending draws);
+      // a frame that falls back to the ordinary players keeps the plain flight path.
       approachKick: (point, above, t) => drawing.preparing ? approachKick(point, above, t) : point,
       fieldToWorld: (x, y) => scene.fieldToWorld(x, y), cut: () => scene.cut(),
       ...(scene.contact ? { contact: {

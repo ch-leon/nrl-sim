@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ default: { Scenes: { Events: { SHUTDOWN: 'shutdown' } } } }));
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { LiveSim, LIVE } from '../../../src/match/league/live';
 import type { Snapshot } from '../../../src/match/core/snapshot';
 import type { TeamSheet } from '../../../src/sim/events';
@@ -47,6 +48,7 @@ function recordedRolls(sheets: { home: TeamSheet; away: TeamSheet }): RollClip[]
 
 describe('trial chibi play-the-ball roll playback', () => {
   it('keeps one visible ball through PTB, both roll directions, pickup and the dummy-half pass', () => {
+    replayBeforeRunningLines(); // Recorded before projected running lines (revision 37).
     const sheets = { home: sheet('H'), away: sheet('A') };
     const cast = matchCast(sheets);
     const clips = recordedRolls(sheets);
