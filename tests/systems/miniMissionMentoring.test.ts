@@ -76,6 +76,20 @@ describe('Pass it on (#1359)', () => {
     expect(pupil()).toMatchObject({level:2,xp:50,unspentPoints:1});
   });
 
+  it('keeps an open lesson valid when the teacher improves the skill mid-lesson', async () => {
+    await drawLesson();
+    startLesson();
+    expect(playSlot()).toBe(false);
+    const one = reload();
+    setState({squad:one.squad.map(p => p.id === teacher(one).id ? {...p,traits:withTrait(p.traits,'offloadKing',3)} : p)});
+    expect(migrateState(clone(getState())).ok).toBe(true);
+    expect(playSlot()).toBe(false);
+    const saved = reload();
+    expect(saved.miniMissions.results[0]).toMatchObject({phase:'complete',won:2});
+    expect(saved.miniMissions.lessons).toHaveLength(1);
+    expect(traitLevel(pupil().traits,'offloadKing')).toBe(1);
+  });
+
   it('replays both weekly awards at a fractional level boundary', async () => {
     const s = await drawLesson();
     setState({squad:s.squad.map(p => p === pupil() ? {...p,traits:withTrait(p.traits,'workhorse',2),
