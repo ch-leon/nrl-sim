@@ -111,7 +111,9 @@ export function resumePlayerMatch(): boolean {
       live.calls = [];
       live.plans = [];
       delete live.controls;
-      if (live.scuffles) delete live.scuffles.decision;
+      // A restart replays the match from kick-off: forget the old scuffle result on both copies.
+      if (live.scuffles) live.scuffles = { mode: live.scuffles.mode };
+      if (parked.record.scuffles) parked.record.scuffles = { mode: parked.record.scuffles.mode };
       delete live.resumeAt;
       delete live.playbackSpeed;
       const restarted = { ...parked.record, calls: [], plans: [], tick: 0 };
