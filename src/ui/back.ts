@@ -6,6 +6,9 @@ type Action = () => void;
 let officeBack: Action | null = null;
 let matchBack: Action | null = null;
 let sync: Action | undefined;
+// A page that is reloading must not also step the history back: that Back
+// would cancel the reload and leave the player in the game.
+let leaving = false;
 // Layers that dom.ts does not track: a review nested inside a dialog, or a
 // dialog that Back must not close. Each lives while its element is attached.
 const layers: { owner: Element; action: Action }[] = [];
@@ -73,6 +76,12 @@ async function installAndroidBack(): Promise<void> {
   sync();
 }
 
+/** Reload the page for good (save and quit, a new club). Back stops managing the history first. */
+export function reloadApp(): void {
+  leaving = true;
+  location.reload();
+}
+
 function installBrowserBack(): void {
   // A fragment is a same-document navigation. Back returns to the original
   // URL, and setting it again replaces the forward entry, even for nested UI.
@@ -80,7 +89,7 @@ function installBrowserBack(): void {
   const marked = () => window.location.hash === marker;
   let retiring = false;
   const reconcile = () => {
-    if (retiring) return;
+    if (retiring || leaving) return;
     if (topAction()) {
       if (!marked()) window.location.hash = marker;
     } else if (marked()) {
@@ -99,6 +108,7 @@ function installBrowserBack(): void {
       return;
     }
     // A tap on Close already did the work. A new sheet may have opened since.
+    if (leaving) return;
     if (!retiring && !closeTopMost()) {
       // A reload may have restored the marker over an empty title screen.
       history.back();

@@ -27,7 +27,7 @@ import { advanceFromClub, createHud } from './ui/hud';
 import { createWeekStart } from './ui/weekStart';
 import { initWeekSummary } from './ui/weekSummary';
 import { initMatchArtAhead, warmMatchArt } from './scenes/matchArtAhead';
-import { installBack } from './ui/back';
+import { installBack, reloadApp } from './ui/back';
 import { createNav } from './ui/nav';
 import { button, closeModal, closeScreen, dialogOpen } from './ui/dom';
 import { showAssignmentRecovery } from './ui/assignmentRecovery';
@@ -539,7 +539,7 @@ async function boot(): Promise<void> {
   // Save & quit: write the slot and go back to the title's slots (#34's reload).
   nav.registerScreen('quit', 'Save & quit', () => {
     save(getState());
-    location.reload();
+    reloadApp();
   }, { more: true, status: () => ({ text: playtest ? 'Playtest career' : `Slot ${getActiveSlot()}` }) });
   // News badge: unread messages plus event cards waiting for a choice (#75).
   const refreshNewsBadge = (): void => nav.setBadge('news', newsInbox.unreadCount + pendingDecisionCount(getState()));
@@ -578,7 +578,7 @@ async function boot(): Promise<void> {
   if (pending && fixture && !fixture.result && pending.season === getState().season
     && pending.week === getState().week && pending.round === fixture.round
     && pending.homeId === fixture.homeId && pending.awayId === fixture.awayId) {
-    const recover = showAssignmentRecovery(() => location.reload());
+    const recover = showAssignmentRecovery(reloadApp);
     // Resuming skips league guidance, so arm the release notes for after this match.
     if (getState().competitions?.leagueCareer) {
       const off = bus.on('match:finished', () => { off(); afterGuidance(); });
