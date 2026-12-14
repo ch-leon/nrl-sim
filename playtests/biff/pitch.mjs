@@ -1,0 +1,261 @@
+import { buildKit } from '../../src/art/match/kit';
+import { drawPrototypePlayer, appearanceFor } from '../../src/art/prototype/player';
+import { drawText, textWidth } from '../../src/art/match/font';
+import { clinchPose, mid, soles } from './poses.mjs';
+import { clinchLayer } from './clinch.mjs';
+
+const kits = [buildKit(0x049cad, 0xffed9c, 'v'), buildKit(0xed4048, 0xffecd5, 'hoops')];
+const refereeKit = buildKit(0xffd52f, 0x302340, 'sleeves');
+const looks = new Map();
+
+function surface(width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+function sprite(buffer) {
+  const canvas = surface(buffer.w, buffer.h);
+  canvas.getContext('2d').putImageData(new ImageData(buffer.data, buffer.w, buffer.h), 0, 0);
+  return canvas;
+}
+
+function box(ctx, x, y, w, h, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+}
+
+function ellipse(ctx, x, y, rx, ry, color) {
+  for (let row = -ry; row <= ry; row++) {
+    const width = Math.round(rx * Math.sqrt(1 - (row / ry) ** 2));
+    box(ctx, x - width, y + row, width * 2 + 1, 1, color);
+  }
+}
+
+function sign(ctx, label, center, y, color) {
+  const start = Math.round(center - textWidth(label) / 2);
+  drawText(label, (x, dy) => box(ctx, start + x, y + dy, 1, 1, color));
+}
+
+function stadium(w, h) {
+  const canvas = surface(w, h);
+  const ctx = canvas.getContext('2d');
+  let seed = 463;
+  const random = () => {
+    seed = seed * 16807 % 2147483647;
+    return seed / 2147483647;
+  };
+  const sky = ctx.createLinearGradient(0, 0, 0, 80);
+  ['#211d51', '#583b88', '#b45288', '#ff886b', '#ffcf80'].forEach((c, i) => sky.addColorStop(i / 4, c));
+  box(ctx, 0, 0, w, 103, sky);
+  ellipse(ctx, w * .71, 59, 15, 15, '#ffdc85');
+  for (let i = 0; i < w / 4; i++) {
+    const x = random() * w, y = random() * 64;
+    if (y < 26) box(ctx, x, y, 1, 1, '#fff2b784');
+    else {
+      box(ctx, x, y, random() * 31, 2, '#ffbb915c');
+      box(ctx, x + 6, y - 1, random() * 13, 1, '#ffca9f66');
+    }
+  }
+  for (let x = 0; x < w; x += 2) {
+    const ridge = 8 * Math.sin(x / 31) + 4 * Math.sin(x / 12);
+    box(ctx, x, 64 + ridge - random() * 2, 2, 29, '#82456a');
+    box(ctx, x, 68 + ridge * .6 - random() * 5, 2, 22, '#462f5b');
+  }
+  for (const anchor of [.135, .865]) {
+    const x = Math.round(w * anchor);
+    box(ctx, x - 2, 37, 5, 49, '#272644');
+    box(ctx, x + 1, 37, 1, 49, '#887095');
+    for (let i = 0; i < 7; i++) box(ctx, x - 3, 41 + i * 5, 7, 1, '#201e39');
+    box(ctx, x - 15, 26, 31, 14, '#18182e');
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 3; j++) {
+      box(ctx, x - 13 + i * 4, 28 + j * 4, 3, 3, '#fffbd2');
+    }
+    const glow = ctx.createRadialGradient(x, 33, 3, x, 33, 39);
+    glow.addColorStop(0, '#fff6c798');
+    glow.addColorStop(1, '#ffdea300');
+    box(ctx, x - 39, 0, 78, 75, glow);
+  }
+  for (let x = 6; x < w; x += 37) {
+    const y = 55 + Math.round(random() * 7);
+    box(ctx, x, y, 1, 16, '#342546');
+    box(ctx, x + 1, y, 10, 6, x < w / 2 ? '#15b8c6' : '#f04f4a');
+    box(ctx, x + 1, y + 2, 10, 2, '#fff1be');
+  }
+  box(ctx, 0, 70, w, 35, '#262240');
+  box(ctx, 0, 69, w, 1, '#ffc17a');
+  for (let row = 0; row < 4; row++) {
+    const y = 71 + row * 6;
+    box(ctx, 0, y + 5, w, 1, '#130f28');
+    for (let x = 1; x < w; x += 4) {
+      if (x % 65 < 5 || random() < .07) continue;
+      const team = x < w / 2 ? '#2694a7' : '#cc566a';
+      const shirt = [team, team, '#bd8a76', '#5a4b7b', '#f8c77c', '#584862'][Math.floor(random() * 6)];
+      box(ctx, x, y + 2, 3, 3, shirt);
+      box(ctx, x, y, 2, 2, random() > .5 ? '#df9a72' : '#9a605d');
+      box(ctx, x, y, 2, 1, '#39283d');
+      if (random() < .35) box(ctx, x + 3, y + 1, 1, 2, shirt);
+    }
+  }
+  for (let x = Math.round(w / 2) - 29 - Math.ceil(w / 116) * 58; x < w; x += 58) {
+    const home = x < w / 2;
+    box(ctx, x, 95, 57, 9, home ? '#12485b' : '#802839');
+    sign(ctx, home ? 'GO THE REEF' : 'UP THE REDS', x + 28, 97, '#ffecb5');
+  }
+  const turf = ctx.createLinearGradient(0, 105, 0, h);
+  turf.addColorStop(0, '#479461');
+  turf.addColorStop(.46, '#328354');
+  turf.addColorStop(1, '#103b3b');
+  box(ctx, 0, 104, w, h, turf);
+  for (let y = 104; y < h; y++) {
+    const spacing = 30 + (y - 104) * .63;
+    for (let i = -12; i < 13; i += 2) box(ctx, w / 2 + (i - .5) * spacing, y, spacing, 1, '#c1e27016');
+    for (const d of [-1, 1]) box(ctx, w / 2 + d * spacing * 1.5, y, 1 + (y - 104) / 25, 1, '#fff5cda1');
+  }
+  for (let i = 0; i < w * 4; i++) {
+    const x = random() * w, y = 106 + random() * (h - 106);
+    box(ctx, x, y, 1 + random() * 2, 1, random() > .5 ? '#e0ff9623' : '#0e302832');
+  }
+  box(ctx, 0, 110, w, 1, '#fff6c2a8');
+  box(ctx, 0, 172, w, 3, '#fff6c289');
+  for (let x = 0; x < w; x += 15) box(ctx, x, 130, 6, 1, '#fff6c275');
+  return canvas;
+}
+
+function spectator(index, side) {
+  const key = 'fan' + index + side;
+  if (!looks.has(key)) {
+    const look = appearanceFor(key);
+    const pose = index === 0 ? 'idle' : index % 2 ? 'wrap' : 'catch';
+    const kit = index === 0 ? refereeKit : kits[side];
+    looks.set(key, sprite(drawPrototypePlayer(look, kit, pose, 0)));
+  }
+  return looks.get(key);
+}
+
+// Use the match ground pose once the pair lets go.
+
+function grounded(profile, side) {
+  const key = 'ground' + profile.name + side;
+  if (!looks.has(key)) {
+    const look = { ...profile, boots: 0x24243a, build: 'stocky' };
+    looks.set(key, sprite(drawPrototypePlayer(look, kits[side], 'ground', 0)));
+  }
+  return looks.get(key);
+}
+
+export function pitch(canvas) {
+  const ctx = canvas.getContext('2d');
+  const paint = clinchLayer(kits);
+  let background;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function resize() {
+    const ratio = canvas.clientWidth / canvas.clientHeight;
+    canvas.height = Math.max(200, Math.round(154 / ratio));
+    canvas.width = Math.round(canvas.height * ratio);
+    background = stadium(canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = false;
+  }
+  resize();
+  new ResizeObserver(resize).observe(canvas);
+
+  return (f, mode, now, ending, elapsed) => {
+    const w = canvas.width, h = canvas.height, center = w / 2;
+    const menu = mode === 'menu';
+    const portrait = w < h * 1.15;
+    const play = !menu && !f.result;
+    const zoom = reduced || menu ? 0 : Math.min(1, elapsed / .37) * Math.max(0, 1 - ending * 2.7);
+    const feet = Math.round(h * (portrait ? .665 : .745 + zoom * .062));
+    const scale = Math.min(w / (66 - zoom * 5), h / (portrait ? 122 - zoom * 11 : 87 - zoom * 10));
+    const effect = f.effect;
+    const age = effect ? effect.age + ending : Infinity;
+    const stopped = ['Parry', 'Block'].includes(effect?.effect);
+    const impact = age < .22 && effect.effect !== 'Miss';
+    const big = effect?.kind === 'heavy' || effect?.effect === 'Counter';
+    const shake = !reduced && impact && big && !stopped ? Math.round(2 * Math.sin(age * 102)) : 0;
+    ctx.drawImage(background, 0, 0);
+    ctx.save();
+    ctx.translate(shake, 0);
+    const crowdY = portrait ? feet - 26 : 119;
+    const shift = Math.min(1, ending * 2.2);
+    for (let side = 0; side < 2; side++) {
+      const dir = side ? 1 : -1;
+      for (let i = 1; i < 6; i++) {
+        const x = Math.round(center + dir * (42 + i * 23));
+        const y = crowdY + i * 3;
+        ellipse(ctx, x, y, 11, 2, '#1025326e');
+        ctx.save();
+        const cheer = big && !reduced && age < .45 ? Math.sin(age * 7) * (i % 3 + 2) : 0;
+        ctx.translate(x, y + (reduced ? 0 : Math.round(Math.sin(i * 6 + now * 8 + side * 2) - cheer)));
+        ctx.scale(-dir, 1);
+        ctx.drawImage(spectator(i, side), -19, -35);
+        ctx.restore();
+      }
+    }
+    const refX = center + (1 - shift) * Math.min(116, w * .4);
+    const refY = crowdY + shift * (feet - crowdY - 3);
+    ctx.drawImage(spectator(0, 0), Math.round(refX - 19 - shift * 10), Math.round(refY - 35 - shift * 16), 44 + shift * 22, 40 + shift * 18);
+const players = [f.you, f.cpu];
+    const reach = mode === 'ready' && !reduced ? Math.min(1, elapsed / .36) : 1;
+    const pair = clinchPose(f, reduced ? 0 : now, ending, reach);
+    const unit = scale / 2;
+    const base = Math.round(center - mid * unit);
+    const top = Math.round(feet - soles * unit);
+    for (const p of pair) {
+      ellipse(ctx, base + p.hip.x * unit, feet + 2, Math.round(scale * 13), 4, '#112c3796');
+    }
+    const drawPair = (only = null) => {
+      const frame = paint(players, pair, reach >= .95 && !f.result, only);
+      ctx.drawImage(frame, base, top, frame.width * unit, frame.height * unit);
+    };
+    const down = players.findIndex(p => !p.balance);
+    if (down < 0) drawPair();
+    else {
+      drawPair(1 - down);
+      const body = pair[down];
+      const x = base + body.hip.x * unit;
+      ctx.save();
+      if (ending >= .26 || reduced) {
+        const size = Math.min(scale * 1.15, (w / 2 - 8) / 40);
+        const bounce = reduced ? 0 : Math.max(0, 1 - (ending - .26) / .17);
+        ctx.translate(center - body.dir * 5, feet - Math.sin(bounce * Math.PI) * 4);
+        ctx.scale(-body.dir * size, size);
+        ctx.drawImage(grounded(players[down].profile, down), 0, -35);
+      } else {
+        const fall = ending / .26;
+        ctx.translate(x + body.dir * scale * 10 * fall, feet);
+        ctx.rotate(-body.dir * 1.05 * fall * fall);
+        ctx.translate(-x, -feet);
+        drawPair(down);
+      }
+      ctx.restore();
+    }
+    const action = f.cpu.action;
+    if (play && action && !action.landed) {
+      const label = action.counter ? 'COUNTER!' : { heavy: 'HEAVY!', tug: 'TUG!', jab: 'JAB!' }[action.kind];
+      const x = Math.min(w - 24, base + (pair[1].head.x + 17) * unit);
+      const y = Math.min(feet - Math.round(scale * 40), top + (pair[1].head.y - 31) * unit);
+      const width = textWidth(label) + 6;
+      box(ctx, x - width / 2, y - 2, width, 9, '#281836');
+      sign(ctx, label, x, y, '#fff276');
+    }
+    if (impact && !reduced) {
+      const tug = effect.kind === 'tug';
+      const at = tug ? pair[effect.side].collar : pair[effect.side].cheek;
+      const x = base + at.x * unit;
+      const y = top + at.y * unit;
+      const radius = big ? 16 : 10;
+      const accent = stopped ? '#57fff6' : '#ffad36';
+      ctx.globalAlpha = Math.min(1, (.22 - age) * 9);
+      for (let i = 0; i < 10; i++) {
+        const angle = i * Math.PI / 5;
+        const length = radius * (i % 2 ? .65 : 1);
+        for (let d = length * age * 8; d < length * (1 + age * 5); d += 2) {
+          box(ctx, x + Math.cos(angle) * d, y + Math.sin(angle) * d, 2, 2, i % 2 ? '#fff8b7' : accent);
+        }
+      }
+    }
+    ctx.restore();
+  };
+}

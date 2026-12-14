@@ -1,0 +1,111 @@
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none }
+:root { --ink: #17162f; --paper: #fff4da; --gold: #ffcf34; --cyan: #42f3ec; --red: #ff7461; --unit: min(1vh, .62vw); --side: max(2.5vw, env(safe-area-inset-left), env(safe-area-inset-right)); --foot: max(4vh, env(safe-area-inset-bottom)) }
+body { margin: 0; background: var(--ink); color: var(--paper); font: 800 18px/1 'Barlow', Impact, sans-serif; text-transform: uppercase; overflow: hidden; overscroll-behavior: none }
+main, #ground, section, #shade { position: fixed; inset: 0; width: 100%; height: 100% }
+#ground { image-rendering: pixelated }
+section, [hidden], #sound[aria-pressed=true] #slash { display: none !important }
+[data-mode=menu] #menu, [data-mode=fight] #match, [data-mode=ready] #match, [data-mode=result] #finish { display: block !important }
+button { border: 0; font: inherit; text-transform: uppercase; color: inherit; padding: 0; cursor: pointer; background: none; outline-offset: 3px; -webkit-appearance: none }
+button:active { filter: brightness(1.2); translate: 0 2px }
+.small { position: absolute; top: max(4vh, env(safe-area-inset-top)); left: var(--side); width: clamp(42px, 10vh, 64px); aspect-ratio: 1; background: #17162fcc; border: 2px solid #f8f2e975; border-radius: 50%; font-size: clamp(24px, 6vh, 35px); display: grid; place-items: center }
+#sound { left: auto; right: var(--side) }
+svg { width: 60% }
+h1, #verdict, #feedback { position: absolute; top: 1%; left: 50%; margin: 0; color: var(--gold); font-size: calc(30 * var(--unit)); letter-spacing: -.035em; line-height: .92; transform: translateX(-50%) skew(-11deg) rotate(-5deg); -webkit-text-stroke: .075em var(--ink); paint-order: stroke fill; text-shadow: 0 .045em #e46925, 0 .085em var(--ink), -.025em .08em var(--ink), .025em .08em var(--ink); white-space: nowrap }
+h1 span { display: block; padding: 0 .08em .07em; background: linear-gradient(#fffbd8 8%, #ffe67c 50%, #ffce2c 51%, #ffb529); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; -webkit-text-stroke: 0; filter: drop-shadow(0 .04em 0 #ea5f28) drop-shadow(.035em 0 0 var(--ink)) drop-shadow(-.035em 0 0 var(--ink)) drop-shadow(0 -.035em 0 var(--ink)) drop-shadow(0 .055em 0 var(--ink)) }
+h1:before, h1:after { content: ''; position: absolute; width: .44em; height: .52em; left: -.49em; top: .3em; background: #ffcc35; clip-path: polygon(0 0,100% 46%,53% 46%,100% 100%,0 45%,43% 45%); transform: rotate(-9deg) }
+h1:after { left: auto; right: -.49em; transform: scaleX(-1) rotate(-9deg) }
+.pick { position: absolute; left: max(var(--side), 6%); top: 46%; width: clamp(148px, 23vw, 360px); transform: translateY(-28%); background: #17162ff2; text-align: center; border-bottom: 4px solid var(--team); box-shadow: 0 5px #17162f85; padding: .8em 0 .65em; font-size: clamp(14px, calc(4.3 * var(--unit)), 30px) }
+#home, #player { --team: var(--cyan) }
+#away, #rival { --team: var(--red) }
+#away { left: auto; right: max(var(--side), 6%) }
+.tag { background: var(--team); color: var(--ink); position: absolute; top: -.62em; left: 50%; padding: .22em .8em; transform: translateX(-50%) skew(-9deg); letter-spacing: .065em }
+.name { display: flex; align-items: center; justify-content: space-between }
+.name strong { font-size: 2em; letter-spacing: .01em }
+.name button { min-width: 41px; width: 24%; min-height: 44px; font-size: 2.15em; color: var(--team); line-height: .95; padding-bottom: .12em }
+.profile { font-size: .91em; color: #eddfd1; letter-spacing: .01em }
+.buttons, footer { display: flex; gap: 13px; align-items: center; justify-content: center }
+.buttons { position: absolute; bottom: calc(var(--foot) + 1.2vh); left: 0; right: 0 }
+.primary, .secondary { background: var(--gold); color: var(--ink); font-size: clamp(24px, calc(6.8 * var(--unit)), 48px); text-shadow: 0 1px #ffffff6b; padding: .39em 1.28em .45em; border: 3px solid var(--ink); border-radius: 6px; transform: skew(-7deg); box-shadow: inset 0 3px #ffeb83, inset 0 -4px #ec9228, 0 4px var(--ink); letter-spacing: .015em }
+.secondary { background: #2e294c; color: var(--paper); box-shadow: inset 0 2px #51496e, 0 4px var(--ink); text-shadow: none; padding-inline: 1em }
+#hud { position: absolute; inset: max(2vh, env(safe-area-inset-top)) var(--side) auto; display: flex; justify-content: space-between; gap: 2vw; align-items: center }
+.meter { flex: 1; min-width: 0; filter: drop-shadow(0 2px 0 #17162f80) }
+.caption { font-size: clamp(21px, calc(6.5 * var(--unit)), 48px); display: flex; gap: .35em; align-items: center; margin: 0 .05em .13em; text-shadow: 0 2px var(--ink) }
+.caption span { color: var(--team); font-size: .59em; letter-spacing: .05em }
+#rival .caption { flex-direction: row-reverse }
+.balance, .legs { padding: 2px; background: var(--ink); height: clamp(13px, 4.5vh, 28px); transform: skew(-10deg) }
+.legs { height: clamp(8px, 2.3vh, 15px); width: 72% }
+.meter i { display: block; height: 100%; background: var(--team); transform-origin: left; box-shadow: inset 0 2px #ffffff4d }
+.legs i { background: var(--gold) }
+#rival .legs { margin-left: auto }
+#rival i { transform-origin: right }
+#clock { font-size: clamp(32px, 10vh, 70px); min-width: 1.55em; background: var(--ink); padding: .1em .1em .15em; border-radius: 5px; color: var(--paper); box-shadow: 0 3px 0 #e29a44 }
+#feedback { top: 19%; font-size: clamp(25px, 9vh, 72px); color: #fff1a6; pointer-events: none }
+#pad, #actions { position: absolute; bottom: var(--foot); text-align: center }
+#pad { left: var(--side); width: clamp(115px, 21vw, 230px); padding: 8px 0 0 }
+#pad.recovering b { opacity: .4 }
+#pad.break b { background: var(--gold); color: var(--ink); text-shadow: none; padding: .1em .55em; border-radius: 3px }
+#actions #punch.counter { outline: 4px solid var(--cyan); box-shadow: 0 0 24px var(--cyan), inset 0 -5px #ed8a27 }
+#pad b, #hint { font-size: clamp(14px, 3.6vh, 23px); text-shadow: 0 2px 1px #10172b; letter-spacing: .045em }
+#stick { display: grid; place-items: center; margin: 0 auto 5px; position: relative; width: clamp(82px, 23vh, 142px); aspect-ratio: 1; background: #11162f88; border: 2px solid #fff6d78c; border-radius: 50% }
+#stick span { position: absolute; width: 100%; font-size: clamp(14px, 4vh, 25px); white-space: pre; letter-spacing: .2em; padding-left: .2em }
+#stick i { width: 52%; aspect-ratio: 1; border-radius: 50%; background: #fff1d9; border: 3px solid var(--ink); box-shadow: inset 0 -5px #c8b7a1, 0 2px var(--ink) }
+#actions { right: var(--side); display: flex; align-items: flex-end; gap: 1.4vw; padding: 0 .75vw 4px 0 }
+#actions button { border-radius: 50%; border: 3px solid var(--ink); aspect-ratio: 1; width: clamp(84px, 25vh, 160px); font-size: clamp(20px, 5.8vh, 39px); color: var(--ink); background: var(--gold); box-shadow: inset 0 4px #fff8, inset 0 -6px #e28d24, 0 4px var(--ink); margin-bottom: 4vh }
+#actions #block { background: #97f8f5; box-shadow: inset 0 4px #fff8, inset 0 -6px #31b5c2, 0 4px var(--ink); width: clamp(68px, 19vh, 129px); margin: 0; font-size: clamp(17px, 4.5vh, 31px) }
+#actions small { font-size: .51em; display: block; margin-top: .3em }
+#actions #punch.charged { background: #ff7536; box-shadow: 0 0 0 4px #fff1ac, 0 0 28px #ffe651 }
+#actions #block.active { background: #25c8cd; translate: 0 3px }
+#hint, #outcome { position: absolute; bottom: var(--foot); left: 50%; transform: translateX(-50%); white-space: nowrap }
+#verdict { font-size: min(18vh, 16vw); top: 3% }
+#outcome { top: 24%; bottom: auto; background: var(--ink); border-radius: 3px; padding: .4em .8em; font-size: clamp(15px, 4.5vh, 30px); text-align: center; color: var(--paper) }
+#shade { background: #100f24b8; display: grid; place-items: center; padding: 2vh var(--side) }
+article { width: min(100%, 640px); max-height: 96vh; padding: clamp(12px, 4vh, 30px); background: #201c36; border: 2px solid #796685; box-shadow: 0 5px #110f21; border-radius: 9px; text-align: center; font-size: clamp(16px, 4.2vh, 23px); overflow: auto; touch-action: pan-y }
+article * { touch-action: pan-y }
+article h2 { font-size: 1.65em; margin: 0; color: var(--gold) }
+article p, .keys, .tips { font: 600 .84em/1.3 system-ui, sans-serif; text-transform: none; margin: .7em 0 }
+.tips { display: grid; grid-template-columns: repeat(2,1fr); gap: .6em 1.1em; text-align: left; margin: 1em 0 }
+.tips b { display: block; font: 800 1.25em/1 'Barlow', sans-serif; text-transform: uppercase; color: var(--cyan) }
+.keys { font-size: .69em; color: #c3b3cd }
+footer button.primary, footer button.secondary { font-size: 1.2em }
+@media (pointer: coarse) { .keys { display: none } }
+@media (min-aspect-ratio: 23/20) and (max-aspect-ratio: 3/2) {
+  .pick { left: 2%; width: 25%; min-width: 132px }
+  #away { right: 2% }
+  .name button { min-width: 32px }
+  .profile { font-size: .8em }
+  #actions button { width: 16vw; font-size: 3.6vw }
+  #actions #block { width: 12vw; font-size: 3vw }
+}
+@media (max-aspect-ratio: 23/20) {
+  :root { --unit: min(.71vw, .8vh); --side: 4vw }
+  .pick { top: 27%; width: 44%; left: 4%; padding: .68em 0 .55em; font-size: clamp(13px, 3.5vw, 21px) }
+  #away { right: 4% }
+  h1 { top: max(6%, env(safe-area-inset-top)); font-size: min(24vw, 16vh) }
+  .profile { font-size: .88em }
+  .name button { min-width: 34px }
+  .buttons { bottom: 12% }
+  #actions button { width: min(25vw, 128px); font-size: 5.5vw }
+  #actions #block { width: min(19vw, 112px); font-size: 4.3vw }
+  #pad { width: 30vw }
+  #stick { width: min(25vw, 136px) }
+  #stick span { font-size: 4vw }
+  #pad b, #hint { font-size: 3.6vw }
+  #hint { bottom: 27% }
+  #clock { font-size: 9vw }
+  #feedback { top: 21%; font-size: 12vw }
+  #verdict { top: 10% }
+  #outcome { top: 22%; font-size: 4.2vw }
+  .primary, .secondary { font-size: min(6vw, 32px); padding-inline: .93em }
+  .tips { grid-template-columns: 1fr }
+  article { font-size: 18px }
+  .tips b { display: inline-block; min-width: 6em }
+}
+@media (max-height: 355px) and (orientation: landscape) {
+  :root { --foot: max(2vh, env(safe-area-inset-bottom)) }
+  .buttons { bottom: max(4vh, env(safe-area-inset-bottom)) }
+  .primary, .secondary { font-size: 21px; padding-block: .28em .36em }
+  .tips { margin: .5em 0; gap: .4em 1em }
+  .tips b { display: inline-block; margin-right: .35em }
+  article p { margin: .48em 0 }
+  #feedback { top: 22% }
+}

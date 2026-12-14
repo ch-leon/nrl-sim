@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#211d51">
+<title>BIFF! · Nines</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="menu">
+<canvas id="ground" aria-hidden="true"></canvas>
+<main>
+  <section id="menu">
+    <button class="small" id="help" aria-label="How to play">?</button>
+    <button class="small" id="sound" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9H6L12 4V20L6 15H2Z" fill="currentColor"/><path d="M16 8Q20 12 16 16M19 5Q26 12 19 19" fill="none" stroke="currentColor" stroke-width="2"/><path id="slash" d="M3 3L21 21" stroke="#ff705d" stroke-width="3"/></svg>
+    </button>
+    <h1><span>BIFF!</span></h1>
+    <div class="pick" id="home">
+      <div class="tag">YOU</div>
+      <div class="name"><button aria-label="Previous fighter">‹</button><strong></strong><button aria-label="Next fighter">›</button></div>
+      <div class="profile"></div>
+    </div>
+    <div class="pick" id="away">
+      <div class="tag">RIVAL</div>
+      <div class="name"><button aria-label="Previous rival">‹</button><strong></strong><button aria-label="Next rival">›</button></div>
+      <div class="profile"></div>
+    </div>
+    <div class="buttons"><button class="primary" id="start">Start fight</button></div>
+  </section>
+  <section id="match">
+    <div id="hud">
+      <div class="meter" id="player">
+        <div class="caption"><b></b><span>YOU</span></div>
+        <div class="balance"><i></i></div><div class="legs"><i></i></div>
+      </div>
+      <button id="clock" aria-label="Pause fight">10</button>
+      <div class="meter" id="rival">
+        <div class="caption"><b></b><span>RIVAL</span></div>
+        <div class="balance"><i></i></div><div class="legs"><i></i></div>
+      </div>
+    </div>
+    <div id="feedback" aria-live="polite"></div>
+    <div id="pad"><div id="stick" role="application" aria-label="Drag sideways to lean, swipe down to tug"><span>◀　▶</span><i></i></div><b>↓ TUG</b></div>
+    <div id="actions"><button id="block">Block</button><button id="punch">Punch<small>Hold heavy</small></button></div>
+    <span id="hint">Lean back to dodge</span>
+  </section>
+  <section id="finish">
+    <h2 id="verdict"></h2><div id="outcome"></div>
+    <div class="buttons"><button class="secondary" id="change">Fighters</button><button class="primary" id="again">Fight again</button></div>
+  </section>
+  <div id="shade" hidden>
+    <article role="dialog" aria-modal="true" aria-labelledby="guide">
+      <h2 id="guide">How to play</h2>
+      <p>Break their balance or lead when the 10 seconds run out.</p>
+      <div class="tips">
+        <div><b>Drag left</b> Dodge a swing to earn a counter</div>
+        <div><b>Drag right</b> Step in for extra power</div>
+        <div><b>Swipe down</b> Tug their jersey to break a block</div>
+        <div><b>Tap punch</b> Jab or counter on “Open!”</div>
+        <div><b>Hold punch</b> Release for a heavy swing</div>
+        <div><b>Block</b> Press just before impact to parry</div>
+      </div>
+      <p>Mix up your punches. Rest to refill the yellow stamina bar.</p>
+      <div class="keys">Keyboard · A/D lean · S tug · J punch · K block · Esc pause</div>
+      <footer><button class="secondary" id="quit">Fighters</button><button class="primary" id="close">Got it</button></footer>
+    </article>
+  </div>
+</main>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>
