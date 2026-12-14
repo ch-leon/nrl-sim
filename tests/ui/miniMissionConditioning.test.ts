@@ -4,13 +4,16 @@ import { setCareerNamespace } from '../../src/core/storage/local';
 import { decisionViews, openDecisions } from '../../src/ui/decisions';
 import { closeModal, closeScreen } from '../../src/ui/dom';
 import { miniMissionHome } from '../../src/ui/miniMission';
-import { miniMissionWeekUpdate } from '../../src/ui/miniMissionReceipt';
+import { miniMissionWeekLine, miniMissionWeekUpdate } from '../../src/ui/miniMissionReceipt';
 import { openDrillsScreen } from '../../src/ui/screens/drills';
 import { openMiniMissionDetail } from '../../src/ui/screens/miniMission';
 import { openPlayerPage } from '../../src/ui/screens/player';
+import { initWeekSummary, type WeekStart } from '../../src/ui/weekSummary';
+import { captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { playSlot } from '../helpers/clubLoopCareer';
 import { acceptConditioning, active, bench, drawConditioning, game, start, toby } from '../helpers/miniMissionConditioning';
-import { reload } from '../helpers/miniMissionMentoring';
+import { limitMissionDraws } from '../helpers/miniMissionDraw';
+import { finisherSquad, reload } from '../helpers/miniMissionMentoring';
 import { installCupTestHooks } from '../helpers/openCupCareer';
 import { StubNode, stubDocument } from './stubDom';
 
@@ -80,6 +83,77 @@ it('guides both swaps, shows the final bench warning and separates Stamina from 
   tap('[data-player-tab="record"]');
   expect(q('[data-conditioning-history]')?.words()).toMatch(/Stamina 42 → 48/);
   expect(q('[data-conditioning-training]')?.words()).toMatch(/Week 13.*Workhorse II.*×1.32.*19.8 XP/);
+});
+
+it('includes the first training award in a club receipt covering the second bench game and training', async () => {
+  await drawConditioning();
+  acceptConditioning();
+  bench();
+  game();
+  // The next League game follows the bye. Open the summary immediately before it.
+  while (getState().week < active().dates[0].week) playSlot();
+  const before = getState();
+  const since = before.competitions!.calendar!.elapsedIntervals;
+  setState({settings:{...before.settings,weekSummary:true}});
+  const originalQuery = document.querySelector;
+  const query = vi.spyOn(document,'querySelector').mockImplementation(selector =>
+    selector.includes(',') ? null : originalQuery(selector));
+  const onClubWeek = vi.fn<(week:WeekStart) => void>();
+  const summary = initWeekSummary({onAdvance:vi.fn(),runwayWeeks:() => null,onClubWeek});
+  try {
+    playSlot();
+    playSlot();
+    const trained = getState();
+    const update = miniMissionWeekUpdate(trained,since);
+    expect(update?.text).toMatch(/2\/2 bench games.*Toby.*Stamina.*Week 12 training.*×1.32.*19.8 XP/);
+    await vi.waitFor(() => expect(onClubWeek).toHaveBeenCalledTimes(1));
+    expect(onClubWeek.mock.calls[0][0].miniMission).toEqual(update);
+    expect(miniMissionWeekLine(update)).toHaveLength(1);
+    expect(miniMissionWeekUpdate(trained,trained.competitions!.calendar!.elapsedIntervals)).toBeUndefined();
+  } finally { summary.destroy(); query.mockRestore(); }
+});
+
+it('links a new lesson and the returning trainee’s first award separately, just for their shared week', async () => {
+  await drawConditioning();
+  acceptConditioning();
+  bench();
+  game();
+  const end = game();
+  const receipt = end.miniMissions.conditioning![0];
+  // A one-week job delays Toby’s training until another player’s lesson.
+  limitMissionDraws(end.week,['veteranMentor']);
+  setState({squad:finisherSquad(end),eventDeck:{...end.eventDeck,rng:7,lastDrawn:0,pending:[],cooldowns:{}},
+    miniMissions:{...end.miniMissions,eligibleDrawsPassed:2},
+    clubLoop:{...end.clubLoop,missions:{...end.clubLoop.missions,out:{
+      missionId:'roundabout',playerId:toby().id,playerName:toby().name,season:end.season,
+      leftAt:end.competitions!.calendar!.elapsedIntervals,weeksToGo:1,ask:null,smartsPaid:0,
+    }}}});
+  playSlot();
+  const offered = reload();
+  expect(offered.miniMissions.conditioning![0].training).toBeUndefined();
+  const terms = offered.miniMissions.invitation!.terms;
+  expect(terms.kind).toBe('veteranMentor');
+  const quote = captureMiniMissionPreview(terms.eventId);
+  if (!quote.ok) throw Error(quote.message);
+  expect(confirmMiniMission(quote.preview).ok).toBe(true);
+  playSlot();
+  const trained = reload();
+  expect(trained.miniMissions.conditioning![0].training).toMatchObject({week:13,xp:19.8});
+  const update = miniMissionWeekUpdate(trained,offered.competitions!.calendar!.elapsedIntervals);
+  const links = miniMissionWeekLine(update);
+  expect(links.map(link => link.textContent)).toEqual([
+    expect.stringMatching(/1\/2 sessions.*gives up 15 XP for this lesson/),expect.stringMatching(/Toby.*Week 13 training.*×1.32.*19.8 XP/),
+  ]);
+  document.body.append(...links);
+  for (const [i,key] of [terms.runKey,receipt.runKey].entries()) {
+    links[i].click();
+    await vi.waitFor(() => expect(q('[data-mini-detail]')?.getAttribute('data-mini-detail')).toBe(key));
+    closeScreen();
+  }
+  playSlot();
+  const later = miniMissionWeekLine(miniMissionWeekUpdate(reload(),trained.competitions!.calendar!.elapsedIntervals));
+  expect(later).toHaveLength(1);
+  expect(later[0].textContent).not.toContain('training');
 });
 
 it('asks before the first point and the fractional drill that reduce the remaining gain', async () => {
