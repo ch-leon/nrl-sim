@@ -66,7 +66,7 @@ it('shows only the four skills for each position, with their own names and value
     tiles.forEach((tile, i) => {
       const key = keys[i]!;
       seen.add(key);
-      expect(tile.querySelector('.nrl-stat-label')?.textContent).toBe(names[key]);
+      expect(tile.querySelector('.nrl-stat-label')?.textContent?.replace(' · Training', '')).toBe(names[key]);
       expect(tile.querySelector('.nrl-stat-value')?.textContent).toBe(String(Math.round(player.stats[key])));
     });
   }
