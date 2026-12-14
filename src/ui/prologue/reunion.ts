@@ -1,5 +1,6 @@
 import type { Reunion } from '../../prologue/reunion';
 import { coachLine } from '../coachVoice';
+import { setBackLayer } from '../back';
 import { button, closeModal, el, openModal } from '../dom';
 
 /** The normal match sheet and clock start after this one pre-kick-off beat. */
@@ -19,5 +20,7 @@ export function introduceReunion(story: Reunion, play: () => void, release: () =
   ` }), el('article', {}, el('small', { text: story.contest + '   /   The reunion' }),
     el('h2', { text: story.fixture }), coachLine(story.line), start));
   openModal(content, { fullScreen: true, onRemove: release });
+  // Back must not dismiss the reunion: the held week only starts from its button.
+  setBackLayer(content, () => {});
   start.focus();
 }
