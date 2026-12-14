@@ -31,7 +31,7 @@ export function firstChoices(s: GameState): { builds: FirstBuild[]; signings: Fi
     if (!spot || !validatePlotPlacement(s, id, spot.x, spot.y).ok) continue;
     builds.push({ kind: 'build', id, cost: buildPrice(s, FACILITY_CATALOG[id]), ...spot });
   }
-  const minimum = story.firstFacility ? 0 : Math.min(...builds.map(b => b.cost));
+  const minimum = story.firstFacility || !builds.length ? 0 : Math.min(...builds.map(b => b.cost));
   const eligible: FirstSigning[] = [];
   if (!story.firstSigning) for (const player of discoveredFreeAgents(s)) {
     const preparation = prepareSigning(s, player.id);

@@ -30,10 +30,10 @@ The tests leave the score, ladder and draw to the game.
 
 | Route | Decisions | Observed result |
 | --- | --- | --- |
-| 844×390, normal text, seed 1 | First option each day. Call Second man. Go to ×8. Switch at half-time. Take the automatic scuffle result. Reload at the penalty and tap. | Ken kicks, Angus starts. Redcliffe lead 4–0, lose 4–10 and sack the coach. Build first. Test purchase. Seed 24 takes the Bandits to Redcliffe. |
-| 568×320, largest text, seed 2 | Second option each day. Call Block play. Skip the rest of the match. | Deakin starts, Nash kicks, Hunter gets the shirt. Redcliffe win 10–4. Leave as a champion. Sign first. Restore. Seed 50 brings Redcliffe to the Bandits. |
+| 844×390, normal text, seed 1 | First option each day. Call Second man. Go to ×8. Switch at half-time. Take the automatic scuffle result. Reload at the penalty and tap. | Ken kicks, Angus starts. Redcliffe lead early and win; the fast route (seed 28) loses 8–9 and sacks the coach. Build first. Test purchase. Seed 24 takes the Bandits to Redcliffe. |
+| 568×320, largest text, seed 2 | Second option each day. Call Block play. Skip the rest of the match. | Deakin starts, Nash kicks, Hunter gets the shirt. The skipped route wins 20–6 (revision 38). Leave as a champion. Sign first. Restore. Seed 50 brings Redcliffe to the Bandits. |
 | 568×320, largest text, seed 3 | Second option each day. Play it by ear at ×1. Stick with the plan. Use Swing and Brace. Take the shot at goal. | A 6–10 half-time deficit, a 1–2 scuffle loss and a 14–12 premiership. A test purchase gets the club through its first trial. |
-| Headless, seed 30 | Second, first, second, second, second. Call the play, stick, away scuffle win, tap. | Level at 5–5. Southport win 6–5 in golden point. The separate level-after-extra-time test uses the usual higher-seed rule. |
+| Headless, seed 72 | Second, first, second, second, second. Call the play, stick, away scuffle win, tap. | Level at 5–5 (seed 72 on revision 38). Redcliffe win 9–5 in golden point. The separate level-after-extra-time test uses the usual higher-seed rule. |
 
 The two shorter routes enter the Open Cup in Week 6 and play their real first
 Reapers fixture in Week 7. The coach sees one News item and the corresponding

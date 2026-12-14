@@ -85,7 +85,7 @@ describe('Saturday at Redcliffe (#1326)', () => {
     expect(play(2,0,'tap','draw','after-move').result).toEqual({scored:28,conceded:6,won:true});
   },60000);
 
-  it('plays a 5–5 final into golden point and honours the winning field goal', () => {
+  it('plays a 5–5 final into golden point and records the extra-time result', () => {
     // Seed 72 reaches 5–5 on revision 38 (the old seed 30 no longer does).
     const { result, events } = play(72,7,'goal','home');
     const extra = events.filter(e => e.kind === 'golden-point');
