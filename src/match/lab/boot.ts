@@ -2,6 +2,7 @@
 // §4), bypassing the title flow and the club game. The URL hash carries the
 // teams, seed and (from a Flag code) the tick, so a lab link reproduces a
 // moment exactly.
+import type { ScuffleRecord } from '../league/scuffle';
 import Phaser from 'phaser';
 import { bus } from '../../core/events';
 import { initLandscapeGuard, sleepLoopIfPortrait } from '../../ui/orientation';
@@ -56,7 +57,7 @@ export function bootLab(): void {
     const home = labSheet(params.home, params.traits, params.tactics.home);
     const away = labSheet(params.away, params.traits, params.tactics.away);
     const Match = params.scrum === 'corner' ? CornerScrumMatch : LiveSim;
-    const scuffles = params.knobs?.['scuffle.on'] ? {mode:'occasional' as const} : undefined;
+    const scuffles: ScuffleRecord | undefined = params.knobs?.['scuffle.on'] ? { mode: 'occasional' } : undefined;
     const ctrl = new LabController(
       (h, a, seed, traits, tactics, legs, bench, weather, calls) => {
         // Each new match starts without the last one's scuffle result.
