@@ -292,9 +292,12 @@ export async function runFlow(browser, { w: W, h: H, text }) {
       const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       const trace = await keep.evaluateHandle((button, { x, y }) => {
         const hit = document.elementFromPoint(x, y);
+        const seen = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
         const trace = {
           hit: hit?.outerHTML.slice(0, 160), clicked: false,
           before: [...document.querySelectorAll('.nrl-toast-text')].map(t => t.textContent),
+          // Cards already on screen do not count as this run's stop.
+          cards: [...document.querySelectorAll('[data-decisions] .nrl-event-card')].filter(seen).map(c => c.textContent),
         };
         button.addEventListener('click', () => { trace.clicked = true; }, { once: true });
         return trace;
@@ -309,12 +312,12 @@ export async function runFlow(browser, { w: W, h: H, text }) {
         if (document.querySelector('.nrl-dock[data-advancing]')) return false;
         if (window.__nrlState().week === goal) return 'done';
         const visible = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
-        if ([...document.querySelectorAll('[data-decisions] .nrl-event-card')].some(visible)) return 'card';
+        if ([...document.querySelectorAll('[data-decisions] .nrl-event-card')].some(c => visible(c) && !trace.cards.includes(c.textContent))) return 'card';
         return [...document.querySelectorAll('.nrl-toast-text')].find(t =>
           visible(t) && t.textContent.startsWith('Stopped after') && !trace.before.includes(t.textContent)
         )?.textContent;
       }, { trace, goal: from + 4 }, { timeout: Math.max(1, deadline - Date.now()) }).then(result => result.jsonValue());
-      let result;
+      let result = '';
       try {
         result = await outcome();
         if (result === 'cup') {
@@ -322,6 +325,10 @@ export async function runFlow(browser, { w: W, h: H, text }) {
           await page.locator('[data-skip-events]').waitFor({ state: 'hidden' });
           result = await outcome();
         }
+      } catch (error) {
+        // Another kind of stop (an injury or contract prompt) shows no toast or card: report it and carry on.
+        if (!/Timeout/.test(String(error))) throw error;
+        out.push('Keep advancing neither finished nor showed a stop within 120 seconds');
       } finally {
         if (await week() === at) {
           const details = await trace.evaluate(t => ({
@@ -337,7 +344,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
       if (result === 'cup') out.push('Open Cup prompt still present after skipping');
       if (result === 'asked') out.push('Keep advancing asked again');
       const end = await week();
-      const stopped = result.startsWith('Stopped after') ? result : '';
+      const stopped = typeof result === 'string' && result.startsWith('Stopped after') ? result : '';
       rec.notes.push(`Keep advancing → W${end}${stopped ? ` (${stopped})` : ''}`);
       // Another stop (a card, an injury, a contract) ends it early by design; otherwise it reaches the same end.
       if (end !== from + 4 && !stopped && result !== 'card') out.push(`Keep advancing ended at W${end}, want W${from + 4}`);
