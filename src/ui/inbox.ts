@@ -7,15 +7,16 @@ import { currentRound } from '../core/season';
 // DOM part only renders them. No Phaser.
 //
 // Event cards waiting for a choice (GitHub #75) are answered in their own popup
-// (ui/decisions.ts, #345). News keeps one row for them at the top, which opens it,
-// so the feed below always has the screen.
+// (ui/decisions.ts, #345). #1378: the ✉ button top right opens this screen as the
+// inbox: "Needs you" first (one row for the decisions waiting, which opens the
+// popup), then the news, so the feed below always has the screen.
 
 import { coachLine } from './coachVoice';
 import { bus, type Events } from '../core/events';
 import { getState, stateInstallation } from '../core/state';
 import { MISSIONS } from '../data/missions';
 import { openMissionOffers } from '../systems/missionOffers';
-import { decisionViews, openDecisions } from './decisions';
+import { decisionChipItems, openDecisions } from './decisions';
 import { el, button, openModal, segmented } from './dom';
 import { openEvents } from './eventOpportunities';
 import { findMiniMission } from '../systems/miniMissions/view';
@@ -202,7 +203,7 @@ function missionForNews(item: NewsItem) {
   return openMissionOffers(state).find(o => o.missionId === target.missionId && o.offeredAt === target.offeredAt);
 }
 
-/** Open the News screen. Opening it marks every held message as read. */
+/** Open the inbox (✉, #1378): Needs you, then News. Opening it marks every held message as read. */
 export function openInboxScreen(inbox: NewsInbox = newsInbox): HTMLElement {
   inbox.markAllRead();
   let filter: NewsFilter = 'all';
@@ -210,20 +211,23 @@ export function openInboxScreen(inbox: NewsInbox = newsInbox): HTMLElement {
   const content = el('div', { class: 'nrl-news' });
   const body = el('div', { class: 'nrl-news-body' });
   const list = el('div', { class: 'nrl-news-list' });
-  const decisions = el('div', { class: 'nrl-news-decisions' });
+  const decisions = el('div', { class: 'nrl-news-decisions', attrs: { 'data-news-needs': '', role: 'region', 'aria-label': 'Needs you' } });
 
-  // One row however many cards wait: their titles and a button to the popup.
+  // Needs you (#1378): one row however many wait, their titles and a button to the popup.
   const renderDecisions = (): void => {
-    const views = decisionViews(getState());
+    const items = decisionChipItems(getState());
     decisions.replaceChildren();
-    decisions.hidden = views.length === 0;
-    if (views.length === 0) return;
+    decisions.toggleAttribute('data-news-needs-none', items.length === 0);
+    if (items.length === 0) {
+      decisions.append(el('span', { class: 'nrl-news-decisions-text' }, el('b', { text: 'NEEDS YOU' }), 'Nothing waiting.'));
+      return;
+    }
     const answer = button('Review', () => openDecisions(), { class: 'nrl-news-answer nrl-btn-primary' });
     answer.setAttribute('data-decisions-open', '');
     decisions.append(
       el('span', { class: 'nrl-news-decisions-text' },
-        el('b', { text: `${views.length} ${views.length === 1 ? 'DECISION' : 'DECISIONS'}` }),
-        views.map((v) => v.title).join(', ')),
+        el('b', { text: `NEEDS YOU · ${items.length} ${items.length === 1 ? 'DECISION' : 'DECISIONS'}` }),
+        items.map((v) => v.title).join(', ')),
       answer,
     );
   };
@@ -283,7 +287,8 @@ export function openInboxScreen(inbox: NewsInbox = newsInbox): HTMLElement {
 
   body.append(list);
   // Title and filters share the header row.
-  content.append(el('div', { class: 'nrl-news-head' }, el('h2', { text: 'News' }), filters.el), decisions, body);
+  content.append(el('div', { class: 'nrl-news-head' }, el('h2', { text: 'Inbox' }), filters.el), decisions,
+    el('h3', { class: 'nrl-news-label', text: 'News' }), body);
   setFilter('all');
   renderDecisions();
   const offState = bus.on('state:changed', () => {

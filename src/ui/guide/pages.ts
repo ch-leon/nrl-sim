@@ -149,7 +149,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Career path',
-        text: 'From the grounds, tap Career path to open Season ▸ Fixtures. The path shows your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional. After a Series win, the path links to your first win in History.',
+        text: 'Season ▸ Fixtures shows your career path beside the ladder: your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional. Once the regular season ends, your finals sit at the top of the fixtures. After a Series win, the path links to your first win in History.',
         link: 'ladder',
       },
       {
@@ -169,7 +169,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         heading: 'Advancing further',
         bullets: [
           'Play Week starts the club fixture when one is scheduled. Once the match is on screen, you can Skip to full time.',
-          `A long advance stops early when something needs you: nobody fit to play (sign someone or the round is forfeited), an injury, a contract about to run out, a decision card in News, or money: the week the balance goes into the red, and the week the balance passes the ${fmtMoney(ECON.FORCED_SALE_FLOOR)} floor (not every week in the red). A negative balance does not sell a player.`,
+          `A long advance stops early when something needs you: nobody fit to play (sign someone or the round is forfeited), an injury, a contract about to run out, a decision card in the inbox, or money: the week the balance goes into the red, and the week the balance passes the ${fmtMoney(ECON.FORCED_SALE_FLOOR)} floor (not every week in the red). A negative balance does not sell a player.`,
         ],
       },
       {
@@ -329,7 +329,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
     screen: 'news',
     sections: [
       {
-        text: 'Every few weeks a decision turns up: a fan day, a sponsor’s offer, a player unsettled at a rival, a story about one of yours. A chip on the grounds names it, News shows it at the top and Play Week wears a red count; Review opens the card. Each choice says what surely happens and, on its own line, any risk.',
+        text: 'Every few weeks a decision turns up: a fan day, a sponsor’s offer, a player unsettled at a rival, a story about one of yours. The ✉ top right turns red and counts them, and the inbox lists them under Needs you; Review opens the card. While one has weeks left, Play Week wears a small red count. When this week would take its default, Play Week turns red and reads Answer 1 first: a tap opens the card, and you can still take the default and advance. Each choice says what surely happens and, on its own line, any risk.',
       },
       {
         bullets: [

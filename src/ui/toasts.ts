@@ -1,8 +1,8 @@
 // src/ui/toasts.ts — the toast lane for 'ui:notify' (the §5 event every system
 // emits). #339: one toast at a time with a "+n" counter for the rest, a tap
 // dismisses it, and it sits where no control is:
-//   - at the club, just above the dock, centred (the decisions chip has the
-//     top-left corner and a sheet's header row its top edge); at the top while
+//   - at the club, just above the dock, centred (the resource strip has the
+//     top-left corner, ✉ and ⚙ the top right, and a sheet's header row its top edge); at the top while
 //     Office's tiles take that place. The open sheet's list under it keeps room
 //     at its foot while it shows, so the last row scrolls clear of it, and a
 //     long info toast (the install hint) sits left of PLAY WEEK (Wave 3);
