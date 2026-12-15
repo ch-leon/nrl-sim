@@ -2,7 +2,8 @@
   position: fixed;
   top: calc(8px + var(--nrl-safe-t));
   left: calc(12px + var(--nrl-safe-l));
-  max-width: calc(100vw - 24px - var(--nrl-safe-l) - var(--nrl-safe-r));
+  /* Clear of the ⚙ top right (nav.ts, #1377). */
+  max-width: calc(100vw - 76px - var(--nrl-safe-l) - var(--nrl-safe-r));
   z-index: 55;
   pointer-events: auto;
   display: flex;

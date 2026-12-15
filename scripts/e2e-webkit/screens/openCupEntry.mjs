@@ -1,7 +1,7 @@
 // Public career UI, durable settlement, and presentation at phone and desktop sizes.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, fitsOrScrolls, openNav, reachProblems, skipFromPill, log, setupStep, squadMenu } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, fitsOrScrolls, openNav, reachProblems, skipFromPill, log, setupStep } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const SIDECAR = 'nrl-live-match-1';
@@ -420,8 +420,7 @@ export async function runOpenCupEntry(browser) {
       const earned = JSON.parse(firstWinAu).clubLoop.gear.owned;
       assert(earned.filter(item => item.gearId === 'nogginBucket' && item.source === 'openCupTie').length === 1,
         'The first played Cup win did not save the Noggin Bucket');
-      await openNav(page, 'squad');
-      await squadMenu(page, '[data-squad-kit-bag]');
+      await openNav(page, 'kitbag'); // TRAINING ▸ Kit bag (#1377; it was Squad's ⋯)
       const bag = page.locator('[data-kit-bag]');
       const helmet = bag.locator('button[data-kit-item="nogginBucket"]');
       assert(await helmet.locator('[data-gear-icon="nogginBucket"]').count() === 1, 'Wrong item for a played Cup win');
@@ -566,7 +565,8 @@ export async function runOpenCupEntry(browser) {
       report.evidence = 'public AU save, 1280×800 desktop pointer';
       assert(openAu, 'AU public save is unavailable');
       await installSave(page, openAu, 'click');
-      await page.locator('.nrl-nav [data-screen="fixtures"]').click();
+      await page.locator('.nrl-nav [data-screen="events"]').click(); // SEASON, then its Fixtures (#1377)
+      await page.locator('[data-dock-seg="fixtures"]').click();
       await page.locator(DETAILS).click();
       await inspectOffer(page);
       await shot('offer');

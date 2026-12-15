@@ -10,6 +10,7 @@ import { retiredPlayerRecords } from '../playerHistory';
 import { miniMissionHistory } from '../miniMission';
 import { getState, type GameState, type SeasonRecord, type Player } from '../../core/state';
 import { el, button, openScreen, closeScreen, screenHead, segmented, backButton } from '../dom';
+import { seasonTabs } from '../dockTabs';
 import { initSeasonReview, openSeasonReview } from './seasonReview';
 import { FINANCE_LINE_LABELS, ensureFinanceStyles, fmtMoney, fmtMoneyCompact, fmtNetClosing, seasonBooks } from './finance';
 import { FINALS_ROUNDS } from '../../systems/fixtures';
@@ -337,7 +338,7 @@ export function openHistoryScreen(seriesSeason?: number): HTMLElement {
   );
   render();
   const sheet = el('div', { class: 'nrl-screen nrl-history' },
-    screenHead('History', { sub: el('span', { class: 'nrl-screen-sub', text: fmtHistorySummary(state.history) }), controls: [seg.el] }),
+    screenHead('', { lead: [seasonTabs('history')], sub: el('span', { class: 'nrl-screen-sub', text: fmtHistorySummary(state.history) }), controls: [seg.el] }),
     ...miniMissionHistory(state, {label:'History', back:openHistoryScreen}),
     body);
   const opened = openScreen(sheet, undefined, 'history');

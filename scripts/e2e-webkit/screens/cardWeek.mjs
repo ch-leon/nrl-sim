@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, buildListView, confirmStartingLeague, log, openNav, playPhoneWeek, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, buildListView, confirmStartingLeague, log, openNav, playPhoneWeek, setupStep, toGrounds } from '../common.mjs';
 
 const PICK = '[data-card-pick]';
 const IN_PLAY = '[data-cards-screen]';
@@ -606,14 +606,14 @@ export async function runCardWeek(browser) {
     assert.equal(await option.isChecked(), false);
     await option.check();
     const veteran = page.locator('[data-nrl-open-all]');
-    assert.match(await veteran.locator('..').textContent(), /open Office tiles now.*blueprints/i);
+    assert.match(await veteran.locator('..').textContent(), /open Club tiles now.*blueprints/i);
     await veteran.check();
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     assert.equal(await page.evaluate(() => window.__nrlState().unlocks.screens === undefined), true);
     await page.locator('[data-expansion-work]').tap();
     await page.locator('.nrl-tutorial-skip').tap();
-    await page.locator('[data-screen="club"]').tap();
+    await toGrounds(page);
     await page.locator(PICK).waitFor();
     const larger = await page.evaluate(() => {
       const root = document.documentElement;
@@ -649,7 +649,7 @@ export async function runCardWeek(browser) {
       await takeFromPick(page, id);
     }
     await page.locator(`${PICK} .nrl-screen-x`).tap();
-    await page.locator('[data-screen="club"]').tap();
+    await toGrounds(page);
     const trayPick = page.locator(TRAY_PICK);
     assert.equal(await trayPick.locator('.nrl-tray-badge').textContent(), '1');
     await page.screenshot({ animations: 'disabled', path: join(out, '667x375-tray-larger.png') });

@@ -2,7 +2,7 @@
 // Included in the screens shard so screenshots are PR CI artifacts, never commits.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, confirmStartingLeague, OUT_ROOT, BASE, IPHONE_UA, leaveFullTimeForClub, openNav, recruitListView, setupStep } from '../common.mjs';
+import { advanceOnce, confirmStartingLeague, OUT_ROOT, BASE, IPHONE_UA, leaveFullTimeForClub, openNav, recruitListView, setupStep, toGrounds } from '../common.mjs';
 
 export async function runCoachVoice(browser) {
   const out = join(OUT_ROOT, 'webkit', 'coach-voice');
@@ -33,7 +33,7 @@ export async function runCoachVoice(browser) {
     };
     const home = async () => {
       if (await page.locator('.nrl-screen-region').count()) {
-        await page.locator('.nrl-nav [data-nav-home]').tap();
+        await toGrounds(page);
         await page.waitForFunction(() => !document.querySelector('.nrl-screen-region'));
       }
     };
@@ -73,6 +73,7 @@ export async function runCoachVoice(browser) {
       await page.locator('[data-expansion-work]').tap();
       await page.waitForSelector('[data-step="build"]');
       await shot('tutorial', '.nrl-tutorial-bubble');
+      await page.locator('#nrl-nav-sheet:not([hidden]) .nrl-btn[data-screen="build"]').tap(); // tap 1 opens CLUB's tiles (#1377)
       await page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]').tap();
       await page.locator('[data-screen-key="build"] [data-place-facility="trainingPaddock"]').tap(); // Build opens in Cards (#1115)
       await page.waitForSelector('[data-step="place"]');
