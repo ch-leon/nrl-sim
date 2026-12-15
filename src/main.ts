@@ -25,7 +25,6 @@ import { advanceInProgress, advanceUntil, nextFrame } from './core/advance';
 import { openEvents } from './ui/eventOpportunities';
 import { openTrainingScreen } from './ui/screens/training';
 import { openKitBagScreen } from './ui/screens/kitBag';
-import { openMissionsScreen } from './ui/screens/missions';
 import { advanceFromClub, createHud } from './ui/hud';
 import { createWeekStart } from './ui/weekStart';
 import { initWeekSummary } from './ui/weekSummary';
@@ -481,7 +480,7 @@ async function boot(): Promise<void> {
   nav.registerScreen('kitbag', 'Kit bag', () => { if (!openKitBagScreen()) openTrainingScreen(); }, { hidden: true });
   nav.registerScreen('plan', 'Game plan', () => { openPlanScreen(); }, { hidden: true });
   nav.registerScreen('plays', 'Plays', () => { openPlaysScreen(); }, { hidden: true });
-  nav.registerScreen('missions', 'Missions', () => { if (!openMissionsScreen()) openEvents(); }, { hidden: true });
+  nav.registerScreen('missions', 'Missions', () => { openEvents(); }, { hidden: true });
   nav.registerScreen('fixtures', 'Fixtures', () => openFixturesScreen({onChooseLeague}), { hidden: true });
   nav.registerScreen('ladder', 'Ladder', () => openLadderScreen({onChooseLeague}), { hidden: true });
   nav.registerScreen('history', 'History', () => openHistoryScreen(), { hidden: true });
