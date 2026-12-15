@@ -15,9 +15,8 @@ import { layoutPref } from '../layoutPref';
 import { POSITION_GROUPS, overallRating, playerStars, shownStats, type PositionGroup } from '../../data/player';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { playersWithSpendablePoints } from '../../systems/training';
-import {
-  ensureScreenStyles, fitChips, openRecruitScreen, popMenu, posShort, tableRow, traitChips, whoCell, type PopItem,
-} from './recruit';
+import { ensurePlayerTableStyles, fitChips, posShort, tableRow, traitChips, whoCell } from '../playerTable';
+import { openRecruitScreen } from './recruit';
 import { fitnessPct, openPlayerPage, positionLabel, squadNumbers } from './player';
 import { contractActionView } from '../../systems/cap';
 import { contractsEndingSoon, endsInTag } from '../../systems/contracts';
@@ -29,6 +28,7 @@ import { ensurePartsStyles, fitnessTone, skillIcon, starsEl, statusDot } from '.
 import { cardFace, ensureCardPartStyles } from '../cards';
 import { clubReservations } from '../../systems/playerAvailability';
 import { nextReservation, reservationText, tripAttr, tripKind, tripLine, tripShort } from '../playerReservations';
+import { popMenu, type PopItem } from '../anchoredMenu';
 import { activeMiniMission, markMiniMission, miniMissionComparison } from '../miniMission';
 
 // ── Squad's segments ────────────────────────────────────────────────────────
@@ -236,7 +236,7 @@ function squadPlayerCard(
 function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
   const cards = view === 'cards';
   const restoreSquad = () => openSquadRoster(view, pointsOnly);
-  ensureScreenStyles();
+  ensurePlayerTableStyles();
   ensurePartsStyles();
   if (cards) ensureCardPartStyles();
 
@@ -414,6 +414,15 @@ export const SQUAD_CSS = `
   .nrl-sq.nrl-lineup .nrl-screen-tools:has(.nrl-camp) > .nrl-btn { padding-inline: 4px; }
   .nrl-lineup .nrl-screen-head:has(.nrl-camp) .nrl-lineup-extras { margin-right: 2px; }
 }
+/* 3d Squad: # · PLAYER · POS · OVR · FITNESS · TO, then wage and morale where the sheet has room.
+   OVR is rem, not px (#600): "4½★ 76" is 47px at Normal and grows with Settings › Text size. The track is
+   3.25rem for the text (room for a wider ★ from a fallback font) and the gap after it; the name gives up the room. */
+.nrl-squad .nrl-grid-head, .nrl-squad .nrl-row { grid-template-columns: 32px minmax(0, 1fr) 52px 3.875rem 130px 64px 84px 84px; }
+@media (max-width: 760px) {
+  .nrl-squad .nrl-grid-head, .nrl-squad .nrl-row { grid-template-columns: 32px minmax(0, 1fr) 44px 3.875rem 118px 56px; }
+  .nrl-squad .nrl-sq-wide { display: none; }
+}
+.nrl-squad-no { color: var(--nrl-muted); }
 .nrl-sq .nrl-squad-view > .nrl-btn { min-width: 44px; gap: .25em; }
 .nrl-sq .nrl-squad-summary:has(> .nrl-squad-points-filter:not([hidden])) { display: flex; align-items: center; gap: 8px; }
 .nrl-sq .nrl-squad-summary > .nrl-squad-points-filter { flex: 0 0 auto; min-height: 36px; padding-inline: 8px; color: var(--nrl-accent); }

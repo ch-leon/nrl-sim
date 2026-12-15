@@ -9,7 +9,7 @@ import { gearIcon } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { trainingTabs } from '../dockTabs';
 import { gearReviewCopy, gearSourceText } from '../gearCopy';
-import { ensureScreenStyles, posShort } from './recruit';
+import { ensurePlayerTableStyles, posShort } from '../playerTable';
 
 interface KitBagOptions {
   /** A way back to where it was opened from (a player's Gear row, a receipt); none from TRAINING's segment. */
@@ -23,7 +23,7 @@ interface KitBagOptions {
 export function openKitBagScreen({ back, backLabel = 'Back', gearId, playerId }: KitBagOptions = {}): HTMLElement | null {
   const initial = getState();
   if (!clubLoopOn(initial)) return null;
-  ensureScreenStyles();
+  ensurePlayerTableStyles();
   ensureKitBagStyles();
   ensureCardPartStyles();
 
