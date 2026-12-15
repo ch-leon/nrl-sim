@@ -369,11 +369,13 @@ export function createNav(opts: NavOptions = {}): Nav {
     if (open) paintTiles();
     // A tile's sheet takes the tiles' place, with no entrance (#605).
     else if (!sheet.hidden) sheetLeaving();
+    const closing = !open && !sheet.hidden;
     sheet.hidden = !open;
     setOfficeBack(open ? () => setSheet(false) : null);
     dim.hidden = !open;
     more.setAttribute('aria-expanded', String(open));
     mark(screenKey());
+    if (closing && !activeScreen()) tray?.refresh();
   }
 
   function pick(id: string, toggle = true): void {
@@ -549,6 +551,8 @@ export function createNav(opts: NavOptions = {}): Nav {
     generation++;
     setSheet(false);
     mark(key);
+    // Back on the grounds: the Card Week tray reads the state again, as the CLUB home tab's tap did (#1377).
+    if (key === null && !activeScreen()) tray?.refresh();
   });
   // Playing or resuming a match and advancing through a bye need not open
   // a screen or dialog. Both supersede any load started on the old Grounds.

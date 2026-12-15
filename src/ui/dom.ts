@@ -1213,11 +1213,13 @@ ${REDUCED_MOTION}
 /* ▴'s room is 12px of air after each label (#607), so on a phone at Normal the tabs give some of
    their padding back and what fitted before still does: a decisions count on PLAY WEEK inside the
    notch's insets at 844, RESUME MATCH with one at 667. */
-@media (min-width: 761px) and (max-width: 900px) { .nrl-dock-tabs > .nrl-btn { padding: 0 8px; } }
-@media (min-width: 621px) and (max-width: 760px) { .nrl-dock-tabs > .nrl-btn { padding: 0 6px; } }
+@media (min-width: 761px) and (max-width: 900px) { .nrl-dock-tabs > .nrl-btn { padding: 0 6px; } }
+@media (min-width: 621px) and (max-width: 760px) { .nrl-dock-tabs > .nrl-btn { padding: 0 5px; letter-spacing: 0.03em; } }
 @media (max-width: 620px) {
   .nrl-dock-advance-sub, .nrl-dock-week-total { display: none; }
   .nrl-nav-room { display: none; }
+  /* TRAINING and MATCHDAY (#1377) are longer than the old labels: 568 at Normal closes the tabs up. */
+  .nrl-dock-tabs > .nrl-btn { padding: 0 5px; letter-spacing: 0.02em; }
   /* An alert dot in its tab's corner, not after the label (#344: 11px a tab back at 568). */
   .nrl-dock-tabs > .nrl-btn > .nrl-nav-dot { position: absolute; top: 5px; right: 5px; }
 }
@@ -1229,7 +1231,8 @@ ${REDUCED_MOTION}
   html[data-text-size] .nrl-dock { height: auto; flex-wrap: wrap; row-gap: 4px; padding-top: 4px; padding-bottom: 4px; }
   html[data-text-size] .nrl-dock-divider { display: none; }
   html[data-text-size] .nrl-dock-tabs { order: 1; flex: 1 1 100%; gap: 0; }
-  html[data-text-size] .nrl-dock-tabs > .nrl-btn { flex: 1 1 0; padding: 0 2px; font-size: 0.75rem; letter-spacing: 0.02em; }
+  /* Shared by their labels, not evenly (#1377): MATCHDAY takes the room SQUAD and CLUB don't need. */
+  html[data-text-size] .nrl-dock-tabs > .nrl-btn { flex: 1 1 auto; padding: 0 2px; font-size: 0.75rem; letter-spacing: 0.02em; }
   html[data-text-size] .nrl-nav-caret { display: none; }
 }
 @media (max-width: 560px) {
@@ -1238,7 +1241,7 @@ ${REDUCED_MOTION}
   html .nrl-dock-advance { padding: 0 8px; }
   .nrl-dock-divider { display: none; }
   .nrl-dock-tabs { order: 1; flex: 1 1 100%; gap: 0; }
-  .nrl-dock-tabs > .nrl-btn { flex: 1 1 0; padding: 0 2px; font-size: 0.75rem; letter-spacing: 0.02em; }
+  .nrl-dock-tabs > .nrl-btn { flex: 1 1 auto; padding: 0 2px; font-size: 0.75rem; letter-spacing: 0.02em; }
   .nrl-nav-caret { display: none; }
 }
 

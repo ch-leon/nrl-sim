@@ -319,7 +319,8 @@ export async function runSquadDialog(browser) {
     await page.waitForSelector('.nrl-player-modal', { state: 'detached' });
     assert.equal(await page.locator('.nrl-rival-modal').count(), 0,
       'navigation reopened the rival squad after replacing its player page');
-    assert.ok(await page.locator('.nrl-nav [data-nav-more]').evaluate(element => element === document.activeElement),
+    // CLUB's tiles come up (#1377): focus on CLUB or in its sheet, not on the page it replaced.
+    assert.ok(await page.evaluate(() => { const a = document.activeElement; return !!a && a.isConnected && !!a.closest('.nrl-nav, #nrl-nav-sheet'); }),
       'navigation lost focus to the replaced rival player page');
     console.log('ok Squad and rival player dialogs restore their invoking controls');
   } catch (error) {

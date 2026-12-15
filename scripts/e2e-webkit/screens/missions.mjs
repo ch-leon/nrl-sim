@@ -434,7 +434,7 @@ export async function runMissions(browser) {
     await everySize(async (size) => {
       await scene(page);
       await openMissions(page);
-      await look(page, rec, shot, `${size}-offers`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [`${SCREEN} [data-mission-send="roundabout"]`, `${SCREEN} [data-mission-offer="bushBus"]`, `${SCREEN} [data-back]`]);
+      await look(page, rec, shot, `${size}-offers`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [`${SCREEN} [data-mission-send="roundabout"]`, `${SCREEN} [data-mission-offer="bushBus"]`, `${SCREEN} [data-dock-seg="events"]`]);
       // The second offer, scrolled to: the Bush Bus with every term showing.
       await look(page, rec, shot, `${size}-offers-bus`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [], `${SCREEN} [data-mission-offer="bushBus"]`);
       // Show and Tell while the club has no scarf: its Brings back names Nan's Scarf and what it does (#1013).

@@ -11,9 +11,20 @@ const TRAY_PICK = '[data-tray-picks]';
 // Upright phones only get the rotate card's Cards shortcut (#690): the pick when one is waiting, else the hand.
 const upright = (page) => page.evaluate(() => innerWidth < innerHeight);
 
+/**
+ * The grounds, with the tray drawn from the state again. The walk plants offers straight into the
+ * state, which no event announces; the CLUB home tab's tap used to redraw the tray, and with no home
+ * tab (#1377) a sheet that comes down does: SQUAD, then back.
+ */
+async function groundsAfresh(page) {
+  await openNav(page, 'club');
+  await openNav(page, 'squad');
+  await openNav(page, 'club');
+}
+
 async function openTrayPick(page) {
   if (await upright(page)) { await page.locator('[data-portrait-cards]').tap(); return; }
-  await openNav(page, 'club');
+  await groundsAfresh(page);
   await page.locator(TRAY_PICK).tap();
 }
 

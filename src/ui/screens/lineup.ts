@@ -289,6 +289,13 @@ ${PLAN_FIT_CSS}
 @media (max-height: 340px) {
   .nrl-lineup-plan .nrl-seg { padding: 1px; }
 }
+/* A narrow upright window (#1377, a screen now): each row's label over its picks, two picks a line. */
+@media (max-width: 560px) {
+  .nrl-lineup-plan-rows { grid-template-columns: minmax(0, 1fr); }
+  .nrl-lineup-plan .nrl-lineup-tac { flex-wrap: wrap; }
+  .nrl-lineup-plan .nrl-lineup-tac > .nrl-btn { flex: 1 1 calc(50% - 4px); }
+  .nrl-lineup-rot-row .nrl-seg { flex: 1 1 auto; max-width: 100%; }
+}
 /* The Plays sheet (#326): the plays owned as rows, a numbered tick for each taken, in the order taken. */
 .nrl-lineup-plays-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 6px; max-height: min(52vh, 320px); max-height: min(52dvh, 320px); overflow-y: auto; overscroll-behavior: contain; }
 .nrl-lineup-play { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 10px; border: 0; border-radius: 10px; background: var(--nrl-button); color: var(--nrl-text); text-align: left; cursor: pointer; min-width: 0; font: inherit; }

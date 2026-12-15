@@ -50,7 +50,7 @@ const NAV_SCREENS = [
   { id: 'contracts', box: '.nrl-screen-region', rows: '.nrl-contracts-table tbody tr', primary: ['[data-back]'] },
   { id: 'history', box: '.nrl-screen-region', rows: '.nrl-history-body tr, .nrl-history-empty', card: '.nrl-history-body' },
   // The Guide is in the ⚙ menu (#1377): no tab is lit for it, and a dock tab is its way out on a phone.
-  { id: 'help', box: '.nrl-screen-region .nrl-modal', rows: '.nrl-guide-body :is(p, li, h3)', prose: '.nrl-guide-body', primary: ['.nrl-guide-replay'], exit: '.nrl-nav [data-nav-more]' },
+  { id: 'help', box: '.nrl-screen-region .nrl-modal', rows: '.nrl-guide-body :is(p, li, h3)', prose: '.nrl-guide-body', primary: ['.nrl-guide-replay'], exit: '.nrl-nav [data-nav-more]', gear: true },
 ].map((s) => ({ exit: LIT_TAB, ...s }));
 
 /**
@@ -603,7 +603,8 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
         rec.notes.push('first-visit hint dismissed');
       }
       await page.locator(spec.rows).first().scrollIntoViewIfNeeded().catch(() => {});
-      const problems = await check(rec, spec, spec.id);
+      // The ⚙ menu's screens (the Guide) belong to no tab (#1377): none is marked.
+      const problems = await check(rec, spec, spec.gear ? null : spec.id);
       if (spec.more) problems.push(...await scrollCueProblems(page, spec.more));
       return problems;
     });
@@ -1261,7 +1262,7 @@ export async function runLongNames(browser) {
         await snapshot(`${size}-plan`);
         await check(`${size} Plan shows attack and defence`, () => page.locator('[data-plan-screen]').evaluate((screen) => {
           const picked = [...screen.querySelectorAll('.nrl-lineup-tac [data-tactic][aria-pressed="true"]')];
-          const names = picked.map((b) => b.textContent.trim());
+          const names = picked.map((b) => (b.firstElementChild ?? b).textContent.trim()); // the plan's name, over its fit stars and reason
           const cut = picked.filter((b) => {
             const rect = b.getBoundingClientRect();
             const range = document.createRange();

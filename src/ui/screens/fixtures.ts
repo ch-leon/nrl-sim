@@ -350,7 +350,7 @@ export function openLadderScreen(opts: LeagueScreenOptions = {}): HTMLElement {
 function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions): HTMLElement {
   ensureLeagueStyles();
   const sheet = el('div', { class: 'nrl-screen nrl-league' });
-  // SEASON's segments over both columns (#1377).
+  // SEASON's segments over the ladder's column (#1377).
   const head = screenHead('', { lead: [seasonTabs(key)] });
   let cols: LeagueColumn[] = [];
   const drop = (): void => { for (const c of cols) c.drop?.(); };
@@ -829,7 +829,10 @@ export const LEAGUE_CSS = `
 .nrl-league-calendar-fixtures .nrl-fixture-row { min-height: 44px; height: auto; }
 .nrl-league-calendar-fixtures .nrl-fixtures-round { white-space: normal; }
 .nrl-screen.nrl-league { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 6px 18px; }
-.nrl-league > .nrl-screen-head { grid-column: 1 / -1; margin-bottom: 0; }
+/* SEASON's segments head the ladder's column only (#1377): the fixtures keep the sheet's full height. */
+.nrl-league > .nrl-screen-head { grid-column: 1; grid-row: 1; margin-bottom: 0; }
+.nrl-league > .nrl-league-ladder { grid-column: 1; grid-row: 2; }
+.nrl-league > .nrl-league-fixtures { grid-column: 2; grid-row: 1 / span 2; }
 .nrl-league-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 @media (max-height: 420px) {
   .nrl-league-calendar .nrl-league-ladder { display: block; overflow-y: auto; overscroll-behavior: contain; }

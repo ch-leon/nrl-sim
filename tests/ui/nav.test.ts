@@ -252,8 +252,9 @@ describe('the dock at every text size (#344)', () => {
   });
 
   it('gives tab padding back for it on a phone at Normal, under the Large and Larger rules (#607)', () => {
-    expect(CSS).toMatch(/@media \(min-width: 761px\) and \(max-width: 900px\) \{ \.nrl-dock-tabs > \.nrl-btn \{ padding: 0 8px; \} \}/);
-    expect(CSS).toMatch(/@media \(min-width: 621px\) and \(max-width: 760px\) \{ \.nrl-dock-tabs > \.nrl-btn \{ padding: 0 6px; \} \}/);
+    // #1377: TRAINING and MATCHDAY are longer than the old labels, so a little more comes back.
+    expect(CSS).toMatch(/@media \(min-width: 761px\) and \(max-width: 900px\) \{ \.nrl-dock-tabs > \.nrl-btn \{ padding: 0 6px; \} \}/);
+    expect(CSS).toMatch(/@media \(min-width: 621px\) and \(max-width: 760px\) \{ \.nrl-dock-tabs > \.nrl-btn \{ padding: 0 5px; letter-spacing: 0.03em; \} \}/);
   });
 });
 

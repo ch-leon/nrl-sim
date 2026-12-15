@@ -1,7 +1,7 @@
 // Public career UI, durable settlement, and presentation at phone and desktop sizes.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, fitsOrScrolls, openNav, reachProblems, skipFromPill, log, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, fitsOrScrolls, openNav, reachProblems, skipFromPill, log, setupStep, toGrounds } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const SIDECAR = 'nrl-live-match-1';
@@ -431,7 +431,7 @@ export async function runOpenCupEntry(browser) {
       await page.locator('.nrl-kit-dialog').getByRole('button', { name: 'Confirm' }).tap();
       assert(JSON.parse(await saved(page)).clubLoop.gear.worn.nogginBucket?.playerId === playerId,
         'Assigning the earned Noggin Bucket did not save the wearer');
-      await bag.locator('[data-back]').tap();
+      await toGrounds(page); // TRAINING's Kit bag has no ◂ Back: the dock is the way out (#1377)
       await advanceTo(page, 19);
       beforeFinalAu = await saved(page);
       await advanceOne(page, { onResult: async live => {
