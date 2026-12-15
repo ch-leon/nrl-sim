@@ -24,7 +24,7 @@ import { backButton, button, closeModal, el, openModal, openScreen, screenHead }
 import { confirmDialog } from '../parts';
 import { missionSpendWarning } from '../../systems/miniMissions/headroom';
 import { DRILL_ANIMATION_CSS, playDrillAnimation } from './drillAnimation';
-import { ensureScreenStyles, posShort } from './recruit';
+import { ensurePlayerTableStyles, posShort } from '../playerTable';
 
 /** One decimal, as the screen shows a stat. */
 const one = (n: number): string => (Math.round(n * 10) / 10).toFixed(1);
@@ -82,7 +82,7 @@ let selectedDrill: DrillId | null = null;
 /** Open the Drills screen. Returns null (opening nothing) outside the club loop. */
 export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel = 'Squad'): HTMLElement | null {
   if (!clubLoopOn(getState())) return null;
-  ensureScreenStyles();
+  ensurePlayerTableStyles();
   ensureCardPartStyles();
   ensureDrillStyles();
 
