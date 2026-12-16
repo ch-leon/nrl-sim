@@ -20,6 +20,7 @@ These changes are open for review. The completed count above covers work on main
 | --- | --- | --- |
 | One set | 88 px playback tests [#1552](https://github.com/ch-leon/nrl-sim/pull/1552), build-specific strides [#1555](https://github.com/ch-leon/nrl-sim/pull/1555), planted wrap [#1556](https://github.com/ch-leon/nrl-sim/pull/1556), heel sweep and gather [#1557](https://github.com/ch-leon/nrl-sim/pull/1557) | Replay from both ends, seek into the hold and ask a first-time viewer who picked up the ball. |
 | Running and handling | Hooker and halfback strides [#1561](https://github.com/ch-leon/nrl-sim/pull/1561), pass and catch [#1562](https://github.com/ch-leon/nrl-sim/pull/1562), late defenders [#1563](https://github.com/ch-leon/nrl-sim/pull/1563) | Land #1556 before #1563. Check movement without labels, catch from a cold seek and late joins at phone size. |
+| Match highlights | Sidestep and recovery [#1564](https://github.com/ch-leon/nrl-sim/pull/1564), tackle break and offload [#1565](https://github.com/ch-leon/nrl-sim/pull/1565), high contest [#1566](https://github.com/ch-leon/nrl-sim/pull/1566), scorer reactions [#1567](https://github.com/ch-leon/nrl-sim/pull/1567) | Land #1556 then #1563 before #1565. Test the missed reach at speed and the scorer under the posts. |
 | Identity | Grounds [#1553](https://github.com/ch-leon/nrl-sim/pull/1553), training [#1554](https://github.com/ch-leon/nrl-sim/pull/1554), portrait comparison [#1560](https://github.com/ch-leon/nrl-sim/pull/1560) | Watch ten Week 5 players in motion. Hide names and compare the two portrait sizes in actual career layouts. |
 | Strips | Resolved shirt and number tests [#1558](https://github.com/ch-leon/nrl-sim/pull/1558) | Check Darwin and the custom alternate on grass in greyscale. Keep the existing team rings visible. |
 | Cost | Optional reuse of heads in Match Lab [#1559](https://github.com/ch-leon/nrl-sim/pull/1559) | Measure a second fixture on a phone before changing the default. |
@@ -38,6 +39,22 @@ Use the [pinned fixture](https://github.com/ch-leon/nrl-sim/issues/1393) with bo
 | 7457–7640 | Count seven pass releases, including a two-tick flight at 7633. |
 
 The first three rows ran at 844 × 390 and 667 × 375, the last at 844 × 390. Against the preceding trial, all 440 stepped samples kept one ball, the same holder, the same shared actors and the same player positions. No sample fell back. At 844 × 390, live Chromium playback of the first three rows at ×1 and ×2 showed one ball on all 510 observed renders. The ×2 tackle displayed 34 of 36 ticks. Retain separate frame-by-frame and first-view phone checks.
+
+### Replay the highlights
+
+Keep the same teams and tuning values as above. Use seed 1 except for the point. These are comparisons with the immediately preceding trial. Check at normal zoom before stepping through the poses.
+
+| Ticks | What to follow |
+| --- | --- |
+| 1057–1075 and 2036–2054 | Watch the cut in both directions. At 2043 Quartermaine drops his hip and Goalby reaches into the old lane. Can you see the miss at full speed? |
+| 246–272 | Fonoti flicks the offload at 252. Stampton catches at 260 while the tackle is still on screen. Check the free arm and the single ball as the referee crosses. |
+| 2224–2248 | Fullbrook takes the high ball at 2228 and breaks Leggett’s tackle at 2234. Follow the ball into the next contact. |
+| 8334–8356 | Fonoti and Tamihana contest the kick. Faleolo gathers at 8344. Both jumpers must come down empty-handed. |
+| 588–638 and 2832–2880 | Watch the scorer rise and hop from each end. Can you still find him once his teammates arrive? |
+| 4546–4577 and 5353–5384 | Addison slides, then stands. In the second passage Goalby pumps his fist twice. Check for obstruction by the post and the crowd. |
+| 2990–3021 · seed 2 | Hetaraka holds the point, then lowers his arm. |
+
+At 844 × 390 and 667 × 375, all 618 stepped samples kept one ball, the same holder, player positions and shared actors. No sample fell back. Live Chromium at 844 × 390 covered 246, 588, 2036, 2224 and 8334 at ×1 and ×2. All 656 observed renders showed one ball. The ×2 sidestep showed 17 of 19 ticks. Prioritise the missed reach and the crowded scorer on a physical phone. Keep the remaining kick routines, strips, big hits and end-of-period transitions open in [#1425](https://github.com/ch-leon/nrl-sim/issues/1425).
 
 ## What the artist is drawing
 
