@@ -1,6 +1,6 @@
 # Club dock: five tabs, an inbox, and clear grounds
 
-Replaces the dock CLUB · SQUAD · LEAGUE · BUILD · OFFICE and the chips pinned on the grounds. Status: ready to build. Decided by Leon, 12 December 2026, after clicking through the prototype. Issues: [#1377](https://github.com/ch-leon/nrl-sim/issues/1377), [#1378](https://github.com/ch-leon/nrl-sim/issues/1378), [#1379](https://github.com/ch-leon/nrl-sim/issues/1379), in that order.
+Replaces the dock CLUB · SQUAD · LEAGUE · BUILD · OFFICE and the chips pinned on the grounds. Status: shipped (all three issues). Decided by Leon, 12 December 2026, after clicking through the prototype. Issues: [#1377](https://github.com/ch-leon/nrl-sim/issues/1377), [#1378](https://github.com/ch-leon/nrl-sim/issues/1378), [#1379](https://github.com/ch-leon/nrl-sim/issues/1379), in that order.
 
 **Before you start:** read `AGENTS.md`, `CLAUDE.md` and `docs/hub/`. Branch from the latest `main`.
 
@@ -133,7 +133,7 @@ Each PR updates `docs/hub/features.md` under **Recently added**, fills in its ro
 |---|---|---|---|
 | [#1377](https://github.com/ch-leon/nrl-sim/issues/1377) | Dock tabs and segments | [#1549](https://github.com/ch-leon/nrl-sim/pull/1549) | Shipped |
 | [#1378](https://github.com/ch-leon/nrl-sim/issues/1378) | Clear grounds and the inbox | [#1550](https://github.com/ch-leon/nrl-sim/pull/1550) | Shipped |
-| [#1379](https://github.com/ch-leon/nrl-sim/issues/1379) | Board goals block | [#1593](https://github.com/ch-leon/nrl-sim/pull/1593) | In review |
+| [#1379](https://github.com/ch-leon/nrl-sim/issues/1379) | Board goals block | [#1593](https://github.com/ch-leon/nrl-sim/pull/1593) | Shipped |
 
 ## Calls made without Leon
 
