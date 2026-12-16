@@ -12,6 +12,19 @@ Can a coach recognise their halfback on the team sheet, watch him turn his back 
 
 Review the lineup and icons in the respective PR’s **e2e-webkit-portrait** artifact. The images are in `chibi-lineup/` and `card-parts/skill-icons.png`. The match PR writes its 105 steps to `lab-replay/frames.json` in **e2e-webkit-match**. These files stay outside git.
 
+### In review · 16 December
+
+These changes are open for review. The completed count above covers work on main.
+
+| Area | Submitted | Next check |
+| --- | --- | --- |
+| One set | 88 px playback tests [#1552](https://github.com/ch-leon/nrl-sim/pull/1552), build-specific strides [#1555](https://github.com/ch-leon/nrl-sim/pull/1555), planted wrap [#1556](https://github.com/ch-leon/nrl-sim/pull/1556), heel sweep and gather [#1557](https://github.com/ch-leon/nrl-sim/pull/1557) | Replay from both ends, seek into the hold and ask a first-time viewer who picked up the ball. |
+| Identity | Grounds [#1553](https://github.com/ch-leon/nrl-sim/pull/1553), training [#1554](https://github.com/ch-leon/nrl-sim/pull/1554), portrait comparison [#1560](https://github.com/ch-leon/nrl-sim/pull/1560) | Watch ten Week 5 players in motion. Hide names and compare the two portrait sizes in actual career layouts. |
+| Strips | Resolved shirt and number tests [#1558](https://github.com/ch-leon/nrl-sim/pull/1558) | Check Darwin and the custom alternate on grass in greyscale. Keep the existing team rings visible. |
+| Cost | Optional reuse of heads in Match Lab [#1559](https://github.com/ch-leon/nrl-sim/pull/1559) | Measure a second fixture on a phone before changing the default. |
+
+The combined Chromium replay matched [697729ea](https://github.com/ch-leon/nrl-sim/commit/697729eabfd040d1d2ab05d6ec8063388820a5aa) for holder and player positions across 105 ticks at both landscape sizes. The 80 px portrait study kept all 816 profiles distinct in one strip after restoring each mouth shape. Five stepped runs per mode showed 17% less median painting time with head reuse, at a cost of 706,560 extra bytes of peak pixel data within the existing limit. Recognition, live frame pacing and touch response still need a playtest.
+
 ## What the artist is drawing
 
 - **A recognisable halfback.** Swept brown quiff, strong brows, bright eyes, cheek and wrist tape, low boots, navy jersey with a red and white V. Ball tucked inside the near elbow, fingers in front. A compact body gives the head roughly two fifths of the silhouette. Use a dark outline, hard pixel clusters and short ramps of light and shade.
