@@ -25,6 +25,21 @@ function elbow(shoulder: P, wrist: P, side: -1 | 1): P {
   ];
 }
 
+function readyLeg(hip: P, standingAnkle: P, brace: number, side: -1 | 1, profile = false): CarryPose['near'] {
+  // Set the feet just wider than the standing footprint. Flex each knee
+  // over its toes and leave room for the sock below it in the lowest beat.
+  const joint = sum(hip, side * 9, 1);
+  const x = standingAnkle[0] + side * (profile ? 7 : 3);
+  const y = 4 * FOOT - 11;
+  return {
+    hip: joint,
+    knee: [x + (profile ? 6 : side * 2) + brace * .25, joint[1] + (y - joint[1]) * .4],
+    ankle: [x, y],
+    angle: 0,
+    left: side === -1 && !profile,
+  };
+}
+
 // [ankle x/y, knee x/y, toe angle]. The support boot stays on its original mark.
 const rake = [
   [120, 137, 109, 118, 0], [122, 135, 111, 118, -6], [119, 124, 111, 114, -16],
@@ -44,12 +59,12 @@ export function ruckPose(a: ChibiLook, p: PlayerPicture): CarryPose | undefined 
   const blend = (start: P, to: P): P => [
     start[0] + rise * (to[0] - start[0]), start[1] + rise * (to[1] - start[1]),
   ];
-  // Transfer weight within the wide set of boots. The last ready beat
-  // straightens into the first step as the ball clears the ruck.
+  // Transfer weight between the planted boots, then rise as the ball clears.
   const readyRise = ready && p.frame >= 2;
   const brace = ready ? (p.frame < 1 ? -4 : readyRise ? 2 : 4) : 0;
   const sink = ready && !readyRise ? 3 : 0;
-  const hip = blend(sum(point(source.hip), brace, -6 - 2 * a.stature + sink), end.hip);
+  const hip = ready ? sum(end.hip, brace, readyRise ? 8 : p.frame < 1 ? 14 : 12)
+    : blend(sum(point(source.hip), 0, -6 - 2 * a.stature), end.hip);
   // Fold at the hips over the mark, then straighten as the heel sweeps back.
   // The receiver stays lower than the markers until the ball reaches his hands.
   const reach = ready ? 0 : gathering ? 8 * (1 - rise) : [3, 8, 12, 9, 4, 0][p.frame] ?? 0;
@@ -75,15 +90,15 @@ export function ruckPose(a: ChibiLook, p: PlayerPicture): CarryPose | undefined 
     hip,
     neck,
     centre,
-    near: {
+    near: ready ? readyLeg(hip, end.far.ankle, brace, 1) : {
       hip: sum(hip, 9, 1),
-      knee: sum(stancePoint(source.knee), 1 + brace * .5, -8 - a.stature + sink),
+      knee: sum(stancePoint(source.knee), 1, -8 - a.stature),
       ankle: [stancePoint(source.foot)[0], 4 * FOOT - 11],
       angle: 0,
     },
-    far: {
+    far: ready ? readyLeg(hip, end.near.ankle, brace, -1, p.facing === 'side') : {
       hip: sum(hip, -9, 1),
-      knee: sum(stancePoint(source.farKnee), -3 + brace * .5, -8 - a.stature + sink),
+      knee: sum(stancePoint(source.farKnee), -3, -8 - a.stature),
       ankle: [stancePoint(source.farFoot)[0], 4 * FOOT - 11],
       angle: 0,
     },

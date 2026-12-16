@@ -21,6 +21,29 @@ describe('chibi defensive reactions', () => {
     expect(first.free.wrist[1]).toBeLessThan(first.carry.wrist[1]);
   });
 
+  it('keeps the rear knee below the hip and tracking the planted toe through every ready beat', () => {
+    for (const facing of ['front', 'side', 'back'] as const) {
+      for (const stature of [-2, 0, 2]) {
+        const look = { ...person.look, stature };
+        const ready = { ...picture, facing };
+        const plant = matchPose(look, ready, 0);
+        for (const frame of [0, 1, 2]) {
+          const current = matchPose(look, { ...ready, frame }, 0);
+          const { hip, knee, ankle, left, angle } = current.far;
+          expect(ankles(current)).toEqual(ankles(plant));
+          expect(knee[1]).toBeGreaterThan(hip[1]);
+          expect(knee[1]).toBeLessThan(ankle[1] - 10);
+          const profile = facing === 'side';
+          expect((knee[0] - ankle[0]) * (profile ? 1 : -1)).toBeGreaterThan(0);
+          expect(Math.abs(knee[0] - ankle[0])).toBeLessThan(8);
+          expect(left).toBe(!profile);
+          expect(angle).toBe(0);
+          expect(matchPose(look, { ...ready, frame, left: true }, 0).far).toEqual(current.far);
+        }
+      }
+    }
+  });
+
   it('lowers a moving guard as the carrier closes while preserving the stride anchors', () => {
     for (const facing of ['front', 'side', 'back'] as const) {
       for (const half of [0, 1]) {
