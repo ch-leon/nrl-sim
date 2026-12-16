@@ -523,7 +523,7 @@ behaviour, each needed before the slice named. The fork receives them by merge.
 
 | What | Today | Change | Before |
 |---|---|---|---|
-| The engine | `core/engine.ts` imports `Snapshot` from `core/snapshot.ts`, which is mostly rugby league types | Generic over its snapshot type | M1 |
+| The engine | Done ([#1595](https://github.com/ch-leon/nrl-sim/issues/1595)): `MatchSim`, `SimFactory`, `Runner`, `replayTo` and `replayRange` take the snapshot type as a parameter (default: rugby league's `Snapshot`); `replayRange` takes the sport's snapshot copy | Generic over its snapshot type | M1 |
 | The lab's controller | `lab/controller.ts` imports league presets, fatigue, bench and calls | Split the `Runner`, scrub and Flag handling from the league options | M1 |
 | The knob registry | `league/tuning.ts` holds both the registry (walk a path, override, restore, list) and the league's tables; `scripts/balance.ts` imports it | Move the registry out; the league registers its tables with it | M1 |
 | The balance harness | `balance/plan.ts`, `measure.ts` and `report.ts` import league modules | Separate plan expansion, the seed loop, the statistics and the report from the league's measures, sides and bands | M2 |
