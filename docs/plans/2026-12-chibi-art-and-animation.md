@@ -54,6 +54,19 @@ Use the same pinned fixture at 88 px for [#1562](https://github.com/ch-leon/nrl-
 
 Across the five windows at 844 × 390 and 667 × 375, 254 paired steps preserved player positions and ownership with one visible ball throughout. Check the other attacking direction, mid-action seeks and phone readability before closing [#1420](https://github.com/ch-leon/nrl-sim/issues/1420).
 
+### Watch the support runner
+
+In [#1578](https://github.com/ch-leon/nrl-sim/pull/1578), the named receiver turns towards the dummy half and raises an open hand for the existing four ticks. Watch the runner’s feet continue in the direction of travel as the hand comes down to receive the pass.
+
+| Seed 1 ticks | What to watch |
+| --- | --- |
+| 1388–1418 | Xavier Stampton calls back towards the ruck at 1395 and takes the ball at 1405. |
+| 165–192 and 462–490 | Hunter Faleolo and Deakin Stampton call on opposite attacks. Seek directly to 175 and 473. |
+| 326–360 and 550–581 | Cash Leggett and Dane Addison on longer passes. The receiving pose starts only when the flight enters its existing window. |
+| 471–503 with `&legs=spent` | Sonny Tamihana calls from behind and takes the pass at 493. |
+
+Across the six passages and two seeks at 88 px in Chromium, the 215 paired frames matched player positions, holder, camera, flight and action timing. Each displayed one ball. The 27 call frames matched the committed player. Check recognition at normal phone size and transitions from reactions into catches in [#1419](https://github.com/ch-leon/nrl-sim/issues/1419).
+
 ### Replay scrums, restarts and field equipment
 
 Use the Reapers v Wolves fixture below at 88 px, changing only the seed and tick. Watch at match speed before stepping through contact. Compare the same frame on main at `aeb7df5b`.
@@ -69,7 +82,7 @@ Use the Reapers v Wolves fixture below at 88 px, changing only the seed and tick
 
 In the first comparison across these nine passages the combined changes in #1576 and #1577 kept one ball representation on all 326 paired frames in Chromium at 844 × 390. The participants, positions, action ticks, holder and camera matched. The 88 px corner replay retained the feed at 844 × 390 and lost it at 568 × 320. The career check paused at the scrum decision at 8× and resumed after reopening. Keep phone checks, direct seeks across release and the shared equipment review open in #1422, #1425 and #1430.
 
-**Kick revision at [d71293fc](https://github.com/ch-leon/nrl-sim/commit/d71293fc).** Compare the opening kick at 42–46 and the drop-out at 7595–7600 with the first version in #1576. The player drops the oval to the turf, meets the bounce, then extends the leg as the ball clears. An open-play punt falls directly to the boot. The 125 paired frames for both kicks and the conversion kept the same action ticks, holder, player positions and camera. Check the crossbar over the kicker’s face at the near end.
+**Kick revision at [d71293fc](https://github.com/ch-leon/nrl-sim/commit/d71293fc).** Compare the opening kick at 42–46 and the drop-out at 7595–7600 with the first version in #1576. The player drops the oval to the turf, meets the bounce, then extends the leg as the ball clears. An open-play punt falls directly to the boot. The 125 paired frames for both kicks and the conversion kept the same action ticks, holder, player positions and camera. Leon accepted the crossbar as drawn. Keep the current kick and revisit the motion later if needed.
 
 ### Review the officials and bench
 
@@ -200,7 +213,7 @@ Use the [#1412 first-view sheet](https://github.com/ch-leon/nrl-sim/issues/1412)
 | [#1408](https://github.com/ch-leon/nrl-sim/issues/1408), [#1409](https://github.com/ch-leon/nrl-sim/issues/1409), [#1410](https://github.com/ch-leon/nrl-sim/issues/1410), [#1411](https://github.com/ch-leon/nrl-sim/issues/1411) | Hooker and halfback strides, the cut and the heel-to-pickup sequence landed. Build-specific movement ([#1555](https://github.com/ch-leon/nrl-sim/pull/1555)) and the combined wrap ([#1569](https://github.com/ch-leon/nrl-sim/pull/1569)) are on main. Pass and catch ([#1562](https://github.com/ch-leon/nrl-sim/pull/1562)) is also on main. Check both attacks, a second ruck length and a seek into contact. |
 | [#1412](https://github.com/ch-leon/nrl-sim/issues/1412) | The art direction is decided. First-view comprehension, matched performance, input and device evidence remain open. |
 | [#1413](https://github.com/ch-leon/nrl-sim/issues/1413), [#1414](https://github.com/ch-leon/nrl-sim/issues/1414), [#1415](https://github.com/ch-leon/nrl-sim/issues/1415) | The 80 px bust comparison landed in Art Lab. Compare both treatments in actual slots before changing cards, signing, reports, kit preview or either career mode. Keep free agents neutral. |
-| [#1419](https://github.com/ch-leon/nrl-sim/issues/1419), [#1420](https://github.com/ch-leon/nrl-sim/issues/1420), [#1422](https://github.com/ch-leon/nrl-sim/issues/1422) | Fatigue and wrong-foot recovery are on main. Review the ball skills above and the ready and guard stance ([#1571](https://github.com/ch-leon/nrl-sim/pull/1571)), then test calls and support. Use the restart table above for #1576. |
+| [#1419](https://github.com/ch-leon/nrl-sim/issues/1419), [#1420](https://github.com/ch-leon/nrl-sim/issues/1420), [#1422](https://github.com/ch-leon/nrl-sim/issues/1422) | Fatigue and wrong-foot recovery are on main. Review the ball skills above and the ready and guard stance ([#1571](https://github.com/ch-leon/nrl-sim/pull/1571)), then review the support runner in #1578. Use the restart table above for #1576. |
 | [#1421](https://github.com/ch-leon/nrl-sim/issues/1421), [#1423](https://github.com/ch-leon/nrl-sim/issues/1423), [#1424](https://github.com/ch-leon/nrl-sim/issues/1424) | Chaser and receiver jumps and four scorer reactions landed. Review the combined contact sequence in [#1569](https://github.com/ch-leon/nrl-sim/pull/1569). Check crowded finishes, rare outcomes, goal routines and replay from both ends. |
 | [#1425](https://github.com/ch-leon/nrl-sim/issues/1425) | Start its action inventory now. Map each action and shared transition to a test or replay. Complete sign-off after the remaining fixes, including substitutions, interruptions, end changes and legacy fallback. |
 | [#1428](https://github.com/ch-leon/nrl-sim/issues/1428), [#1429](https://github.com/ch-leon/nrl-sim/issues/1429) | Seven drills now use selected squad profiles. Grounds players use their profile and club colours. Check prop contact, reopening, walk and work cycles, staff roles, skip and reduced motion. |
