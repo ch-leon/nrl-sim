@@ -970,6 +970,7 @@ export class LivePlayback {
       seed: o.seed,
       weather: o.weather,
       includeFinalClock: true,
+      includeWhatWon: true,
       calls: [...o.calls],
       ...(o.scuffles ? { scuffles:structuredClone(o.scuffles) } : {}),
       ...(this.controls.length ? { controls: [...this.controls] } : {}),
@@ -1408,7 +1409,7 @@ export class LivePlayback {
   private finish(skipped = false): void {
     if (this.finishEmitted) return;
     this.finishEmitted = true;
-    const result = this.recorder.result(this.sim);
+    const result = this.recorder.result(this.sim, true);
     if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, ...(skipped ? { skipped: true } : {}) });
   }
 }

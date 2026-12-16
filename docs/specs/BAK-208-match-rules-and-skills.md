@@ -1125,6 +1125,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #329 | Handbags after a high shot, big hit or slow ruck. Both players serve the usual bin and the original penalty stands. An outright winner earns a momentum lift and one set of stronger carries. Labs only, awaiting phone sign-off. Tuning §22 | §8.1 |
 | #1326 | Grand Final Week reserves two opening returns for the prologue only. Live Nines scoring, golden point and seeded finals decider. Awaiting phone sign-off. Tuning §22 | §8.1 |
 | #1580 | Specials 1/6: the coach calls Posts charge from the COACH tray's Specials row; uncalled, the prop calls it himself in the last quarter of a half, and rivals call theirs by rule. The player's card shows whenever one fires and a coach's call gets a verdict on the COACH tag. Match lab chips for both sides. Awaiting lab sign-off. Tuning: Specials | §5 Signature play |
+| #1585 | Specials 6/6: the match report's "What won it" (a special that came off, the trait credited most often) and "What cost it" (a rival's special that came off). A tally off the sim's own events (`MatchResult.whatWon`, in memory only): no dice, no new knob, the recorded events unchanged | §5 Signature play |
 
 Then BAK-207 Phase 2 (full match, scoring, halves) and Phase 3 (balance).
 

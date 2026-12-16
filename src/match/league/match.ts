@@ -9,6 +9,7 @@ import { MAX_MATCH_TICKS } from '../core/engine';
 import type { Side, SimEvent, Snapshot } from '../core/snapshot';
 import type { CallInput } from './calls';
 import { recordMissionPlay, toMatchEvent } from './events';
+import { WhatWonTally } from './whatWon';
 import type { PlanChange } from './breaks';
 import { LiveSim, type PlanInput } from './live';
 import type { DifficultyEdge } from './spread';
@@ -44,6 +45,11 @@ export interface RunMatchOptions {
   difficultyEdge?: DifficultyEdge;
   /** Live Skip asks for the final display clock alongside its recorded result. */
   includeFinalClock?: true;
+  /**
+   * The match report's "What won it" (#1585) asks for the trait and special tally. Off unless asked, so a
+   * result's bytes (the pinned fingerprints hash all of it) are what they were; Skip asks, as the watched match does.
+   */
+  includeWhatWon?: true;
 }
 
 export type MatchClock = Pick<NonNullable<Snapshot['clock']>, 'half' | 'seconds'>;
@@ -64,6 +70,8 @@ export class MatchRecorder {
   private momentum = 0;
   private readonly momentumTimeline = [{ t: 0, value: 0 }];
   private minute = 0;
+  /** What the traits and specials did (#1585): read off the same sim events, kept off the recorded ones. */
+  private readonly whatWon = new WhatWonTally();
 
   readonly missionEvidence: MissionEvidence[] = [];
   constructor(private readonly ids: Record<Side, string>, private readonly mission?: MissionFixture) {}
@@ -72,6 +80,7 @@ export class MatchRecorder {
   add(es: readonly SimEvent[], snap: Snapshot, matchSeconds?: number): MatchEvent[] {
     const out: MatchEvent[] = [];
     for (const e of es) {
+      this.whatWon.note(e);
       // Snapshot seconds restart each period. The live clock includes the length of every previous half.
       if (e.missionPlay && this.mission && e.side && matchSeconds !== undefined)
         recordMissionPlay(this.missionEvidence, this.mission, this.ids[e.side], e, matchSeconds);
@@ -95,8 +104,9 @@ export class MatchRecorder {
     }
   }
 
-  /** The result at full time. */
-  result(sim: LiveSim): MatchResult {
+  /** The result at full time; `withWhatWon` adds the trait and special tally for the report (#1585). */
+  result(sim: LiveSim, withWhatWon = false): MatchResult {
+    const whatWon = withWhatWon ? this.whatWon.result() : undefined;
     return {
       homeScore: sim.points.home,
       awayScore: sim.points.away,
@@ -113,6 +123,7 @@ export class MatchRecorder {
         ? { calls: { made: [sim.callsMade.home, sim.callsMade.away] as [number, number], paid: [sim.callsPaid.home, sim.callsPaid.away] as [number, number] } }
         : {}),
       ...(sim.planChanges.length ? { planChanges: sim.planChanges.map((p): PlanChange => ({ ...p })) } : {}),
+      ...(whatWon ? { whatWon } : {}),
     };
   }
 }
@@ -142,7 +153,7 @@ export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions
     if (es.length) rec.add(es, sim.snapshot(), seconds);
     rec.clock(seconds);
   }
-  const result = rec.result(sim);
+  const result = rec.result(sim, opts.includeWhatWon === true);
   const clock = opts.includeFinalClock ? sim.snapshot().clock : undefined;
   return clock ? { ...result, finalClock: { half: clock.half, seconds: clock.seconds } } : result;
 }

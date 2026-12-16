@@ -49,6 +49,7 @@ import { supporterChangeText, supportersText } from '../../systems/supporters';
 import { REP_MAX } from '../../systems/league';
 import { revealSeasonMoment } from '../seasonCelebration';
 import { miniMissionFixture, miniMissionReport, type MissionFixture } from '../miniMissionReceipt';
+import { WON_IT_CSS, buildWhatWonIt, whatWonItEl, type WhatWonIt } from './whatWonIt';
 
 export { shortName };
 
@@ -81,6 +82,8 @@ export interface MatchReport {
   miniMission?: MissionFixture;
   lessons?: string[];
   walls?: string[];
+  /** "What won it" and "What cost it" (#1585): absent when nothing credited or came off. */
+  whatWon?: WhatWonIt;
   /** Saved stage decides whether this result can move the regular ladder. */
   regularLeagueMatch?: boolean;
   finals?: { round: string; outcome: string; won: boolean; endsSeason: boolean };
@@ -188,6 +191,8 @@ export function buildMatchReport(
   reasons: readonly LossReason[] = [],
   saved?: LeagueFixtureView,
   payments?: MatchReportIncome,
+  /** The kick-off sheets, when held: they give "What won it" its levels, colours and faces. */
+  sheets?: { home: TeamSheet; away: TeamSheet },
 ): MatchReport {
   const official = saved?.status === 'completed' ? saved.fixture.result : undefined;
   const home = side(result, fixture.homeId, names[fixture.homeId] ?? fixture.homeId, official?.homeScore ?? result.homeScore);
@@ -241,10 +246,12 @@ export function buildMatchReport(
   } : undefined;
   const label = saved ? `${saved.dateLabel} · ${saved.stageLabel}` : roundLabel(fixture.round);
   const potmShort = potm ? (potm.teamId === home.id ? home.short : potm.teamId === away.id ? away.short : names[potm.teamId] ?? potm.teamId) : '';
+  const whatWon = buildWhatWonIt(result.whatWon, { ids: { home: home.id, away: away.id }, ...(sheets ? { sheets } : {}) });
   return {
     title: `${label} · Full time`,
     round: label,
     ...(payments ? { payments } : {}),
+    ...(whatWon ? { whatWon } : {}),
     ...(saved ? { regularLeagueMatch: regularLeagueResult(saved) } : {}),
     ...(finals ? { finals } : {}),
     headline,
@@ -735,12 +742,15 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     ? { label: 'Last match', back: () => { closeScreen(); returnToImpact(); },
       afterEnd: owns => { if (r.miniMission) r.miniMission = { ...r.miniMission, owns }; } }
     : backToClubThen);
+  const wonIt = whatWonItEl(r.whatWon);
   const scroll = el(
     'div',
     { class: 'nrl-rp-scroll' },
     ...(r.lessons ?? []).map(text => el('p', { class: 'nrl-report-lesson', text, attrs: { 'data-lesson-report': '' } })),
     ...(r.walls ?? []).map(text => el('p', { class:'nrl-report-lesson', text, attrs:{'data-curfew-credit':''} })),
     ...(mission ? [mission.row] : []),
+    // What won it sits after the lessons and before the two sides: the coach's reward for a call comes first, the scorers after.
+    ...(wonIt ? [wonIt] : []),
     sideBlock(r.home, colours.home, r.home.score >= r.away.score, r.home.id === PLAYER_ID),
     sideBlock(r.away, colours.away, r.away.score >= r.home.score, r.away.id === PLAYER_ID),
     ...(r.finals ? [finalsReceipt(r.finals)] : []),
@@ -851,7 +861,7 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     const accepted = competitions?.leagueCareer ? matching : undefined;
     const readIncome = accepted ? () => readMatchReportIncome(getState(), accepted) : undefined;
     const report = buildMatchReport(result, fixture, clubNames(), p, reasons, accepted,
-      readIncome?.());
+      readIncome?.(), sheets ? { home: sheets.home, away: sheets.away } : undefined);
     if (accepted && actual?.status === 'completed' && actual.result && actual.result.decider !== 'forfeit') {
       const mission = miniMissionFixture(state, fixture);
       if (mission) report.miniMission = mission;
@@ -886,7 +896,7 @@ function ensureReportStyles(): void {
   if (typeof document === 'undefined' || document.getElementById(REPORT_STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = REPORT_STYLE_ID;
-  style.textContent = REPORT_CSS;
+  style.textContent = REPORT_CSS + WON_IT_CSS;
   document.head.appendChild(style);
 }
 
