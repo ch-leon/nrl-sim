@@ -184,6 +184,7 @@ src/
         positioning.ts     #   attack options, defensive targets, movement, legs
     view/                  # LivePlayback and the drawn layers (§6), commentary, replay
     lab/                   # /#lab dev page: teams/seed, play/pause/step/scrub, Flag
+                           #   (runControl.ts is the sport-neutral Runner driver, #1596)
     balance/               # balance harness: plans, measures, reports (balance/README.md)
   sim/                     # MatchEvent / MatchResult types, weather
   scenes/                  # BootScene, GroundsScene, MatchScene (+ art and life helpers)
