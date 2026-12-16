@@ -1,4 +1,4 @@
-import { CONTACT_FOOT, CONTACT_X, type ContactBody } from '../../../art/prototype/contact';
+import { CONTACT_BEATS, CONTACT_FOOT, CONTACT_X, type ContactBody, type ContactPose } from '../../../art/prototype/contact';
 import { blend, standTall, type Point } from '../../../art/prototype/tackle';
 import type { ContactPlayer, PlayerSnap } from '../../../match/core/snapshot';
 import { clamp } from '../../../match/core/vec';
@@ -10,13 +10,27 @@ import { substep, type PitchPicture } from './pose';
 
 interface Member { player: PlayerSnap; person: Uniform; picture: PitchPicture }
 
+export interface TrialContactPose extends ContactPose { brace?: number }
+
+/** Sample the load as the defender closes his grip and hands it into the authored fall. */
+function braceWeight(state: ContactAnimation): number {
+  if (state.kind !== 'wrap' || state.variant !== 'square' ||
+    state.joined.length !== 1 || state.contact.outcome === 'held-up') return 0;
+  const joined = state.tick - state.joined[0]!.tick;
+  const plant = CONTACT_BEATS.joinTicks;
+  const load = joined <= plant ? clamp(joined / plant, 0, 1) : Math.max(.25, 1 - (joined - plant) / 4);
+  if (state.resolvedTick === null) return load;
+  const fall = Math.min(4, Math.max(1, (state.contact.releaseTick ?? state.resolvedTick + 5) - state.resolvedTick - 1));
+  return load * clamp(1 - (state.tick - state.resolvedTick) / fall, 0, 1);
+}
+
 /**
  * The ordinary shared drawing places the oval on the far hip. Bring it in on
  * the arm used by the trial runner. Work in the shared picture's own axes,
  * so the same point also drives foreground clearance and a mirrored layout.
  */
 export function hold(layout: ContactLayout, state: ContactAnimation, member: (p: ContactPlayer) => Member,
-  dir: number): ContactLayout {
+  dir: number): ContactLayout & { pose: TrialContactPose } {
   const { pose, left } = layout;
   if (pose.offloadRelease) return layout; // The flight already owns this ball.
   const { carrier, defenders } = pose;
@@ -47,8 +61,8 @@ export function hold(layout: ContactLayout, state: ContactAnimation, member: (p:
   const { hip, shoulder } = carrier.pose;
   const pressure = clamp(age / 3, 0, 1);
   const elbow = (from[0] - CONTACT_X) * .54;
-  const brace: Point = [(hip[0] + shoulder[0]) / 2 + elbow, shoulder[1] + 1.8];
-  let centre = blend(from, brace, pressure);
+  const tuck: Point = [(hip[0] + shoulder[0]) / 2 + elbow, shoulder[1] + 1.8];
+  let centre = blend(from, tuck, pressure);
   if (state.kind === 'steal') {
     // The first defender owns the strip from the award. His forearm follows
     // the transfer out of the runner's grip and into his own travelling hand.
@@ -63,5 +77,6 @@ export function hold(layout: ContactLayout, state: ContactAnimation, member: (p:
     centre = blend(centre, endpoint(carrier, entry, 'ptb'), rise);
   }
   // ContactPose stores a top-left corner before standContact applies stature.
-  return { ...layout, pose: { ...pose, ball: [centre[0] - 4, centre[1] - 3] } };
+  const brace = braceWeight(state);
+  return { ...layout, pose: { ...pose, ball: [centre[0] - 4, centre[1] - 3], ...(brace > 0 && { brace }) } };
 }

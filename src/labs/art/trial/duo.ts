@@ -1,6 +1,6 @@
-import type { ContactArm } from '../../../art/match/limbs';
+import { contactLeg, type ContactArm } from '../../../art/match/limbs';
 import { CONTACT_W, CONTACT_H, standContact, type ContactBody, type ContactPose } from '../../../art/prototype/contact';
-import type { Point } from '../../../art/prototype/tackle';
+import { add, type Point } from '../../../art/prototype/tackle';
 import { contactPlayerKey } from '../../../match/view/contactAnimation';
 import type { ContactPlayer } from '../../../match/core/snapshot';
 import { tiltedFace, tiltedNumber } from '../chibi/carry';
@@ -12,14 +12,33 @@ import { distant, forearm, leg, turn, upperArm } from '../chibi/limbs';
 import { littleHead } from '../chibi/mini';
 import { reduce } from '../chibi/scale';
 import type { Size, Uniform } from './frame';
+import type { TrialContactPose } from './hold';
 
 type Facing = 'front' | 'back';
 export type Wearer = (p: ContactPlayer) => Uniform;
 const radians = Math.PI / 180;
 
-/** Use every joined defender, the recorded grip, fall, ball owner and release. */
-export function drawPair(layout: ContactPose, wearer: Wearer, facing: Facing, left: boolean, size: Size, showBall = true) {
+export function pairPose(layout: TrialContactPose, wearer: Wearer, size: Size): ContactPose {
   const pose = standContact(layout, p => wearer(p).look);
+  if (size !== 88 || !layout.brace) return pose;
+  const load = layout.brace;
+  function crouch(a: ContactBody, tuck: number, drop: number): ContactBody {
+    const p = a.pose;
+    const hip = add(p.hip, 0, drop * load * .55);
+    const toward = a.left ? -1 : 1;
+    const dx = tuck * load, dy = drop * load;
+    // Fold both knees into the load and leave the soles and hands on their marks.
+    const knee = contactLeg(add(hip, 2, 0), add(p.knee, 2.5 * toward * load, 0), p.foot).knee;
+    const farKnee = contactLeg(add(hip, -2, 0), add(p.farKnee, 2 * toward * load, 0), p.farFoot).knee;
+    return { ...a, pose: { ...p, hip, knee, farKnee, shoulder: add(p.shoulder, dx, dy), head: add(p.head, dx, dy) },
+      arms: a.arms.map(arm => ({ shoulder: add(arm.shoulder, dx, dy), elbow: add(arm.elbow, dx * .5, dy * .5), hand: arm.hand })) };
+  }
+  return { ...pose, carrier: crouch(pose.carrier, -1.25, 3), defenders: pose.defenders.map(d => crouch(d, -.5, 3.75)) };
+}
+
+/** Use every joined defender, the recorded grip, fall, ball owner and release. */
+export function drawPair(layout: TrialContactPose, wearer: Wearer, facing: Facing, left: boolean, size: Size, showBall = true) {
+  const pose = pairPose(layout, wearer, size);
   const { carrier, defenders, offloadRelease } = pose;
   const points = [carrier, ...defenders].flatMap(a => [
     ...Object.values(a.pose) as Point[], ...a.arms.flatMap(arm => [arm.shoulder, arm.elbow, arm.hand]),
