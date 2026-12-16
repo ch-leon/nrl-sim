@@ -71,7 +71,8 @@ export abstract class LiveRestarts extends LivePlay {
       ph.t0 = this.tick;
       return;
     }
-    // 'dh': wait for the heel to arrive, a beat, then move it.
+    // 'dh': wait for the heel to arrive, a beat, then move it. Flat chat (specials.md) goes from here until it is moved.
+    this.fireFlatChat();
     const h = this.holder();
     if (!h || h !== this.dummyHalf(this.attacking)) {
       const heel = this.ball.kind === 'flight' && this.ball.via === 'roll' && ph.heldAt === 0;

@@ -70,6 +70,8 @@ export interface Player {
   gas: GasState;
   tankS: number;
   refillS: number;
+  /** Share of the usual drain his sprint takes from the tank: 1, or less while his Flat chat runs (specials.flatChat.drain). */
+  sprintDrain: number;
   wantsSprint: boolean;
   sprinting: boolean;
   /** Tick he last gained the ball. */

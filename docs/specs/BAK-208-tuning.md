@@ -402,6 +402,7 @@ All in `src/match/league/fatigue.ts`; the tank lives on each player in `live/typ
 | `gas.tankBase` / `gas.tankPerStamina` | 0.5 + Stamina/18 s | Seconds of sprint: 2.2 / 3.3 / 4.9 at Stamina 30 / 50 / 80. |
 | `gas.refillBase` / `gas.refillPerStamina` / `gas.standRefill` | 12 − Stamina/25 s, ×1.5 standing | Empty to full while cruising (× 0.5 + 0.5 × legs). |
 | `gas.jetsTank` | 0.4 × level mult | Jets: a bigger tank (I ×1.4, II ×1.64, III ×1.88). |
+| `specials.flatChat.drain` | 0.5 | Flat chat (#1581, [Specials](#specials-1580-specialsmd)): for the rest of the set his sprint drains the tank at this × the usual rate, so a full tank lasts twice as long. Each player's `sprintDrain` is 1 otherwise; `stepGas` is given `tankS / sprintDrain`, and the bomb chase's sprint budget (`live/kicks.ts`) reads the same. |
 | `gas.sprintRunCost` / `gas.cruiseRunCost` | ×1.5 / ×0.9 | Legs cost per metre × `fatigue.runCost`. ×0.9 keeps F's drain (39% at full time, F had 40%). |
 | `gas.breakBurst` | 1 (off) | Sprint × this right after a break. Measured: no effect on tries. |
 | `live.sprintLaneM` / `live.sprintLaneW` | 15 / 3 m | The carrier goes when nobody is this far ahead in his lane. At 6 m he sprinted off every play-the-ball and ran dry on a third of carries. |
@@ -1983,6 +1984,23 @@ never called in the last quarter of a half. Nothing here rolls a die.
 | `specials.sheetMax` | 3 | Most specials a team sheet takes into a match: highest trait level first, then catalogue order, then sheet order. |
 | `specials.selfCallLast` | 0.25 | The share of a half, from its end, in which a man the coach has not called calls it himself by rule. Golden point always counts as late. |
 | `specials.ai.on` | 1 | 0 stops the rule calling specials for a side whose coach is not holding them (rivals, skipped play), so only a coach's call runs one. |
+
+#### Flat chat (#1581)
+
+The Jets special, on Jets II or III, from any shirt. Callable with the ball on
+tackles 1 to 4 (in nines, anything but the last) while he is on, fit, not in a
+tackle, not busy and not in the ruck (the man playing the ball or the dummy-half).
+A coach's call waits for the next play-the-ball where he is ready, and fires there
+before the dummy-half moves it: his tank fills to his legs at once and a blown tank
+clears (`refillTank`, `gas.ts`). It takes the set's play. Level III is the same rule;
+Jets' own bigger tank (`gas.jetsTank`) is the difference. No dice.
+
+| Knob | Default | Meaning |
+|---|---|---|
+| `specials.flatChat.drain` | 0.5 | His sprint drains the tank at this × the usual rate until the set ends (a new set, half-time or full time). 0.5 is double sprint time. Also in §10a. |
+| `specials.flatChat.edge` | 2 | The next play (until the next tackle) adds this to every receiver's pick on his side of the passer, by his live `y` against the passer's, as Shift's `calls.shift.sidePrefer` (2) does. The play also takes Shift's widening (`calls.shift.width`, `.cutOut`, `.edges`) when no coach's play call is in force. |
+| `specials.flatChat.carryM` | 20 m | Came off: this many metres on one carry of his, measured from where he caught it. His line break or his try also count. A break or long carry is settled when that carry ends ("Flat chat: gone, 42 m", his best carry's metres); anything else is settled at the end of the set as "no room". |
+| `specials.flatChat.openM` | 12 m | The rule (`pickAutoSpecial`) calls it at a play-the-ball when nobody is goal-side of him within this many metres, or his side has the overlap on his side of the ruck (`overlapSide` from the dummy-half). |
 
 
 ## Defensive retreat correction (#625, draft)
