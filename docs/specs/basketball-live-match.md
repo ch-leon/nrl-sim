@@ -16,10 +16,14 @@ match has been watched and signed off.
 
 - **Stage 1 of the plan is additive.** All of this is built in a fork, in a new folder
   `src/match/hoops/`, with its own lab page. Nothing that exists is renamed or deleted,
-  so the fork keeps merging this repository's `main`.
-- **It reuses `src/match/core/`**: the 20 Hz fixed step and `Runner`, replay from a
-  seed, Flag codes, 2D bodies and steering, and planned ball flights. It reuses the
-  lab's controller and the balance harness's plan, sweep and report code.
+  so the fork keeps merging this repository's `main`. The one existing file the fork
+  edits is `src/main.ts`, to add the lab's route.
+- **It reuses `src/match/core/` as it is**: the 20 Hz fixed step and `Runner`, replay
+  from a seed, Flag codes, 2D bodies and steering, and planned ball flights.
+- **It reuses three more things once they are made sport-neutral.** The lab's
+  controller, the knob registry and the balance harness's plan, sweep and report code
+  all import rugby league modules today. Each is separated in this repository first
+  ([§14](#14-code)), so both games share one copy and the fork receives it by merge.
 - **It does not reuse `src/match/league/`.** That sim is one class built as a chain of
   thirteen layers around the tackle and the play-the-ball. Basketball is written new.
 - **It ends at the same door.** `runMatch(home, away, opts)` plays a whole match
@@ -44,21 +48,26 @@ through traits; deterministic, one seeded roll per decision. The fifth changes:
 | Three-point line | 6.75 m from the hoop, 6.6 m in the corners | |
 | Key and free-throw line | Key 4.9 m wide; line 5.8 m from the baseline | |
 | Periods | Four quarters of 2:00 | Open decision O1 |
-| Game clock | Stops on every whistle and timeout; runs through made baskets | |
-| Shot clock | 12 s; 7 s after an offensive rebound or a defensive foul | |
+| Game clock | Stops on every whistle and timeout. Runs through made baskets, except in the last minute of the fourth quarter and of overtime | |
+| Shot clock | 12 s. Set to 7 s after an offensive rebound. After a defensive foul it goes up to 7 s if it was lower | |
 | Scoring | 2, 3 from beyond the line, 1 for a free throw | |
 | Personal fouls | A player fouls out on his 4th | Open decision O2 |
-| Team fouls | From the 4th in a half, every foul is two free throws | |
+| Team fouls | From a side's 4th in a half, each further defensive foul is two free throws | |
 | Timeouts | 2 a half, 1 more in each overtime | [§8](#8-coach-calls) |
 | Overtime | Periods of 1:00 until someone leads | No draws |
 | Substitutions | On any whistle, by the rotation or by the coach at a break | [§6.3](#63-rotation) |
 | Start | Tip-off, then alternating possession at each quarter | |
 
 **Length.** The rugby league match is 5:00 of clock. At that length a basketball game
-ends about 15–14, which does not read as basketball. Four quarters of 2:00 with a
+has about 18 possessions a side and ends about 19–18, which does not read as basketball. Four quarters of 2:00 with a
 12-second shot clock gives about 29 possessions a side and about 30 points a side. That
 is arithmetic, not a measurement: slice M2 measures it, and O1 decides between 2:00 and
 3:00 quarters once it has been watched.
+
+**Changed on purpose from the international game.** Its shot clock is 24 s and 14 s;
+this one is half of each. Its team-foul count is by quarter, from the 5th; here it is by
+half, from the 4th, because a 2:00 quarter has about two fouls in it. Its clock stops on
+a made basket in the last two minutes; here, the last minute.
 
 **Left out of v1.** Three-second, five-second and eight-second counts, the backcourt
 violation, goaltending, held-ball jump balls, technical fouls and ejections. Travelling
@@ -113,8 +122,9 @@ about as much as 4 stat points.
 
 ### 3.3 Positions and groups
 
-Five positions in three groups. As now, a player shows four of the six stats, his
-overall is their mean, and the other two start low (10 to 25) and do not grow.
+Five positions in three groups. As now, a player shows four of the six stats and his
+overall is their mean. The other two are hidden and do not grow. In rugby league they
+start at 10 to 25; open decision O7 asks whether that is too low here.
 
 | Group | Positions | Shown stats |
 |---|---|---|
@@ -123,7 +133,9 @@ overall is their mean, and the other two start low (10 to 25) and do not grow.
 | Centre | Centre | Strength, Stamina, Speed, Hoops IQ |
 
 The hidden stats do real work. A centre's Shooting is low, so he does not take threes.
-A guard's Strength is low, so he loses in the post and on the glass.
+A guard's Strength is low, so he loses in the post and on the glass. Two of them cut
+the wrong way at 10 to 25: guards and forwards hide Stamina, so the shooters would tire
+first, and forwards hide Handling, which feeds Drive and Passing (O7).
 
 ## 4. The possession
 
@@ -187,10 +199,10 @@ Ball-handler against his defender, Drive against Perimeter defence.
 | Outcome | Baseline | What follows |
 |---|---|---|
 | Blow-by | 22% | Lane open; a helper must leave his man |
-| Contained | 56% | Dribble stalls, clock runs |
+| Contained | 53% | Dribble stalls, clock runs |
 | Pull-up | 10% | Mid-range shot off the dribble |
 | Stripped | 6% | Steal, likely fast break |
-| Foul on the defender | 4% | Blocking foul |
+| Foul on the defender | 7% | Blocking foul |
 | Charge | 2% | Offensive foul, turnover |
 
 A defender who is closing out late, or has just been screened, gives up far more
@@ -198,27 +210,45 @@ blow-bys. The helper's choice (leave the corner shooter or not) is a Hoops IQ ro
 
 ### 5.3 The pass
 
-Completion falls with distance, with a defender in the lane, and with pressure on the
-passer; it rises with Passing. Outcomes: complete, deflected (loose ball), intercepted
-(steal), thrown away. A basket within two seconds of the catch and no more than one
-dribble credits an assist.
+| Pass | Completed |
+|---|---|
+| Short (under 5 m) | 97% |
+| Medium (5 to 10 m) | 93% |
+| Long (over 10 m) | 85% |
+
+A defender in the lane takes 8 points off, pressure on the passer 5, and each point of
+Passing from 60 adds or takes 0.2. A pass that fails is deflected to a loose ball (50%),
+intercepted (35%) or thrown away (15%). A basket within two seconds of the catch and no
+more than one dribble credits an assist.
 
 ### 5.4 The screen
 
 A screener sets; the ball-handler's defender does one of four things, chosen by the
 defence's plan and his Hoops IQ:
 
-| Choice | Gives up |
-|---|---|
-| Fights over | A step to the driver |
-| Goes under | The open jump shot |
-| Switches | A mismatch: a big on a guard, a guard on a big |
-| Help comes early (hedge) | The pass to the screener rolling to the rim |
+| Choice | Man, baseline | Gives up |
+|---|---|---|
+| Fights over | 50% | A step to the driver |
+| Goes under | 20% | The open jump shot |
+| Switches | 20% | A mismatch: a big on a guard, a guard on a big |
+| Help comes early (hedge) | 10% | The pass to the screener rolling to the rim |
+
+Going under a good shooter (Shooting 65 or more) is the mistake. A defender's Hoops IQ
+moves up to 15 points from that choice to fighting over. A Zone does not chase over
+screens: it holds its shape and gives up the shot from the top. A Press hedges 40% and
+switches 10%.
 
 ### 5.5 The post-up
 
-Post against Interior defence. Outcomes: scores from short range with a bonus, draws a
-second defender and passes out to the open man, is fouled, or loses the ball.
+Post against Interior defence.
+
+| Outcome | Baseline |
+|---|---|
+| Shoots from short range, 6 points better than [§5.1](#51-the-shot) | 45% |
+| Draws a second defender and passes out to the open man | 25% |
+| Gives it back out; the possession resets | 10% |
+| Is fouled | 12% |
+| Loses the ball | 8% |
 
 ### 5.6 The rebound
 
@@ -229,15 +259,29 @@ defender between his man and the hoop has boxed out). One roll picks the winner.
 
 ### 5.7 Steals, blocks and loose balls
 
-- **Reach on the ball.** Wins the ball, misses, or fouls.
-- **Jump a passing lane.** Wins the ball or leaves his man open.
+- **Reach on the ball.** Wins it 6%, misses 79%, fouls 15%. Defenders reach rarely;
+  Hoops IQ picks the moment.
+- **Jump a passing lane.** Wins it 18%; otherwise his man is open.
 - **Block.** The ball goes loose; the defence recovers 60%.
-- **Loose ball.** A race on Speed and distance.
+- **Loose ball.** Whoever can reach it first takes it. Within 0.2 s of each other it is
+  one roll, weighted by Speed.
 
 ### 5.8 Fouls and free throws
 
-Fouls come out of the contests above: a reach, a contest at the rim, a block or charge
-on a drive, a push on a rebound. They are not a separate dice roll over the top.
+Fouls come out of the contests above. They are not a separate dice roll over the top.
+
+| Where | Foul |
+|---|---|
+| A contested shot at the rim | 18%; the shot still goes in a quarter of the time ("and one") |
+| A contested jump shot | 2% |
+| A drive | 7% on the defender, 2% a charge ([§5.2](#52-the-drive)) |
+| A reach | 15% ([§5.7](#57-steals-blocks-and-loose-balls)) |
+| A post-up | 12% ([§5.5](#55-the-post-up)) |
+| A contested rebound | 5% |
+
+An offensive foul is a turnover and never free throws. These rates are sized to reach
+the foul band in [§12](#12-balance-targets) at about thirty drives, twelve reaches and
+eight post-ups a match. That count is an estimate; M3 measures it and tunes the rates.
 
 A free throw goes in at `50% + 0.4 × Shooting` (74% at 60). In the last minute of a game
 within one score, Hoops IQ adjusts it.
@@ -268,7 +312,7 @@ and how hard to push in transition.
 
 | Preset | What changes | Costs |
 |---|---|---|
-| **Man** | The reference: each defender has a man | |
+| **Man** | Each defender has a man; no weak spot on the floor | Beaten by movement: screens and cuts |
 | **Zone** | Packs the key; fewer shots at the rim; saves legs | Gives up threes and offensive rebounds |
 | **Press** | Picks up full court; more steals; faster game | Legs; easy baskets when it is beaten |
 
@@ -293,7 +337,7 @@ size for Inside, handlers and legs for Run and gun and Press.
 Three presets, as now, renamed from off, standard and heavy: **Tight** (starters play
 most of the match), **Standard**, **Deep**. The rotation also subs on its own for:
 
-- **Legs** below a threshold.
+- **Legs.** Off below 45%, back on above 75%.
 - **Foul trouble.** Two fouls in the first half sits a player until the break. One
   short of fouling out sits him until the last quarter.
 - **A blowout.** The bench finishes it.
@@ -318,11 +362,11 @@ shown on court, and it visibly works or breaks down.
 
 ## 8. Coach calls
 
-The **timeout** is the main call. It stops the clock, gives every player on court some
-legs back, lets the coach change the plan and the five, and lets him call a set play for
-the next possession. It also ends the other side's run ([§10](#10-how-it-is-shown)).
+The **timeout** is the main call. It stops the clock, lets the coach change the plan
+and the five, and lets him call a set play for the next possession. This spec assumes it
+also gives every player on court a little of his legs back; that is open decision O6. It also ends the other side's run ([§10](#10-how-it-is-shown)).
 
-Live calls, each limited per half, one active at a time:
+Live calls. Each can be made twice a half, and one is active at a time:
 
 | Call | Effect |
 |---|---|
@@ -342,8 +386,8 @@ The rival coach uses the same calls with the same limits.
 The two tanks carry over: **legs** for the match and **gas** for sprints.
 
 - **Drains:** running, guarding the ball, pressing, posting up, crashing the glass.
-- **Comes back:** on the bench, a little at each timeout and quarter break, more at
-  half-time.
+- **Comes back:** on the bench, a little at each quarter break and (O6) each timeout,
+  more at half-time.
 - **Tired means:** slower, fewer points on every shot with threes hit hardest, weaker
   defence, more reaching fouls.
 
@@ -357,8 +401,9 @@ The week's fatigue from the club game feeds the starting legs exactly as it does
   rim, off the backboard.
 - **Pop-ups** for the notable outcomes: THREE!, AND ONE!, BLOCK!, STEAL!, DUNK!, with
   the trait's name under it when a trait fired.
-- **Slow motion** in the same three tiers: a dunk or a block, a go-ahead shot late, a
-  shot at the buzzer.
+- **Big moments** use the three impact tiers the match already has. Slow motion and
+  the close-up: a shot at the buzzer, a go-ahead basket in the last minute. A short
+  freeze and shake: a dunk, a block, a steal. The pop-up alone: everything else.
 - **Runs.** An 8–0 run shows on the scoreboard and offers the trailing coach a timeout.
 - **Scoreboard:** score, quarter, game clock, shot clock, team fouls, timeouts left.
 - **Foul trouble and legs** show on the bench strip, where substitutions are made.
@@ -374,50 +419,55 @@ situation and always shows its name.
 
 | Trait | Fires when |
 |---|---|
-| **Sharpshooter** | An open catch-and-shoot three |
-| **Ankle Breaker** | One on one off the dribble: more blow-bys |
-| **Posterizer** | Finishing at the rim through a contest |
-| **Floor General** | The pass that finds the open man; fewer bad passes |
-| **Back to the Basket** | Post-ups |
-| **Glass Cleaner** | Any rebound |
-| **Closer** | Shots in the last minute of a game within two scores |
-| **Sixth Man** | The first minutes after coming off the bench |
+| **Marksman** | An open catch-and-shoot three |
+| **Dancing Feet** | One on one off the dribble: more blow-bys (kept) |
+| **Wrecking Ball** | Finishing at the rim through a contest (kept) |
+| **Playmaker** | The pass that finds the open man; fewer bad passes (kept) |
+| **Low Block Bully** | Post-ups |
+| **Board Hog** | Any rebound |
+| **Big Moment** | Shots in the last minute of a game within two scores |
+| **Spark Plug** | The first minutes after coming off the bench |
 | **Jets** | Transition, both ways; a bigger sprint tank (kept) |
-| **Rim Protector** | Contests at the rim; more blocks |
-| **Lockdown** | On the ball: fewer blow-bys |
-| **Chase-down** | Getting back on a fast break |
+| **Brick Wall** | Contests at the rim; more blocks (kept) |
+| **Shadow** | On the ball: fewer blow-bys |
+| **Last Line** | Getting back on a fast break (kept) |
 | **Pickpocket** | Reaching on the ball (kept) |
 | **Poacher** | Jumping passing lanes (kept) |
 | **Hothead** | Fouls more; plays harder when behind (kept) |
-| **Heat Check** | After two makes in a row, takes harder shots: hits more, or misses badly |
+| **Razzle Dazzle** | After two makes in a row, takes harder shots: hits more, or misses badly (kept) |
 | **Gambler** | Goes for steals and blocks; gets beaten when he misses (kept) |
+
+Eleven keep the name and id they have in rugby league, with a basketball meaning. Six
+are new. Each starts at 10 points on its own contest at level I; M6 sets each one and
+records it in the tuning reference.
 
 Five more do not act in a match and carry over unchanged: Workhorse, Young Gun, Veteran,
 Club Legend, Injury Prone.
 
 ## 12. Balance targets
 
-For 60 v 60, Balanced against Man, a full match of four 2:00 quarters. Starting bands,
-taken from the ratios of the real game and scaled to the possession count. They move
-with O1.
+For 60 v 60, Balanced against Man, a full match of four 2:00 quarters. Starting bands.
+The rates come from the real game. The counts, and the two bands about how close a match
+is, are scaled to 29 possessions a side: fewer possessions mean smaller margins and more
+ties. They move with O1.
 
 | Measure | Band |
 |---|---|
 | Possessions, each side | 26–32 |
 | Points, each side | 26–36 |
-| Shots at the rim / mid-range / three, share of attempts | 30–40% / 20–30% / 30–40% |
+| Shots at the rim / short and mid-range / three, share of attempts | 30–40% / 20–30% / 30–40% |
 | Field goals made | 43–49% |
 | Threes made | 32–38% |
 | Free throws made | 68–78% |
-| Free throws attempted, both sides | 9–15 |
+| Free throws attempted, both sides | 7–12 |
 | Turnovers, share of possessions | 12–16% |
 | Offensive rebounds, share of misses | 22–30% |
 | Made shots that were assisted | 50–65% |
 | Steals / blocks, both sides | 4–7 / 2–4 |
-| Fouls, both sides | 10–16 |
+| Fouls, both sides | 9–14 |
 | A player fouls out | Fewer than 0.15 a match |
 | Points from fast breaks | 10–18% |
-| Final margin of 5 or fewer, even sides | 30–40% of matches |
+| Final margin of 5 or fewer, even sides | 45–55% of matches |
 | Overtime, even sides | 4–7% of matches |
 | Stronger side wins at a 20-point rating gap | 70–75% |
 
@@ -436,18 +486,25 @@ What the headless runner takes and returns. Stage 1 must produce it; Stage 2 wir
 - **Result:**
   - both scores, and the score by period;
   - the event log;
-  - team totals: field goals, threes and free throws made and attempted, offensive and
-    defensive rebounds, assists, steals, blocks, turnovers, fouls;
+  - team totals: possessions; field goals, threes and free throws made and attempted;
+    attempts and makes by zone (rim, short, mid-range, three); points from fast breaks;
+    offensive and defensive rebounds, assists, steals, blocks, turnovers, fouls;
   - a **box score**, one line a player: minutes, points, shots, rebounds, assists,
     steals, blocks, turnovers, fouls;
   - the momentum timeline, injuries, who played off the bench, calls made.
 - **Events:** tip-off, period start and end, half-time, full time, overtime; made two,
   made three, dunk, miss, free throw made or missed, and one; block, steal, turnover;
   foul, foul-out; timeout, substitution; scoring run; set play; coach call; injury.
+  Every shot carries its zone and whether it came on a fast break.
+- **Player of the match:** the highest game score on the winning side, where game score
+  is points + rebounds + assists + 2 × steals + 2 × blocks − turnovers.
 - **Career tallies:** games, points, rebounds, assists, steals, blocks.
 - **Experience:** from points, assists, rebounds and player of the match.
-- **Deterministic:** a match is its seed, sheets, calls and plans. Rival fixtures that
-  are not watched use a quick score model with no draws.
+- **Deterministic:** a match is its seed, sheets, calls and plans.
+- **The quick score model**, for rival fixtures nobody watches: each side scores
+  `30 + 0.35 × (its strength − the other's)`, plus or minus up to 9, scaled by quarter
+  length. A tie is broken by one-minute periods of up to 4 points each until someone
+  leads. M7 fits the 30, the 0.35 and the 9 to the live sim's mean and spread.
 
 ## 14. Code
 
@@ -460,14 +517,21 @@ src/match/
   hoops/lab/    /#hooplab: teams, seed, play, pause, step, scrub, Flag
 ```
 
-Three engineering notes for whoever builds M1:
+**Made sport-neutral in this repository first.** Four small PRs here, each changing no
+behaviour, each needed before the slice named. The fork receives them by merge.
 
-1. `core/engine.ts` is generic except that it imports `Snapshot` from `core/snapshot.ts`,
-   which is mostly rugby league types. Make the engine generic over its snapshot in
-   this repository first, so both games share one engine.
-2. `core/field.ts` is a rugby field with in-goals and reads a Labs setting. The court
+| What | Today | Change | Before |
+|---|---|---|---|
+| The engine | `core/engine.ts` imports `Snapshot` from `core/snapshot.ts`, which is mostly rugby league types | Generic over its snapshot type | M1 |
+| The lab's controller | `lab/controller.ts` imports league presets, fatigue, bench and calls | Split the `Runner`, scrub and Flag handling from the league options | M1 |
+| The knob registry | `league/tuning.ts` holds both the registry (walk a path, override, restore, list) and the league's tables; `scripts/balance.ts` imports it | Move the registry out; the league registers its tables with it | M1 |
+| The balance harness | `balance/plan.ts`, `measure.ts` and `report.ts` import league modules | Separate plan expansion, the seed loop, the statistics and the report from the league's measures, sides and bands | M2 |
+
+Two engineering notes for whoever builds M1:
+
+1. `core/field.ts` is a rugby field with in-goals and reads a Labs setting. The court
    gets its own geometry module in `hoops/`; `field.ts` is left alone.
-3. Build the sim as state plus phase modules, not as a chain of classes. Each contest in
+2. Build the sim as state plus phase modules, not as a chain of classes. Each contest in
    [§5](#5-contests) should be a function that can be tested with a seed and a situation.
 
 Every knob is registered by name from the first slice, as the tuning reference requires,
@@ -476,7 +540,7 @@ and the fork starts its own tuning reference with M1.
 ## 15. Delivery
 
 Each slice is one or more PRs with lab sign-off. The order is fixed; the numbers are
-negotiable.
+negotiable. The four PRs in [§14](#14-code) come before the slices that need them.
 
 | Slice | Builds | Done when |
 |---|---|---|
@@ -485,7 +549,7 @@ negotiable.
 | **M3** Fouls and the bench | Fouls, free throws, team fouls, fouling out, substitutions, rotation, legs and gas | Foul, free-throw and fatigue bands hold; a tired five visibly plays worse |
 | **M4** Tactics | Five offence and three defence presets, fit, the counter matrix | The counter acceptance test in [§6.2](#62-defence) passes |
 | **M5** Plays and calls | Four play families, timeouts, the live calls, the rival coach using them | Each play can be seen to work or break down; a timeout ends a run |
-| **M6** Traits | The seventeen match traits at three levels | Each trait is seen firing by name in the lab, and its effect is measured |
+| **M6** Traits | The seventeen match traits at three levels | Each trait is seen firing by name in the lab, and the harness shows it moving its own contest by its listed points at each level |
 | **M7** The full contract | Overtime, injuries, plan changes at breaks, the recorder, the box score, the quick score model | `runMatch` returns everything in [§13](#13-contract-with-the-club-shell) |
 | **M8** Balance | The standard plan and the report bands | The standard plan runs in CI and every band in [§12](#12-balance-targets) holds |
 | **M9** Art and sound | Player poses (dribble, pass, jump shot, layup, dunk, block, rebound, screen, stance), the arena, hoop and ball; bounce, net, rim, buzzer | Leon watches a full match in the lab and signs it off |
@@ -507,7 +571,7 @@ Chosen by Leon on 16 December 2026 as the starting choices:
 - **D5. Cut over after the match is signed off**, and after this repository's player art
   and club loop have stopped changing.
 
-Still open. Each needs Leon:
+Still open. Each needs Leon, O9 before Stage 2 and the rest at the slice named:
 
 - **O1. Quarter length.** 2:00 keeps a match near eight minutes of clock and about 30
   points a side. 3:00 gives about 45 points a side and a longer sit. *Recommendation:*
@@ -525,3 +589,15 @@ Still open. Each needs Leon:
   later.
 - **O6. Do timeouts rest legs?** If they do, they are worth saving. If not, they only
   change the plan. *Recommendation:* a small amount, so a timeout is never wasted.
+  [§8](#8-coach-calls) and [§9](#9-fatigue) are written that way.
+- **O7. How low are the two hidden stats?** At 10 to 25, as in rugby league, guards and
+  forwards have almost no Stamina and forwards almost no Handling. Options: keep 10 to
+  25; start hidden stats at 35 to 50 in this game; or show five stats a player.
+  *Recommendation:* 35 to 50. A hidden stat stays a weakness without being a hole, and
+  the four-stat player card does not change. M3 checks it against the fatigue bands.
+- **O8. Specials.** [Specials](specials.md) lets the coach call a player's trait in a
+  rugby league match. Does basketball have them? *Recommendation:* not in v1. Traits at
+  level II and III keep their ids, so specials can be added later without a new model.
+- **O9. The exact name.** D4 fixes the family, not the name. The Android and iOS ids,
+  the save keys and the hosting names all take it. *Recommendation:* work under "Big
+  Coach Basketball" and settle the name before Stage 2 begins.

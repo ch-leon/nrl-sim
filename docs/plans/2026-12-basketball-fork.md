@@ -62,11 +62,18 @@ number to be settled by watching: quarter length (its O1).
   remote. GitHub will not fork a repository into the account that owns it.
 - The deploy workflows are switched off in the fork until it has its own hosting.
 - All new code goes in `src/match/hoops/`. Nothing that exists is renamed or deleted.
-- `main` here is merged into the fork regularly. With only new folders touched, that
-  merge has nothing to conflict with.
+  The one existing file the fork edits is `src/main.ts`, to add the lab's route.
+- `main` here is merged into the fork regularly. With one line of one existing file
+  touched, that merge has almost nothing to conflict with.
 
-**Reused as it is:** the 20 Hz engine, replay from a seed, Flag codes, the lab's
+**Reused as it is:** the 20 Hz engine's fixed step and `Runner`, replay from a seed,
+Flag codes, 2D bodies and steering.
+
+**Made sport-neutral here first, then shared:** the engine's snapshot type, the lab's
 controller, the knob registry, and the balance harness's plan, sweep and report code.
+They import rugby league modules today. Four small PRs in this repository separate
+them, with no change in behaviour; the spec's [Code](../specs/basketball-live-match.md#14-code)
+section lists them and the slice each must come before.
 
 **Built new:** slices M1 to M9 in the spec's
 [delivery table](../specs/basketball-live-match.md#15-delivery), each with lab sign-off.
@@ -83,7 +90,8 @@ One last merge from this repository, then in this order. From here the fork dive
 fixes cross by cherry-pick.
 
 1. **Identity.** The name, the Android and iOS app ids, the save keys in
-   `src/core/storageKeys.ts` (all prefixed `nrl-sim-` today), the analytics project, the
+   `src/core/storageKeys.ts` (prefixed `nrl-sim-`, `nrl-live-match-` or `nrlsim.`
+   today), the analytics project, the
    hosting projects and the app icon. Two games on one web origin share browser storage,
    so the save keys must change before the first public build.
 2. **Saves.** Reset to version 1. That removes about 60 migration steps and a 20 MB corpus of
@@ -95,7 +103,7 @@ fixes cross by cherry-pick.
 5. **The match contract.** Team sheets, the result, events, experience, awards, the
    quick score model for unwatched fixtures, and match recovery.
 6. **Delete** `src/match/league/`, the rugby league view layers, and the tests that
-   import them (197 files today).
+   import them (about 200 files for `league/` today; about 240 with the view and lab).
 7. **Screens.** The scoreboard, a box score for the match report, a five-slot lineup
    with rotation, tactics, the playbook, coach calls, and the squad, player and recruit
    screens.
