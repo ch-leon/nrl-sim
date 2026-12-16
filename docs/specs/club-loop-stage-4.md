@@ -272,6 +272,11 @@ code that already owns that rule; none is in `src/match`.
 
 ## Reaching the match
 
+**16 December 2026.** [Specials](specials.md) proposes the way in: an item lends its
+wearer a trait, so the match reads the trait and still reads no gear. It also proposes
+a larger budget than the starting point below. Proposed, not yet agreed; this section
+stands until it is.
+
 Stage 4 adds no match rule, no match input and no dice (decision 7). The team sheet
 for a given squad is the same with gear on or off, and nothing under `src/match`
 reads gear. #1008 tests both and compares seeded match results on those sheets.
