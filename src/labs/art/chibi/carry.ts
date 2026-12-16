@@ -4,6 +4,7 @@ import { buildKit, luminance, type Kit } from '../../../art/match/kit';
 import { drawLivePlayer } from '../../../art/match/livePlayer';
 import { appearanceFor, CENTRE, FOOT, HEIGHT, WIDTH, type Appearance, type Facing } from '../../../art/prototype/player';
 import { ball, grasp } from './ball';
+import { showEffort, type Effort } from './effort';
 import { head } from './head';
 import { PixelBuffer, cloth, ink, palette, studyPearl, sum, tools, type P } from './ink';
 import { referenceLook, type Carrier, type ChibiLook } from './identity';
@@ -52,15 +53,16 @@ export function chibiCarry({ id, position }: Carrier, resolution: Resolution): P
 export type CarryPose = ReturnType<typeof stance> & {
   /** Accessories sit above the jersey and under the gripping hand. */
   equipment?: (out: PixelBuffer) => void;
-  /** The touch judge keeps both hands visible while carrying the flag. */
-  freeArmOverShirt?: boolean;
   twist?: number;
   freeAngle?: number;
   nearAngle?: number;
   nearHand?: 'fist' | 'palm';
   farHand?: 'fist' | 'palm' | 'point';
   ballAngle?: number;
+  /** Keep both arms visible for two-handed gathers and the touch judge's flag carry. */
+  freeArmOverShirt?: boolean;
   headLift?: number;
+  effort?: Effort;
   /** A lean or fall rotates the collar and the face as independent rigid pieces. */
   tilt?: number;
   face?: P;
@@ -103,6 +105,7 @@ export function mountHead(out: PixelBuffer, face: PixelBuffer, at: P, resolution
       }
     }
   }
+  return [x, y] as P;
 }
 
 export function reflected(b: PixelBuffer) {
@@ -197,7 +200,10 @@ export function drawCarry(a: ChibiLook, {
   const gaze = facing === 'side' ? -23 : facing === 'back' ? -28 : -26;
   const face = resolution === 44 ? littleHead(a, c, facing, blink) : head(a, c, facing, 0, blink);
   if (pose?.face) tiltedFace(out, face, pose.face, false, pose.headAngle ?? pose.tilt ?? 0);
-  else mountHead(out, face, sum(neck, gaze, -54 + (pose?.headLift ?? 0)), resolution);
+  else {
+    const at = mountHead(out, face, sum(neck, gaze, -54 + (pose?.headLift ?? 0)), resolution);
+    if (pose?.effort && facing !== 'back') showEffort(out, at, c, facing, pose.effort, blink, resolution === 44);
+  }
 
   pose?.equipment?.(out);
   if (possession) ball(out, centre, pose?.ballAngle ?? -43);

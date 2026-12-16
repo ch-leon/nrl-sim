@@ -37,8 +37,8 @@ async function readFrame({ tick, breakDraw }) {
     };
   });
   const pair = scene.contact.sprite;
-  const { ref, judges } = scene.officials;
-  const sprites = [ref, ...judges.map(judge => judge.image)];
+  const { ref, judges, benches } = scene.officials;
+  const sprites = [ref, ...judges.map(judge => judge.image), ...Object.values(benches).map(b => b.image)];
   window.__trialOfficialSprites ??= sprites;
   const officials = sprites.map((sprite, index) => {
     const { x, y, depth, alpha, visible, flipX, originX, originY, scaleX, scaleY, texture, frame } = sprite;
@@ -59,7 +59,7 @@ export async function checkPlayerArt(page, open, reference, out) {
   await open(470, '?artTrial');
   const select = value => page.getByLabel('Player art', { exact: true }).selectOption(value);
   const ticks = [470, 474, 480, 510, 541, 552, 556, 574];
-  const officialNames = ['referee', 'first touch judge', 'second touch judge'];
+  const officialNames = ['referee', 'first touch judge', 'second touch judge', 'home bench', 'away bench'];
   const originalOfficials = new Map();
   const check = async (tick, size, failure = '') => {
     const broken = failure !== '';

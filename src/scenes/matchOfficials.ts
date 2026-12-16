@@ -63,7 +63,7 @@ class Canvas {
   readonly key: string;
   private readonly tex: Phaser.Textures.CanvasTexture;
   private readonly img: ImageData;
-  constructor(scene: Phaser.Scene, art: MatchArtRegistry, key: string, w: number, h: number) {
+  constructor(scene: Phaser.Scene, art: MatchArtRegistry, key: string, readonly w: number, readonly h: number) {
     this.key = art.texture(key, new PixelBuffer(w, h));
     this.tex = scene.textures.get(this.key) as Phaser.Textures.CanvasTexture;
     this.img = this.tex.getContext().createImageData(w, h);
@@ -118,7 +118,26 @@ export type OfficialFrame = { look: Appearance; kit: Kit; facing: Facing } & (
   | { role: 'referee'; signal: RefSignal; frame: number; stride: number | undefined; arm: number | undefined }
   | { role: 'judge'; index: number; pose: JudgePose; jog: number | undefined }
 );
-export type OfficialTexture = (frame: OfficialFrame) => string | undefined;
+export interface BenchFrame {
+  role: 'bench';
+  side: Side;
+  kit: Kit;
+  seats: readonly Vec[];
+  who: readonly string[];
+  width: number;
+  height: number;
+}
+interface ExitFrame {
+  role: 'exit';
+  side: Side;
+  seat: number;
+  who: string;
+  facing: Facing;
+  left: boolean;
+  stride: number;
+  tired: 0 | 1 | 2;
+}
+export type SidelineTexture = (frame: OfficialFrame | BenchFrame | ExitFrame) => string | undefined;
 
 interface TouchJudgeView {
   index: number;
@@ -136,7 +155,7 @@ export class MatchOfficials {
   private readonly refShadow: Phaser.GameObjects.Image;
   private readonly refCanvas: Canvas;
   private readonly refFrames = new Map<string, PixelBuffer>();
-  private textureFor: OfficialTexture | undefined;
+  private textureFor: SidelineTexture | undefined;
   private refShown = '';
   private readonly judges: readonly [TouchJudgeView, TouchJudgeView];
   /** Four stationary corner flags and the two line judges in this scene. */
@@ -295,8 +314,16 @@ export class MatchOfficials {
   }
 
   /** Release borrowed textures before the optional renderer frees its canvases. */
-  restoreOfficials(): void {
+  restoreSideline(): void {
+    if (!this.textureFor) return;
     this.textureFor = undefined;
+    for (const bench of Object.values(this.benches)) {
+      bench.image.setTexture(bench.canvas.key).setScale(1);
+      bench.shown = '';
+      for (const j of bench.joggers) {
+        if (j) j.image.setTexture(j.canvas.key).setScale(1);
+      }
+    }
     if (this.ref.texture.key !== this.refCanvas.key) this.ref.setTexture(this.refCanvas.key).setScale(1);
     for (const { image, atlas } of this.judges) {
       if (image.texture.key !== atlas) image.setTexture(atlas).setScale(1);
@@ -304,8 +331,8 @@ export class MatchOfficials {
   }
 
   /** Draw everyone for the frame between `prev` and `cur` at `alpha` (LiveView calls this after the players). */
-  draw(prev: Snapshot, cur: Snapshot, alpha: number, heldTicks = 0, textureFor?: OfficialTexture): void {
-    if (!textureFor && this.textureFor) this.restoreOfficials();
+  draw(prev: Snapshot, cur: Snapshot, alpha: number, heldTicks = 0, textureFor?: SidelineTexture): void {
+    if (!textureFor && this.textureFor) this.restoreSideline();
     this.textureFor = textureFor;
     this.updateWindFlags();
     this.latest = cur;
@@ -484,27 +511,36 @@ export class MatchOfficials {
       const left = to.x < at.x;
       const facing = to.y < at.y - 2 ? 'back' : 'front';
       const frame = `${key}/${facing}/${run.stride}/${exit.tired}`;
-      if (j.shown !== frame) {
+      const texture = this.textureFor?.({ role: 'exit', side, seat: i, who: key, facing, left, stride: run.stride, tired: exit.tired });
+      if (texture) {
+        if (j.image.texture.key !== texture) j.image.setTexture(texture).setDisplaySize(WIDTH, HEIGHT);
+      } else if (j.shown !== frame) {
         j.shown = frame;
         j.canvas.paint(drawLivePlayer(this.opts.look(key), this.opts.kits[side], 'run', run.stride % 6, facing, false, run.stride, exit.tired));
       }
       j.image.setPosition(x, y).setDepth(y + 1).setOrigin((left ? WIDTH - CENTRE : CENTRE) / WIDTH, FOOT / HEIGHT).setFlipX(left);
       j.shadow.setPosition(x, y);
     }
-    const shown = who.join('|');
+    const shown = JSON.stringify([!!this.textureFor, ...who]);
     if (shown !== b.shown) {
       b.shown = shown;
-      const people = b.seats.map((_, i) => {
-        const w = who[i];
-        if (!w) return null;
-        let pic = this.seated.get(`${side}/${w}`);
-        if (!pic) {
-          pic = drawSeatedPlayer(this.opts.look(w), this.opts.kits[side]);
-          this.seated.set(`${side}/${w}`, pic);
-        }
-        return pic;
-      });
-      b.canvas.paint(paintBench(b.seats, people, this.opts.kits[side]).buf);
+      const { w, h } = b.canvas;
+      const texture = this.textureFor?.({ role: 'bench', side, kit: this.opts.kits[side], seats: b.seats, who, width: w, height: h });
+      if (texture) {
+        if (b.image.texture.key !== texture) b.image.setTexture(texture).setDisplaySize(w, h);
+      } else {
+        const people = b.seats.map((_, i) => {
+          const w = who[i];
+          if (!w) return null;
+          let pic = this.seated.get(`${side}/${w}`);
+          if (!pic) {
+            pic = drawSeatedPlayer(this.opts.look(w), this.opts.kits[side]);
+            this.seated.set(`${side}/${w}`, pic);
+          }
+          return pic;
+        });
+        b.canvas.paint(paintBench(b.seats, people, this.opts.kits[side]).buf);
+      }
     }
     // The yellow card over a man who has reached the bin.
     const binned = cur.players.find((p) => p.side === side && binnedSpot(p, cur));

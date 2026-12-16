@@ -10,7 +10,7 @@ import { CENTRE, FOOT, HEIGHT, WIDTH } from '../../../art/prototype/player';
 import type { PlayerSnap, Side, Snapshot } from '../../../match/core/snapshot';
 import { LiveView, type ActorView, type BallView } from '../../../match/view/liveView';
 import type { PlayerPicture } from '../../../match/view/playerPicture';
-import type { OfficialTexture } from '../../../scenes/matchOfficials';
+import type { SidelineTexture } from '../../../scenes/matchOfficials';
 import type { MatchScene } from '../../../scenes/MatchScene';
 import type { MatchActor } from '../../../scenes/matchPlayers';
 import type { TeamSheet } from '../../../sim/events';
@@ -308,9 +308,19 @@ class Drawing {
     return hand(r.who, travelView(sample, launch ?? r.person), substep(step, p));
   }
 
-  readonly official: OfficialTexture = frame => {
+  readonly sideline: SidelineTexture = frame => {
     try {
-      return this.tiles!.official(frame);
+      const tiles = this.tiles!;
+      if (frame.role === 'bench') return tiles.bench(frame, this.cast[frame.side]);
+      if (frame.role === 'exit') {
+        const person = this.cast[frame.side].get(frame.who);
+        if (!person) throw new Error('Missing outgoing player');
+        return tiles.prepare(`exit-${frame.side}-${frame.seat}`, person, {
+          who: frame.who, action: 'run', possession: false, facing: frame.facing, left: frame.left,
+          frame: frame.stride % 6, strideFrame: frame.stride, ...(frame.tired && { tired: frame.tired }),
+        }, 0);
+      }
+      return tiles.official(frame);
     } catch (e) {
       // Retry the entire picture with game art in the same draw.
       this.failure = String(e);
@@ -369,7 +379,7 @@ class Drawing {
   dispose(shutdown: boolean) {
     if (!shutdown) {
       this.corner.restore();
-      this.scene.officials?.restoreOfficials();
+      this.scene.officials?.restoreSideline();
       for (const r of this.requests.values()) restore(r);
       this.restorePair();
     }
@@ -398,7 +408,7 @@ export class TrialView extends LiveView {
       } } : {}),
       ...(officials ? { officials: {
         spot: (p, s) => officials.spot(p, s),
-        draw: (prev, cur, a, held) => officials.draw(prev, cur, a, held, drawing.usingTrial ? drawing.official : undefined),
+        draw: (prev, cur, a, held) => officials.draw(prev, cur, a, held, drawing.usingTrial ? drawing.sideline : undefined),
       } } : {}),
     });
     this.drawing = drawing;
