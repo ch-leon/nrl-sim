@@ -6,7 +6,7 @@
 
 ## Changes since this baseline
 
-At [99ce6ed1](https://github.com/ch-leon/nrl-sim/commit/99ce6ed15dbf708af29dad4a1270289dd24e11a1), the four playback suites select 88 px. Training uses the selected players’ profiles and grounds players use squad identity and club colours. The ten-player comparison produced ten distinct stills in each updated view. Test recognition in motion. The heel sweep and pickup, role strides, sidestep, aerial contest, portrait study and scorer reactions are also on main. See the [delivery table](../plans/2026-12-chibi-art-and-animation.md#delivery-at-99ce6ed1) for open work.
+At [cad07b26](https://github.com/ch-leon/nrl-sim/commit/cad07b26), the four playback suites select 88 px. Training uses the selected players’ profiles and grounds players use squad identity and club colours. The ten-player comparison produced ten distinct stills in each updated view. Test recognition in motion. The heel sweep and pickup, role strides, sidestep, aerial contest, portrait study and scorer reactions are also on main. See the [delivery table](../plans/2026-12-chibi-art-and-animation.md#delivery-at-cad07b26) for open work.
 
 ## Player identity before #1552–#1567
 
