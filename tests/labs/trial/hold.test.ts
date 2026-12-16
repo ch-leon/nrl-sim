@@ -2,17 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { buildKit } from '../../../src/art/match/kit';
 import { CONTACT_FOOT, CONTACT_X, standContact } from '../../../src/art/prototype/contact';
 import { appearanceFor } from '../../../src/art/prototype/player';
+import { caseSnapshot } from '../../../src/labs/art/contactCases';
 import { drawPair, pairPose } from '../../../src/labs/art/trial/duo';
 import { hand, uniform } from '../../../src/labs/art/trial/frame';
 import { hold } from '../../../src/labs/art/trial/hold';
 import type { ContactPlayer } from '../../../src/match/core/snapshot';
-import type { ContactAnimation } from '../../../src/match/view/contactAnimation';
+import { advanceContactAnimation, type ContactAnimation } from '../../../src/match/view/contactAnimation';
 import { contactLayout } from '../../../src/match/view/contactLayout';
 
 const carrier = { side: 'home', slot: 0, who: 'first' } as const;
 const defender = { side: 'away', slot: 4, who: 'second' } as const;
-const people = [carrier, defender];
-const at = people.map((player, i) => ({ player, x: 440 + i * 16, y: 300 }));
 const kit = buildKit(0x263363, 0xdb1071, 'v');
 const home = uniform('home', 'first', kit, { ...appearanceFor('first', 'prop'), stature: 1 });
 const away = uniform('away', 'second', kit, { ...appearanceFor('second', 'winger'), stature: -1 });
@@ -33,6 +32,8 @@ function stage(state: ContactAnimation, left: boolean) {
     player: { ...p, x: 40, y: 20, speed: 0, headX: 1, pose: 'tackled' },
     picture: { who: p.who, action: 'tackled' as const, facing: 'front' as const, left, frame: 0, possession: p.side === 'home' },
   });
+  const people = [state.contact.carrier, ...state.contact.defenders];
+  const at = people.map((player, i) => ({ player, x: 440 + i * 16, y: 300 }));
   const raw = contactLayout(state, at, left)!;
   const original = JSON.stringify(raw);
   const staged = hold(raw, state, member, left ? -1 : 1);
@@ -78,12 +79,36 @@ describe('trial tackle handoffs', () => {
       for (const facing of ['front', 'back'] as const) {
         const live = drawPair(plant, wear, facing, left, 88);
         const noBall = drawPair(plant, wear, facing, left, 88, false);
-        const replay = drawPair(get(23), wear, facing, left, 88);
         expect(live.data.reduce((count, value, i) => count + Number(value !== noBall.data[i]), 0)).toBeGreaterThan(12);
-        expect(replay.data.every((value, i) => value === live.data[i])).toBe(true);
       }
       const ground = get(33);
       expect(pairPose(ground, wear, 88)).toEqual(standContact(ground, look));
+    }
+  });
+
+  it('rebuilds the same 88 px wrap from a mid-hold snapshot as from playing through', () => {
+    let live: ContactAnimation | null = null;
+    for (let tick = 12; tick <= 26; tick++) {
+      const snap = caseSnapshot('wrap', tick);
+      // Add the join and phase times that modern match records supply.
+      const contact = snap.contact!;
+      contact.joinedTicks = [contact.startedTick];
+      contact.phaseTick = contact.startedTick;
+      live = advanceContactAnimation(live, snap);
+      if (tick !== 15 && tick !== 26) continue;
+      const seek = advanceContactAnimation(null, snap)!;
+      expect(seek.joined[0]!.tick).toBeLessThan(snap.tick);
+      for (const left of [false, true]) {
+        const before = stage(live!, left);
+        const after = stage(seek, left);
+        expect(before.pose.brace).toBeGreaterThan(0);
+        expect(after).toEqual(before);
+        const pixels = (pose: typeof before.pose) => drawPair(pose, wear, left ? 'back' : 'front', left, 88).data;
+        const expected = pixels(before.pose);
+        const actual = pixels(after.pose);
+        expect(actual.length).toBe(expected.length);
+        expect(actual.every((value, i) => value === expected[i])).toBe(true);
+      }
     }
   });
 
