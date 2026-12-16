@@ -382,6 +382,7 @@ export const CALL_WHEN: Readonly<Record<CoachCall, string>> = {
   'kickoff-short': 'your kick-off: short and high, the chase tries to win it back',
   'kickoff-long': 'your kick-off: deep for the in-goal, pins them in (can go dead)',
   'set-play': 'with the ball: run one of your plays at the next play-the-ball',
+  special: 'once a half: a player’s own move, through him at the next play-the-ball',
 };
 
 /** What a call does, in plain English, on its row in the coach tray (3o): CALL_WHEN less its "when". */
@@ -412,6 +413,7 @@ export const CALL_TILE: Readonly<Record<CoachCall, string>> = {
   'kickoff-short': 'high, chase to win it',
   'kickoff-long': 'deep, pin them in',
   'set-play': 'run one of your plays',
+  special: 'his own move',
 };
 
 /** When a call that is not on yet comes on, from the sim's refusal (the coach tray's footer). */
