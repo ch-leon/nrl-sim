@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Scrums and restarts.** In the chibi match trial the pack binds low, the hooker sweeps a boot back and a quick tap goes from boot to hands into the first stride. On kick-offs and goal-line drop-outs the kicker faces downfield, drops the ball to the grass and strikes it on the bounce. On long punts the ball goes straight to the boot. [#1422](https://github.com/ch-leon/nrl-sim/issues/1422)
+
 - **Keep the ball in sight.** Match calls, names and skills move together into open space around the play. On an interception, sparks appear on either side of the catcher so you can see the take. [#1574](https://github.com/ch-leon/nrl-sim/issues/1574)
 
 - **Field equipment.** Team colours wrap the post pads and corner flags. Green ends and a pair of white panels make the ball easier to spot as it leaves the hands or the orange tee. [#1430](https://github.com/ch-leon/nrl-sim/issues/1430)
