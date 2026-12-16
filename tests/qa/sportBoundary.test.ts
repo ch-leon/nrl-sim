@@ -22,13 +22,15 @@ function stripLineComments(source: string): string {
 }
 
 /** Every module specifier in the source: `import … from`, `export … from`,
- *  side-effect `import '…'`, and `import('…')` (dynamic or inline type). */
+ *  side-effect `import '…'`, `import('…')` (dynamic or inline type) and a Worker's
+ *  `new URL('…', import.meta.url)`. */
 function moduleSpecifiers(source: string): string[] {
   const code = stripLineComments(source);
   const forms = [
     /\b(?:import|export)\b[^;'"`]*?\bfrom\s*(['"])([^'"\n]+)\1/g,
     /\bimport\s*(['"])([^'"\n]+)\1/g,
-    /\bimport\s*\(\s*(['"])([^'"\n]+)\1\s*\)/g,
+    /\bimport\s*\(\s*(['"`])([^'"`\n]+)\1\s*\)/g,
+    /\bnew\s+URL\(\s*(['"`])([^'"`\n]+)\1\s*,\s*import\.meta\.url/g,
   ];
   const found: string[] = [];
   for (const form of forms) for (const m of code.matchAll(form)) found.push(m[2]!);
@@ -86,10 +88,12 @@ describe('sport boundary: finding league imports', () => {
     expect(pairs(`export * from '../../match/league/rules';`)).toEqual([`${file} -> rules`]);
   });
 
-  it('finds multi-line, dynamic and inline type imports', () => {
+  it('finds multi-line, dynamic, inline type and Worker URL imports', () => {
     expect(pairs(`import {\n  a,\n  type B,\n} from '../../match/league/plays';`)).toEqual([`${file} -> plays`]);
     expect(pairs(`const m = await import('../../match/league/match');`)).toEqual([`${file} -> match`]);
     expect(pairs(`let r: import('../../match/league/bench').Rotation;`)).toEqual([`${file} -> bench`]);
+    expect(pairs('const m = await import(`../../match/league/fatigue`);')).toEqual([`${file} -> fatigue`]);
+    expect(pairs(`new Worker(new URL('../../match/league/match.ts', import.meta.url));`)).toEqual([`${file} -> match`]);
   });
 
   it('ignores other modules, sport-neutral match code and whole-line comments', () => {
