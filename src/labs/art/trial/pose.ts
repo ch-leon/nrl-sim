@@ -71,47 +71,76 @@ function arm(q: CarryPose, a: ChibiLook, p: PlayerPicture, beat: number, running
   q.nearAngle = handAngle(q.carry);
 }
 
-/** Hands stay tied to one centre from the incoming pass until the ball tucks under the arm. */
+/** Animate the shoulders and hands over the existing stride and ball anchors. */
 function handle(q: CarryPose, p: PitchPicture) {
+  const side = p.facing === 'side';
+  const turnShoulders = (lean: number, sink: number, roll: number) => {
+    q.neck = sum(q.neck, lean, sink);
+    q.carry.shoulder = sum(q.carry.shoulder, lean + (side ? 2 : 4) * roll / 12, sink - roll * .32);
+    q.free.shoulder = sum(q.free.shoulder, lean - (side ? 1 : 3) * roll / 12, sink + roll * .32);
+    // Rear shirt digits use the upright lettering after the torso mirror.
+    if (p.facing !== 'back') q.tilt = roll;
+    q.twist = (q.twist ?? 0) + Math.round(roll * .4);
+  };
+  const reach = (arm: CarryPose['carry'], target: P, bendX: number, bendY: number, recovery = 0) => {
+    const span = Math.hypot(target[0] - arm.shoulder[0], target[1] - arm.shoulder[1]);
+    const wrist = blend(arm.shoulder, target, Math.min(1, 53 / Math.max(1, span)));
+    arm.elbow = blend(sum(blend(arm.shoulder, wrist, .5), bendX, bendY), arm.elbow, recovery);
+    arm.wrist = blend(wrist, arm.wrist, recovery);
+  };
   if (p.release) {
     const ball: P = [4 * (CENTRE + p.release.x * (p.left !== !!p.turn ? -1 : 1)), 4 * (FOOT + p.release.y)];
-    for (const arm of [q.carry, q.free]) {
-      const near = arm === q.carry;
-      const target = sum(ball, near ? -12 : 10, 5);
-      const span = Math.hypot(arm.shoulder[0] - target[0], arm.shoulder[1] - target[1]);
-      arm.wrist = blend(arm.shoulder, target, Math.min(1, 41 / Math.max(1, span)));
-      arm.elbow = sum(blend(arm.shoulder, arm.wrist, .5), near ? -6 : 6, Math.max(3, 13 - span * .22));
-    }
+    // The ball can leave from either hip. Bring the shoulder line over the
+    // recorded carry point, with the pushing hand behind the guiding hand.
+    turnShoulders(Math.max(-6, Math.min(6, (ball[0] - q.hip[0]) * .3)), 2, -11);
+    reach(q.carry, sum(ball, -13, 6), -7, 9);
+    reach(q.free, sum(ball, 11, -5), 5, 5);
     q.nearHand = q.farHand = 'palm';
-    q.nearAngle = -10;
-    q.freeAngle = 172;
+    q.nearAngle = -22;
+    q.freeAngle = 151;
     return;
   }
-  const side = p.facing === 'side';
-  const receiving = p.action === 'receive';
+  if (p.action === 'pass') {
+    // The empty pushing hand sweeps across the chest and the guide drops
+    // away. The last beat has already rejoined the ordinary arm swing.
+    const weight = [1, 1, .91, .65, .32, 0][p.frame] ?? 0;
+    if (!weight) return;
+    turnShoulders(12 * weight, -2 * weight, 12 * weight);
+    const drop = [0, -3, 0, 8, 17][p.frame] ?? 17;
+    reach(q.carry, sum(q.neck, side ? 38 : 30, 12 + drop), -4, 6, 1 - weight);
+    reach(q.free, sum(q.neck, side ? 30 : 35, 25 + drop * .5), 6, 9, 1 - weight);
+    q.nearHand = 'palm';
+    q.nearAngle = -24 + drop * 2;
+    if (weight > .65) {
+      q.farHand = 'palm';
+      q.freeAngle = 28 + drop * 2;
+    } else q.freeAngle = handAngle(q.free);
+    return;
+  }
   const taking = p.action === 'catch';
-  const reaching = taking ? [1, .9, .75, .46, .18, 0][p.frame] ?? 0
-    : receiving ? (p.frame ? 1 : .72)
-    : [1, 1, .93, .76, .50, .28][p.frame] ?? .28;
+  const reaching = taking ? [1, .9, .75, .46, .18, 0][p.frame] ?? 0 : p.frame ? 1 : .72;
   if (!reaching) return;
-  const target = sum(q.neck, side ? 30 : 16, taking || receiving ? 17 : 11 + p.frame);
+  // Keep the original centre before moving the collar. This point also
+  // supplies the incoming flight's endpoint and the held ball's tuck path.
+  const target = sum(q.neck, side ? 30 : 16, 17);
   const aim = blend(q.centre, target, reaching);
+  const cushion = taking ? [0, 1, .84, .54, .22][p.frame] ?? 0 : 0;
+  turnShoulders(8 * reaching - 12 * cushion, 5 * cushion, 9 * reaching - 13 * cushion);
   if (taking) {
     q.centre = aim;
     q.ballAngle = -40 + 36 * reaching;
   }
-  const hand = sum(aim, -10, 7);
-  const elbow = sum(blend(q.carry.shoulder, hand, .5), -3, 10);
-  q.carry.elbow = blend(q.carry.elbow, elbow, taking ? Math.min(1, reaching * 2) : 1);
-  q.carry.wrist = hand;
+  // Spread the waiting hands, meet the oval, then fold the elbows before
+  // letting the guide hand return to its stride.
+  const spread = taking ? 0 : 4;
+  reach(q.carry, sum(aim, -11 - spread, 7), -5 - 5 * cushion, 5 + 8 * cushion);
   q.nearHand = 'palm';
-  q.nearAngle = taking ? -6 : -17;
-  const support = sum(target, 6, -2);
-  q.free.elbow = blend(q.free.elbow, sum(blend(q.free.shoulder, support, .5), 3, 10), reaching);
-  q.free.wrist = blend(q.free.wrist, support, reaching);
+  q.nearAngle = taking ? -10 - 8 * (1 - reaching) : -30;
+  const guide = taking ? aim : target;
+  reach(q.free, sum(guide, 14 + spread, taking ? -3 : -6), 7 + 5 * cushion, 7 + 9 * cushion, 1 - reaching);
   if (reaching > .44) {
     q.farHand = 'palm';
-    q.freeAngle = taking || receiving ? -45 : -18;
+    q.freeAngle = taking ? 153 - 20 * cushion : 143;
   } else q.freeAngle = handAngle(q.free);
 }
 
