@@ -198,12 +198,20 @@ and scripted selection are unchanged.
 
 The caller is the **intended** recipient, not a guarantee of a catch: the existing
 lane interception and handling/spill decisions remain at release/reception. Once
-the ball is in flight, readiness follows its actual receiver, including an
-interceptor. This deliberately scopes #672's broader "no ball elsewhere" wording;
+the ball is in flight, readiness follows the recorded attacking receiver.
+A defender reacts only when the interception is confirmed. This deliberately scopes #672's broader "no ball elsewhere" wording;
 the issue is referenced rather than closed as fully satisfied. Early commitment
 moves RNG timing, so it can change match results; `live.dhDecisionLeadTicks:0`
 keeps legacy decisions and recovery engine revision is 5. Harness comparison with
 main is required; this is not a presentation-only change.
+
+**Chibi receiver signal** ([#1419](https://github.com/ch-leon/nrl-sim/issues/1419)).
+The intended receiver turns his upper body towards the dummy half, keeping
+his feet on the recorded stride. A bent elbow leads into an open palm beside
+the head. The existing receiving window brings the hand down to meet the oval.
+Both trial sizes use the same two call poses. A seek rebuilds the pose from
+the current commitment and player positions. Pass selection, timing and ball
+ownership stay with the game.
 
 **Dummy-and-go** (first slice of #653). On an ordinary open-play carry before
 the last-tackle sequence, a carrier can shape to a legal receiver outside the
@@ -448,6 +456,16 @@ reach the fixed 10 m line before rejoining play, while defenders already back ca
 a tackle. An interchange, a coach's attack call, manual control or a playable set move
 takes priority. Kicks for touch and 40/20s use their ordinary tap. The boot touch, gather,
 pop-up and commentary mark the quick restart.
+
+**Chibi restart pictures** ([#1422](https://github.com/ch-leon/nrl-sim/issues/1422)).
+Both trial sizes use the recorded bind and hook. The loose ball rolls to
+the winning half, who may pass on the collection tick. Only a recorded quick
+tap gets the drop, toe touch, gather and drive before the normal carry.
+Kick-offs and goal-line drop-outs use the kicking side's direction through
+the follow-through, even when the player walked back to the mark. The oval
+touches the turf before contact. An open-play punt drops directly to the boot.
+In both cases the leg extends after the ball clears and lowers before the next stride.
+The strike, coach windows and return to play keep their simulation ticks.
 
 **The grubber race** (E #99, 28 Oct): a grubber that comes to rest in the in-goal is raced
 for by each side's quickest man to it. His time to the ball decides it and the bounce adds up
