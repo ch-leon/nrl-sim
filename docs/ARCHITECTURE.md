@@ -119,10 +119,7 @@ Other sports will be forks of this repository
 `src/match/` outside `core/`: the rugby league rules in `league/`, and the view, lab,
 balance and preview code built on them. The club shell is everything in `src/`
 outside `src/match/`. `src/match/core/` is sport-neutral and the shell may import
-it freely. Its engine (`Runner`, `replayTo`, `replayRange`) is generic over the
-snapshot a sim hands out and reads only its `events`; the type defaults to rugby
-league's `Snapshot`, and `replayRange` takes the sport's copy (`copySnapshot`)
-([#1595](https://github.com/ch-leon/nrl-sim/issues/1595)).
+it freely.
 
 The shell's existing imports of `src/match/league/` are pinned, one line per file
 and module, in `tests/qa/sportBoundary.pinned.json`, and
@@ -169,10 +166,10 @@ src/
                            #   freeagency, contracts, aging, youth, morale, board, staff,
                            #   events, cardWeek (#846), suspension, undo, liveMatchRecord, …
   match/                   # the match sim (BAK-207), §6
-    core/                  # sport-neutral: fixed-step engine (generic over its snapshot), bodies,
-                           #   ball, field; snapshot.ts holds rugby league's snapshot type
+    core/                  # sport-neutral: fixed-step engine, bodies, ball, field, snapshots,
+                           #   knobs.ts (the knob registry: path, check, apply, restore, list)
     league/                # rugby league (Nines): rules, roles, tactics, traits, fatigue,
-                           #   sheets.ts, match.ts (runMatch), tuning.ts (knobs by name)
+                           #   sheets.ts, match.ts (runMatch), tuning.ts (the league's knob tables)
       live.ts              # entry: LiveSim, the per-tick step over the modules below
       live/                # LiveSim's layers, each extending the one before:
         types.ts           #   player, phase and option types, shared text
