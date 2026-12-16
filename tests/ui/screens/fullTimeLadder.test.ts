@@ -250,4 +250,32 @@ describe('full-time ladder presentation', () => {
       clearTickHooks();
     }
   });
+
+  it.each([true, false])('opens the report with What won it from the tally that came with the finish (#1585), and none without it = %s', withTally => {
+    initLeague(createLegacyGame('Won Test', 573));
+    const kickoff: { match?: Events['match:started'] } = {};
+    const off = bus.on('match:started', event => { kickoff.match = event; });
+    const stopReport = initMatchReport();
+    try {
+      registerFixturesSystem();
+      registerPlayerMatchSystem();
+      advanceWeek();
+      const { fixture, home, away } = kickoff.match!;
+      const mine = fixture.homeId === 'player' ? 'home' : 'away';
+      const name = (mine === 'home' ? home : away).roster![0]!.name;
+      // No match screen up: the report opens on its own, as in the soak.
+      bus.emit('match:finished', { fixture, result: {
+        homeScore: 24, awayScore: 0, events: [], injuries: [], weather: 'clear', momentumTimeline: [],
+        stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } },
+      ...(withTally ? { whatWon: { traits: [{ side: mine, player: name, trait: 'Dancing Feet I', count: 4 }], specials: [] } } : {}) });
+      const modal = (document.body as unknown as StubNode);
+      expect(modal.querySelector('[data-what-won-it]') !== null).toBe(withTally);
+      if (withTally) expect(modal.querySelector('[data-what-won-it]')!.words()).toContain('Fired 4 times');
+    } finally {
+      off();
+      stopReport();
+      clearHeldWeek();
+      clearTickHooks();
+    }
+  });
 });

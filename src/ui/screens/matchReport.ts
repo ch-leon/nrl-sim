@@ -21,7 +21,7 @@ import { competitionRewardPromiseId } from '../../data/competitionRewards';
 import { SPONSORS } from '../../data/sponsors';
 import { sponsorMatchElectrolytes, type SponsorPayment } from '../../systems/sponsors';
 import { CURRENCY_LABEL } from '../../data/facility';
-import type { MatchEvent, MatchResult, TeamSheet } from '../../sim/events';
+import type { MatchEvent, MatchResult, TeamSheet, WhatWon } from '../../sim/events';
 import { SEASON_ROUNDS } from '../../config';
 import { FINALS_ROUNDS, PLAYER_ID, isFinalsRound, knockoutWinner } from '../../systems/fixtures';
 import { gateReceipts } from '../../systems/economy';
@@ -847,7 +847,11 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     const ladder = readFullTimeLadder(leagueIntervalStart() ?? getState(), weekStartLadder);
     kickOff = { fixture, home, away, ladder };
   });
-  const reportFinished = ({ fixture, result }: { fixture: Fixture; result: MatchResult }, structural: boolean): void => {
+  // The trait and special tally comes with 'match:finished'; a calendar career's report waits for 'match:committed', so keep it for then (#1585).
+  let tally: { fixture: Fixture; whatWon: WhatWon } | null = null;
+  const reportFinished = ({ fixture, result: played }: { fixture: Fixture; result: MatchResult }, structural: boolean): void => {
+    const kept = tally && sameFixtureIdentity(tally.fixture, fixture) ? tally.whatWon : undefined;
+    const result: MatchResult = kept ? { ...played, whatWon: kept } : played;
     const p = structural ? playerOfTheMatch(result, fixture.homeId, fixture.awayId) : recordMatchAward(result, fixture.homeId, fixture.awayId);
     const sheets = kickOff && sameFixtureIdentity(kickOff.fixture, fixture) ? kickOff : null;
     const reasons = sheets ? lossReasons(result, fixture, sheets, getState()) : [];
@@ -881,7 +885,10 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
       showFullTime(report, result, fixture, opts, readIncome, ladderBefore);
     } else openMatchReport(report, opts, readIncome);
   };
-  const offFinished = bus.on('match:finished', value => { if (!hasStructuralCalendar(getState())) reportFinished(value, false); });
+  const offFinished = bus.on('match:finished', value => {
+    tally = value.whatWon ? { fixture: value.fixture, whatWon: value.whatWon } : null;
+    if (!hasStructuralCalendar(getState())) reportFinished(value, false);
+  });
   const offCommitted = bus.on('match:committed', value => reportFinished(value, true));
   return () => {
     offStarted();

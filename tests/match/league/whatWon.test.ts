@@ -131,7 +131,7 @@ describe('the recorder', () => {
     const sim = new LiveSim(home(), away(), 424242);
     const rec = new MatchRecorder({ home: 'H', away: 'A' });
     while (!sim.finished) { sim.step(); if (sim.tickEvents.length) rec.add(sim.tickEvents, sim.snapshot(), sim.matchSeconds); rec.clock(sim.matchSeconds); }
-    expect(rec.result(sim, true).whatWon).toEqual(a.whatWon);
+    expect(rec.whatWon()).toEqual(a.whatWon);
     expect(structuredClone(a).whatWon).toEqual(a.whatWon);
   });
 });
@@ -164,7 +164,7 @@ describe('a match resumed mid-way', () => {
       const calls: CallInput[] = [];
       const whole = played(seed, calls);
       if (whole.calledAt < 0) continue;
-      const a = whole.rec.result(whole.sim, true);
+      const a = { whatWon: whole.rec.whatWon() };
       if (!a.whatWon?.specials.some((s) => s.byCoach)) continue;
       proved++;
       // A reload: the saved record is the seed and the calls made by tick N. The recorder starts again from the whistle.
@@ -177,7 +177,7 @@ describe('a match resumed mid-way', () => {
         if (resumed.sim.tickEvents.length) resumed.rec.add(resumed.sim.tickEvents, resumed.sim.snapshot(), resumed.sim.matchSeconds);
         resumed.rec.clock(resumed.sim.matchSeconds);
       }
-      expect(resumed.rec.result(resumed.sim, true).whatWon, `seed ${seed}`).toEqual(a.whatWon);
+      expect(resumed.rec.whatWon(), `seed ${seed}`).toEqual(a.whatWon);
     }
     expect(proved).toBeGreaterThan(0);
   });

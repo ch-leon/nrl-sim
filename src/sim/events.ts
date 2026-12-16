@@ -166,10 +166,10 @@ export interface MatchResult {
    */
   planChanges?: { minute: number; side: 'home' | 'away'; attack: string; defence: string; at: 'half-time' | 'try' | 'kickoff' }[];
   /**
-   * What the match's traits and specials did, for the report's "What won it" (#1585). A tally off the
-   * sim's own events, kept beside them rather than in them: result events keep their bytes. In memory
-   * only: the report reads it at full time and nothing saves it. Present only when asked for
-   * (`RunMatchOptions.includeWhatWon`, `MatchRecorder.result(sim, true)`) and something fired.
+   * What the match's traits and specials did, for the report's "What won it" (#1585): a tally off the sim's
+   * own events. Never on a result the sim hands out (the pinned fingerprints hash all of it): it travels
+   * beside the result (`MatchRecorder.whatWon()`, `MatchRunReply`, 'match:finished') and the report puts it
+   * here to build its rows. In memory only; nothing saves it.
    */
   whatWon?: WhatWon;
 }
