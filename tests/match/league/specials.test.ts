@@ -308,7 +308,24 @@ class FlatSim extends LiveSim {
     if (this.phase.kind === 'ruck') this.phase.heldAt = this.tick + 1;
   }
   prefer(passer: Player): Map<number, number> {
-    return new Map(this.candidates(passer).map((c) => [c.idx, c.prefer]));
+    return new Map(this.candidates(passer).map((c) => [c.idx, c.prefer ?? 0]));
+  }
+  /** Public reads for the tests below. */
+  man(side: Side, slot: number): Player {
+    return this.at(side, slot);
+  }
+  dh(side: Side): Player {
+    return this.dummyHalf(side);
+  }
+  slotIndex(p: Player): number {
+    return this.indexOf(p);
+  }
+  all(): readonly Player[] {
+    return this.players;
+  }
+  /** Put `p` down in the ruck as the man playing the ball. */
+  downInRuck(p: Player): void {
+    if (this.phase.kind === 'ruck') this.phase.carrier = this.indexOf(p);
   }
   edgeFrom(passer: Player): number {
     return this.flatChatEdge(passer);
@@ -416,19 +433,19 @@ describe('Flat chat in the live sim', () => {
 
   it('the next play prefers his edge by specials.flatChat.edge, read from his live y against the passer’s', () => {
     const { sim, wing } = called();
-    const dh = sim.dummyHalf('home');
+    const dh = sim.dh('home');
     expect(sim.edgeFrom(dh)).toBe(Math.sign(wing.body.pos.y - dh.body.pos.y));
     expect(sim.edgeFrom(wing)).toBe(0);
     // The other winger stands on the far side: the same role, so Shift's widening moves both alike.
-    const far = sim.at('home', 1);
+    const far = sim.man('home', 1);
     far.body.pos = { x: wing.body.pos.x, y: 2 * dh.body.pos.y - wing.body.pos.y };
     const on = sim.prefer(dh);
     const plain = new FlatSim(jetsSheet('H'), jetsSheet('A'), 3);
     plain.step();
     plain.stageRuck('home');
-    for (const p of plain.players) p.body.pos = { ...sim.players[plain.indexOf(p)]!.body.pos };
-    const off = plain.prefer(plain.dummyHalf('home'));
-    const gain = (p: Player) => on.get(sim.indexOf(p))! - off.get(sim.indexOf(p))!;
+    for (const p of plain.all()) p.body.pos = { ...sim.all()[plain.slotIndex(p)]!.body.pos };
+    const off = plain.prefer(plain.dh('home'));
+    const gain = (p: Player) => on.get(sim.slotIndex(p))! - off.get(sim.slotIndex(p))!;
     expect(gain(wing) - gain(far)).toBeCloseTo(SPECIALS.flatChat.edge, 6);
   });
 
@@ -450,7 +467,7 @@ describe('Flat chat in the live sim', () => {
     wing.body.pos = { x: wing.body.pos.x + (SPECIALS.flatChat.carryM + 2) * sim.controlDirection, y: wing.body.pos.y };
     sim.watch();
     expect(sim.verdicts.some((v) => v.call === 'special')).toBe(false);
-    sim.give(sim.dummyHalf('home'));
+    sim.give(sim.dh('home'));
     sim.watch();
     const v = sim.verdicts.find((x) => x.call === 'special')!;
     expect(v).toMatchObject({ paid: true, how: 'run', metres: SPECIALS.flatChat.carryM + 2 });
@@ -488,8 +505,8 @@ describe('Flat chat in the live sim', () => {
     shut.step();
     const wing = shut.stageRuck('away', { defM: 4 });
     // The line square in his face and his support well back: no room, no overlap.
-    for (const d of shut.players.filter((q) => q.side === 'home')) d.body.pos = { x: wing.body.pos.x + 3 * shut.controlDirection, y: wing.body.pos.y };
-    for (const q of shut.players.filter((x) => x.side === 'away' && x !== wing && x !== shut.dummyHalf('away'))) q.body.pos = { x: q.body.pos.x - 30 * shut.controlDirection, y: q.body.pos.y };
+    for (const d of shut.all().filter((q) => q.side === 'home')) d.body.pos = { x: wing.body.pos.x + 3 * shut.controlDirection, y: wing.body.pos.y };
+    for (const q of shut.all().filter((x) => x.side === 'away' && x !== wing && x !== shut.dh('away'))) q.body.pos = { x: q.body.pos.x - 30 * shut.controlDirection, y: q.body.pos.y };
     shut.step();
     expect(shut.tickEvents.find((e) => e.kind === 'special')).toBeUndefined();
     expect(shut.specialRefusalFor('away', 'flat-chat', WING)).toBeNull();
@@ -517,7 +534,7 @@ describe('Flat chat in the live sim', () => {
     const ruck = new FlatSim(jetsSheet('H'), jetsSheet('A'), 1);
     ruck.step();
     ruck.stageRuck('away', { defM: 30 });
-    if (ruck.phase.kind === 'ruck') ruck.phase.carrier = ruck.indexOf(ruck.at('away', WING));
+    ruck.downInRuck(ruck.man('away', WING));
     expect(ruck.specialRefusalFor('away', 'flat-chat', WING)).toBe('he’s in the ruck');
   });
 
