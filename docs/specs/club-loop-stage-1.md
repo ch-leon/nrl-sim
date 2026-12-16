@@ -245,7 +245,8 @@ and the same save, as the slot.
     left. RUN DRILL captures the live preview and calls `confirmDrill` in the
     same tap. A refused or failed drill shows its reason in the bar. On success,
     each drill plays its selected players' two-second scene before the gains
-    appear. Skip and reduced motion show the gains immediately.
+    appear. Skip and reduced motion show the gains immediately. With reduced
+    motion the results include a still of the selected players in the drill.
 - **Build and the facility card.** In a club loop career a Build tile says what the
   building makes a week and the drills it unlocks, in brief so four tiles still show
   whole on a phone on its side ("4 Protein a week · Chase the Ute, Hot Potato").

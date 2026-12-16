@@ -1,353 +1,329 @@
-// Pixel-art scenes for the saved drill session. Time and player identity come from the dialog.
-import type { DrillPlayerPose } from '../../art/drillPlayer';
+// Presentation only. The saved session owns the picks, duration and outcome.
+import { buildKit } from '../../art/match/kit';
+import { appearanceFor, ballPixels } from '../../art/prototype/player';
 import type { DrillId } from '../../data/drills';
+import { createDrillSceneActor, type Facing, type Mark, type SceneActor } from './drillActor';
+import { bin, DRILL_SCENE_HEIGHT, DRILL_SCENE_WIDTH, paddock, reboundWall, rect, room, shadow, ute, window } from './drillSet';
 
-export const DRILL_SCENE_WIDTH = 384;
-export const DRILL_SCENE_HEIGHT = 132;
+export { DRILL_SCENE_HEIGHT, DRILL_SCENE_WIDTH } from './drillSet';
+export type { SceneActor } from './drillActor';
 export const DRILL_DURATION_MS = 2100;
 const WIDTH = DRILL_SCENE_WIDTH;
 const HEIGHT = DRILL_SCENE_HEIGHT;
 
-type Mark = { x: number; y: number };
-export type SceneActor = (mark: Mark, facing: 1 | -1, pose: DrillPlayerPose, elapsed: number, offsetY?: number) => void;
-type DrillScene = (ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number) => void;
-
-const scenes: Record<DrillId, DrillScene> = {
+type Stage = (ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number) => void;
+const scenes: Record<DrillId, Stage> = {
   chaseTheUte, hotPotato, milkCrateMaxOut, stairwellOfRegret, pauseItThereGaz, puntItPastTheBins, iceBaths,
 };
 
 export function paintDrillScene(ctx: CanvasRenderingContext2D, drill: DrillId, actors: readonly SceneActor[], elapsed: number): void {
-  scenes[drill](ctx, actors, elapsed);
+  scenes[drill](ctx, actors, Math.max(0, Math.min(elapsed, DRILL_DURATION_MS)));
+}
+
+const clamp = (t: number) => Math.max(0, Math.min(1, t));
+function smooth(t: number): number {
+  t = clamp(t);
+  return t * t * (3 - 2 * t);
+}
+const frame = (progress: number) => Math.round(clamp(progress) * 8);
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const station = (i: number, count: number, spacing = 105) => WIDTH / 2 + (i - (count - 1) / 2) * spacing;
+
+const BALL_PIXELS = ballPixels();
+const balls = new WeakMap<CanvasRenderingContext2D, HTMLCanvasElement>();
+function ball(ctx: CanvasRenderingContext2D, { x, y }: Mark, angle: number): void {
+  let image = balls.get(ctx);
+  if (!image) {
+    image = ctx.canvas.ownerDocument.createElement('canvas');
+    image.width = BALL_PIXELS.w;
+    image.height = BALL_PIXELS.h;
+    const painter = image.getContext('2d')!;
+    const pixels = painter.createImageData(image.width, image.height);
+    pixels.data.set(BALL_PIXELS.data);
+    painter.putImageData(pixels, 0, 0);
+    balls.set(ctx, image);
+  }
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.rotate(angle);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(image, -6, -4, 12, 9);
+  ctx.restore();
+}
+
+function dust(ctx: CanvasRenderingContext2D, x: number, y: number, elapsed: number, count: number): void {
+  for (let i = 0; i < count; i++) {
+    const life = ((elapsed + i * 67) % 340) / 340;
+    const size = i % 3 + 2;
+    rect(ctx, life < .5 ? '#dfcf8dcc' : '#dbc8866e', x - life * (22 + i * 4), y - life * (3 + i * 2), size, 2);
+  }
 }
 
 function chaseTheUte(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number): void {
   paddock(ctx);
-  const progress = elapsed / DRILL_DURATION_MS;
-  ute(ctx, 205 + 98 * progress, 100, elapsed);
+  const start = clamp(elapsed / 360);
+  const drive = (elapsed - Math.sin(start * Math.PI / 2) * 140) / DRILL_DURATION_MS;
+  const truckX = 194 + 109 * drive;
+  if (elapsed > 75) dust(ctx, truckX - 3, 91, elapsed, 7);
+  ute(ctx, truckX, 93, elapsed);
   actors.forEach((paint, index) => {
-    const y = 97 + (index % 2) * 12;
-    const x = 50 + index * 48 + (80 + index * 8) * progress;
-    paint({ x, y }, 1, 'run', elapsed + index * 83);
+    const t = Math.max(0, elapsed - index * 58);
+    const y = 103 + index * 9;
+    const x = 51 + index * 40 + (t / DRILL_DURATION_MS) * (166 - index * 9) - 8 * smooth(t / 225);
+    const stride = Math.floor(t / 65) % 6;
+    if (t > 190) dust(ctx, x - 7, y - 1, t, 3);
+    paint({ x, y }, 1, t < 255 ? 'launch' : 'run', stride, t > 255 && (stride === 2 || stride === 5) ? -2 : 0);
   });
 }
 
-/** Passes travel between hand positions, or to a wall and back for a solo drill. */
+/** A single ball travels from the releasing palms to the receiver's reach. A solo player uses the wall as the other station. */
 function hotPotato(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number): void {
   paddock(ctx);
   const solo = actors.length === 1;
-  const marks: Mark[] = solo ? [{ x: 122, y: 108 }, { x: 290, y: 100 }]
-    : [{ x: 71, y: 99 }, { x: 313, y: 99 }, { x: 192, y: 109 }].slice(0, actors.length);
-  if (solo) reboundWall(ctx, marks[1]!);
-
-  const beat = DRILL_DURATION_MS / 4;
-  const pass = Math.floor(elapsed / beat);
-  const inBeat = elapsed % beat;
+  const marks = solo ? [{ x: 102, y: 108 }, { x: 316, y: 83 }]
+    : actors.map((_, i) => ({ x: station(i, actors.length, actors.length === 2 ? 190 : 113), y: i % 2 ? 111 : 101 }));
+  if (solo) reboundWall(ctx, 314, 113);
+  const beat = 505;
+  const pass = Math.min(3, Math.floor(elapsed / beat));
+  const time = Math.min(beat, elapsed - pass * beat);
   const from = pass % marks.length;
   const to = (pass + 1) % marks.length;
-  const a = marks[from]!;
-  const b = marks[to]!;
-  const movingRight = a.x < b.x;
-  const direction = movingRight ? 1 : -1;
-  const receiving = movingRight ? -1 : 1;
-
+  const thrower = marks[from]!;
+  const receiver = marks[to]!;
+  const direction: Facing = thrower.x < receiver.x ? 1 : -1;
+  const release = solo && from === 1 ? 0 : 154;
+  const landing = solo && to === 1 ? beat : 385;
+  let start = thrower;
+  let finish = receiver;
   actors.forEach((paint, i) => {
-    const facing = i === from ? direction : i === to ? receiving : marks[i]!.x < WIDTH / 2 ? 1 : -1;
-    if (i === from && inBeat < 235) paint(marks[i]!, facing, 'pass', inBeat);
-    else if (i === to && inBeat >= 260) paint(marks[i]!, facing, 'catch', inBeat - 260);
-    else paint(marks[i]!, facing, 'idle', inBeat);
+    const mark = marks[i]!;
+    if (i === from) {
+      start = paint(mark, direction, 'pass', frame(time / 154)) ?? mark;
+    } else if (i === to) {
+      const gather = smooth((time - landing) / 120);
+      const anticipate = smooth((time - release) / 140) * (1 - gather);
+      const receivingMark = { x: mark.x - direction * 7 * anticipate, y: mark.y };
+      finish = paint(receivingMark, direction === 1 ? -1 : 1, 'catch', frame(gather)) ?? receivingMark;
+    } else {
+      paint(mark, mark.x < thrower.x ? 1 : -1, 'idle', Math.floor(time / 230) % 2);
+    }
   });
-
-  const release = solo && from === 1 ? 0 : 115;
-  const landing = solo && to === 1 ? beat : 365;
-  const flight = Math.min(1, Math.max(0, (inBeat - release) / (landing - release)));
-  const startX = a.x + (solo && from === 1 ? 0 : 16 * direction);
-  const endX = b.x - (solo && to === 1 ? 0 : 16 * direction);
-  const x = startX + (endX - startX) * flight;
-  const y = a.y + (b.y - a.y) * flight - 31 - Math.sin(Math.PI * flight) * 14;
-  ball(ctx, x, y, flight > 0 && flight < 1 ? direction * flight * Math.PI * 2 : -0.32);
-}
-
-function ball(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number): void {
-  ctx.save();
-  ctx.translate(Math.round(x), Math.round(y));
-  ctx.rotate(angle);
-  ctx.fillStyle = '#253028';
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 8, 4.7, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffe3ae';
-  ctx.beginPath();
-  ctx.ellipse(0, -0.5, 6.7, 3.4, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ad5446';
-  ctx.fillRect(-2, -3, 2, 5);
-  ctx.restore();
-}
-
-export function shadow(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number): void {
-  ctx.fillStyle = '#1e3a2f80';
-  ctx.beginPath();
-  ctx.ellipse(x, y, radius, 3, 0, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-function paddock(ctx: CanvasRenderingContext2D): void {
-  const rect = (colour: string, x: number, y: number, w: number, h: number) => {
-    ctx.fillStyle = colour;
-    ctx.fillRect(x, y, w, h);
-  };
-  rect('#cce3c5', 0, 0, WIDTH, 34);
-  rect('#e4eed0', 250, 8, 70, 4);
-  rect('#e4eed0', 266, 5, 32, 3);
-  const treeLine = [[0, 19, 50], [43, 23, 56], [98, 27, 87], [306, 22, 82], [353, 16, 31]] as const;
-  for (const [x, y, w] of treeLine) rect('#7aa48b', x, y, w, 38 - y);
-  rect('#608951', 0, 33, WIDTH, HEIGHT - 33);
-  for (let y = 48; y < HEIGHT; y += 24) rect('#69945a', 0, y, WIDTH, 12);
-  rect('#9aa881', 0, 28, WIDTH, 3);
-  rect('#aabb96', 0, 37, WIDTH, 2);
-  for (let x = 12; x < WIDTH; x += 44) rect('#d7d7aa', x, 25, 2, 16);
-  for (let x = 14; x < WIDTH; x += 45) rect('#a4bf83', x, 84, 21, 1);
-  for (const x of [16, 365]) {
-    rect('#484332', x - 5, 91, 10, 2);
-    rect('#e58749', x - 3, 87, 6, 4);
-    rect('#ffe4a4', x - 2, 85, 4, 2);
+  const flight = clamp((time - release) / (landing - release));
+  const x = lerp(start.x, finish.x, flight);
+  const y = lerp(start.y, finish.y, flight) - Math.sin(Math.PI * flight) * (solo ? 24 : 14);
+  if (solo && from === 1 && time < 100) {
+    rect(ctx, '#f0db9c', 319 + time / 22, 79 - time / 14, 4, 2);
+    rect(ctx, '#e3e5ae', 318 + time / 18, 86 + time / 22, 3, 2);
   }
+  ball(ctx, { x, y }, flight > 0 && flight < 1 ? direction * (flight * Math.PI * 3 + .15) : -.25);
 }
 
-function ute(ctx: CanvasRenderingContext2D, x: number, y: number, elapsed: number): void {
-  shadow(ctx, x + 31, y, 34);
-  ctx.save();
-  ctx.translate(Math.round(x), y);
-  const rect = (colour: string, left: number, top: number, w: number, h: number) => {
-    ctx.fillStyle = colour;
-    ctx.fillRect(left, top, w, h);
-  };
-  for (let i = 0; i < 4; i++) {
-    const drift = (elapsed / 14 + i * 8) % 30;
-    rect(i % 2 ? '#acb879' : '#c0c38c', -6 - Math.floor(drift), -4 - i * 3, 6, 2);
-  }
-  rect('#263b34', 0, -24, 67, 19);
-  rect('#263b34', 30, -39, 23, 19);
-  rect('#263b34', 51, -34, 7, 14);
-  rect('#d6a14d', 31, -37, 20, 15);
-  rect('#719b9f', 35, -34, 15, 9);
-  rect('#9fbfc0', 35, -34, 3, 9);
-  rect('#c18540', 2, -20, 63, 12);
-  rect('#eac368', 2, -22, 62, 3);
-  rect('#ffe2a0', 61, -19, 5, 4);
-  rect('#e48c6d', 1, -18, 4, 3);
-  for (const left of [11, 52]) {
-    rect('#29332d', left - 4, -12, 11, 4);
-    rect('#29332d', left - 6, -9, 15, 6);
-    rect('#29332d', left - 4, -3, 11, 3);
-    rect('#a1a191', left - 2, -8, 7, 5);
-    rect('#dad0b5', left + (Math.floor(elapsed / 55) % 2 ? 0 : 2), -7, 2, 3);
-  }
-  ctx.restore();
-}
-
-function reboundWall(ctx: CanvasRenderingContext2D, { x, y }: Mark): void {
-  shadow(ctx, x + 21, y, 27);
-  ctx.fillStyle = '#39483e';
-  ctx.fillRect(x, y - 58, 45, 56);
-  ctx.fillStyle = '#adab8d';
-  ctx.fillRect(x + 3, y - 54, 41, 48);
-  ctx.fillStyle = '#777d69';
-  for (let row = 0; row < 5; row++) {
-    ctx.fillRect(x + 3, y - 47 + 9 * row, 41, 1);
-    ctx.fillRect(x + 15 + (row % 2) * 10, y - 54 + 9 * row, 1, 8);
-  }
-  ctx.fillStyle = '#e6d6a5';
-  ctx.fillRect(x, y - 58, 45, 4);
-}
-
-
-// Five facilities use their own backgrounds and motions. Each draws the selected
-// actors in pick order so the name tags follow their sprites throughout.
 function milkCrateMaxOut(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number): void {
-  room(ctx, '#485652', '#626a63', '#354743');
-  for (const x of [27, 320]) {
-    rect(ctx, '#262f2c', x, 24, 38, 25);
-    rect(ctx, '#839183', x + 3, 27, 32, 19);
-    rect(ctx, '#b8c4aa', x + 5, 29, 4, 17);
+  room(ctx, '#445858', '#596564', '#2e4448', '#6b8580');
+  window(ctx, 24, 22, 64, 35);
+  window(ctx, 297, 22, 64, 35);
+  // A rack of iron plates behind the rubber mats.
+  rect(ctx, '#293c3e', 144, 23, 96, 42);
+  rect(ctx, '#718783', 146, 24, 92, 3);
+  rect(ctx, '#879b91', 149, 43, 86, 2);
+  for (let i = 0; i < 7; i++) {
+    const x = 150 + i * 12;
+    const height = 14 + (i % 3) * 3;
+    rect(ctx, '#243639', x, 62 - height, 9, height);
+    rect(ctx, '#4f6464', x + 2, 63 - height, 2, height - 2);
   }
   actors.forEach((paint, index) => {
     const x = station(index, actors.length);
-    const t = elapsed - index * 110;
-    const up = smooth((t - 300) / 460) * (1 - smooth((t - 1040) / 510));
-    const y = 103;
-    rect(ctx, '#283f39', x - 33, y - 4, 68, 14);
-    const pose = up > 0.47 ? 'pass' : t > 1500 ? 'idle' : 'dummyHalf';
-    paint({ x: x - 6, y }, 1, pose, up > 0.47 ? 140 : Math.max(0, t - 130), Math.round(4 - up * 4));
-    const top = y - 17 - Math.round(up * 21);
-    rect(ctx, '#263732', x + 7, top - 1, 26, 18);
-    rect(ctx, '#bd7144', x + 8, top, 24, 16);
-    rect(ctx, '#ecaa63', x + 8, top, 24, 3);
-    rect(ctx, '#724931', x + 15, top + 4, 10, 3);
-    for (let bar = 0; bar < 4; bar++) rect(ctx, '#85523a', x + 11 + bar * 5, top + 9, 2, 5);
+    const y = 111;
+    rect(ctx, '#24393c', x - 40, y - 5, 82, 13);
+    rect(ctx, '#3a5050', x - 40, y - 5, 82, 2);
+    rect(ctx, '#1c2d34', x - 40, y + 7, 82, 2);
+    const t = elapsed - index * 85;
+    // Hinge, drive off both feet, hold overhead, then return the weight to the mat.
+    const up = smooth((t - 305) / 580) * (1 - smooth((t - 1110) / 560));
+    const mark = { x: x - 13, y };
+    const setup = smooth(t / 305) * (1 - smooth((t - 1670) / 280));
+    const anchor = t < 305 || t > 1670 ? paint(mark, 1, 'liftSetup', frame(setup)) : paint(mark, 1, 'lift', frame(up));
+    const crate = anchor ?? { x: x + 5, y: y - 3 };
+    rect(ctx, '#2a302a', crate.x + 1, crate.y - 8, 25, 15);
+    rect(ctx, '#ad573d', crate.x + 2, crate.y - 7, 23, 13);
+    rect(ctx, '#ed9b5c', crate.x + 2, crate.y - 7, 23, 3);
+    rect(ctx, '#633b36', crate.x + 8, crate.y - 3, 10, 2);
+    for (let rib = 0; rib < 4; rib++) rect(ctx, '#d87b4a', crate.x + 5 + rib * 5, crate.y, 2, 5);
   });
 }
 
-const STAIR_LEFT = 20;
-const STAIR_TREAD = 25;
-const STAIR_RISE = 5;
-const stairHeight = (step: number): number => 110 - step * STAIR_RISE;
+const STAIR_LEFT = 23;
+const TREAD = 28;
+const RISE = 5;
+const stairY = (step: number) => 119 - step * RISE;
 
 function stairwellOfRegret(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number): void {
-  room(ctx, '#6a7374', '#879091', '#455452');
-  rect(ctx, '#9ba3a0', 25, 13, 51, 35);
-  rect(ctx, '#bad3cc', 29, 17, 43, 27);
-  rect(ctx, '#899f9d', 49, 17, 3, 27);
-  ctx.strokeStyle = '#444e50';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(STAIR_LEFT, 86);
-  ctx.lineTo(WIDTH - 7, 16);
-  ctx.stroke();
-  for (let step = 0; step < 15; step++) {
-    const x = STAIR_LEFT + step * STAIR_TREAD;
-    const y = stairHeight(step);
-    if (step % 2 === 0) rect(ctx, '#505a5d', x + 2, y - 25, 3, 25);
-    rect(ctx, '#555f60', x, y, STAIR_TREAD, HEIGHT - y);
-    rect(ctx, '#afb8b2', x, y, STAIR_TREAD, 2);
-    rect(ctx, '#737e7d', x, y + 2, STAIR_TREAD, 3);
+  room(ctx, '#687b7d', '#738184', '#415960', '#9ba9a1');
+  window(ctx, 31, 18, 82, 45);
+  window(ctx, 271, 14, 82, 40);
+  // The handrail is behind the runners. The top edge and risers sit under their planted boots.
+  for (let i = 0; i < 13; i++) {
+    const x = STAIR_LEFT + i * TREAD;
+    const y = stairY(i);
+    rect(ctx, '#3d545a', x, y - 41, TREAD, 3);
+    rect(ctx, '#b1bfb5', x, y - 42, TREAD, 1);
+    if (i % 2 === 0) rect(ctx, '#435d62', x + 2, y - 40, 3, 39);
+    rect(ctx, '#43545b', x, y, TREAD, HEIGHT - y);
+    rect(ctx, '#5b6c71', x + 2, y + 4, TREAD - 2, HEIGHT - y - 4);
+    rect(ctx, '#b5bbb0', x, y, TREAD, 2);
+    rect(ctx, '#8c9d98', x, y + 2, TREAD, 2);
   }
   actors.forEach((paint, index) => {
-    const movement = Math.min(1, elapsed / (1510 + index * 125));
-    const x = 54 + index * 68 + Math.round(movement * 92);
-    const y = stairHeight(Math.floor((x - STAIR_LEFT) / STAIR_TREAD));
-    if (movement < 1) paint({ x, y }, 1, 'run', elapsed + index * 90);
-    else paint({ x, y }, 1, 'dummyHalf', 0, Math.round(Math.sin(elapsed / 150) * 2));
+    const start = 1 + index * 2;
+    const climb = 470 + index * 40;
+    const steps = Math.min(3, Math.max(0, (elapsed - index * 60) / climb));
+    const stride = steps % 1;
+    const step = Math.floor(steps);
+    const x = STAIR_LEFT + (start + steps) * TREAD + 7;
+    const y = stairY(start + step);
+    if (steps < 3) paint({ x, y }, 1, 'stair', Math.floor(stride * 6) + (step % 2) * 6);
+    else paint({ x, y }, 1, 'winded', Math.floor(elapsed / 115 + index) % 2);
   });
 }
 
+const gazLook = appearanceFor('coach-gaz-video');
+const gazKit = buildKit(0x9b6742, 0xe1bd72, 'sleeves');
+const coaches = new WeakMap<CanvasRenderingContext2D, SceneActor>();
+
 function pauseItThereGaz(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number): void {
-  room(ctx, '#3a4555', '#525564', '#303942');
-  const paused = elapsed >= 750;
-  // The dots advance up the field, then Gaz points out the gap when playback freezes.
-  rect(ctx, '#222d39', 105, 9, 166, 65);
-  rect(ctx, '#6d9987', 110, 14, 156, 54);
-  rect(ctx, '#8fba9c', 112, 16, 152, 50);
-  for (const x of [124, 153, 182, 211, 240]) rect(ctx, '#d8e4ba', x, 17, 1, 48);
-  const drive = 18 * smooth(elapsed / 750);
-  for (let index = 0; index < 4; index++) {
-    rect(ctx, '#294657', 131 + 12 * index + drive, 45 - 6 * (index % 2), 6, 6);
-    rect(ctx, '#edbf76', 213 + 10 * index - drive / 2, 27 + 7 * (index % 2), 6, 6);
+  room(ctx, '#445164', '#53606e', '#303947', '#667282');
+  rect(ctx, '#222d3a', 104, 7, 177, 69);
+  rect(ctx, '#6c8082', 108, 10, 169, 61);
+  rect(ctx, '#243c42', 111, 13, 163, 54);
+  rect(ctx, '#78a78e', 114, 15, 157, 49);
+  for (const x of [125, 151, 177, 203, 229, 255]) {
+    rect(ctx, '#9abca2', x, 16, 12, 47);
+    rect(ctx, '#c6cfae', x, 16, 1, 47);
   }
-  if (paused) {
-    const highlight = 19 + Math.sin((elapsed - 750) / 150) * 3;
-    ctx.strokeStyle = '#fff1b7';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(212 - highlight / 2, 40 - highlight / 2, highlight, highlight);
-    rect(ctx, '#32463f', 246, 52, 15, 13);
-    rect(ctx, '#fff1b7', 249, 54, 2, 8);
-    rect(ctx, '#fff1b7', 254, 54, 2, 8);
+  const freeze = 745;
+  const drive = 22 * smooth(elapsed / freeze);
+  for (let i = 0; i < 5; i++) {
+    rect(ctx, '#33566a', 131 + 11 * i + drive, 46 - 7 * (i % 2), 5, 5);
+    rect(ctx, '#e7bc75', 206 + 10 * i - drive / 2, 27 + 8 * (i % 2), 5, 5);
   }
-  // Gaz stands beside the screen so the selected players keep the foreground.
-  const pointer = smooth((elapsed - 690) / 290);
-  rect(ctx, '#d8b193', 298, 36, 13, 13);
-  rect(ctx, '#26343f', 296, 34, 15, 5);
-  rect(ctx, '#d4ab74', 296, 49, 18, 18);
-  rect(ctx, '#26343f', 297, 67, 6, 19);
-  rect(ctx, '#26343f', 307, 67, 6, 19);
-  ctx.strokeStyle = '#d8b193';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(298, 53);
-  ctx.lineTo(295 - 21 * pointer, 65 - 24 * pointer);
-  ctx.stroke();
-  actors.forEach((paint, index) => {
-    const x = station(index, actors.length);
-    rect(ctx, '#27343e', x - 17, 99, 34, 8);
-    rect(ctx, '#604b44', x - 16, 97, 32, 5);
-    const nod = paused && Math.floor((elapsed - 750 + index * 190) / 200) === 3 ? 3 : 0;
-    paint({ x, y: 109 }, x < WIDTH / 2 ? 1 : -1, 'idle', elapsed + index * 103, nod);
+  rect(ctx, '#e4e8be', 151 + drive * 2, 38, 3, 2);
+  const point = smooth((elapsed - 790) / 285);
+  if (elapsed >= freeze) {
+    rect(ctx, '#293c44', 251, 49, 16, 12);
+    rect(ctx, '#f5e8ba', 255, 51, 2, 8);
+    rect(ctx, '#f5e8ba', 260, 51, 2, 8);
+    if (point > .15) {
+      const end = Math.round(240 - 28 * point);
+      rect(ctx, '#f5dc88', end, 40, 241 - end, 2);
+      rect(ctx, '#f5dc88', end, 39, 4, 4);
+      rect(ctx, '#f5dc88', 195, 32, 17, 1);
+      rect(ctx, '#f5dc88', 195, 49, 17, 1);
+      rect(ctx, '#f5dc88', 195, 32, 1, 18);
+      rect(ctx, '#f5dc88', 211, 32, 1, 18);
+    }
+  }
+  if (elapsed < freeze) rect(ctx, '#dee9af', 115, 67, 153 * elapsed / freeze, 1);
+  rect(ctx, '#92bba7', 270, 71, 4, 1);
+  let gaz = coaches.get(ctx);
+  if (!gaz) {
+    gaz = createDrillSceneActor(ctx, gazLook, gazKit);
+    coaches.set(ctx, gaz);
+  }
+  gaz({ x: 298, y: 86 }, -1, 'point', frame(point));
+  // Benches stay behind the legs; the cast sits through the replay and reacts to Gaz.
+  actors.forEach((paint, i) => {
+    const x = station(i, actors.length, 90) - 26;
+    rect(ctx, '#303841', x - 25, 105, 50, 19);
+    rect(ctx, '#a27b65', x - 25, 104, 50, 4);
+    rect(ctx, '#695954', x - 23, 108, 46, 5);
+    rect(ctx, '#58636a', x - 18, 114, 33, 10);
+    const reaction = clamp((elapsed - 1080 - i * 140) / 450);
+    paint({ x, y: 123 }, x <= WIDTH / 2 ? 1 : -1, 'watch', frame(reaction));
   });
 }
 
 function puntItPastTheBins(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number): void {
   paddock(ctx);
-  for (const [x, colour] of [[277, '#4c6757'], [313, '#556279'], [349, '#7c6353']] as const) {
-    rect(ctx, '#34453b', x, 74, 23, 28);
-    rect(ctx, colour, x + 2, 75, 20, 24);
-    rect(ctx, '#b0b495', x - 2, 72, 27, 4);
-    rect(ctx, '#2f3b38', x + 3, 99, 5, 5);
-    rect(ctx, '#2f3b38', x + 16, 99, 5, 5);
-  }
+  bin(ctx, 274, 107, '#486b58', '#97a365');
+  bin(ctx, 308, 107, '#4e6578', '#8da9ae');
+  bin(ctx, 344, 107, '#796051', '#c6a36c');
+  const count = actors.length;
+  const flights: { mark: Mark; spin: number }[] = [];
   actors.forEach((paint, index) => {
-    const x = 55 + index * 83;
-    const t = elapsed - (120 + index * 235);
-    const y = 105 - (index % 2) * 9;
-    const flight = Math.max(0, (t - 145) / 1060);
-    paint({ x, y }, 1, t >= 0 && t < 540 ? 'kick' : 'idle', t >= 0 && t < 540 ? t : elapsed);
-    if (flight <= 1) {
-      const px = x + 19 + (WIDTH + 14 - x - 19) * flight;
-      const py = y - 14 - 68 * Math.sin(Math.PI * flight) - 23 * flight;
-      ball(ctx, px, py, -0.42 + flight * 8);
+    const t = elapsed - 205 - index * 195;
+    const x = (count === 1 ? 112 : 51 + index * 74) + 14 * smooth(t / 225);
+    const y = 108 + index % 2 * 9;
+    const drop = 235;
+    const strike = 374;
+    const flight = (t - strike) / 1050;
+    const beat = t < 0 ? 0 : t < drop ? 1 : t < strike ? 2 : t < strike + 100 ? 3 : t < strike + 230 ? 4 : 5;
+    const mark = { x, y };
+    // A staggered plant and follow-through before the ball clears all three lids.
+    const anchor = paint(mark, 1, 'kick', beat) ?? mark;
+    if (flight > 1) return;
+    if (flight >= 0) {
+      if (flight < .12) dust(ctx, x + 2, y, t, 3);
+      flights.push({ mark: { x: lerp(anchor.x, WIDTH + 14, flight),
+        y: anchor.y - 12 * flight - Math.sin(Math.PI * flight * .81) * 73 }, spin: -.4 + flight * 10 });
+    } else {
+      // The last free-fall beat ends at the same point that launches the flight.
+      const falling = clamp((t - drop) / (strike - drop)) ** 2;
+      flights.push({ mark: { x: lerp(anchor.x, x + 15, falling), y: lerp(anchor.y, y - 9, falling) }, spin: .7 + falling * .4 });
     }
   });
+  flights.forEach(({ mark, spin }) => ball(ctx, mark, spin));
 }
 
 function iceBaths(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number): void {
-  room(ctx, '#52757b', '#779195', '#405c65');
-  for (let y = 17; y < 75; y += 13) rect(ctx, '#608189', 0, y, WIDTH, 1);
-  for (let x = 10; x < WIDTH; x += 24) rect(ctx, '#608189', x, 10, 1, 61);
-  actors.forEach((paint, index) => {
-    const x = station(index, actors.length);
-    const t = elapsed - 100 * index;
-    const y = 108;
-    rect(ctx, '#344e59', x - 34, y - 28, 68, 32);
-    rect(ctx, '#67b1b7', x - 30, y - 25, 60, 20);
-    rect(ctx, '#b4e0db', x - 30, y - 24, 60, 2);
-    const submerge = smooth((t - 345) / 150);
-    const hop = Math.sin(Math.PI * clamp((t - 160) / 225)) * 6;
-    const shiver = submerge * Math.sin(t / 36) * (1 - smooth((t - 700) / 600)) * 3;
-    // As the actor sinks, the tub hides anything that would pass below its base.
+  room(ctx, '#5c8289', '#53747e', '#385761', '#8eafb0');
+  for (let y = 24; y < 71; y += 13) rect(ctx, '#446b75', 0, y, WIDTH, 1);
+  for (let x = 17; x < WIDTH; x += 24) rect(ctx, '#446b75', x, 12, 1, 59);
+  for (const x of [38, 341]) {
+    rect(ctx, '#3c5f69', x - 13, 21, 29, 4);
+    rect(ctx, '#b8d5ce', x - 11, 15, 25, 7);
+    rect(ctx, '#8eb4b4', x - 11, 20, 25, 2);
+  }
+  actors.forEach((paint, i) => {
+    const x = station(i, actors.length);
+    const t = elapsed - 135 * i;
+    const y = 119;
+    const drop = smooth((t - 410) / 160);
+    const hop = 11 * Math.sin(Math.PI * clamp((t - 150) / 300));
+    const shake = drop * (1 - smooth((t - 735) / 590)) * Math.sin(t / 28);
+    const depth = drop * (2 + 9 * (1 - smooth((t - 540) / 230)));
+    const water = y - 32;
+    shadow(ctx, x, y + 2, 41);
+    rect(ctx, '#263f4c', x - 37, water - 4, 74, 31);
+    rect(ctx, '#72a0a8', x - 34, water - 3, 67, 11);
+    rect(ctx, '#76c6ce', x - 33, water + 3, 66, 15);
+    for (let b = 0; b < 7; b++) {
+      const flow = (Math.floor(elapsed / 90) + b * 9) % 55;
+      rect(ctx, b % 2 ? '#bfe6d9' : '#a4d9e1', x - 28 + flow, water + 3 + b % 3 * 4, 4, 2);
+    }
+    const approach = smooth((t - 100) / 300);
+    const side = i % 2 ? 1 : -1;
+    const bodyX = x + side * 24 * (1 - approach) + Math.round(shake * 2);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(x - 34, 0, 68, y + 4);
+    ctx.rect(x - 48, 0, 96, water + 11);
     ctx.clip();
-    paint({ x, y }, index % 2 ? -1 : 1, submerge > 0.75 ? 'catch' : 'idle',
-      submerge > 0.75 ? Math.max(0, t - 480) : elapsed, Math.round(submerge * 18 - hop + shiver));
+    paint({ x: bodyX, y }, i % 2 ? -1 : 1, t < 150 ? 'idle' : 'bath', t < 150 ? 0 : frame(drop), depth - hop + shake, false);
     ctx.restore();
-    rect(ctx, '#87bcc1', x - 34, y - 13, 68, 4);
-    rect(ctx, '#44858f', x - 32, y - 9, 64, 13);
-    rect(ctx, '#2f6573', x - 32, y + 2, 64, 2);
-    const splash = (t - 410) / 380;
+    // Blue surface and solid front lip hide the legs below the waterline.
+    rect(ctx, '#9ed4d7', x - 37, water + 10, 74, 3);
+    rect(ctx, '#5596a5', x - 35, water + 13, 70, 16);
+    rect(ctx, '#357384', x - 35, water + 27, 70, 4);
+    rect(ctx, '#72b1bb', x - 30, water + 15, 60, 2);
+    rect(ctx, '#acd2ce', x - 9, water + 19, 18, 5);
+    rect(ctx, '#337483', x - 2, water + 19, 3, 5);
+    const splash = (t - 445) / 430;
     if (splash >= 0 && splash < 1) {
-      for (let droplet = 0; droplet < 8; droplet++) {
-        const spread = droplet - 3.5;
-        const rise = Math.sin(Math.PI * splash) * (12 + (droplet % 3) * 7);
-        const px = x + spread * (5 + splash * 5);
-        const py = y - 16 - rise;
-        rect(ctx, droplet % 2 ? '#d7f2e8' : '#a3dcdf', Math.round(px), Math.round(py), 3, 2);
+      for (let d = 0; d < 11; d++) {
+        const spread = d - 5;
+        const height = Math.sin(Math.PI * splash) * (13 + d % 4 * 8);
+        rect(ctx, d % 2 ? '#ebf9de' : '#9fdee3', x + spread * (4 + splash * 5), water + 7 - height, d % 3 + 2, 2);
       }
     }
   });
-}
-
-function room(ctx: CanvasRenderingContext2D, wall: string, floor: string, beam: string): void {
-  rect(ctx, wall, 0, 0, WIDTH, 72);
-  rect(ctx, floor, 0, 72, WIDTH, HEIGHT - 72);
-  rect(ctx, beam, 0, 69, WIDTH, 4);
-  rect(ctx, beam, 0, 124, WIDTH, 1);
-  for (const x of [12, 88, 296, 372]) rect(ctx, beam, x, 0, 3, 69);
-}
-
-function station(index: number, count: number): number {
-  return WIDTH / 2 + (index - (count - 1) / 2) * 100;
-}
-
-function rect(ctx: CanvasRenderingContext2D, colour: string, x: number, y: number, width: number, height: number): void {
-  ctx.fillStyle = colour;
-  ctx.fillRect(x, y, width, height);
-}
-
-function clamp(value: number): number {
-  return Math.max(0, Math.min(1, value));
-}
-
-function smooth(value: number): number {
-  const t = clamp(value);
-  return t * t * (3 - 2 * t);
 }

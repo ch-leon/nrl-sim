@@ -459,6 +459,7 @@ describe('Drill playback', () => {
   it('shows the drill gains immediately with reduced motion', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }));
     const id = runHotPotato();
+    expect(body().querySelector('[data-drill-still="hotPotato"]')).not.toBeNull();
     expect(body().querySelector('[data-drill-animation]')).toBeNull();
     expect(body().querySelector('[data-drills-applied]')!.querySelector('[data-drill-applied]')!.attrs['data-drill-applied']).toBe(id);
   });

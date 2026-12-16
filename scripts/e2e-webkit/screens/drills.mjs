@@ -315,6 +315,8 @@ export async function runDrills(browser) {
       await applied.waitFor({ timeout: 1000 });
       assert.ok(!(await hotPotato.count()) && await applied.locator('[data-drill-applied]').count() === 2,
         'Reduced motion did not show the two Hot Potato gains immediately');
+      assert.ok(await applied.locator('[data-drill-still="hotPotato"]').isVisible(), 'Reduced motion lost the training still');
+      await shot('hot-potato-reduced');
       await page.locator('[data-drills-done]').tap();
       await page.emulateMedia({ reducedMotion: 'no-preference' });
 

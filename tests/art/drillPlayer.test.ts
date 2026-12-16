@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { drawDrillPlayer, drillPlayerAppearance, type DrillPlayerPose } from '../../src/art/drillPlayer';
 import { buildKit } from '../../src/art/match/kit';
-import { PLAYER_ANIMS } from '../../src/art/match/players';
 import { appearanceFor } from '../../src/art/prototype/player';
 import { OPENING_CATALOGUE } from '../../src/content/career/playerCatalogue';
 import { profileAppearanceKey } from '../../src/data/playerAppearance';
+
+const frames: Record<DrillPlayerPose, number> = {
+  idle: 2, run: 6, launch: 6, stair: 12, winded: 2, kick: 6,
+  pass: 9, catch: 9, lift: 9, liftSetup: 9, watch: 9, point: 9, bath: 9,
+};
 
 const kit = buildKit(0x257657, 0xfaec94, 'v');
 const profiles = [
@@ -24,16 +28,28 @@ describe('training drill player art', () => {
   });
 
   it('keeps fixed-profile pixels across career IDs for all drill poses', () => {
-    const poses = ['idle', 'run', 'kick', 'pass', 'catch', 'dummyHalf'] as const satisfies readonly DrillPlayerPose[];
+    const poses = Object.keys(frames) as DrillPlayerPose[];
     for (const profile of profiles) {
       for (const pose of poses) {
-        for (let index = 0; index < PLAYER_ANIMS[pose].frames; index++) {
+        for (let index = 0; index < frames[pose]; index++) {
           const first = drawDrillPlayer(drillLook(profile, '41'), kit, pose, index);
           const second = drawDrillPlayer(drillLook(profile, '42'), kit, pose, index);
           expect(first.pixels.data).toEqual(second.pixels.data);
         }
       }
     }
+  });
+
+  it('uses the same prop contact point across held, thrown and kicked beats', () => {
+    const look = drillLook(profiles[0], '41');
+    const sample = (pose: DrillPlayerPose, stage: number) => drawDrillPlayer(look, kit, pose, stage);
+    expect(sample('pass', 8).anchor).toEqual(sample('catch', 0).anchor);
+    expect(sample('pass', 0).anchor).toEqual(sample('catch', 8).anchor);
+    expect(sample('liftSetup', 8).anchor).toEqual(sample('lift', 0).anchor);
+    expect(sample('lift', 8).anchor![1]).toBeLessThan(sample('lift', 0).anchor![1] - 15);
+    expect(sample('kick', 2).anchor![1]).toBeLessThan(sample('kick', 3).anchor![1]);
+    expect(sample('kick', 4).anchor).toEqual(sample('kick', 3).anchor);
+    expect(sample('kick', 5).anchor).toEqual(sample('kick', 3).anchor);
   });
 
   it('uses the legacy career ID and the natural position when the saved art key is absent', () => {
