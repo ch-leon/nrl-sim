@@ -4,7 +4,11 @@
 
 **Use 88 × 84 for ongoing work.** The scheduled fixture agrees across all three renderers. The most visible gaps are profile consistency away from the pitch and the crowded restart. Live device performance remains open.
 
-## Player identity
+## Changes since this baseline
+
+At [99ce6ed1](https://github.com/ch-leon/nrl-sim/commit/99ce6ed15dbf708af29dad4a1270289dd24e11a1), the four playback suites select 88 px. Training uses the selected players’ profiles and grounds players use squad identity and club colours. The ten-player comparison produced ten distinct stills in each updated view. Test recognition in motion. The heel sweep and pickup, role strides, sidestep, aerial contest, portrait study and scorer reactions are also on main. See the [delivery table](../plans/2026-12-chibi-art-and-animation.md#delivery-at-99ce6ed1) for open work.
+
+## Player identity before #1552–#1567
 
 The comparison uses ten Cavehole players from the Week 5 team sheet in one home kit. All ten had distinct portraits and 88 px front carries. The drill and grounds painters each returned just seven distinct stills. The same three pairs looked identical in both places.
 
@@ -42,12 +46,12 @@ A temporary in-memory experiment used head reuse on eight fixed players, three v
 
 Try a bounded cache scoped to one fixture and keyed by the complete appearance, relevant palette, view, expression, blink and brace. Include the extra memory in the budget, dispose it after the match, and verify identical pixels. Test cached, direct and prewarmed paths on the same phone. Keep the change only if live frame gaps or responsiveness improve. Preserve the existing limits and avoid prebuilding every player × action × kit combination.
 
-## Verification record
+## Verification record before #1552–#1567
 
 | Check on f9526b11 | Result |
 |---|---|
 | Targeted Vitest run covering art, labs and match view | 1,006 tests passed across 122 files. |
-| Four trial playback suites | The committed contact, roll, aerial and kick playback tests select 44. All seven passed with those selections changed to 88 in memory. |
+| Four trial playback suites | The contact, roll, aerial and kick playback tests selected 44 at this revision. All seven passed with those selections changed to 88 in memory. |
 | Action inventory | The trial accepts all 41 named live actions in a basic pose check. The existing moment test also paints a sample of each at both sizes. Rare combinations, shared actions, transitions and first-view comprehension still need coverage. |
 | Catalogue | All 816 opening profiles returned distinct 48 × 52 portrait buffers. In one Harbour strip, all 816 returned distinct 88 × 84 standing carry buffers in each of front, side and back, without jersey numbers. Pixel uniqueness alone cannot establish recognition. |
 | Strip comparison | 384 images across four players, eight strips, three views, two directions and numbers 6 and 10 at one stride pose. Anchors held across eight visually distinct pixel buffers per pose. Changing the number affected only rear views. Readability remains a visual check. |
@@ -62,7 +66,7 @@ On a test build, use this path for the recorded one-on-one tackle. The two setti
 /?artTrial=88#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=470&knobs=runningLines.on%3A0%2Clive.fullbackEarlyPull%3A0.6
 ```
 
-Stampton catches at 480, Fonoti wraps at 495, Stampton goes down at 523 and plays the ball at 541. The roll starts at 552. Quartermaine collects at 556 and Addison catches at 574. Without the two settings, current main produced Tamihana at 478 and Cobbleton at 502, with contact at 530. Keep both cases labelled. The lab route avoids career progression. Playing a scheduled League art trial advances the test save.
+Stampton catches at 480, Fonoti wraps at 495, Stampton goes down at 523 and plays the ball at 541. The roll starts at 552. Quartermaine collects at 556 and Addison catches at 574. Without the two settings, f9526b11 produced Tamihana at 478 and Cobbleton at 502, with contact at 530. Keep both cases labelled. The lab route avoids career progression. Playing a scheduled League art trial advances the test save.
 
 The recorded commands for the targeted suites and scheduled check use the repository dependencies and Chromium path for this environment.
 
