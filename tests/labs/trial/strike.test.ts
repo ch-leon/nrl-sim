@@ -53,6 +53,19 @@ describe('trial kick at the boot', () => {
     }
   });
 
+  it('loads a restart over the plant and clears the raised boot with both arms', () => {
+    const drop = matchPose(player.look, picture('kick', 2), 0);
+    const rise = matchPose(player.look, { ...picture('kick', 3), followThrough: true }, 0);
+    const recover = matchPose(player.look, picture('kick', 4), 0);
+    expect(drop.neck[0]).toBeGreaterThan(drop.hip[0]);
+    expect(rise.neck[0]).toBeLessThan(rise.hip[0]);
+    expect(rise.free.wrist[0]).toBeLessThan(rise.free.shoulder[0] - 25);
+    expect(rise.carry.wrist[1]).toBeLessThan(rise.near.ankle[1] - 20);
+    expect(rise.near.ankle[1]).toBeLessThan(rise.hip[1]);
+    expect(recover.near.ankle[1]).toBeGreaterThan(rise.near.ankle[1]);
+    expect(recover.far.ankle).toEqual(drop.far.ankle);
+  });
+
   it('runs in and plants without moving the ball on the tee or replaying the strike', () => {
     const p: PlayerSnap = { who: 'A', slot: 0, side: 'home', ...from, pose: 'idle', headX: 1, speed: 0,
       goalKick: { readyTick: 100, strikeTick: 130, toward: 1 } };
