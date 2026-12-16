@@ -8,23 +8,23 @@ Can a coach recognise their halfback on the team sheet, watch him turn his back 
 
 **Build for 88 × 84 at half scale, foot (38, 74).** [Leon chose this on 16 December](https://github.com/ch-leon/nrl-sim/issues/1412#issuecomment-7757433542). Keep the camera and 44 × 42 footprint, the native 44 comparison and the existing match renderer for fallback. The trial remains opt-in. Portrait detail and the career default still need separate decisions.
 
-**16 December checkpoint.** Five of the 31 build and verification issues are closed. The other 26 include phone, recognition and rollout checks that remain open after individual PRs merge. The [baseline review](../status/2026-12-chibi-art.md) records the earlier f9526b11 build. The delivery table below uses [main at 99ce6ed1](https://github.com/ch-leon/nrl-sim/commit/99ce6ed15dbf708af29dad4a1270289dd24e11a1). Check the live tracker for later changes.
+**16 December checkpoint.** Five of the 31 build and verification issues are closed. The other 26 include phone, recognition and rollout checks that remain open after individual PRs merge. The [baseline review](../status/2026-12-chibi-art.md) records the earlier f9526b11 build. The delivery table below uses [main at d48a5722](https://github.com/ch-leon/nrl-sim/commit/d48a5722652ff654237da2acbc93443984f4bc6e). Check the live tracker for later changes.
 
 Review the lineup and icons in the respective PR’s **e2e-webkit-portrait** artifact. The images are in `chibi-lineup/` and `card-parts/skill-icons.png`. The match PR writes its 105 steps to `lab-replay/frames.json` in **e2e-webkit-match**. These files stay outside git.
 
-### Delivery at 99ce6ed1
+### Delivery at d48a5722
 
 | Area | On main | In review or still to check |
 | --- | --- | --- |
 | Match playback | The four contact, roll, kick and aerial suites exercise 88 px via [#1552](https://github.com/ch-leon/nrl-sim/pull/1552). | Retain 44 px comparison coverage. Map interruptions, substitutions, replay and fallback in #1425. |
-| Running and handling | Specialist strides [#1561](https://github.com/ch-leon/nrl-sim/pull/1561), sidestep and recovery [#1564](https://github.com/ch-leon/nrl-sim/pull/1564), heel sweep and pickup [#1557](https://github.com/ch-leon/nrl-sim/pull/1557). | Build-specific strides [#1555](https://github.com/ch-leon/nrl-sim/pull/1555), pass and catch [#1562](https://github.com/ch-leon/nrl-sim/pull/1562), fatigue [#1570](https://github.com/ch-leon/nrl-sim/pull/1570). Check the cuts and restart in both directions at match size. |
-| Contact | The trial already draws shared tackles. | Use [#1569](https://github.com/ch-leon/nrl-sim/pull/1569) for the full 88 px sequence, including the first wrap, staggered joins, breaks, offloads, big hits and strips. Check the handover at speed and crowded exits. |
-| Defence and atmosphere | Existing match cues determine who reacts and when. | [#1571](https://github.com/ch-leon/nrl-sim/pull/1571) keeps the set defender’s rear knee over a closer boot and lowers the moving guard at both trial sizes. [#1572](https://github.com/ch-leon/nrl-sim/pull/1572) and [#1573](https://github.com/ch-leon/nrl-sim/pull/1573) are drafts for the crowd and match officials. Further crowd changes are deferred. |
+| Running and handling | Specialist strides [#1561](https://github.com/ch-leon/nrl-sim/pull/1561), sidestep and recovery [#1564](https://github.com/ch-leon/nrl-sim/pull/1564), heel sweep and pickup [#1557](https://github.com/ch-leon/nrl-sim/pull/1557), fatigue [#1570](https://github.com/ch-leon/nrl-sim/pull/1570). | Build-specific strides [#1555](https://github.com/ch-leon/nrl-sim/pull/1555) and ball handling [#1562](https://github.com/ch-leon/nrl-sim/pull/1562). Check the cuts and restart in both directions at match size. |
+| Contact | [#1569](https://github.com/ch-leon/nrl-sim/pull/1569) covers the full 88 px sequence, including the first wrap, staggered joins, breaks, offloads, big hits and strips. | Check the handover at speed and crowded exits. |
+| Defence and atmosphere | Existing match cues determine who reacts and when. | [#1571](https://github.com/ch-leon/nrl-sim/pull/1571) keeps the set defender’s rear knee over a closer boot and lowers the moving guard at both trial sizes. [#1572](https://github.com/ch-leon/nrl-sim/pull/1572) and [#1573](https://github.com/ch-leon/nrl-sim/pull/1573) are drafts for the crowd, match officials and interchange bench. Further crowd changes are deferred. |
 | High balls and tries | Contested jumps [#1566](https://github.com/ch-leon/nrl-sim/pull/1566) and four scorer reactions [#1567](https://github.com/ch-leon/nrl-sim/pull/1567). | Check award timing, rare finishes and end-of-period transitions. |
 | Identity | Grounds [#1553](https://github.com/ch-leon/nrl-sim/pull/1553), training [#1554](https://github.com/ch-leon/nrl-sim/pull/1554) and the Art Lab portrait comparison [#1560](https://github.com/ch-leon/nrl-sim/pull/1560). | Follow the ten Week 5 players in motion, then compare portraits with names hidden in career layouts. |
 | Strips and cost | The trial keeps the existing kit resolver and drawing budget. | Strip and rear number checks [#1558](https://github.com/ch-leon/nrl-sim/pull/1558) and optional head reuse [#1559](https://github.com/ch-leon/nrl-sim/pull/1559). Check difficult pairs in greyscale and measure a second fixture on a phone. |
 
-**Contact branch history.** [#1565](https://github.com/ch-leon/nrl-sim/pull/1565) merged into the joined-wraps branch. [#1556](https://github.com/ch-leon/nrl-sim/pull/1556) and [#1563](https://github.com/ch-leon/nrl-sim/pull/1563) closed without merging into main. The replacement [#1569](https://github.com/ch-leon/nrl-sim/pull/1569) targets main directly and smooths the second defender’s arrival and the short low fall.
+**Contact branch history.** [#1565](https://github.com/ch-leon/nrl-sim/pull/1565) merged into the joined-wraps branch. [#1556](https://github.com/ch-leon/nrl-sim/pull/1556) and [#1563](https://github.com/ch-leon/nrl-sim/pull/1563) closed without merging into main. The replacement [#1569](https://github.com/ch-leon/nrl-sim/pull/1569) landed on main and smooths the second defender’s arrival and the short low fall.
 
 ### Replay impact and defence
 
@@ -39,13 +39,29 @@ Use the pinned seed 1 fixture below at normal speed first. On the combined trial
 
 The combined review build passed 387 focused tests and built successfully. Stepping these windows in Chromium at 844 × 390 and 667 × 375 preserved positions, holder, shared actors and one ball in all 256 comparisons. Live playback at 844 × 390 drew one ball in each of 503 observed renders without falling back. At ×1 all 128 ticks appeared. At ×2 only 105 appeared, including three of the four strip ticks. Check whether the change of possession reads on a phone at both speeds before changing the timing.
 
-### Review the officials
+### Replay the ball skills
+
+Use the same pinned fixture at 88 px in [#1562](https://github.com/ch-leon/nrl-sim/pull/1562). Watch the ball first, then rewind and follow the free arm and the feet. The match supplies the outcome and possession change.
+
+| Ticks | What to watch |
+| --- | --- |
+| 222–242 | Levi Fonoti reaches for the intercept at 230, secures it and turns upfield. |
+| 263–286 | Xavier Stampton loads his elbow and fends at 272. The ball stays tucked. |
+| 1115–1145 | Cruz Goalby sells the dummy at 1123, beats the defender and fends at 1130. |
+| 1971–1998 | Dane Addison shows the ball at 1980. The defender stays with him. |
+| 5736–5758 | Goalby gets both hands down at 5745. The loose oval and the first held frame meet at turf height. |
+
+Across the five windows at 844 × 390 and 667 × 375, 254 paired steps preserved player positions and ownership with one visible ball throughout. Check the other attacking direction, mid-action seeks and phone readability before closing [#1420](https://github.com/ch-leon/nrl-sim/issues/1420).
+
+### Review the officials and bench
 
 In [#1573](https://github.com/ch-leon/nrl-sim/pull/1573), both chibi sizes reuse the players’ stride, face and kit treatment for the referee and two touch judges. Follow the referee in pink at 1095–1141 and check the judges from 754–801, including the decision at 773. Verify the whistle, pointed finger, six-again circle and both flag signals at normal zoom. The Game setting retains the original figures.
 
 After the stance correction and officials pass, 411 focused tests passed and the combined build bundled successfully. The 470–574 Lab replay in Chromium checked sprite positions and restored Game textures after injected failures on a player and on a judge. The 88 px trial kept one ball and the correct scale on visible officials across 161 stepped samples at 844 × 390.
 
-The crowd and the earlier flag movement changes in the drafts also affect regular matches. Compare both grounds and ends, two kit pairs, conversions, rain and reduced motion after [#1412](https://github.com/ch-leon/nrl-sim/issues/1412) and [#1426](https://github.com/ch-leon/nrl-sim/issues/1426). Check texture reuse across matches. Named substitutes, equipment and live phone checks remain open under [#1430](https://github.com/ch-leon/nrl-sim/issues/1430).
+For interchanges, add `&legs=spent&bench=heavy` to the fixture hash and step 1876–2010. Six exits across the two teams kept the same seat assignments and jogging positions over 135 paired steps. Each seat stays empty during the jog. Check the returning player’s number and hair against their seated view. The review recording centres on the benches because the match camera follows the ball. The match camera is unchanged.
+
+The crowd and the earlier flag movement changes in the drafts also affect regular matches. Compare both grounds and ends, two kit pairs, conversions, rain and reduced motion after [#1412](https://github.com/ch-leon/nrl-sim/issues/1412) and [#1426](https://github.com/ch-leon/nrl-sim/issues/1426). Check texture reuse across matches. Repeated changes, equipment and live phone checks remain open under [#1430](https://github.com/ch-leon/nrl-sim/issues/1430).
 
 ### Replay fatigue and contact
 
@@ -166,11 +182,11 @@ Use the [#1412 first-view sheet](https://github.com/ch-leon/nrl-sim/issues/1412)
 | [#1408](https://github.com/ch-leon/nrl-sim/issues/1408), [#1409](https://github.com/ch-leon/nrl-sim/issues/1409), [#1410](https://github.com/ch-leon/nrl-sim/issues/1410), [#1411](https://github.com/ch-leon/nrl-sim/issues/1411) | Hooker and halfback strides, the cut and the heel-to-pickup sequence landed. Review build-specific movement, pass and catch, and the combined wrap in [#1555](https://github.com/ch-leon/nrl-sim/pull/1555), [#1562](https://github.com/ch-leon/nrl-sim/pull/1562) and [#1569](https://github.com/ch-leon/nrl-sim/pull/1569). Check both attacks, a second ruck length and a seek into contact. |
 | [#1412](https://github.com/ch-leon/nrl-sim/issues/1412) | The art direction is decided. First-view comprehension, matched performance, input and device evidence remain open. |
 | [#1413](https://github.com/ch-leon/nrl-sim/issues/1413), [#1414](https://github.com/ch-leon/nrl-sim/issues/1414), [#1415](https://github.com/ch-leon/nrl-sim/issues/1415) | The 80 px bust comparison landed in Art Lab. Compare both treatments in actual slots before changing cards, signing, reports, kit preview or either career mode. Keep free agents neutral. |
-| [#1419](https://github.com/ch-leon/nrl-sim/issues/1419), [#1420](https://github.com/ch-leon/nrl-sim/issues/1420), [#1422](https://github.com/ch-leon/nrl-sim/issues/1422) | The wrong-footed defender now recovers on main. Check [#1570](https://github.com/ch-leon/nrl-sim/pull/1570) for fatigue and [#1571](https://github.com/ch-leon/nrl-sim/pull/1571) for ready and guard, then test calls, support, dummy passes, interceptions, fends, pickups, scrums and taps in motion. |
+| [#1419](https://github.com/ch-leon/nrl-sim/issues/1419), [#1420](https://github.com/ch-leon/nrl-sim/issues/1420), [#1422](https://github.com/ch-leon/nrl-sim/issues/1422) | Fatigue and wrong-foot recovery are on main. Review the ball skills above and [#1571](https://github.com/ch-leon/nrl-sim/pull/1571) for ready and guard, then test calls, support, scrums and taps in motion. |
 | [#1421](https://github.com/ch-leon/nrl-sim/issues/1421), [#1423](https://github.com/ch-leon/nrl-sim/issues/1423), [#1424](https://github.com/ch-leon/nrl-sim/issues/1424) | Chaser and receiver jumps and four scorer reactions landed. Review the combined contact sequence in [#1569](https://github.com/ch-leon/nrl-sim/pull/1569). Check crowded finishes, rare outcomes, goal routines and replay from both ends. |
 | [#1425](https://github.com/ch-leon/nrl-sim/issues/1425) | Start its action inventory now. Map each action and shared transition to a test or replay. Complete sign-off after the remaining fixes, including substitutions, interruptions, end changes and legacy fallback. |
 | [#1428](https://github.com/ch-leon/nrl-sim/issues/1428), [#1429](https://github.com/ch-leon/nrl-sim/issues/1429) | Seven drills now use selected squad profiles. Grounds players use their profile and club colours. Check prop contact, reopening, walk and work cycles, staff roles, skip and reduced motion. |
-| [#1430](https://github.com/ch-leon/nrl-sim/issues/1430), [#1431](https://github.com/ch-leon/nrl-sim/issues/1431) | Verify the officials draft after the player treatment holds up. Leave further crowd work for later. Finish the bench, ball, tee, captain and trophies. Keep background contrast quieter than the ball carrier. Include celebration stills. |
+| [#1430](https://github.com/ch-leon/nrl-sim/issues/1430), [#1431](https://github.com/ch-leon/nrl-sim/issues/1431) | Verify the officials and bench draft after the player treatment holds up. Leave further crowd work for later. Finish the ball, tee, captain and trophies. Keep background contrast quieter than the ball carrier. Include celebration stills. |
 | [#1432](https://github.com/ch-leon/nrl-sim/issues/1432), [#1433](https://github.com/ch-leon/nrl-sim/issues/1433), [#1434](https://github.com/ch-leon/nrl-sim/issues/1434) | Full candidate evidence, reversible default, then dev playtest and batched fixes. Production remains a separate decision. |
 
 ## Engineering boundaries

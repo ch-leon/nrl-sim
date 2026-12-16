@@ -71,40 +71,55 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Clear grounds and the ✉ inbox.** Nothing sits on the grounds now. The ✉ beside ⚙ opens News with "Needs you" on top, and turns into a red "✉ 1 TO ANSWER" pill while a decision waits; News is no longer a CLUB tile. When a decision would default on this week's advance, PLAY WEEK turns red ("ANSWER 1 FIRST ▸", with the decision's title) and one tap opens it, where "Take the default and advance" still plays the week. Events, missions, the mini mission on the go and finals are on SEASON, which wears a dot when one wants a look; the board and academy goals are at the top of SEASON ▸ Ladder. [#1378](https://github.com/ch-leon/nrl-sim/issues/1378)
+
 - **Five tabs on the dock.** SQUAD (Players · Recruit), TRAINING (Drills · Kit bag, with the free weekly focus at the top), MATCHDAY (Lineup · Game plan · Plays), SEASON (Events · Fixtures · Ladder · History) and CLUB (Build first, then the money and the people). The grounds are home: tap the open tab again to go back. Guide, Settings and Save & quit are under ⚙, top right. Squad's ⋯ tray and the Plan and Plays dialogs are gone; Coach calls and the Playbook open from Game plan and Plays. Analytics: `tab_viewed` now names these five, `club` is the CLUB sheet and the grounds send none. [#1377](https://github.com/ch-leon/nrl-sim/issues/1377)
 
 - **Card Week recovery and boosters.** Weekly recovery and Ice baths each show the three most tired players per pitch lane and count anyone else who recovered. Booster text stays clear of the fitness dot and the captain and kicker badge on phones. Lineup announces the booster fixture once. [#1470](https://github.com/ch-leon/nrl-sim/issues/1470)
+- **Recognise your squad at training.** Drill previews use each picked player’s hair, headgear, build and boots in your club strip. In Ice Baths, the tub hides their feet as they sink in. [#1428](https://github.com/ch-leon/nrl-sim/issues/1428)
 - **Two weeks on the stairs.** In standard League, [pay the fitness guru $8,000](../specs/club-mini-missions.md#two-weeks-on-the-stairs) for Workhorse I and bench a young starter twice in three games for Workhorse II and up to six Stamina. Compare the XP he gives up with his next training award. Drills and point spending warn before cutting the bonus. [#1362](https://github.com/ch-leon/nrl-sim/issues/1362)
 - **Player lists.** Squad, Recruit and other player screens use shared row, trait and menu components. [#1493](https://github.com/ch-leon/nrl-sim/issues/1493)
 
 - **Android Back.** Close a dialog, a sheet or Office one at a time. During live play, Back brings up the pause menu. [#623](https://github.com/ch-leon/nrl-sim/issues/623)
+- **Feel the tackle land.** In the 88 px trial, both players bend at the knees and dip their shoulders as a square one-on-one tackle closes. Their boots stay planted through the wrap. [#1410](https://github.com/ch-leon/nrl-sim/issues/1410)
 - Match Lab keeps the play/pause button’s text node stable while playback syncs, and the replay check verifies the stopped tick, interpolation and picture ([#1525](https://github.com/ch-leon/nrl-sim/issues/1525)).
 
 - Save imports reject sponsor renewal or Protein camp data labelled with a format older than v65, preserving the current career and its saved balances ([#1308](https://github.com/ch-leon/nrl-sim/pull/1308)).
 
+- **Spot the squad around the grounds.** Look for the same hair, headgear and boots on the practice pitch and boarding the away bus. The tiny players also wear the club’s shirt pattern and socks. [#1429](https://github.com/ch-leon/nrl-sim/issues/1429)
 - **See the ball go down.** In the League art trial, the scorer reaches out from the last carry or catch, grounds the ball and tucks it back in before celebrating. You can see the grounding even beside the corner flag. [#1424](https://github.com/ch-leon/nrl-sim/issues/1424)
 - **Watch the kick leave the boot.** In the League art trial the kicker drops the ball, plants and swings through. A grubber stays low. The goal kicker runs onto the tee and the ball leaves from that spot. [#1423](https://github.com/ch-leon/nrl-sim/issues/1423)
 - **Spot the sidestep.** In the League art trial the runner plants, leans and pushes past the defender, keeps the ball tucked through the turn and settles on the last step. [#1408](https://github.com/ch-leon/nrl-sim/issues/1408)
-- **Follow the play-the-ball.** In the League art trial, watch the tacklers clear, the ball roll off the boot along the turf and dummy half move into the pickup before passing. [#1411](https://github.com/ch-leon/nrl-sim/issues/1411)
+- **Follow the play-the-ball.** In the League art trial, the carrier looks down, lifts his hands clear and rakes the ball back with his boot. Dummy half cups the pickup and rises into the pass. [#1411](https://github.com/ch-leon/nrl-sim/issues/1411)
 - **Watch the ball through contact.** In the League art trial, the runner braces with the carrying arm, a strip goes to the defender and an offload leaves the hands while the tackle continues. Event labels move clear of the players. [#1421](https://github.com/ch-leon/nrl-sim/issues/1421)
 - **Follow a high kick into the hands.** In the League art trial, the receiver looks up, reaches and draws the ball to the chest. Two players can jump for the same kick. A dropped ball comes off open hands, and the trail clears as the ball comes down. ([#1423](https://github.com/ch-leon/nrl-sim/issues/1423))
 - **Try chibi players in a League match.** On a test build, add `?artTrial=88` or `?artTrial=44` before opening your club and play a scheduled match. Both use the normal camera, teams and controls. Reopen without the option to restore the usual players. [Instructions and replay](../plans/2026-12-chibi-art-and-animation.md#try-a-scheduled-league-match) · [#1515](https://github.com/ch-leon/nrl-sim/issues/1515)
 - **Live matches.** Ball carriers look for gaps between moving defenders. On the first three tackles the fullback holds closer to the middle, giving wide runners more room before cover arrives. [PR #1262](https://github.com/ch-leon/nrl-sim/pull/1262)
 - Tabbing to a card finishes the deal. Weekly recovery summarises long lists, and booster labels say when they apply just once.
 
+- **Big hits and steals.** In the 88 px chibi trial, the runner rocks back and throws out an arm on a big hit. Watch the empty hand follow the ball as a defender strips it and turns away.
+
 - **Matchday cover.** Your club and rivals compare bench players and reserves together for the highest combined positional rating across the open starting spots. Available picked starters stay where you put them. Bench players win only when the combined ratings tie; they get no rating bonus ([#1333](https://github.com/ch-leon/nrl-sim/issues/1333)).
 
 - Auto pick includes players who will recover by kickoff. Lineup marks them **Fit by kickoff** and counts them as fit.
+
+- **Spot the halves and hookers.** In the chibi match trial, hookers drive low and halfbacks run upright with a shoulder turn. Moving a player into another position on your team sheet keeps their own running style. [#1408](https://github.com/ch-leon/nrl-sim/issues/1408)
 
 - **Roguelite decks.** New Local and Academy careers remember their starting card catalogue. Loading an older career keeps its original pack, offers and library eligibility. [#1290](https://github.com/ch-leon/nrl-sim/issues/1290)
 
 - **What’s new.** Returning players see the latest release notes once after an update. Settings lists every release. [#1186](https://github.com/ch-leon/nrl-sim/issues/1186)
 - **Give me three games.** In standard League a young reserve can ask for three starts in four available games. The [first mini mission](../specs/club-mini-missions.md#give-me-three-games) shows the rating you give up, warns before a missed start ends the run and reveals a permanent increase to three stats and their ceilings. Save checks keep the original players and comparison slot linked to the reward. [#1358](https://github.com/ch-leon/nrl-sim/issues/1358)
+- **Spot tired legs.** In the chibi trial, watch tired runners drop their shoulders and shorten their arm swing. A spent player catches his breath with his hands on his knees. [#1419](https://github.com/ch-leon/nrl-sim/issues/1419)
+
+- **Read the sidestep.** In the chibi trial, the runner drops a hip and pushes away. Watch the beaten defender reach, miss and pull his hands back.
+
 - **Weekly mini mission tracker.** The [shared screens](../specs/club-mini-missions.md#decision-review-and-weekly-progress) show an offer’s cost, who needs to play and how many games remain. Swap previews the next count. A known walkover pauses League progress. Full time and both weekly summaries link to the saved log, which stays available after review. Card Week keeps the same pick waiting when you return to Last match. [#1357](https://github.com/ch-leon/nrl-sim/issues/1357)
 - **Mini mission invitations.** The [decision rules](../specs/club-mini-missions.md) now keep an optional offer with its original card and players. Ordinary answers and timeouts close the offer. A failed save leaves the decision and club funds intact. [#1356](https://github.com/ch-leon/nrl-sim/issues/1356)
 - **League team sheets.** The club keeps its last two regular-season starting nines, benches and captains. A trial, Cup game, final or walkover leaves those records alone. Card Week restarts a parked League match if its saved team sheet is incomplete. [Mini mission progress](../specs/club-mini-missions.md) uses the settled week and accounts for suspensions by games served. [#1355](https://github.com/ch-leon/nrl-sim/issues/1355)
 - **Club mini missions.** Save version 64 makes room for [decision stories](../specs/club-mini-missions.md) in League and Card Week. Older careers start with an empty record. [#1353](https://github.com/ch-leon/nrl-sim/issues/1353)
 - **Earn the jumper back.** After a missed curfew in standard League, [leave the youngster out, bench him, then start him](../specs/club-mini-missions.md#earn-the-jumper-back). The preview accounts for trips and recovery. If an injury pulls him off the bench, Swap suggests cover for the vacant spot. Compare his replacement’s match figures before picking the side. Keep his risky trait or trade it at the same level before advancing. Watch for his first Brick Wall tackle with a teammate. [#1361](https://github.com/ch-leon/nrl-sim/issues/1361)
+
+- **Escape the tackle.** In the 88 px trial the ball carrier drives out as the tackler loses his grip. On an offload, watch the flick of the elbow and the other arm swing out for balance. [#1421](https://github.com/ch-leon/nrl-sim/issues/1421)
 
 - **Make me a prop.** In standard League, [sign a rival forward](../specs/club-mini-missions.md#make-me-a-prop) and pick a starter to teach him. Start the recruit in the second row beside his teacher, then twice at prop in four available games. He earns full fit at prop and up to +4 each in Strength and Stamina. Swap, scouting and rival tactics use the rating he takes into the match. Advance warns before automatic spending cuts the reward. [#1360](https://github.com/ch-leon/nrl-sim/issues/1360)
 
@@ -125,6 +140,8 @@ What's in the game, with the PR that added each.
 
 - **Your first day in Local.** Pick a real facility and sign a player in either order. The game saves each choice before it offers the one-off unlock. When the draw brings the Reapers back, Mick remembers how you left. Available behind the commercial switch with the test store. [#1327](https://github.com/ch-leon/nrl-sim/issues/1327) · [Demo](../specs/demo-prologue.md)
 
+- **Contest a high kick.** In the chibi trial the chaser leads with a shoulder while the receiver lifts a knee. Both reach with open hands and bend their legs as they land.
+
 - **Saturday under lights.** Coach a live Nines Grand Final with the Reapers side you picked. Make the calls at full speed, get Mick’s read at half-time and take his phone call after the board’s verdict. [#1326](https://github.com/ch-leon/nrl-sim/issues/1326)
 
 
@@ -134,6 +151,8 @@ What's in the game, with the PR that added each.
 
 - **The Reapers week** takes you from a breakfast radio spat to a named Grand Final nine. Explore the grounds, check the squad or open the playbook between decisions. [#1325](https://github.com/ch-leon/nrl-sim/issues/1325)
 - **Grand Final Week** opens on the commercial title. Monday’s radio decision saves outside the three career slots. Owners can go straight to a new club. [#1323](https://github.com/ch-leon/nrl-sim/issues/1323)
+- **See the next tackler arrive.** At 88 px in the chibi trial, each extra defender settles into the tackle as their grip closes. The low tackler dips under the first and the far defender leans out to keep the carrier in view. [#1421](https://github.com/ch-leon/nrl-sim/issues/1421)
+
 - **Support runners.** The match engine finds the two nearest eligible runners in one pass. It keeps field order on ties and still prefers the fullback for a called offload. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
 
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
@@ -144,12 +163,15 @@ What's in the game, with the PR that added each.
 
 - **Saved live matches.** Resume opens at the saved score, clock and speed. Match stats and the iOS Live Activity are current, and banners, audio and replays begin with new play. [#1463](https://github.com/ch-leon/nrl-sim/issues/1463)
 
+- **Celebrate the try.** In the chibi trial the scorer can pump a fist twice, point, hop with an open hand or slide on both knees and get back up.
+
 - **Match recovery.** If Skip fails, you can keep watching or save and exit.
   A failed simulation stops its week before the game can save a missing result.
   Other queued matches can still finish ([#1232](https://github.com/ch-leon/nrl-sim/issues/1232)).
 
 - **Half-time tactics.** On small phones with Large text, the defence names stay in view when the summary and a long attack name both wrap. [#1263](https://github.com/ch-leon/nrl-sim/issues/1263)
 
+- **Portrait study.** Open **Chibi lineup** in the art lab and expand **Compare squad and card portraits**. See the same six faces in squad rows, on cards and on the pitch. Career portraits stay as they are. [#1413](https://github.com/ch-leon/nrl-sim/issues/1413)
 - **Art lab.** In `/#artlab`, choose [Chibi lineup](../specs/match-art-prototype.md#study-06-chibi-lineup) to compare four ball carriers with the released players at match size and up close. The study leaves career and match art unchanged. [#1400](https://github.com/ch-leon/nrl-sim/issues/1400)
 
 - **Finance.** The money tile, Board and weekly summary skip an unused forecast. Opening Finance still shows the weekly net and projections. [#1244](https://github.com/ch-leon/nrl-sim/issues/1244)
