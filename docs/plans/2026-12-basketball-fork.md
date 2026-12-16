@@ -99,7 +99,9 @@ fixes cross by cherry-pick.
 3. **Remove** the modes left out of v1, and the UK pack, before rewriting anything.
 4. **The player model.** Positions, groups, the two stat renames, height, career
    tallies, lineup slots, squad sizes, and a regenerated fixed catalogue (about 800 players
-   today, built by `scripts/build-opening-player-stock.ts`).
+   today, built by `scripts/build-opening-player-stock.ts`). Five rugby league traits
+   have no basketball meaning and are removed with it: Don't Argue, Offload King,
+   Finisher, Big Boot and Hitman.
 5. **The match contract.** Team sheets, the result, events, experience, awards, the
    quick score model for unwatched fixtures, and match recovery.
 6. **Delete** `src/match/league/`, the rugby league view layers, and the tests that

@@ -18,8 +18,9 @@ match has been watched and signed off.
   `src/match/hoops/`, with its own lab page. Nothing that exists is renamed or deleted,
   so the fork keeps merging this repository's `main`. The one existing file the fork
   edits is `src/main.ts`, to add the lab's route.
-- **It reuses `src/match/core/` as it is**: the 20 Hz fixed step and `Runner`, replay
-  from a seed, Flag codes, 2D bodies and steering, and planned ball flights.
+- **It reuses `src/match/core/`**: the 20 Hz fixed step and `Runner`, replay from a
+  seed, Flag codes, 2D bodies and steering, and planned ball flights. One change is
+  needed there first: the engine names the rugby league snapshot type ([§14](#14-code)).
 - **It reuses three more things once they are made sport-neutral.** The lab's
   controller, the knob registry and the balance harness's plan, sweep and report code
   all import rugby league modules today. Each is separated in this repository first
@@ -235,8 +236,8 @@ defence's plan and his Hoops IQ:
 
 Going under a good shooter (Shooting 65 or more) is the mistake. A defender's Hoops IQ
 moves up to 15 points from that choice to fighting over. A Zone does not chase over
-screens: it holds its shape and gives up the shot from the top. A Press hedges 40% and
-switches 10%.
+screens: it holds its shape and gives up the shot from the top, so it makes no choice
+here. A Press fights over 40%, hedges 40%, switches 10% and goes under 10%.
 
 ### 5.5 The post-up
 
@@ -281,7 +282,7 @@ Fouls come out of the contests above. They are not a separate dice roll over the
 
 An offensive foul is a turnover and never free throws. These rates are sized to reach
 the foul band in [§12](#12-balance-targets) at about thirty drives, twelve reaches and
-eight post-ups a match. That count is an estimate; M3 measures it and tunes the rates.
+eight post-ups a match, both sides together. That count is an estimate; M3 measures it and tunes the rates.
 
 A free throw goes in at `50% + 0.4 × Shooting` (74% at 60). In the last minute of a game
 within one score, Hoops IQ adjusts it.
