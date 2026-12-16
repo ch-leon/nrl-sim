@@ -12,7 +12,7 @@ Can a coach recognise their halfback on the team sheet, watch him turn his back 
 
 Review the lineup and icons in the respective PR’s **e2e-webkit-portrait** artifact. The images are in `chibi-lineup/` and `card-parts/skill-icons.png`. The match PR writes its 105 steps to `lab-replay/frames.json` in **e2e-webkit-match**. These files stay outside git.
 
-### Delivery at 6a490596
+### Delivery at a3dbfe32
 
 | Area | On main | In review or still to check |
 | --- | --- | --- |
@@ -32,6 +32,19 @@ In a developer build of [#1587](https://github.com/ch-leon/nrl-sim/pull/1587), o
 **Recommendation for [#1413](https://github.com/ch-leon/nrl-sim/issues/1413).** Keep one 80 × 80 drawing for both rows and cards. The 84 × 91 frame preserves the original aspect ratio. The eyes, brow line and headwear still read in the small row. The name matters for similar faces. Compare Deakin Bumpus with Rocco Wolstenby and Rhys Penhallow with Bodhi Ashgrove. Check a free agent’s grey training top and tall headgear too.
 
 Chromium touch emulation at 844 × 390 and 568 × 320 preserved the ten players’ row and card rectangles and the first player's detail rectangle. In a separate Chromium canvas check in one Harbour strip, both treatments produced 816 distinct images at 28 × 32, 27 × 27, 38 × 38, 44 × 42, 56 × 54 and 36 × 39. The nearest new pair in the 28 × 32 row differed by 16 pixels. Test recognition with the names hidden on a physical phone before adoption. Keep names in the game.
+
+### From free agent to rival
+
+Leon agreed to carry the same portrait treatment across the career. [#1588](https://github.com/ch-leon/nrl-sim/pull/1588) builds on [#1587](https://github.com/ch-leon/nrl-sim/pull/1587). The art remains a developer preview. The badge placement works with both styles.
+
+| Check | Evidence from the review branch |
+| --- | --- |
+| Sign and reload | At seed 552321272, sign Tane Sefoleva for $17,900. Let Undo expire and use Continue. Both Chromium runs retained the same player ID, 11 players and $42,100. The new image changed only on rows 69–87 of the shirt. The signed portrait matched Contracts. |
+| Team sheet | At 667 × 375 and Larger text, swap the captain and kicker with the first bench seat, then restore him. The boots follow the player and all 13 tap targets retain 44 px. Coach’s Pick no longer crosses the face in Recruit. |
+| Award and sale | League and Card Week tests use a staged full-time award and a funded sale to Launceston. A unique home name gets the face. An ambiguous name, a departed player or a rival gets initials. Check the buyer’s colours again after reload. |
+| Card Week | Compare the first eight backs, each turn, the pack list, hand, signing review and target selection. The portrait and the player match across sizes. The CI captures are under `roguelite-opening/` and `card-play-review/`. |
+
+Check physical phone recognition, the week-start level card in motion and a full match before adoption. The 390 × 844 component review did not exercise touch gameplay in portrait orientation. [#1415](https://github.com/ch-leon/nrl-sim/issues/1415) still owns the club, kit designer and fixture comparison, including a forced alternate strip.
 
 **Contact branch history.** [#1565](https://github.com/ch-leon/nrl-sim/pull/1565) merged into the joined-wraps branch. [#1556](https://github.com/ch-leon/nrl-sim/pull/1556) and [#1563](https://github.com/ch-leon/nrl-sim/pull/1563) closed without merging into main. The replacement [#1569](https://github.com/ch-leon/nrl-sim/pull/1569) landed on main and smooths the second defender’s arrival and the short low fall.
 
@@ -64,7 +77,7 @@ Across the five windows at 844 × 390 and 667 × 375, 254 paired steps preserved
 
 ### Watch the support runner
 
-In [#1578](https://github.com/ch-leon/nrl-sim/pull/1578), the named receiver turns towards the dummy half and raises an open hand for the existing four ticks. Watch the runner’s feet continue in the direction of travel as the hand comes down to receive the pass.
+In [#1578](https://github.com/ch-leon/nrl-sim/pull/1578) (on main), the named receiver turns towards the dummy half and raises an open hand for the existing four ticks. Watch the runner’s feet continue in the direction of travel as the hand comes down to receive the pass.
 
 | Seed 1 ticks | What to watch |
 | --- | --- |
@@ -220,7 +233,7 @@ Use the [#1412 first-view sheet](https://github.com/ch-leon/nrl-sim/issues/1412)
 | [#1407](https://github.com/ch-leon/nrl-sim/issues/1407), [#1515](https://github.com/ch-leon/nrl-sim/issues/1515) | [#1515 completed via #1516](https://github.com/ch-leon/nrl-sim/pull/1516), including save, exit and return with the option removed. #1407 remains open for cold and warm playback, forced eviction, stale preparation and matched costs in both directions. |
 | [#1408](https://github.com/ch-leon/nrl-sim/issues/1408), [#1409](https://github.com/ch-leon/nrl-sim/issues/1409), [#1410](https://github.com/ch-leon/nrl-sim/issues/1410), [#1411](https://github.com/ch-leon/nrl-sim/issues/1411) | Hooker and halfback strides, the cut and the heel-to-pickup sequence landed. Build-specific movement ([#1555](https://github.com/ch-leon/nrl-sim/pull/1555)) and the combined wrap ([#1569](https://github.com/ch-leon/nrl-sim/pull/1569)) are on main. Pass and catch ([#1562](https://github.com/ch-leon/nrl-sim/pull/1562)) is also on main. Check both attacks, a second ruck length and a seek into contact. |
 | [#1412](https://github.com/ch-leon/nrl-sim/issues/1412) | The art direction is decided. First-view comprehension, matched performance, input and device evidence remain open. |
-| [#1413](https://github.com/ch-leon/nrl-sim/issues/1413), [#1414](https://github.com/ch-leon/nrl-sim/issues/1414), [#1415](https://github.com/ch-leon/nrl-sim/issues/1415) | Review the developer preview in #1587. Verify a signing, transfer, bench change, report and reload in League and Card Week before adoption. Keep free agents neutral and align the kit preview separately. |
+| [#1413](https://github.com/ch-leon/nrl-sim/issues/1413), [#1414](https://github.com/ch-leon/nrl-sim/issues/1414), [#1415](https://github.com/ch-leon/nrl-sim/issues/1415) | The shared portrait preview is in #1587. Review signing, team changes, award and Card Week evidence in #1588. Check recognition on a phone and match both kit previews to the fixture in #1415. |
 | [#1419](https://github.com/ch-leon/nrl-sim/issues/1419), [#1420](https://github.com/ch-leon/nrl-sim/issues/1420), [#1422](https://github.com/ch-leon/nrl-sim/issues/1422) | Fatigue and wrong-foot recovery are on main. Review the ball skills above and the ready and guard stance ([#1571](https://github.com/ch-leon/nrl-sim/pull/1571)), then review the support runner in #1578. Use the restart table above for #1576. |
 | [#1421](https://github.com/ch-leon/nrl-sim/issues/1421), [#1423](https://github.com/ch-leon/nrl-sim/issues/1423), [#1424](https://github.com/ch-leon/nrl-sim/issues/1424) | Chaser and receiver jumps and four scorer reactions landed. Review the combined contact sequence in [#1569](https://github.com/ch-leon/nrl-sim/pull/1569). Check crowded finishes, rare outcomes, goal routines and replay from both ends. |
 | [#1425](https://github.com/ch-leon/nrl-sim/issues/1425) | Start its action inventory now. Map each action and shared transition to a test or replay. Complete sign-off after the remaining fixes, including substitutions, interruptions, end changes and legacy fallback. |
