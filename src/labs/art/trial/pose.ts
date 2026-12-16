@@ -82,11 +82,11 @@ function handle(q: CarryPose, p: PitchPicture) {
     if (p.facing !== 'back') q.tilt = roll;
     q.twist = (q.twist ?? 0) + Math.round(roll * .4);
   };
-  const reach = (arm: CarryPose['carry'], target: P, bendX: number, bendY: number, recovery = 0) => {
-    const span = Math.hypot(target[0] - arm.shoulder[0], target[1] - arm.shoulder[1]);
-    const wrist = blend(arm.shoulder, target, Math.min(1, 53 / Math.max(1, span)));
-    arm.elbow = blend(sum(blend(arm.shoulder, wrist, .5), bendX, bendY), arm.elbow, recovery);
-    arm.wrist = blend(wrist, arm.wrist, recovery);
+  const reach = (limb: CarryPose['carry'], target: P, bendX: number, bendY: number, recovery = 0) => {
+    const span = Math.hypot(target[0] - limb.shoulder[0], target[1] - limb.shoulder[1]);
+    const wrist = blend(limb.shoulder, target, Math.min(1, 53 / Math.max(1, span)));
+    limb.elbow = blend(sum(blend(limb.shoulder, wrist, .5), bendX, bendY), limb.elbow, recovery);
+    limb.wrist = blend(wrist, limb.wrist, recovery);
   };
   if (p.release) {
     const ball: P = [4 * (CENTRE + p.release.x * (p.left !== !!p.turn ? -1 : 1)), 4 * (FOOT + p.release.y)];
