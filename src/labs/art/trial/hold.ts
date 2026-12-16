@@ -10,7 +10,7 @@ import { substep, type PitchPicture } from './pose';
 
 interface Member { player: PlayerSnap; person: Uniform; picture: PitchPicture }
 
-export interface TrialContactPose extends ContactPose { brace?: number }
+export interface TrialContactPose extends ContactPose { brace?: number; joinedBrace?: readonly number[] }
 
 /** Sample the load as the defender closes his grip and hands it into the authored fall. */
 function braceWeight(state: ContactAnimation): number {
@@ -22,6 +22,23 @@ function braceWeight(state: ContactAnimation): number {
   if (state.resolvedTick === null) return load;
   const fall = Math.min(4, Math.max(1, (state.contact.releaseTick ?? state.resolvedTick + 5) - state.resolvedTick - 1));
   return load * clamp(1 - (state.tick - state.resolvedTick) / fall, 0, 1);
+}
+
+/** Each late defender settles on his own join tick, then gives way to the shared fall. */
+function joinedBrace(state: ContactAnimation): readonly number[] | undefined {
+  if (state.kind !== 'wrap' || state.joined.length < 2 || state.contact.outcome === 'held-up' || state.phase === 'ptb') return;
+  const plant = CONTACT_BEATS.joinTicks;
+  const heldAt = state.resolvedTick ?? state.tick;
+  const fall = Math.min(4, Math.max(1, (state.contact.releaseTick ?? heldAt + 5) - heldAt - 1));
+  const clear = clamp(1 - (state.tick - heldAt) / fall, 0, 1);
+  const loads = state.joined.map(({ tick }, i) => {
+    if (i === 0) return 0;
+    const age = heldAt - tick;
+    const closing = clamp(age / plant, 0, 1);
+    const settle = Math.max(.6, 1 - Math.max(0, age - plant) / 6);
+    return closing * closing * (3 - 2 * closing) * settle * clear;
+  });
+  return loads.some(Boolean) ? loads : undefined;
 }
 
 /**
@@ -78,5 +95,6 @@ export function hold(layout: ContactLayout, state: ContactAnimation, member: (p:
   }
   // ContactPose stores a top-left corner before standContact applies stature.
   const brace = braceWeight(state);
-  return { ...layout, pose: { ...pose, ball: [centre[0] - 4, centre[1] - 3], ...(brace > 0 && { brace }) } };
+  const joins = joinedBrace(state);
+  return { ...layout, pose: { ...pose, ball: [centre[0] - 4, centre[1] - 3], ...(brace > 0 && { brace }), ...(joins && { joinedBrace: joins }) } };
 }

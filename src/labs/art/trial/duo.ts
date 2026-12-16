@@ -20,20 +20,32 @@ const radians = Math.PI / 180;
 
 export function pairPose(layout: TrialContactPose, wearer: Wearer, size: Size): ContactPose {
   const pose = standContact(layout, p => wearer(p).look);
-  if (size !== 88 || !layout.brace) return pose;
-  const load = layout.brace;
-  function crouch(a: ContactBody, tuck: number, drop: number): ContactBody {
+  if (size !== 88) return pose;
+  function crouch(a: ContactBody, load: number, tuck: number, drop: number, lookAside = 0): ContactBody {
+    if (!load) return a;
     const p = a.pose;
     const hip = add(p.hip, 0, drop * load * .55);
-    const toward = a.left ? -1 : 1;
+    const toward = a.left && a.role !== 'far' ? -1 : 1;
     const dx = tuck * load, dy = drop * load;
     // Fold both knees into the load and leave the soles and hands on their marks.
     const knee = contactLeg(add(hip, 2, 0), add(p.knee, 2.5 * toward * load, 0), p.foot).knee;
     const farKnee = contactLeg(add(hip, -2, 0), add(p.farKnee, 2 * toward * load, 0), p.farFoot).knee;
-    return { ...a, pose: { ...p, hip, knee, farKnee, shoulder: add(p.shoulder, dx, dy), head: add(p.head, dx, dy) },
+    return { ...a, pose: { ...p, hip, knee, farKnee, shoulder: add(p.shoulder, dx, dy), head: add(p.head, dx + lookAside * load, dy) },
       arms: a.arms.map(arm => ({ shoulder: add(arm.shoulder, dx, dy), elbow: add(arm.elbow, dx * .5, dy * .5), hand: arm.hand })) };
   }
-  return { ...pose, carrier: crouch(pose.carrier, -1.25, 3), defenders: pose.defenders.map(d => crouch(d, -.5, 3.75)) };
+  if (layout.brace) {
+    const load = layout.brace;
+    return { ...pose, carrier: crouch(pose.carrier, load, -1.25, 3), defenders: pose.defenders.map(d => crouch(d, load, -.5, 3.75)) };
+  }
+  const joined = layout.joinedBrace;
+  if (!joined) return pose;
+  return { ...pose, defenders: pose.defenders.map((d, i) => {
+    const load = joined[i] ?? 0;
+    // Open a lane for each head while the hands keep the authored grip on the runner.
+    if (d.role === 'low') return crouch(d, load, 3, 4.5, 2);
+    if (d.role === 'far') return crouch(d, load, -3, 1.25, -2.5);
+    return crouch(d, load, 2, 1, 2);
+  }) };
 }
 
 /** Use every joined defender, the recorded grip, fall, ball owner and release. */
