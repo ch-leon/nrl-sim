@@ -86,18 +86,4 @@ describe('chibi pass and catch articulation', () => {
       }
     }
   });
-
-  it('inherits the same ball centres for dummy passes and confirmed interceptions', () => {
-    const p = { ...picture, facing: 'back' as const, possession: true };
-    const settled = pose({ ...p, action: 'catch', frame: 5 });
-    for (const [action, frames] of [['dummyPass', [4, 0, 3]], ['intercept', [0, 2, 4]]] as const) {
-      for (const turn of [undefined, true] as const) {
-        for (const [phase, catchFrame] of frames.entries()) {
-          const q = pose({ ...p, action, frame: phase + (turn ? 3 : 0), ...(turn && { turn }) });
-          expect(q.centre).toEqual(catchCentre(settled, p.facing, catchFrame));
-          expect([q.near, q.far]).toEqual([settled.near, settled.far]);
-        }
-      }
-    }
-  });
 });

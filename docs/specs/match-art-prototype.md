@@ -36,6 +36,11 @@ and big-moment animation work follow that release and phone play-test.
   clears just the silhouette of the active player at the ruck. Original pixels,
   sort depth, ring and shadow stay in place. A pause or seek reconstructs the
   same play from its snapshots and the observed roll release.
+- Trial fatigue (#1419) uses the existing legs bands. A tired runner lowers
+  the shoulders and shortens the arm swing. A spent runner sinks further,
+  breathes through an open mouth and braces above the knees when stopped
+  off the ball. Keep the stride, boot contacts, carry grip and blink timing.
+  Paint expression details on the mounted face so the cached head stays clean.
 - In the League trial (#1408), a carrying sidestep loads, plants, drives
   and recovers across the recorded step interval. The signed cut sets the
   shoulder lean. Jogging shortens the free arm's swing and the last braking
@@ -269,6 +274,16 @@ On the dev server, copy the address after changing the drawing, direction or
 magnification to repeat that view. For offline review, open the standalone HTML
 export above and select **Chibi lineup**. The top row stays at 1× while the
 pairs below show the same pixels at 4× or 8×. The four earlier studies remain available.
+
+Expand **Compare squad and card portraits** for [#1413](https://github.com/ch-leon/nrl-sim/issues/1413).
+The study fits both the current 48 × 52 portrait and an 80 × 80 bust into
+28 × 32 squad slots and 56 × 54 card slots, beside the half-scale 88 pitch
+player. Five fixed profiles share one strip. A free agent wears a neutral top.
+The bust uses the match head with the existing card expression. This separates
+four pairs that shared identical pixels with a common expression, giving
+816 distinct native images in one strip. Compare faces with the names covered
+and check tall headwear in the real layouts before choosing a replacement.
+The study leaves career portraits and pitch expressions unchanged.
 
 The baseline is [main at 7b502fc](https://github.com/ch-leon/nrl-sim/commit/7b502fc8aaa7cdc565f5a88150f7bc50fe983458).
 **Released** calls `drawLivePlayer` with a planted carry (frame 0, stride −1,
