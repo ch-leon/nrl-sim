@@ -453,7 +453,10 @@ pop-up and commentary mark the quick restart.
 Both trial sizes use the recorded bind and hook. The loose ball rolls to
 the winning half, who may pass on the collection tick. Only a recorded quick
 tap gets the drop, toe touch, gather and drive before the normal carry.
-Kick-offs and goal-line drop-outs share the long punt's plant and follow-through.
+Kick-offs and goal-line drop-outs use the kicking side's direction through
+the follow-through, even when the player walked back to the mark. The oval
+touches the turf before contact. An open-play punt drops directly to the boot.
+In both cases the leg extends after the ball clears and lowers before the next stride.
 The strike, coach windows and return to play keep their simulation ticks.
 
 **The grubber race** (E #99, 28 Oct): a grubber that comes to rest in the in-goal is raced
