@@ -280,13 +280,15 @@ rather than duplicating their mechanisms or save policy. The
 [original concept](../plans/2026-11-career-competitions.md) is retained as history
 and points to the current spec.
 
-**Specials (Leon, 16 Dec 2026; direction agreed, numbers proposed).** The coach calls a
+**Specials (Leon, 16 Dec 2026; direction agreed, numbers are starting points).** The coach calls a
 player's own move from the COACH tray, once a half, when his trait is Rare or Gold or
 his gear lends it. His card comes up with a line from Mick, and the match report says
 what won it. Gear reaches the match by lending a trait. The [spec](../specs/specials.md)
 builds on Posts charge ([#663](https://github.com/ch-leon/nrl-sim/issues/663)) and has
-six slices; rival Gold traits, the balance budget and where the Gold boots come from
-wait for Leon. Nothing is built.
+six slices. Agreed: rivals get Gold traits and specials, an uncalled special is called
+by the player himself with his card shown, and strong is the aim, so Stage 4's limit on
+gear in a match is withdrawn. Tier names, the first four specials and where the Gold
+boots come from are still proposals. Nothing is built.
 
 **Recruitment talks (Leon's idea, 31 Oct 2026, not decided). Open.** Longer talks
 for stars and key re-signings, and a Scout staff role. Open: how talks work, who

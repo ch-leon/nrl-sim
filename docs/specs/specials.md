@@ -1,15 +1,17 @@
 # Specials: traits and gear the coach can use in a match
 
-**16 December 2026. Proposed.** Leon asked for this on 16 December after an audit of
-gear, decisions and traits: traits change a match only as odds the coach never touches,
-gear does not reach the match at all, and neither has a rare tier worth chasing. The
-direction is agreed (D1 in [Decisions](#decisions)). Every number below is a proposal
-until its slice is signed off in the match lab.
+**16 December 2026. Direction agreed; numbers are starting points.** Leon asked for this
+on 16 December after an audit of gear, decisions and traits: traits change a match only
+as odds the coach never touches, gear does not reach the match at all, and neither has
+a rare tier worth chasing. He agreed the direction, that rivals get it too, that an
+uncalled special is called by the player himself, and that strong is the aim
+(D1 to D4 and D8 in [Decisions](#decisions)). Each number is a starting point until its
+slice is signed off in the match lab.
 
 Builds on the signature play ([#663](https://github.com/ch-leon/nrl-sim/issues/663),
 Posts charge, shipped), [coach calls](coach-calls.md), the trait rules in
 [BAK-208 §3](BAK-208-match-rules-and-skills.md) and the kit bag in
-[Club loop Stage 4](club-loop-stage-4.md). It changes one Stage 4 decision; see
+[Club loop Stage 4](club-loop-stage-4.md). It replaces one Stage 4 decision; see
 [What this changes](#what-this-changes).
 
 ## What the coach gets
@@ -74,6 +76,7 @@ Three things come with it:
    watching. A rule calls it (`pickAutoSpecial`, no dice) for rival sides, for the
    coach's side in a skipped stretch, and for a special still unspent in the last
    quarter of a half (D4). Posts charge already works this way for both sides.
+8. **Always seen.** Whoever calls it, the card shows. A special never fires quietly.
 
 ## The first four
 
@@ -110,9 +113,10 @@ reads it; it is the level, shown.
 Where Gold comes from:
 
 - **Gold gear** lends a level III trait (below).
-- **Rival stars** (D3). The best player at a club of strength 70 or more has one trait
-  raised to III, so there is a named opponent to plan for. Rivals already roll traits
-  from the club seed (`teamSheetFromRival`).
+- **Rival stars** (D3, agreed). The best player at a club of strength 70 or more has one
+  trait raised to III, so there is a named opponent to plan for. Rivals already roll
+  traits from the club seed (`teamSheetFromRival`), and any rival with a level II or III
+  trait calls its special by rule.
 - **What already raises a level**: the fitness guru decision, the mini missions that
   teach or lift a trait, and Card Week trait cards.
 
@@ -156,9 +160,13 @@ away from the ball and never covers it (the rule from
 [#1574](https://github.com/ch-leon/nrl-sim/issues/1574)). It shows his face, name,
 trait and tier, the gear icon if the trait is lent, and one line from Mick. It holds
 about 1.4 seconds while playback eases to ×1 through `keyCap`, as a key moment does,
-and fades under reduced motion. A rival's special shows his card in his club's colours.
-An ordinary trait firing keeps today's label and cue: the card is for specials only,
-so it stays an event.
+and fades under reduced motion. An ordinary trait firing keeps today's label and cue:
+the card is for specials only, so it stays an event.
+
+The card shows for every special, not only the coach's own calls (Leon, 16 Dec: it has
+to be obvious one was used). When the player calls it himself the card says so
+("{player} calls it himself"), and the tray tile greys at the same moment. A rival's
+special shows his card in his club's colours on the opposite edge.
 
 **The verdict.** The COACH button's tag reports it as it does a call: "Flat chat: gone,
 42 m", "Posts charge: held up".
@@ -187,33 +195,36 @@ three per special, following [tone.md](../hub/tone.md): dry, short, never explai
 
 ## Balance
 
-Specials are meant to be felt, so they are sized above a coach call. That is the point
-of the feature and it needs its own budget:
+Strong is the aim (D8; Leon, 16 Dec: "Strong is not bad. We can always tone it down").
+Specials are sized well above a coach call, and more scoring is the expected result,
+not a fault to tune out. The numbers below are where each slice starts and what its
+report must show. They are not ceilings.
 
-| Measure | Target |
-| --- | --- |
-| A special comes off | 40 to 60% of calls |
-| One Rare special against the same side without it | +2 to +4 points of win rate |
-| One Gold special, or one Gold lent trait | +4 to +7 points |
-| A full sheet: three specials and Gold gear | No more than +12 points |
-| A side with no specials | Unchanged. Its rows of `balance/plans/standard.json` match the previous run |
+| Measure | Starting point | What happens if it lands elsewhere |
+| --- | --- | --- |
+| A special comes off | 40 to 60% of calls | Below 40% it is retuned up before sign-off: a special that mostly fails is not worth a card |
+| One Rare special against the same side without it | +2 to +4 points of win rate | Reported. Leon sees it in the lab |
+| One Gold special, or one Gold lent trait | +4 to +7 points | Reported |
+| One special or one item alone worth more than +10 points | | Flagged to Leon before sign-off, as his call rather than an automatic cut |
+| Tries a match, both sides, with specials on both | Above today's 4 to 7 (BAK-208 §7) | Reported beside the §7 band. If Leon likes the match, the band gets a "with specials" row; specials are not cut to fit the old one |
+| A side with no specials, against one with none | Unchanged | Its rows of `balance/plans/standard.json` match the previous run |
 
 Measured with the [balance harness](../../balance/README.md), never a one-off script:
 a plan `balance/plans/specials.json` with the same squads with and without each trait
 level and each item, the special called by the auto rule, over many seeds, published on
-`balance-log`. A scenario already takes traits and a call list. The BAK-208 §7 targets
-still hold for a match with specials on both sides.
+`balance-log`. A scenario already takes traits and a call list.
 
-Rival sides calling specials moves every rival match, as `calls.ai.on` would. It ships
-behind `specials.ai.on` and is measured before it is switched on.
+Rivals call specials in the shipped game (D3). That moves every match against a rival
+with a level II or III trait, so slice 5 publishes its run before it merges, and
+`specials.ai.on` stays as a knob so a plan can compare with and without.
 
 ## What this changes
 
-- **Stage 4, decision 7.** Stage 4 kept gear out of the match and proposed that a full
-  kit bag move win rate by less than one level of a coach call. Gear now reaches the
-  match by lending a trait, under the budget above. The rest of Stage 4 stands: one
-  slot, rewards only, no shop, no wear and tear, and still one item at a time through
-  the lab.
+- **Stage 4, decision 7 is withdrawn** (Leon, 16 Dec 2026). Stage 4 kept gear out of the
+  match and proposed that a full kit bag move win rate by less than one level of a
+  coach call. Gear now reaches the match by lending a trait, with no cap on the kit
+  bag. The rest of Stage 4 stands: one slot, rewards only, no shop, no wear and tear,
+  and still one item at a time through the lab.
 - **Posts charge.** On the coach's side in a watched match it waits for his call. For
   rivals and skipped play it behaves as it does today.
 - **#663** is the parent issue. Its remaining moves are built as specials under this
@@ -247,7 +258,7 @@ BAK-208 §9.
 | 2 | Flat chat | A Jets II winger's special refills his tank and doubles his sprint time for the set, signed off in `/#lab`. Its row meets the budget |
 | 3 | The big one and Pick his pocket | Both callable, both in the lab, both rows meet the budget, or Pick his pocket is swapped as above |
 | 4 | Gear lends a trait, with Kev's Last Pair | Wearing the boots gives a player Big Boot II on the team sheet and its special in the tray; taking them off removes both the week after. `src/match` has no gear import |
-| 5 | Tiers on screen, Gold rival stars, The Go-Fasters | Trait chips, player cards and gear cards show Common, Rare or Gold. A strength-70 rival's star carries a level III trait and calls its special with `specials.ai.on`. Winning the Open Cup puts The Go-Fasters in the bag |
+| 5 | Tiers on screen, Gold rival stars, The Go-Fasters | Trait chips, player cards and gear cards show Common, Rare or Gold. A strength-70 rival's star carries a level III trait, rivals call their specials by rule, and each shows its card. The balance run is published before merge. Winning the Open Cup puts The Go-Fasters in the bag |
 | 6 | What won it | The match report names up to three specials, traits or items with a line each, and a rival's as What cost it |
 
 ## Not in this spec
@@ -266,13 +277,13 @@ BAK-208 §9.
 | # | Question | Status | Recommended | Other options |
 | --- | --- | --- | --- | --- |
 | D1 | Can the coach use traits and gear in a match, called from the COACH tray? | **Agreed, Leon, 16 Dec 2026** | Yes, built on #663 | |
-| D2 | Does gear reach the match, and how strong? | Proposed. Leon asked for "super helpful" rare gear on 16 Dec | By lending a trait, under the budget in [Balance](#balance) | Keep Stage 4's small budget; give gear its own match numbers |
-| D3 | Do rival stars carry Gold traits and call specials? | Proposed | Yes. Rivals have no gear, so this is what makes the coach's Gold gear an answer rather than a free win | Coach's side only: simpler, and the game gets easier as the bag fills |
-| D4 | What happens to a special the coach has not called? | Proposed | The player calls it himself by rule in the last quarter of the half, so watching is never worse than skipping | It lapses; a setting that lets stars always call their own |
+| D2 | Does gear reach the match, and how strong? | **Agreed, Leon, 16 Dec 2026.** Stage 4's decision 7 and its kit-bag budget are withdrawn | By lending a trait, with no cap on the kit bag | |
+| D3 | Do rival stars carry Gold traits and call specials? | **Agreed, Leon, 16 Dec 2026** | Yes | |
+| D4 | What happens to a special the coach has not called? | **Agreed, Leon, 16 Dec 2026**, on condition it is obvious when one is used | The player calls it himself by rule in the last quarter of the half, and his card shows at the side | |
 | D5 | Tier names | Proposed | Common, Rare and Gold for levels I, II and III, matching the card design | Add a fourth tier above III |
 | D6 | Where The Go-Fasters comes from | Proposed | Win the Open Cup | A title in a higher division; a mission chain |
 | D7 | The first four specials | Proposed | Posts charge, Flat chat, The big one, Pick his pocket | Swap the defensive one for Hitman |
-| D8 | The balance budget | Proposed | The table in [Balance](#balance) | Tighter, nearer a coach call; looser, with rivals' Gold as the counterweight |
+| D8 | How strong | **Agreed, Leon, 16 Dec 2026** | Strong. The table in [Balance](#balance) is a starting point and a report, not a ceiling. Tone down later if a match stops being a contest | |
 
 ## Open questions
 
@@ -282,3 +293,5 @@ BAK-208 §9.
 - Does a special count toward "Calls paid off" in the stats strip, or get its own line?
 - Card Week trait cards raise levels, so they would open specials there. Confirm that
   is wanted before `specials.on` covers Card Week.
+- Rivals get Gold traits and specials (D3). Rivals wearing gear is still out; say so if
+  "rivals should have this stuff as well" was meant to include boots.
