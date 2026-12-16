@@ -65,9 +65,11 @@ Use the Reapers v Wolves fixture below at 88 px, changing only the seed and tick
 | 5 | 3373–3408 | Ryder Thornwell taps right at 3386. Follow the gather into his first stride. |
 | 2 | 3901–3920 | Ordinary tap at 3909. The existing catch and step take priority. |
 | 1 | 32–59, 681–751 | Opening kick at 43, then the tee, post pads and corner flags during the conversion. |
-| 2 | 7585–7610 | Goal-line drop-out at 7596. Both restart kicks use the long punt picture. |
+| 2 | 7585–7610 | Goal-line drop-out at 7596. Watch the kicker face downfield through the strike, including when he walked back to the mark. |
 
-Across these nine passages the combined changes in #1576 and #1577 kept one ball representation on all 326 paired frames in Chromium at 844 × 390. The participants, positions, action ticks, holder and camera matched. The 88 px corner replay retained the feed at 844 × 390 and lost it at 568 × 320. The career check paused at the scrum decision at 8× and resumed after reopening. Keep phone checks, direct seeks across release and the shared equipment review open in #1422, #1425 and #1430.
+In the first comparison across these nine passages the combined changes in #1576 and #1577 kept one ball representation on all 326 paired frames in Chromium at 844 × 390. The participants, positions, action ticks, holder and camera matched. The 88 px corner replay retained the feed at 844 × 390 and lost it at 568 × 320. The career check paused at the scrum decision at 8× and resumed after reopening. Keep phone checks, direct seeks across release and the shared equipment review open in #1422, #1425 and #1430.
+
+**Kick revision at [d71293fc](https://github.com/ch-leon/nrl-sim/commit/d71293fc).** Compare the opening kick at 42–46 and the drop-out at 7595–7600 with the first version in #1576. The player drops the oval to the turf, meets the bounce, then extends the leg as the ball clears. An open-play punt falls directly to the boot. The 125 paired frames for both kicks and the conversion kept the same action ticks, holder, player positions and camera. Check the crossbar over the kicker’s face at the near end.
 
 ### Review the officials and bench
 
