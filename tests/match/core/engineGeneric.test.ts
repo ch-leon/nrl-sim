@@ -66,4 +66,14 @@ describe('engine with a non-rugby sim', () => {
     // Stops at the end of the match.
     expect(replayRange(counter, 2, 38, 50, copyCount).map((s) => s.n)).toEqual([38, 39, 40]);
   });
+
+  it('replayRange returns what `copy` returns, one call a tick, from tick 0', () => {
+    const seen: number[] = [];
+    const marked = replayRange(counter, 2, 0, 4, (s) => {
+      seen.push(s.n);
+      return { n: s.n + 100, events: [] };
+    });
+    expect(seen).toEqual([0, 1, 2, 3, 4]);
+    expect(marked.map((s) => s.n)).toEqual([100, 101, 102, 103, 104]);
+  });
 });
