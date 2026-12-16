@@ -1,6 +1,6 @@
-import { contactLeg, type ContactArm } from '../../../art/match/limbs';
+import { bentContactArm, contactLeg, type ContactArm } from '../../../art/match/limbs';
 import { CONTACT_W, CONTACT_H, standContact, type ContactBody, type ContactPose } from '../../../art/prototype/contact';
-import { add, type Point } from '../../../art/prototype/tackle';
+import { add, blend, type Point } from '../../../art/prototype/tackle';
 import { contactPlayerKey } from '../../../match/view/contactAnimation';
 import type { ContactPlayer } from '../../../match/core/snapshot';
 import { tiltedFace, tiltedNumber } from '../chibi/carry';
@@ -21,6 +21,7 @@ const radians = Math.PI / 180;
 export function pairPose(layout: TrialContactPose, wearer: Wearer, size: Size): ContactPose {
   const pose = standContact(layout, p => wearer(p).look);
   if (size !== 88) return pose;
+  if (layout.finish) return finishPose(pose, layout.finish);
   function crouch(a: ContactBody, load: number, tuck: number, drop: number, lookAside = 0): ContactBody {
     if (!load) return a;
     const p = a.pose;
@@ -48,10 +49,59 @@ export function pairPose(layout: TrialContactPose, wearer: Wearer, size: Size): 
   }) };
 }
 
+function restingFarArm(at: Point, oval?: Point): ContactArm {
+  return { shoulder: add(at, 3.25, .25), elbow: oval ? add(oval, 2.5, -2.5) : add(at, 4.75, 3),
+    hand: oval ? add(oval, 2.75, 1) : add(at, 3, 6) };
+}
+
+function finishPose(pose: ContactPose, finish: NonNullable<TrialContactPose['finish']>): ContactPose {
+  const { carrier, defenders } = pose;
+  function lean(body: ContactBody, dx: number, dy: number, tilt: number, look = 0): ContactBody {
+    return { ...body, tilt: body.tilt + tilt, pose: { ...body.pose,
+      shoulder: add(body.pose.shoulder, dx, dy), head: add(body.pose.head, dx + look, dy) },
+      arms: body.arms.map(a => ({ shoulder: add(a.shoulder, dx, dy), elbow: add(a.elbow, dx * .5, dy * .5), hand: a.hand })),
+    };
+  }
+  function freeArm(at: Point, rest: ContactArm, side: number, lift: number, weight: number): ContactArm {
+    const shoulder = add(at, 3.25 * side, .25);
+    const reach = bentContactArm(shoulder, add(at, 10 * side, lift));
+    return { shoulder: blend(rest.shoulder, reach.shoulder, weight), elbow: blend(rest.elbow, reach.elbow, weight),
+      hand: blend(rest.hand, reach.hand, weight) };
+  }
+
+  if (finish.kind === 'break') {
+    const { drive, recoil } = finish;
+    const runner = lean(carrier, 4.25 * drive, -1.5 * drive, 14 * drive, 1.5 * drive);
+    const at = runner.pose.shoulder;
+    const rest = restingFarArm(at, add(pose.ball, 4, 3));
+    return { ...pose, carrier: { ...runner, arms: [freeArm(at, rest, 1, -3, drive)] },
+      defenders: defenders.map(d => {
+        const away = Math.sign(d.pose.shoulder[0] - carrier.pose.shoulder[0]) || (d.role === 'far' ? -1 : 1);
+        // Once the grip slips, the torso rocks away around the same feet.
+        const weight = recoil * (1 - d.grip) * (d.role === 'upper' ? 1 : .7);
+        return weight ? lean(d, 5 * away * weight, -1.25 * weight, 24 * away * weight, 2 * away * weight) : d;
+      }),
+    };
+  }
+
+  if (!pose.offloadRelease) return pose;
+  const throwArm = carrier.arms[carrier.arms.length - 1]!;
+  const side = Math.sign(pose.offloadRelease[0] - throwArm.shoulder[0]) || (carrier.left ? -1 : 1);
+  const { follow } = finish;
+  // The free arm counterbalances the turn. The throwing hand stays on the shared flick.
+  const runner = lean(carrier, 2 * side * follow, -.75 * follow, 14 * side * follow, 1.5 * side * follow);
+  const at = runner.pose.shoulder;
+  const rest = runner.arms.length > 1 ? runner.arms[0]! : restingFarArm(at);
+  const throwing = runner.arms[runner.arms.length - 1]!;
+  const flick = { ...throwing, elbow: add(throwing.elbow, 1.25 * side * follow, -1.25 * follow) };
+  return { ...pose, carrier: { ...runner, arms: [freeArm(at, rest, -side, 1, follow), flick] } };
+}
+
 /** Use every joined defender, the recorded grip, fall, ball owner and release. */
 export function drawPair(layout: TrialContactPose, wearer: Wearer, facing: Facing, left: boolean, size: Size, showBall = true) {
   const pose = pairPose(layout, wearer, size);
   const { carrier, defenders, offloadRelease } = pose;
+  const finishArm = size === 88 && layout.finish ? carrier.arms[0] : undefined;
   const points = [carrier, ...defenders].flatMap(a => [
     ...Object.values(a.pose) as Point[], ...a.arms.flatMap(arm => [arm.shoulder, arm.elbow, arm.hand]),
   ]);
@@ -63,12 +113,12 @@ export function drawPair(layout: TrialContactPose, wearer: Wearer, facing: Facin
   const h = Math.min(CONTACT_H, Math.ceil(Math.max(...points.map(p => p[1]))) + 16) - y;
   const b = new PixelBuffer(4 * w, 4 * h);
   const local = ([u, v]: Point): P => [4 * (u - x), 4 * (v - y)];
-  const get = (a: ContactBody) => {
+  const get = (a: ContactBody, stanceTilt: number) => {
     const { look, kit } = wearer(a.player);
     const c = palette(look, kit);
-    return { a, look, kit, c, shade: distant(c) };
+    return { a, look, kit, c, shade: distant(c), stanceTilt };
   };
-  const runner = get(carrier), tacklers = defenders.map(get);
+  const runner = get(carrier, layout.carrier.tilt), tacklers = defenders.map((d, i) => get(d, layout.defenders[i]!.tilt));
   const owner = [runner, ...tacklers].find(w => contactPlayerKey(w.a.player) === contactPlayerKey(pose.owner))!;
   const contact = Math.min(1, Math.max(0, ...defenders.map(d => d.grip)));
 
@@ -80,18 +130,18 @@ export function drawPair(layout: TrialContactPose, wearer: Wearer, facing: Facin
   const grip = (who: ReturnType<typeof get>, a: ContactArm, far: boolean) =>
     arm(who, local(a.shoulder), local(a.elbow), local(a.hand), far ? who.shade : who.c);
   const figure = (who: ReturnType<typeof get>) => {
-    const { a, c, shade, look } = who, p = a.pose;
+    const { a, c, shade, look, stanceTilt } = who, p = a.pose;
     const hip = local(p.hip), shoulder = local(p.shoulder);
     const side = a.left ? -1 : 1;
     const near = (front: boolean) => {
       const foot = local(front ? p.foot : p.farFoot);
       const ankle = sum(foot, 0, -10);
       const knee = sum(local(front ? p.knee : p.farKnee), 0, -4);
-      leg(b, { hip: sum(hip, side * (front ? 4 : -4), 0), knee, ankle, angle: a.tilt * .28, left: a.left },
+      leg(b, { hip: sum(hip, side * (front ? 4 : -4), 0), knee, ankle, angle: stanceTilt * .28, left: a.left },
         front ? c : shade, look, front);
     };
     near(false);
-    const { g, f } = tools(b, ...hip, turn([0, 0], a.tilt));
+    const { g, f } = tools(b, ...hip, turn([0, 0], stanceTilt));
     g(c.pants[1], ink, -17, -6, 14, -6, 17, 6, 11, 11, -13, 10, -17, 4);
     f(c.pants[2], -13, -3, 12, -4, 14, 4, 8, 7, -10, 6);
     near(true);
@@ -125,10 +175,12 @@ export function drawPair(layout: TrialContactPose, wearer: Wearer, facing: Facin
   }
   const shoulder = local(carrier.pose.shoulder);
   const oval = sum(local(pose.ball), 16, 12);
-  if (carrier.arms[0] && (!offloadRelease || carrier.arms.length > 1)) grip(runner, carrier.arms[0], true);
-  else if (owner === runner && !offloadRelease) arm(runner, sum(shoulder, 13, 1), sum(oval, 10, -10), sum(oval, 11, 4), runner.shade);
-  else arm(runner, sum(shoulder, 13, 1), sum(shoulder, 19, 12), sum(shoulder, 12, 24), runner.shade);
+  if (!finishArm) {
+    if (carrier.arms[0] && (!offloadRelease || carrier.arms.length > 1)) grip(runner, carrier.arms[0], true);
+    else grip(runner, restingFarArm(carrier.pose.shoulder, owner === runner && !offloadRelease ? add(pose.ball, 4, 3) : undefined), true);
+  }
   figure(runner);
+  if (finishArm) grip(runner, finishArm, true);
   for (const d of tacklers) {
     if (d !== owner && d.a.arms[1]) grip(d, d.a.arms[1], false);
   }
