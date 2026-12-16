@@ -51,12 +51,16 @@ export function chibiCarry({ id, position }: Carrier, resolution: Resolution): P
 }
 
 export type CarryPose = ReturnType<typeof stance> & {
+  /** Accessories sit above the jersey and under the gripping hand. */
+  equipment?: (out: PixelBuffer) => void;
   twist?: number;
   freeAngle?: number;
   nearAngle?: number;
   nearHand?: 'fist' | 'palm';
   farHand?: 'fist' | 'palm' | 'point';
   ballAngle?: number;
+  /** Keep both arms visible for two-handed gathers and the touch judge's flag carry. */
+  freeArmOverShirt?: boolean;
   headLift?: number;
   effort?: Effort;
   /** A lean or fall rotates the collar and the face as independent rigid pieces. */
@@ -71,6 +75,8 @@ export interface CarryOptions {
   reverseLegs?: boolean;
   blink?: boolean;
   resolution: Resolution;
+  /** Optional fixture-local reuse of an unrotated, full-detail head. */
+  face?: PixelBuffer;
   facing?: Facing;
   left?: boolean;
   crouch?: boolean;
@@ -164,17 +170,20 @@ export function tiltedNumber(b: PixelBuffer, at: P, n: number, shirt: number, le
 
 /** Return all attachments in 44 × 42 match space, independent of texture resolution. */
 export function drawCarry(a: ChibiLook, {
-  resolution, pose, possession = true, reverseLegs = false, blink = false, facing = 'front', left = false, crouch = false, kit, piping, shorts,
+  resolution, pose, face: preparedFace, possession = true, reverseLegs = false, blink = false, facing = 'front', left = false, crouch = false, kit, piping, shorts,
 }: CarryOptions) {
   const { hip, neck, centre, near, far, carry, free } = pose ?? stance(a, crouch, facing);
   const out = new PixelBuffer(4 * WIDTH, 4 * HEIGHT);
   const c = kit ? palette(a, kit, piping, shorts) : palette(a, harbour, studyPearl, studyPearl);
   const shade = distant(c);
-  upperArm(out, free.shoulder, free.elbow, shade, a);
-  forearm(out, free.elbow, free.wrist, shade, a);
-  if (pose?.farHand === 'palm') grasp(out, free.wrist, shade, pose.freeAngle ?? 0);
-  else if (pose?.farHand === 'point') pointingHand(out, free.wrist, pose.freeAngle ?? 0, shade);
-  else fist(out, free.wrist, pose?.freeAngle ?? 176, shade);
+  function freeArm(colour: typeof c) {
+    upperArm(out, free.shoulder, free.elbow, colour, a);
+    forearm(out, free.elbow, free.wrist, colour, a);
+    if (pose?.farHand === 'palm') grasp(out, free.wrist, colour, pose.freeAngle ?? 0);
+    else if (pose?.farHand === 'point') pointingHand(out, free.wrist, pose.freeAngle ?? 0, colour);
+    else fist(out, free.wrist, pose?.freeAngle ?? 176, colour);
+  }
+  if (!pose?.freeArmOverShirt) freeArm(shade);
   const lower = reverseLegs ? new PixelBuffer(out.w, out.h) : out;
   leg(lower, far, shade, a, false);
   const { f, g } = tools(lower, ...hip);
@@ -187,16 +196,18 @@ export function drawCarry(a: ChibiLook, {
   if (pose?.tilt && facing === 'back' && a.number !== undefined) {
     tiltedNumber(out, [(neck[0] + hip[0]) / 2, (neck[1] + hip[1]) / 2], a.number, c.top[2], left, pose.tilt);
   }
+  if (pose?.freeArmOverShirt) freeArm(c);
   upperArm(out, carry.shoulder, carry.elbow, c, a);
 
   const gaze = facing === 'side' ? -23 : facing === 'back' ? -28 : -26;
-  const face = resolution === 44 ? littleHead(a, c, facing, blink) : head(a, c, facing, 0, blink);
+  const face = resolution === 44 ? littleHead(a, c, facing, blink) : preparedFace ?? head(a, c, facing, 0, blink);
   if (pose?.face) tiltedFace(out, face, pose.face, false, pose.headAngle ?? pose.tilt ?? 0);
   else {
     const at = mountHead(out, face, sum(neck, gaze, -54 + (pose?.headLift ?? 0)), resolution);
     if (pose?.effort && facing !== 'back') showEffort(out, at, c, facing, pose.effort, blink, resolution === 44);
   }
 
+  pose?.equipment?.(out);
   if (possession) ball(out, centre, pose?.ballAngle ?? -43);
   forearm(out, carry.elbow, carry.wrist, c, a);
   if (pose?.nearHand === 'fist') fist(out, carry.wrist, pose.nearAngle ?? 176, c);
