@@ -50,6 +50,8 @@ export function chibiCarry({ id, position }: Carrier, resolution: Resolution): P
 }
 
 export type CarryPose = ReturnType<typeof stance> & {
+  /** Accessories sit above the jersey and under the gripping hand. */
+  equipment?: (out: PixelBuffer) => void;
   twist?: number;
   freeAngle?: number;
   nearAngle?: number;
@@ -191,6 +193,7 @@ export function drawCarry(a: ChibiLook, {
   if (pose?.face) tiltedFace(out, face, pose.face, false, pose.headAngle ?? pose.tilt ?? 0);
   else mountHead(out, face, sum(neck, gaze, -54 + (pose?.headLift ?? 0)), resolution);
 
+  pose?.equipment?.(out);
   if (possession) ball(out, centre, pose?.ballAngle ?? -43);
   forearm(out, carry.elbow, carry.wrist, c, a);
   if (pose?.nearHand === 'fist') fist(out, carry.wrist, pose.nearAngle ?? 176, c);

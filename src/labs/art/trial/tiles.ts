@@ -11,6 +11,8 @@ import { drawFrame, frameKey, type Size, type Uniform } from './frame';
 import { Primer } from './prime';
 import { inFront, overlap, reveal, soften, type Sight, type Surface } from './sight';
 import { FrameStore } from './store';
+import type { OfficialFrame } from '../../../scenes/matchOfficials';
+import { drawOfficial } from './officials';
 
 interface Tile {
   key: string;
@@ -83,6 +85,16 @@ export class Tiles {
       wearer(pose.carrier.player).id, ...pose.defenders.map(d => wearer(d.player).id)]);
     if (tile.last === key) return tile.key;
     return this.submit(tile, key, () => drawPair(pose, wearer, facing, layout.left, this.size));
+  }
+
+  /** One tile per official. Their looks and kit are fixed for this fixture. */
+  official(frame: OfficialFrame) {
+    const slot = frame.role === 'referee' ? 'referee' : 'judge-' + frame.index;
+    const tile = this.tile(slot, this.size, HEIGHT * this.size / WIDTH);
+    const pose = frame.role === 'referee' ? [frame.signal, frame.frame, frame.stride, frame.arm] : [frame.pose, frame.jog];
+    const key = JSON.stringify([slot, this.size, frame.facing, ...pose]);
+    if (tile.last === key) return tile.key;
+    return this.submit(tile, key, () => drawOfficial(frame, this.size));
   }
 
   private submit(tile: Tile, key: string, paint: () => PixelBuffer) {

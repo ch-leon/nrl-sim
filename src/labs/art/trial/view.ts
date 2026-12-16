@@ -10,6 +10,7 @@ import { CENTRE, FOOT, HEIGHT, WIDTH } from '../../../art/prototype/player';
 import type { PlayerSnap, Side, Snapshot } from '../../../match/core/snapshot';
 import { LiveView, type ActorView, type BallView } from '../../../match/view/liveView';
 import type { PlayerPicture } from '../../../match/view/playerPicture';
+import type { OfficialTexture } from '../../../scenes/matchOfficials';
 import type { MatchScene } from '../../../scenes/MatchScene';
 import type { MatchActor } from '../../../scenes/matchPlayers';
 import type { TeamSheet } from '../../../sim/events';
@@ -307,9 +308,20 @@ class Drawing {
     return hand(r.who, travelView(sample, launch ?? r.person), substep(step, p));
   }
 
+  readonly official: OfficialTexture = frame => {
+    try {
+      return this.tiles!.official(frame);
+    } catch (e) {
+      // Retry the entire picture with game art in the same draw.
+      this.failure = String(e);
+      return undefined;
+    }
+  };
+
   protect(): boolean {
     if (!this.candidate || !this.tiles) return true;
     try {
+      if (this.failure) throw new Error(this.failure);
       const loose = this.scene.ball.sprite;
       let point = this.grip;
       if (loose.visible) point = this.roll ? { x: loose.x, y: loose.y, depth: loose.depth, gathering: true } : loose;
@@ -357,6 +369,7 @@ class Drawing {
   dispose(shutdown: boolean) {
     if (!shutdown) {
       this.corner.restore();
+      this.scene.officials?.restoreOfficials();
       for (const r of this.requests.values()) restore(r);
       this.restorePair();
     }
@@ -372,6 +385,7 @@ export class TrialView extends LiveView {
 
   constructor(scene: MatchScene, sheets: Record<Side, TeamSheet>, club?: ClubCast) {
     const drawing = new Drawing(scene, sheets, club);
+    const officials = scene.officials;
     super({
       players: drawing.players, ball: drawing.ball, focus: scene.focus,
       // preparing is true exactly while this frame is being painted with the trial players (pending draws);
@@ -382,7 +396,10 @@ export class TrialView extends LiveView {
         paint: (state, layout, facing) => drawing.contact(state, layout, facing),
         offloadAnchor: (state, layout) => drawing.offload(state, layout),
       } } : {}),
-      ...(scene.officials ? { officials: scene.officials } : {}),
+      ...(officials ? { officials: {
+        spot: (p, s) => officials.spot(p, s),
+        draw: (prev, cur, a, held) => officials.draw(prev, cur, a, held, drawing.usingTrial ? drawing.official : undefined),
+      } } : {}),
     });
     this.drawing = drawing;
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => drawing.dispose(true));
