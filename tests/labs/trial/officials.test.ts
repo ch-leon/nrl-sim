@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { refereeKit, refereeLook, SIX_AGAIN_ARMS } from '../../../src/art/match/bench';
 import { TOUCH_JUDGE_POSES, type TouchJudgePose } from '../../../src/art/match/touchJudge';
-import { appearanceFor, HEIGHT, WIDTH } from '../../../src/art/prototype/player';
+import { appearanceFor, CENTRE, HEIGHT, WIDTH } from '../../../src/art/prototype/player';
 import type { PixelBuffer } from '../../../src/art/pixel';
+import { palette } from '../../../src/labs/art/chibi/ink';
 import { drawOfficial } from '../../../src/labs/art/trial/officials';
 import { drawFrame, uniform } from '../../../src/labs/art/trial/frame';
 import type { OfficialFrame } from '../../../src/scenes/matchOfficials';
@@ -74,8 +75,20 @@ describe.each([44, 88] as const)('chibi officials at %i px', size => {
       expect(wave[4]! - wave[0]!).toBeGreaterThan(size / 2);
       expect(flag(judge('up')).y).toBeLessThan(flag(judge('raise')).y);
       expect(flag(judge('raise')).y).toBeLessThan(flag(rest).y);
-      const steps = Array.from({ length: 6 }, (_, jog) => flag(judge('sideline', jog)));
-      expect(steps[3]!.x).toBeGreaterThan(steps[0]!.x);
+      // Sample the free arm between chin and shorts, clear of the flag hand.
+      const skin = new Set(palette(look, kit).skin);
+      const scale = size / WIDTH;
+      const steps = Array.from({ length: 6 }, (_, jog) => {
+        const b = judge('sideline', jog);
+        let count = 0, sum = 0;
+        for (let y = 18 * scale; y < 25 * scale; y++) for (let x = 9 * scale; x < CENTRE * scale; x++) {
+          if (skin.has(b.get(x, y).color)) { count++; sum += x; }
+        }
+        expect(count).toBeGreaterThan(10 * scale * scale);
+        return { flagX: flag(b).x, armX: sum / count };
+      });
+      expect(steps[3]!.flagX).toBeGreaterThan(steps[0]!.flagX);
+      expect(steps[3]!.armX).toBeLessThan(steps[0]!.armX - 2 * scale);
     });
   }
 });

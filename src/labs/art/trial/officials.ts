@@ -8,7 +8,7 @@ import { matchPose } from './pose';
 type Judge = Extract<OfficialFrame, { role: 'judge' }>;
 type Referee = Extract<OfficialFrame, { role: 'referee' }>;
 
-// The official's right arm passes in front of the shirt on a wave across goal.
+// Keep the signalling hand in front of the shirt through a wave across goal.
 function signalArm(q: CarryPose, elbow: P, wrist: P) {
   const shoulder = q.free.shoulder;
   q.free = q.carry;
@@ -43,6 +43,24 @@ const jogs: Carry[] = [
   [[1, 18], [13, 25], [27, 5]], [[8, 17], [22, 20], [29, 2]],
   [[6, 18], [19, 23], [28, 5]], [[0, 18], [10, 28], [26, 7]],
 ];
+
+// Bend the opposite elbow through the six flag beats. Keep the fist outside
+// the hip on the backswing and let it travel across the chest on the return.
+const swing: [elbow: P, wrist: P][] = [
+  [[-4, 18], [12, 13]], [[-8, 17], [8, 18]], [[-15, 13], [-2, 24]],
+  [[-19, 7], [-13, 23]], [[-16, 12], [-5, 24]], [[-9, 16], [7, 18]],
+];
+
+function runningArm(q: CarryPose, step: number, back: boolean) {
+  const [elbow, wrist] = swing[step]!;
+  const arm = q.free;
+  // In the rear view the forward swing is foreshortened alongside the ribs.
+  arm.elbow = sum(arm.shoulder, back ? elbow[0] * .6 - 10 : elbow[0], elbow[1]);
+  arm.wrist = sum(arm.shoulder, back ? wrist[0] * .5 - 10 : wrist[0], wrist[1]);
+  q.freeAngle = 90 + Math.atan2(arm.wrist[1] - arm.elbow[1], arm.wrist[0] - arm.elbow[0]) * 180 / Math.PI;
+  q.freeArmOverShirt = true;
+}
+
 const low: Carry = [[4, 17], [8, 31], [19, 13]];
 const poses: Record<Judge['pose'], Carry> = {
   ready: low, watch: low, sideline: [[6, 17], [16, 26], [29, 3]],
@@ -83,6 +101,7 @@ export function drawOfficial(frame: OfficialFrame, size: Size) {
   else {
     const [elbow, wrist, pole] = frame.jog === undefined ? poses[frame.pose] : jogs[frame.jog]!;
     signalArm(q, elbow, wrist);
+    if (frame.jog !== undefined) runningArm(q, frame.jog, facing === 'back');
     staff = pole;
     if (frame.pose === 'watch') {
       q.face = [q.neck[0] + (facing === 'front' ? 6 : 3), Math.max(42, q.neck[1] - 21)];
