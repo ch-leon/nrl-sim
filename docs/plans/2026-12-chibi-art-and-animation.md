@@ -44,7 +44,9 @@ Leon agreed to carry the same portrait treatment across the career. [#1588](http
 | Award and sale | League and Card Week tests use a staged full-time award and a funded sale to Launceston. A unique home name gets the face. An ambiguous name, a departed player or a rival gets initials. Check the buyer’s colours again after reload. |
 | Card Week | Compare the first eight backs, each turn, the pack list, hand, signing review and target selection. The portrait and the player match across sizes. The CI captures are under `roguelite-opening/` and `card-play-review/`. |
 
-Check physical phone recognition, the week-start level card in motion and a full match before adoption. The 390 × 844 component review did not exercise touch gameplay in portrait orientation. [#1415](https://github.com/ch-leon/nrl-sim/issues/1415) still owns the club, kit designer and fixture comparison, including a forced alternate strip.
+On the week-start mini card, the old level stamp hid part of Sefoleva’s surname. The stamp now grows away from the lower edge. At 667 × 375, the card matched the squad portrait and the stamp cleared the name throughout its landing at normal and 130% text with both portrait styles.
+
+Check physical phone recognition and a full match before adoption. The 390 × 844 component review did not exercise touch gameplay in portrait orientation. [#1415](https://github.com/ch-leon/nrl-sim/issues/1415) still owns the club, kit designer and fixture comparison, including a forced alternate strip.
 
 **Contact branch history.** [#1565](https://github.com/ch-leon/nrl-sim/pull/1565) merged into the joined-wraps branch. [#1556](https://github.com/ch-leon/nrl-sim/pull/1556) and [#1563](https://github.com/ch-leon/nrl-sim/pull/1563) closed without merging into main. The replacement [#1569](https://github.com/ch-leon/nrl-sim/pull/1569) landed on main and smooths the second defender’s arrival and the short low fall.
 
