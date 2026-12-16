@@ -1,0 +1,45 @@
+{
+  "name": "flat-chat-sweep",
+  "description": "Flat chat (#1581) comes off on 2% of coach calls at its starting knobs. Which edge preference and came-off carry bring it to 40-60% of calls, and what does that do to win rate and tries? Jets II wingers v a flat side, home calls it at the first legal tick.",
+  "seeds": 200,
+  "sweep": {
+    "specials.flatChat.edge": [
+      2,
+      6,
+      12
+    ],
+    "specials.flatChat.carryM": [
+      20,
+      10
+    ]
+  },
+  "scenarios": [
+    {
+      "name": "Jets II wings v flat, home calls it",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "winger": [
+            {
+              "id": "jets",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "flat-chat"
+          }
+        ]
+      }
+    }
+  ]
+}
