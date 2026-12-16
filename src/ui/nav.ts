@@ -355,12 +355,19 @@ export function createNav(opts: NavOptions = {}): Nav {
   inboxBtn.setAttribute('data-nav-inbox', '');
   inboxBtn.hidden = true;
   // Its drawn width, for the resource strip's room (dom.ts): the pill is wider at large text.
+  // Only on a change, and from the observer a frame later: writing a root property inside the
+  // callback re-lays out the strip (and its own observer) in the same frame, which WebKit
+  // reports as a ResizeObserver loop.
+  let inboxWidth = '';
   const publishInboxWidth = (): void => {
     if (typeof document === 'undefined') return;
-    const w = inboxBtn.hidden ? 0 : (inboxBtn.offsetWidth || 0) + 8;
-    document.documentElement.style.setProperty('--nrl-inbox-w', `${w}px`);
+    const w = `${inboxBtn.hidden ? 0 : (inboxBtn.offsetWidth || 0) + 8}px`;
+    if (w === inboxWidth) return;
+    inboxWidth = w;
+    document.documentElement.style.setProperty('--nrl-inbox-w', w);
   };
-  const inboxSize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publishInboxWidth);
+  const inboxSize = typeof ResizeObserver === 'undefined' ? null
+    : new ResizeObserver(() => requestAnimationFrame(publishInboxWidth));
   inboxSize?.observe(inboxBtn);
   const gearBox = el('div', { class: 'nrl-gear' }, inboxBtn, gearBtn, gearMenu);
   gearBox.hidden = true;

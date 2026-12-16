@@ -138,7 +138,11 @@ export function topRightProblems(page) {
       if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) out.push(`${name} off the ${W}×${H} screen`);
       const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
       if (!hit || !e.contains(hit)) out.push(`${name} covered (a tap hits ${hit?.className || hit?.tagName})`);
-      if (e.scrollWidth > e.clientWidth + 1) out.push(`${name} clips its text "${e.textContent}"`);
+      // The text's own box, not scrollWidth: the ::after that pads the tap overhangs the chip.
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      const t = range.getBoundingClientRect();
+      if (t.left < r.left - 0.5 || t.right > r.right + 0.5 || t.top < r.top - 0.5 || t.bottom > r.bottom + 0.5) out.push(`${name} clips its text "${e.textContent}" (${Math.round(t.width)}×${Math.round(t.height)} in ${Math.round(r.width)}×${Math.round(r.height)})`);
     }
     if (shown(inbox) && shown(gear) && overlap(inbox.getBoundingClientRect(), gear.getBoundingClientRect())) out.push('the ✉ inbox overlaps ⚙');
     if (shown(inbox) && shown(strip) && overlap(inbox.getBoundingClientRect(), strip.getBoundingClientRect())) out.push('the ✉ inbox overlaps the resource strip');

@@ -287,8 +287,7 @@ export function openInboxScreen(inbox: NewsInbox = newsInbox): HTMLElement {
 
   body.append(list);
   // Title and filters share the header row.
-  content.append(el('div', { class: 'nrl-news-head' }, el('h2', { text: 'Inbox' }), filters.el), decisions,
-    el('h3', { class: 'nrl-news-label', text: 'News' }), body);
+  content.append(el('div', { class: 'nrl-news-head' }, el('h2', { text: 'Inbox' }), filters.el), decisions, body);
   setFilter('all');
   renderDecisions();
   const offState = bus.on('state:changed', () => {

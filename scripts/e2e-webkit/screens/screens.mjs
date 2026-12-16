@@ -230,7 +230,10 @@ function chromeReport(page, openId) {
       return { t: b.textContent.trim(), px: parseFloat(getComputedStyle(label).fontSize) };
     }).filter((x) => x.px < 12);
     if (small.length) out.push(`nav labels under 12px: ${small.map((x) => `${x.t} ${x.px.toFixed(1)}px`).slice(0, 3).join(', ')}`);
-    if (openId) {
+    if (openId === 'news') {
+      // The ✉ inbox beside ⚙ (#1378), not a tab, is marked while News is open.
+      if (!document.querySelector('[data-nav-inbox][aria-current="page"]')) out.push('the ✉ inbox is not marked as open (aria-current)');
+    } else if (openId) {
       const cur = document.querySelector('.nrl-nav [aria-current="page"]');
       if (!cur) out.push('no nav tab marked as open (aria-current)');
       else {
