@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **The board wants.** The top of SEASON ▸ Ladder lists every board goal from round 1, each On track, At risk or Off track; tap one to see where you stand ("You're 11th on 14 pts; 8th has 20. 4 rounds left."). Board patience, Card Week strikes and, in Roguelite, the academy goal sit in the same block. The same block is Staff & Board's Board segment once it opens at round 4, and the Staff & Board tile now names the worst goal ("Top 4 · at risk") instead of board patience. [#1379](https://github.com/ch-leon/nrl-sim/issues/1379)
+
 - **Keep the ball in sight.** Match calls, names and skills move together into open space around the play. On an interception, sparks appear on either side of the catcher so you can see the take. [#1574](https://github.com/ch-leon/nrl-sim/issues/1574)
 
 - **Different running styles.** In the chibi match trial, stockier runners drive forward with a tighter arm swing. Lean runners reach farther and lift the trailing boot higher. [#1408](https://github.com/ch-leon/nrl-sim/issues/1408)

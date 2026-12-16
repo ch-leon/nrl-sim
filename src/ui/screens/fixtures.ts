@@ -44,7 +44,8 @@ import { fmtMoney } from '../../utils/money';
 import { careerPath } from '../../systems/careerPath';
 import { leagueTitleRewardPreview } from '../../systems/leagueTitleRewards';
 import { openHistoryScreen } from './history';
-import { finalsStatusRow, ladderStatusRows, SEASON_STATUS_CSS } from '../seasonStatus';
+import { finalsStatusRow, SEASON_STATUS_CSS } from '../seasonStatus';
+import { boardWantsBlock } from '../boardGoals';
 
 // ── Pure view helpers (unit-tested) ───────────────────────────────────────────
 
@@ -383,9 +384,9 @@ function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions)
       cols[0]!.el.prepend(heading, ...(path ? [buildCareerPath(state, view.division.rank, path)] : []),
         ...(camp ? [camp] : []), ...(cup ? [cup] : []), ...buildIndividualChallengeCards(state));
     }
-    // What the grounds' chips said (#1378): the board line and academy goal atop the ladder,
-    // the finals atop the fixtures.
-    cols[0]!.el.prepend(...ladderStatusRows(state));
+    // "The board wants" (#1379) atop the ladder, open from round 1; the finals atop the fixtures (#1378).
+    const board = boardWantsBlock(state, 'ladder');
+    if (board) cols[0]!.el.prepend(board);
     const finals = finalsStatusRow(state);
     if (finals) cols[1]!.el.prepend(finals);
     sheet.replaceChildren(head, ...cols.map((c) => c.el));
