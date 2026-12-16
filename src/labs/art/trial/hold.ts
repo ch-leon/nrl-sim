@@ -10,7 +10,31 @@ import { substep, type PitchPicture } from './pose';
 
 interface Member { player: PlayerSnap; person: Uniform; picture: PitchPicture }
 
-export interface TrialContactPose extends ContactPose { brace?: number; joinedBrace?: readonly number[] }
+type ContactFinish = { kind: 'break'; drive: number; recoil: number } | { kind: 'offload'; follow: number };
+
+export interface TrialContactPose extends ContactPose {
+  brace?: number;
+  joinedBrace?: readonly number[];
+  finish?: ContactFinish;
+}
+
+function contactFinish(state: ContactAnimation): ContactFinish | undefined {
+  if (state.resolvedTick === null || state.tick < state.resolvedTick) return;
+  const age = state.tick - state.resolvedTick;
+  if (state.kind === 'break') {
+    const last = state.variant === 'bump' ? BUMP_TICKS - 1 : 3;
+    const drive = Math.min(.65 + age * .35, 1) * clamp((last - age) / 4, 0, 1);
+    const recoil = clamp(age / 2, 0, 1) * clamp((last - age) / 3, 0, 1);
+    if (drive || recoil) return { kind: 'break', drive, recoil };
+  }
+  if (state.kind === 'offload') {
+    // The shared throwing arm finishes retracting six ticks after release.
+    const last = Math.min(6, (state.contact.releaseTick ?? state.resolvedTick + 7) - state.resolvedTick - 1);
+    const follow = Math.min(.55 + age * .45, 1) * clamp((last - age) / 4, 0, 1);
+    if (follow) return { kind: 'offload', follow };
+  }
+  return undefined;
+}
 
 /** Sample the load as the defender closes his grip and hands it into the authored fall. */
 function braceWeight(state: ContactAnimation): number {
@@ -49,7 +73,11 @@ function joinedBrace(state: ContactAnimation): readonly number[] | undefined {
 export function hold(layout: ContactLayout, state: ContactAnimation, member: (p: ContactPlayer) => Member,
   dir: number): ContactLayout & { pose: TrialContactPose } {
   const { pose, left } = layout;
-  if (pose.offloadRelease) return layout; // The flight already owns this ball.
+  const finish = contactFinish(state);
+  if (pose.offloadRelease) {
+    // The flight already owns the oval. Pass through its release anchor and throwing arm.
+    return finish ? { ...layout, pose: { ...pose, finish } } : layout;
+  }
   const { carrier, defenders } = pose;
   const entry = member(carrier.player);
   const age = state.tick - state.contact.startedTick;
@@ -96,5 +124,6 @@ export function hold(layout: ContactLayout, state: ContactAnimation, member: (p:
   // ContactPose stores a top-left corner before standContact applies stature.
   const brace = braceWeight(state);
   const joins = joinedBrace(state);
-  return { ...layout, pose: { ...pose, ball: [centre[0] - 4, centre[1] - 3], ...(brace > 0 && { brace }), ...(joins && { joinedBrace: joins }) } };
+  return { ...layout, pose: { ...pose, ball: [centre[0] - 4, centre[1] - 3], ...(brace > 0 && { brace }),
+    ...(joins && { joinedBrace: joins }), ...(finish && { finish }) } };
 }
