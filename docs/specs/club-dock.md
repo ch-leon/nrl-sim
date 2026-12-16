@@ -133,7 +133,7 @@ Each PR updates `docs/hub/features.md` under **Recently added**, fills in its ro
 |---|---|---|---|
 | [#1377](https://github.com/ch-leon/nrl-sim/issues/1377) | Dock tabs and segments | [#1549](https://github.com/ch-leon/nrl-sim/pull/1549) | Shipped |
 | [#1378](https://github.com/ch-leon/nrl-sim/issues/1378) | Clear grounds and the inbox | [#1550](https://github.com/ch-leon/nrl-sim/pull/1550) | Shipped |
-| [#1379](https://github.com/ch-leon/nrl-sim/issues/1379) | Board goals block | | In review |
+| [#1379](https://github.com/ch-leon/nrl-sim/issues/1379) | Board goals block | [#1593](https://github.com/ch-leon/nrl-sim/pull/1593) | In review |
 
 ## Calls made without Leon
 

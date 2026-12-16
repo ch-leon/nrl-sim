@@ -841,9 +841,10 @@ export const LEAGUE_CSS = `
 .nrl-league > .nrl-league-ladder { grid-column: 1; grid-row: 2; }
 .nrl-league > .nrl-league-fixtures { grid-column: 2; grid-row: 1 / span 2; }
 .nrl-league-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* On short screens the ladder's whole column scrolls, so "The board wants" (#1379) above it never squashes the table. */
 @media (max-height: 420px) {
-  .nrl-league-calendar .nrl-league-ladder { display: block; overflow-y: auto; overscroll-behavior: contain; }
-  .nrl-league-calendar .nrl-ladder-scroll { overflow: visible; }
+  .nrl-league .nrl-league-ladder { display: block; overflow-y: auto; overscroll-behavior: contain; }
+  .nrl-league .nrl-ladder-scroll { overflow: visible; }
 }
 .nrl-league-label { display: flex; align-items: center; min-height: 24px; }
 .nrl-league-empty { color: var(--nrl-muted); margin: 8px 0; }

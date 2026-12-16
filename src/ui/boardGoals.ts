@@ -74,7 +74,7 @@ function goalMore(state: GameState, o: Objective, runway: number | null): string
       return `You have ${fmtMoneyShort(state.money)}; the board wants you ${want} at season's end. ${cash}`;
     }
     case 'build':
-      return `You have ${state.facilities.length} of ${o.target} built. Build is the first tile in Club.`;
+      return `You have ${state.facilities.length} of ${o.target} built. Build them from Club ▸ Build.`;
   }
 }
 
