@@ -2007,8 +2007,6 @@ button.nrl-event-choice:disabled { cursor: default; opacity: 0.72; }
 /* Disabled with its reason inside (SuperCOOKED §3.2): the raised fill so the amber line reads; the label dims. */
 .nrl-btn.nrl-btn-primary.nrl-placebar-go:disabled { background: var(--nrl-raised); color: var(--nrl-text-2); opacity: 1; }
 .nrl-btn.nrl-placebar-go:disabled .nrl-placebar-go-label { opacity: 0.55; }
-/* The bar spans the top while placing; the HUD's top chips wait under it. */
-
 /* ── Kit & colours (#79), under Office ───────────────────────────────────── */
 .nrl-kit { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .nrl-kit-head { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; min-height: 44px; margin-bottom: 8px; }

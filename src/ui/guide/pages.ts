@@ -334,7 +334,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         bullets: [
           'Most cards give you two weeks to answer. A storm decision closes at kickoff, and a sponsor call gives you a shorter window. The season-end trip is due before you play the first week of the new season.',
-          'Play Week never takes a default without asking: with a card waiting it lists what is pending, and you answer now or take the defaults and go.',
+          'Play Week never takes a default without asking: when a card would fall due it opens it first, and with one that has weeks left it asks whether to answer now or later.',
           'Money from a choice goes through the ledger like everything else, and the outcome is posted to News. Some choices leave a temporary effect for a few weeks.',
           `A risky choice shows the odds and what can happen. A Welfare Manager halves the risk. A ban shows as BAN on the squad and the player misses the stated number of fixture weeks. After the season the boys ask for a trip to ${activePack().events.trip.destination}, and you can hold a local send-off instead.`,
           'A new card stops a multi-week advance and opens; once it is answered, Keep advancing carries on to the same end.',

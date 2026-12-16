@@ -254,13 +254,13 @@ export function openInboxScreen(inbox: NewsInbox = newsInbox): HTMLElement {
         if (item.screen) row.append(button('Contracts', () => bus.emit('ui:openScreen', { id: item.screen! })));
         if (item.miniMissionKey && item.miniMissionInstallation === stateInstallation()) {
           const run = findMiniMission(getState(), item.miniMissionKey);
-          if (run) row.append(miniMissionLink(run, 'View mini mission', 'data-mini-news', {label:'News', back:() => openInboxScreen(inbox)}));
+          if (run) row.append(miniMissionLink(run, 'View mini mission', 'data-mini-news', {label:'Inbox', back:() => openInboxScreen(inbox)}));
         }
         const offer = missionForNews(item);
         if (offer) {
           const action = button('Open mission', () => {
-            // SEASON ▸ Events with the offer picked (#1377), and a way back to News.
-            if (missionForNews(item)) openEvents({ offer: offer.missionId, back: () => openInboxScreen(inbox), backLabel: 'News' });
+            // SEASON ▸ Events with the offer picked (#1377), and a way back to the inbox.
+            if (missionForNews(item)) openEvents({ offer: offer.missionId, back: () => openInboxScreen(inbox), backLabel: 'Inbox' });
           });
           action.setAttribute('aria-label', `Open mission: ${MISSIONS[offer.missionId].name}`);
           row.append(action);

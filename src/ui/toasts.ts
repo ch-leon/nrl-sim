@@ -25,7 +25,7 @@
 // #411: a long run (▾ To finals) queues a toast for every week while its summary
 // and decision cards hold the lane, and they used to replay one by one for minutes
 // after it. When a run ends, or the queue passes TOAST_CAP, the plain lines (all
-// in News already) go but for the newest few, folded into one "+n more in News";
+// in News already) go but for the newest few, folded into one "+n more in the inbox";
 // an Undo and a problem always stay.
 import { bus, type Events } from '../core/events';
 import { NAV_INSET_VAR, activeScreen, button, el, ensureStyles, onDialogChange, onScreenChange } from './dom';
@@ -201,12 +201,12 @@ export const TOAST_CAP = 8;
 /** Plain toasts a trim keeps: the newest few, the stop line of a run among them (#411). */
 export const TRIM_KEEP = 3;
 
-/** The "+n more in News" line a trim leaves, by its count (#411). */
+/** The "+n more in the inbox" line a trim leaves, by its count (#411). */
 const moreCounts = new WeakMap<Notice, number>();
 
 /** The line standing in for `count` trimmed toasts; News has every one of them. */
 export function moreInNews(count: number): Notice {
-  const n: Notice = { text: `+${count} more in News`, kind: 'info' };
+  const n: Notice = { text: `+${count} more in the inbox`, kind: 'info' };
   moreCounts.set(n, count);
   return n;
 }
