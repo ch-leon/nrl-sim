@@ -252,14 +252,14 @@ with a level II or III trait, so slice 5 publishes its run before it merges, and
 Each is one PR with lab sign-off, its knobs in the tuning reference and a row in
 BAK-208 §9.
 
-| # | Slice | Done when |
-| --- | --- | --- |
-| 1 | Call Posts charge, with the card and the verdict | In a League match the coach calls Posts charge from the tray, the prop's card shows with a line, and the tag reports the result. A skipped half still launches it by rule. Harness: coach-timed against rule-timed |
-| 2 | Flat chat | A Jets II winger's special refills his tank and doubles his sprint time for the set, signed off in `/#lab`. Its row meets the budget |
-| 3 | The big one and Pick his pocket | Both callable, both in the lab, both rows meet the budget, or Pick his pocket is swapped as above |
-| 4 | Gear lends a trait, with Kev's Last Pair | Wearing the boots gives a player Big Boot II on the team sheet and its special in the tray; taking them off removes both the week after. `src/match` has no gear import |
-| 5 | Tiers on screen, Gold rival stars, The Go-Fasters | Trait chips, player cards and gear cards show Common, Rare or Gold. A strength-70 rival's star carries a level III trait, rivals call their specials by rule, and each shows its card. The balance run is published before merge. Winning the Open Cup puts The Go-Fasters in the bag |
-| 6 | What won it | The match report names up to three specials, traits or items with a line each, and a rival's as What cost it |
+| # | Issue | Slice | Done when |
+| --- | --- | --- | --- |
+| 1 | [#1580](https://github.com/ch-leon/nrl-sim/issues/1580) | Call Posts charge, with the card and the verdict | In a League match the coach calls Posts charge from the tray, the prop's card shows with a line, and the tag reports the result. A skipped half still launches it by rule. Harness: coach-timed against rule-timed |
+| 2 | [#1581](https://github.com/ch-leon/nrl-sim/issues/1581) | Flat chat | A Jets II winger's special refills his tank and doubles his sprint time for the set, signed off in `/#lab`. Its row meets the budget |
+| 3 | [#1582](https://github.com/ch-leon/nrl-sim/issues/1582) | The big one and Pick his pocket | Both callable, both in the lab, both rows meet the budget, or Pick his pocket is swapped as above |
+| 4 | [#1583](https://github.com/ch-leon/nrl-sim/issues/1583) | Gear lends a trait, with Kev's Last Pair | Wearing the boots gives a player Big Boot II on the team sheet and its special in the tray; taking them off removes both the week after. `src/match` has no gear import |
+| 5 | [#1584](https://github.com/ch-leon/nrl-sim/issues/1584) | Tiers on screen, Gold rival stars, The Go-Fasters | Trait chips, player cards and gear cards show Common, Rare or Gold. A strength-70 rival's star carries a level III trait, rivals call their specials by rule, and each shows its card. The balance run is published before merge. Winning the Open Cup puts The Go-Fasters in the bag |
+| 6 | [#1585](https://github.com/ch-leon/nrl-sim/issues/1585) | What won it | The match report names up to three specials, traits or items with a line each, and a rival's as What cost it |
 
 ## Not in this spec
 

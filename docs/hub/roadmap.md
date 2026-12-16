@@ -285,7 +285,7 @@ player's own move from the COACH tray, once a half, when his trait is Rare or Go
 his gear lends it. His card comes up with a line from Mick, and the match report says
 what won it. Gear reaches the match by lending a trait. The [spec](../specs/specials.md)
 builds on Posts charge ([#663](https://github.com/ch-leon/nrl-sim/issues/663)) and has
-six slices. Agreed: rivals get Gold traits and specials, an uncalled special is called
+six slices, filed as [#1580](https://github.com/ch-leon/nrl-sim/issues/1580) to [#1585](https://github.com/ch-leon/nrl-sim/issues/1585). Agreed: rivals get Gold traits and specials, an uncalled special is called
 by the player himself with his card shown, and strong is the aim, so Stage 4's limit on
 gear in a match is withdrawn. Tier names, the first four specials and where the Gold
 boots come from are still proposals. Nothing is built.
