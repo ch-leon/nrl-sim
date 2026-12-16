@@ -19,11 +19,25 @@ These changes are open for review. The completed count above covers work on main
 | Area | Submitted | Next check |
 | --- | --- | --- |
 | One set | 88 px playback tests [#1552](https://github.com/ch-leon/nrl-sim/pull/1552), build-specific strides [#1555](https://github.com/ch-leon/nrl-sim/pull/1555), planted wrap [#1556](https://github.com/ch-leon/nrl-sim/pull/1556), heel sweep and gather [#1557](https://github.com/ch-leon/nrl-sim/pull/1557) | Replay from both ends, seek into the hold and ask a first-time viewer who picked up the ball. |
+| Running and handling | Hooker and halfback strides [#1561](https://github.com/ch-leon/nrl-sim/pull/1561), pass and catch [#1562](https://github.com/ch-leon/nrl-sim/pull/1562), late defenders [#1563](https://github.com/ch-leon/nrl-sim/pull/1563) | Land #1556 before #1563. Check movement without labels, catch from a cold seek and late joins at phone size. |
 | Identity | Grounds [#1553](https://github.com/ch-leon/nrl-sim/pull/1553), training [#1554](https://github.com/ch-leon/nrl-sim/pull/1554), portrait comparison [#1560](https://github.com/ch-leon/nrl-sim/pull/1560) | Watch ten Week 5 players in motion. Hide names and compare the two portrait sizes in actual career layouts. |
 | Strips | Resolved shirt and number tests [#1558](https://github.com/ch-leon/nrl-sim/pull/1558) | Check Darwin and the custom alternate on grass in greyscale. Keep the existing team rings visible. |
 | Cost | Optional reuse of heads in Match Lab [#1559](https://github.com/ch-leon/nrl-sim/pull/1559) | Measure a second fixture on a phone before changing the default. |
 
 The combined Chromium replay matched [697729ea](https://github.com/ch-leon/nrl-sim/commit/697729eabfd040d1d2ab05d6ec8063388820a5aa) for holder and player positions across 105 ticks at both landscape sizes. The 80 px portrait study kept all 816 profiles distinct in one strip after restoring each mouth shape. Five stepped runs per mode showed 17% less median painting time with head reuse, at a cost of 706,560 extra bytes of peak pixel data within the existing limit. Recognition, live frame pacing and touch response still need a playtest.
+
+### Replay the new movement
+
+Use the [pinned fixture](https://github.com/ch-leon/nrl-sim/issues/1393) with both tuning values. Change only the starting tick. These examples replace older bookmarks for this review.
+
+| Ticks | Watch for |
+| --- | --- |
+| 170–214 | The Wolves throw short at 177 and long at 195. Follow both catches at 183 and 207. |
+| 468–488 and 556–581 | Watch the Reapers pass at 474 and 562. Look for open hands, bent elbows and a secure tuck after 480 and 574. |
+| 3501–3536 | Defenders join at 3506, 3514 and 3519. The tackle resolves at 3520 and individual drawings return at 3530. |
+| 7457–7640 | Count seven pass releases, including a two-tick flight at 7633. |
+
+The first three rows ran at 844 × 390 and 667 × 375, the last at 844 × 390. Against the preceding trial, all 440 stepped samples kept one ball, the same holder, the same shared actors and the same player positions. No sample fell back. At 844 × 390, live Chromium playback of the first three rows at ×1 and ×2 showed one ball on all 510 observed renders. The ×2 tackle displayed 34 of 36 ticks. Retain separate frame-by-frame and first-view phone checks.
 
 ## What the artist is drawing
 
