@@ -1,0 +1,94 @@
+{
+  "name": "flat-chat-find",
+  "description": "Flat chat step 1 (#1581): does the dummy-half's pass finding him (specials.flatChat.find 1) bring the came-off rate into 40-60%? Against find 0 (only his edge, the first version) and specials off. Jets II/III wingers v flat, 200 seeds both ways.",
+  "seeds": 200,
+  "variants": [
+    {
+      "name": "find 0 (first version)",
+      "tuning": {
+        "specials.flatChat.find": 0
+      }
+    },
+    {
+      "name": "specials off",
+      "tuning": {
+        "specials.on": 0
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "Jets II wings v flat, home calls it",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "winger": [
+            {
+              "id": "jets",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "flat-chat"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Jets II wings v flat, rule-timed",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "winger": [
+            {
+              "id": "jets",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "Jets III wings v flat, home calls it",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "winger": [
+            {
+              "id": "jets",
+              "level": 3
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "flat-chat"
+          }
+        ]
+      }
+    }
+  ]
+}
