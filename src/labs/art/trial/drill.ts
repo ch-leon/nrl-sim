@@ -15,8 +15,8 @@ function arm(shoulder: P, wrist: P, bend: number) {
 /** Transfer the training skeleton to the match artist's 4× drawing grid.
  * Keep the same sole line and lift the collar to clear the larger face. */
 function trainingPose(sample: DrillPose, pose: DrillPlayerPose, look: Appearance): CarryPose {
-  const { body } = sample;
-  const stature = pose === 'bath' || pose === 'watch' ? 0 : look.stature;
+  const { body, gaze = 0 } = sample;
+  const stature = pose === 'bath' ? 0 : look.stature;
   const at = ([x, y]: Point, lift = 0): P => [4 * x, 4 * (y + FOOT - PAINT_FOOT - lift)];
   const hip = sum(at(body.hip), 0, -16 - 2 * stature);
   const neck = sum(at(body.shoulder, stature), 0, -26);
@@ -32,6 +32,8 @@ function trainingPose(sample: DrillPose, pose: DrillPlayerPose, look: Appearance
     far: { hip: sum(hip, -7, 1), knee: sum(at(body.farKnee), 0, -10 - stature), ankle: sum(at(body.farFoot), 0, -10), angle: 0 },
     nearHand: pairing ? 'palm' : 'fist', farHand: pairing ? 'palm' : 'fist',
     nearAngle: pairing ? 100 : 164, freeAngle: pairing ? 35 : 172,
+    // The replay is above eye level. Tip the head towards it between nods.
+    ...(pose === 'watch' ? { face: sum(neck, 9, -16 - 5 * gaze), headAngle: 8 - 20 * gaze } : {}),
     headLift: (body.head[1] - body.shoulder[1] + 17) * 3,
     ...(sample.effort ? { effort: sample.effort } : {}),
   };

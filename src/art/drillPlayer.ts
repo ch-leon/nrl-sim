@@ -70,9 +70,9 @@ function stair(frame: number): DrillPose {
 }
 
 function watch(progress: number): DrillPose {
-  const nod = Math.round(3 * Math.sin(Math.PI * progress));
-  return { body: body([17, 29], [20, 22], [13, 5 + nod], [26, 30], [27, 34], [22, 30], [20, 34]),
-    near: blend([28, 28], [25, 17], progress), far: [24, 27], gaze: nod === 0 ? 1 : 0, blink: progress > .6 };
+  const pose = standing(0, progress);
+  return { body: { ...pose, head: add(pose.head, 0, 2 * progress) },
+    near: [20, 23], far: [24, 25], gaze: 1 - progress, blink: progress > .85 };
 }
 
 function bath(progress: number): DrillPose {
@@ -149,7 +149,7 @@ export function drawDrillPlayer(look: Appearance, kit: Kit, pose: DrillPlayerPos
   b.blit(face, Math.round(p.head[0]), Math.round(p.head[1]));
   arm(add(p.shoulder, 4, 0), sample.near, false);
   b.outline(OUTLINE);
-  const stature = pose === 'bath' || pose === 'watch' ? 0 : look.stature;
+  const stature = pose === 'bath' ? 0 : look.stature;
   return { pixels: stand(b, stature),
     ...(sample.prop ? { anchor: [sample.prop[0] - CENTRE, sample.prop[1] - PAINT_FOOT - stature] } : {}) };
 }

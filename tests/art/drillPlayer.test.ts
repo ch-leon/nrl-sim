@@ -53,6 +53,19 @@ describe('training drill player art', () => {
     expect(sample('kick', 5).anchor).toEqual(sample('kick', 3).anchor);
   });
 
+  it('watches the replay standing up and nods without shifting either boot', () => {
+    const ready = drillPose('liftSetup', 0)!.body;
+    for (let frame = 0; frame < frames.watch; frame++) {
+      const { body } = drillPose('watch', frame)!;
+      expect(body.hip).toEqual(ready.hip);
+      expect(body.foot[0]).toBeGreaterThan(body.hip[0]);
+      expect(body.farFoot[0]).toBeLessThan(body.hip[0]);
+      expect(body.foot).toEqual(drillPose('watch', 0)!.body.foot);
+      expect(body.farFoot).toEqual(drillPose('watch', 0)!.body.farFoot);
+    }
+    expect(drillPose('watch', 8)!.body.head[1]).toBeGreaterThan(drillPose('watch', 0)!.body.head[1]);
+  });
+
   it('keeps both boots planted while the crate shakes in the hands', () => {
     const ready = drillPose('liftSetup', 0)!;
     for (const pose of ['liftSetup', 'lift'] as const) {

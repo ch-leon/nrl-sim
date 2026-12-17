@@ -79,19 +79,11 @@ export function pauseItThereGaz(ctx: CanvasRenderingContext2D, actors: readonly 
   const point = smooth((t - 920) / 240) * (1 - smooth((t - 2110) / 220));
   gaz({ x: 300 - point * 7, y: 87 }, -1, 'point', frame(point));
   actors.forEach((paint, i) => {
-    const x = station(i, actors.length, 90) - 26;
-    shadow(ctx, x, 124, 33);
-    for (const dx of [-23, 18]) {
-      rect(ctx, '#222b3a', x + dx, 108, 6, 16);
-      rect(ctx, '#687281', x + dx + 1, 111, 2, 11);
-    }
-    rect(ctx, '#271f32', x - 30, 103, 60, 9);
-    rect(ctx, '#a35d43', x - 29, 104, 58, 6);
-    rect(ctx, '#d08b57', x - 29, 104, 58, 2);
-    rect(ctx, '#744139', x - 24, 108, 29, 1);
-    // The penny drops down the row, then three hands go to foreheads.
-    const reaction = smooth((t - 1550 - i * 170) / 330) * (1 - smooth((t - 2610 - i * 90) / 320));
-    paint({ x, y: 123 }, x <= 192 ? 1 : -1, 'watch', frame(reaction));
+    // Stand in a shallow arc below the screen. Each player nods once as Gaz draws the run.
+    const x = station(i, actors.length, 95) - 42;
+    const y = x < 74 ? 119 : 127;
+    const nod = smooth((t - 1510 - i * 175) / 250) * (1 - smooth((t - 1820 - i * 175) / 275));
+    paint({ x, y }, x < 174 ? 1 : -1, 'watch', frame(nod));
   });
 }
 
