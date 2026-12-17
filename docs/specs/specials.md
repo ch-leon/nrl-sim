@@ -108,8 +108,17 @@ numbers per tier (`balance/plans/specials.json`, 400 matches a row, against a fl
 
 | Tier | Came off (coach calls) | Win, called / rule-timed (with specials off: 46.2% for the Jets II side, 45.8% for Jets III) | Tries a match, called / rule-timed |
 | --- | --- | --- | --- |
-| Jets II | 27% | 63.5% / 64.8% (+17.3 / +18.6) | 5.49 / 5.39 |
-| Jets III | 42% | 78.2% / 77.8% (+32.4 / +32.0) | 5.83 / 5.77 |
+| Jets II | 27% | 63.5% / 65.0% (+17.3 / +18.8) | 5.49 / 5.40 |
+| Jets III | 42% | 78.2% / 77.2% (+32.4 / +31.4) | 5.83 / 5.79 |
+
+**Leon signed off this strength, 17 Dec 2026** ("Sign off", to signing off as measured
+or toning Jets III down): Jets II +17.3 points and 27% came off, Jets III +32.4 and 42%.
+The numbers are not to be tuned further without him.
+
+A pass to him that he can no longer take when the dummy-half lets it go (he has gone
+busy or down, or drifted level with the ball) becomes the dummy-half's carry, as a called
+kick's does: never a second, unseen choice. Called inside the dummy-half's last beat
+before the pass, the choice he had made is made again for him.
 
 Each tier's knobs can be toned on their own. "First version" in the plan is `find` 0
 with both `broken` at 0.
@@ -279,7 +288,7 @@ BAK-208 §9.
 | # | Issue | Slice | Done when |
 | --- | --- | --- | --- |
 | 1 | [#1580](https://github.com/ch-leon/nrl-sim/issues/1580) | Call Posts charge, with the card and the verdict | In a League match the coach calls Posts charge from the tray, the prop's card shows with a line, and the tag reports the result. A skipped half still launches it by rule. Harness: coach-timed against rule-timed. *Built, awaiting lab sign-off* (`balance/plans/specials.json`) |
-| 2 | [#1581](https://github.com/ch-leon/nrl-sim/issues/1581) | Flat chat | A Jets II winger's special refills his tank and doubles his sprint time for the set, signed off in `/#lab`. Its row meets the budget. *Built, split by tier on Leon's decision (17 Dec 2026); awaiting lab sign-off.* As first built it came off on 2% of calls. Now Jets II comes off on 27% and wins 63.5% against a flat side (+17.3 points over specials off); Jets III comes off on 42% and wins 78.2% (+32.4). Tries 5.4 to 5.8 a match ([run](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-023052-specials/report.md); first version's [run](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261216-230916-specials/report.md); sweeps: [pass](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-000913-flat-chat-find/report.md), [lift](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-001329-flat-chat-lift/report.md), [lift on more contacts](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-001920-flat-chat-lift2/report.md)) |
+| 2 | [#1581](https://github.com/ch-leon/nrl-sim/issues/1581) | Flat chat | A Jets II winger's special refills his tank and doubles his sprint time for the set, signed off in `/#lab`. Its row meets the budget. *Built, split by tier on Leon's decision and its strength signed off by him (both 17 Dec 2026); awaiting lab sign-off.* As first built it came off on 2% of calls. Now Jets II comes off on 27% and wins 63.5% against a flat side (+17.3 points over specials off); Jets III comes off on 42% and wins 78.2% (+32.4). Tries 5.4 to 5.8 a match ([run](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-030758-specials/report.md); first version's [run](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261216-230916-specials/report.md); sweeps: [pass](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-000913-flat-chat-find/report.md), [lift](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-001329-flat-chat-lift/report.md), [lift on more contacts](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-001920-flat-chat-lift2/report.md)) |
 | 3 | [#1582](https://github.com/ch-leon/nrl-sim/issues/1582) | The big one and Pick his pocket | Both callable, both in the lab, both rows meet the budget, or Pick his pocket is swapped as above |
 | 4 | [#1583](https://github.com/ch-leon/nrl-sim/issues/1583) | Gear lends a trait, with Kev's Last Pair | Wearing the boots gives a player Big Boot II on the team sheet and its special in the tray; taking them off removes both the week after. `src/match` has no gear import |
 | 5 | [#1584](https://github.com/ch-leon/nrl-sim/issues/1584) | Tiers on screen, Gold rival stars, The Go-Fasters | Trait chips, player cards and gear cards show Common, Rare or Gold. A strength-70 rival's star carries a level III trait, rivals call their specials by rule, and each shows its card. The balance run is published before merge. Winning the Open Cup puts The Go-Fasters in the bag |

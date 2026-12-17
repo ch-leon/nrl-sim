@@ -307,6 +307,13 @@ class FlatSim extends LiveSim {
   holdRuck(): void {
     if (this.phase.kind === 'ruck') this.phase.heldAt = this.tick + 1;
   }
+  /** The next tick falls inside the dummy-half's decision lead (`dhDecisionLeadTicks`), with the release a few ticks on. */
+  intoLead(): void {
+    if (this.phase.kind === 'ruck') this.phase.heldAt = this.tick + 1 + LIVE.dhDecisionLeadTicks - LIVE.dhHoldTicks;
+  }
+  decided(): { flatChat?: true; cancelled?: true; to: unknown } | undefined {
+    return this.phase.kind === 'ruck' ? this.phase.decision : undefined;
+  }
   /** Let the dummy-half move it on the next tick. */
   releaseRuck(): void {
     if (this.phase.kind === 'ruck') this.phase.heldAt = this.tick - LIVE.dhHoldTicks;
@@ -474,6 +481,42 @@ describe('Flat chat in the live sim', () => {
     expect(off.sim.passTo()).not.toBe(off.sim.slotIndex(off.wing));
   });
 
+  it('called inside the dummy-half’s decision lead, the pass still finds him (the earlier choice is made again)', () => {
+    const calls: CallInput[] = [held('home')];
+    const sim = new FlatSim(jetsSheet('H'), jetsSheet('A'), 3, { calls });
+    sim.step();
+    const wing = sim.stageRuck('home');
+    sim.intoLead();
+    sim.step();
+    expect(sim.decided()).toBeDefined();
+    expect(sim.decided()!.flatChat).toBeUndefined();
+    calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: 'flat-chat', slot: WING });
+    let to: number | null = null, went = false;
+    for (let i = 0; i < LIVE.dhDecisionLeadTicks + 2 && to === null; i++) {
+      sim.step();
+      went ||= fired(sim) !== undefined;
+      if (sim.tickEvents.some((e) => e.kind === 'dart')) break;
+      to = sim.passTo();
+    }
+    expect(went).toBe(true);
+    expect(to).toBe(sim.slotIndex(wing));
+  });
+
+  it('a pass to him that he can no longer take at the release (busy, or level with the ball) becomes a carry, never a second draw', () => {
+    const { sim, wing } = called();
+    sim.intoLead();
+    sim.step();
+    expect(sim.decided()?.flatChat).toBe(true);
+    wing.busyUntil = sim.tick + 50;
+    let dart = false;
+    for (let i = 0; i < LIVE.dhDecisionLeadTicks + 2 && !dart; i++) {
+      sim.step();
+      dart = sim.tickEvents.some((e) => e.kind === 'dart');
+      expect(sim.passTo()).toBeNull();
+    }
+    expect(dart).toBe(true);
+  });
+
   it('the bust lift goes by his tier: Jets II on his first contact in the set, Jets III on every one, nobody else (Leon, 17 Dec)', () => {
     const { sim, wing } = called();
     expect(sim.liftFor(sim.dh('home'))).toBe(0);
@@ -512,6 +555,21 @@ describe('Flat chat in the live sim', () => {
     expect(v).toMatchObject({ paid: true, how: 'run', metres: SPECIALS.flatChat.carryM + 2 });
     expect(callResultText(v)).toBe(`Flat chat: gone, ${SPECIALS.flatChat.carryM + 2} m`);
     expect(sim.tickEvents.some((e) => e.kind === 'special-success' && e.detail === 'flat-chat')).toBe(true);
+  });
+
+  it('his carry counts from where he caught it, the metres he ran on the catch tick included', () => {
+    const { sim, wing } = called();
+    sim.watch();
+    const caughtAt = wing.body.pos.x, d = sim.controlDirection;
+    sim.give(wing);
+    // The catch tick's own movement, before the watch sees him holding it.
+    wing.body.pos = { x: caughtAt + 1 * d, y: wing.body.pos.y };
+    sim.watch();
+    wing.body.pos = { x: caughtAt + SPECIALS.flatChat.carryM * d, y: wing.body.pos.y };
+    sim.watch();
+    sim.give(sim.dh('home'));
+    sim.watch();
+    expect(sim.verdicts.find((x) => x.call === 'special')).toMatchObject({ paid: true, how: 'run', metres: SPECIALS.flatChat.carryM });
   });
 
   it('a short carry and the set ends: it didn’t come off, "no room"', () => {

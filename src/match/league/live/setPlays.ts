@@ -16,10 +16,8 @@ import { traitLevel } from '../../../data/traits';
 import { PLAYS, POSTS_CHARGE, POSTS_CHARGE_PLAY, livePlay, pickAutoPlay, playBonus, playFit, playOdds, playOutcome, playTitle, playWhen, roleSlot, type Edge, type LivePlayId, type PlayFacts, type PlayFit } from '../plays';
 import { FIVE_EIGHTH, FULLBACK, HOOKER, KICKER, PROP, ROLES } from '../roles';
 import { inPack, scrumWing } from '../scrum';
+import { RECEIVER_MIN_DEPTH_M } from '../tactics';
 import { other, type Phase, type Player, type ScriptedPlay } from './types';
-
-/** Flat chat's pass must go back to him by at least this, as pickReceiver's own "behind the passer" (tactics.ts). */
-const FLAT_CHAT_BEHIND_M = 0.3;
 import { LivePairingRecords } from './pairingRecords';
 import { SPECIALS, SPECIAL_SLOTS, lateInHalf, pickAutoSpecial, sheetSpecials, specialRefusal, type SheetSpecial, type SpecialChance } from '../specials';
 import { refillTank } from '../gas';
@@ -53,6 +51,8 @@ interface FlatChatRun {
   carryTick: number;
   carryFromX: number;
   bestM: number;
+  /** Where he stood when last watched (x): a catch comes before the tick's movement, so this is where he caught it. */
+  lastX: number;
   /** It came off (his line break, or `carryM` on a carry); the verdict waits for that carry to end. */
   came: 'break' | 'run' | null;
   settled: boolean;
@@ -547,10 +547,14 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     this.spend(p, 'flat-chat');
     refillTank(p.gas, p.energy);
     p.sprintDrain = Math.max(0.01, SPECIALS.flatChat.drain);
-    this.flatChat[side] = { side, slot: p.slot, key: p.key, byCoach, firedAt: this.tackles, carryTick: -1, carryFromX: 0, bestM: 0, came: null, settled: false, lifts: 0 };
+    this.flatChat[side] = { side, slot: p.slot, key: p.key, byCoach, firedAt: this.tackles, carryTick: -1, carryFromX: 0, bestM: 0, lastX: p.body.pos.x, came: null, settled: false, lifts: 0 };
     // The card (specials.md): `flat-chat:coach`, or the player himself.
     this.emit('special', `${p.name} goes flat chat!`, p);
     this.events[this.events.length - 1]!.detail = byCoach ? 'flat-chat:coach' : 'flat-chat';
+    // Fired inside the dummy-half's decision lead (`dhDecisionLeadTicks`): drop the choice he
+    // already made (or the call cancelled), so it is made again for him. No roll for that.
+    const ph = this.phase, h = this.holder();
+    if (ph.kind === 'ruck' && ph.decision && h && this.flatChatTarget(h)) delete ph.decision;
   }
 
   /**
@@ -563,7 +567,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     if (!run || h.side !== this.attacking || this.tackles !== run.firedAt) return null;
     const p = this.flatChatMan(run);
     if (!p || p === h || !this.onField(p) || this.locked(p) || this.tick < p.busyUntil) return null;
-    return (h.body.pos.x - p.body.pos.x) * this.dir >= FLAT_CHAT_BEHIND_M ? p : null;
+    return (h.body.pos.x - p.body.pos.x) * this.dir >= RECEIVER_MIN_DEPTH_M ? p : null;
   }
 
   /**
@@ -614,13 +618,14 @@ export abstract class LiveSetPlays extends LivePairingRecords {
         if (this.holder() === p && this.attacking === side) {
           if (run.carryTick !== p.catchTick) {
             run.carryTick = p.catchTick;
-            run.carryFromX = p.body.pos.x;
+            run.carryFromX = p.catchTick === this.tick ? run.lastX : p.body.pos.x;
           }
           const m = (p.body.pos.x - run.carryFromX) * this.dirOf(side);
           run.bestM = Math.max(run.bestM, Math.round(m));
           if (!run.came && m >= SPECIALS.flatChat.carryM) run.came = 'run';
         } else if (run.came) this.settleFlatChat(run, true, run.came);
       }
+      if (p) run.lastX = p.body.pos.x;
       if (newSet) {
         if (!run.settled) this.settleFlatChat(run, run.came !== null, run.came ?? 'held');
         if (p) p.sprintDrain = 1;

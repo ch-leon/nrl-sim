@@ -105,7 +105,7 @@ Tests: `tests/match/league/live.test.ts` (contest block).
 | Knob | File | Value | Effect |
 |---|---|---|---|
 | `PASS_SPEED` | `src/match/core/ball.ts` | 16 m/s | Flat pass speed. |
-| `pickReceiver` window | `src/match/league/tactics.ts` | depth 0.3–8 m, lateral 2–`MAX_LAT_M` 12 | Score −\|lat − 6\|·(1 − width) − 0.7·depth + prefer. |
+| `pickReceiver` window | `src/match/league/tactics.ts` | depth `RECEIVER_MIN_DEPTH_M` 0.3 (also Flat chat's pass to him)–8 m, lateral 2–`MAX_LAT_M` 12 | Score −\|lat − 6\|·(1 − width) − 0.7·depth + prefer. |
 | Pass vs carry (`live.passBase`) | `live/play.ts` `stepPlay` | 30% + Skill/300 (+ Playmaker, + preset) | When engaged, once per possession. |
 | `live.dummyChance` | `live/knobs.ts`, `live/play.ts` | 0.18 | Fraction of eligible carries with a real receiver selected that fake a pass. 0 restores the previous carry, including the RNG stream. With it off, the event stream matches the previous engine (revision 21). |
 | `live.dummyWidthM` | `live/knobs.ts`, `live/play.ts` | 3 m | Minimum across-field separation for the intended receiver, who must also be on the far side of the defender. |
@@ -1995,8 +1995,10 @@ before the dummy-half moves it: his tank fills to his legs at once and a blown t
 clears (`refillTank`, `gas.ts`). It takes the set's play. On that play the dummy-half's
 pass goes to him, wherever he stands, as a called Grubber finds the kicker (`find`;
 no dart roll). His contacts for the rest of the set bust more often, on each contest's
-own roll, by tier (Leon, 17 Dec 2026): Jets II on the first, Jets III on every one. Level III is the same rule; Jets' own bigger
-tank (`gas.jetsTank`) is the difference. No new dice.
+own roll, by tier (Leon, 17 Dec 2026): Jets II on the first, Jets III on every one
+(`rare` / `gold`). Jets' own bigger tank (`gas.jetsTank`) also grows with the level. No
+new dice. A pass to him that he can no longer take at the release (busy, down, or level
+with the ball) becomes the dummy-half's carry, as a called kick's does: never a second draw.
 
 | Knob | Default | Meaning |
 |---|---|---|
