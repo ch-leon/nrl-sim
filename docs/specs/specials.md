@@ -106,7 +106,7 @@ lift on his first contact in the set only (`specials.flatChat.rare`: `broken` 0.
 level. This replaces the single 40 to 60% target for Flat chat with the measured
 numbers per tier (`balance/plans/specials.json`, 400 matches a row, against a flat side):
 
-| Tier | Came off (coach calls) | Win, called / rule-timed (specials off 46.2%, Jets III 45.8%) | Tries a match, called / rule-timed |
+| Tier | Came off (coach calls) | Win, called / rule-timed (with specials off: 46.2% for the Jets II side, 45.8% for Jets III) | Tries a match, called / rule-timed |
 | --- | --- | --- | --- |
 | Jets II | 27% | 63.5% / 64.8% (+17.3 / +18.6) | 5.49 / 5.39 |
 | Jets III | 42% | 78.2% / 77.8% (+32.4 / +32.0) | 5.83 / 5.77 |
