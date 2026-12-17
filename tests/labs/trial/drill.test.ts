@@ -25,7 +25,7 @@ describe.each([44, 88] as const)('training at %i px', size => {
 
   it('puts ball and crate on the same hands at either resolution', () => {
     for (const pose of ['pass', 'catch', 'liftSetup', 'lift'] as const) {
-      for (const frame of [0, 4, 8]) {
+      for (const frame of pose === 'lift' ? [0, 4, 8, 9, 10] : [0, 4, 8]) {
         const actor = draw(look, kit, pose, frame);
         expect(actor.anchor).toBeDefined();
         expect(actor.anchor).toEqual(drawDrillPlayer(look, kit, pose, frame).anchor);
@@ -39,6 +39,7 @@ describe.each([44, 88] as const)('training at %i px', size => {
       const empty = drawFrame(player, { who: 'training', action: 'kick', frame, facing: 'side',
         left: false, possession: false, ...(frame === 5 ? { frame: 4, kickLanding: true } : {}) }, 0, size);
       expect(actor.pixels.data).toEqual(empty.data);
+      if (frame === 2) expect(actor.anchor).toEqual(draw(look, kit, 'kick', 1).anchor);
       if (frame >= 3) expect(actor.anchor).toEqual([STRIKE.kick.x, STRIKE.kick.y]);
     }
   });

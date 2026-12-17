@@ -33,7 +33,7 @@ function trainingPose(sample: DrillPose, pose: DrillPlayerPose, look: Appearance
     nearHand: pairing ? 'palm' : 'fist', farHand: pairing ? 'palm' : 'fist',
     nearAngle: pairing ? 100 : 164, freeAngle: pairing ? 35 : 172,
     headLift: (body.head[1] - body.shoulder[1] + 17) * 3,
-    ...(pose === 'lift' && hip[1] > 108 ? { effort: 'exhale' } : {}),
+    ...(sample.effort ? { effort: sample.effort } : {}),
   };
 }
 
@@ -50,9 +50,13 @@ export function drillRenderer(resolution: Size) {
       ...(pose === 'launch' ? { movement: 'drive' as const } : {}),
       ...(pose === 'kick' && frame === 5 ? { frame: 4, kickLanding: true } : {}),
     }, 0);
-    const { pixels } = drawCarry(look, { resolution, pose: q, kit, possession: false, facing });
+    const { pixels } = drawCarry(look, { resolution, pose: q, kit, possession: false, facing, blink: !!sample?.blink });
     if (!sample?.prop && pose !== 'kick') return { pixels };
-    const { x, y } = centreOffset(q, false);
+    // At release the scene starts its own drop from the previous hand position.
+    const origin = pose === 'kick' && frame === 2 ? matchPose(look, {
+      who: 'training', action: 'kick', frame: 1, facing, left: false, possession: false,
+    }, 0) : q;
+    const { x, y } = centreOffset(origin, false);
     return { pixels, anchor: [x, y] };
   };
 }

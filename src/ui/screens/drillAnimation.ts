@@ -7,7 +7,7 @@ import type { DrillPreview } from '../../systems/drills';
 import { PLAYER_ID } from '../../systems/fixtures';
 import { button, el, openModal } from '../dom';
 import { createDrillSceneActor, drillPixelRatio, type SceneActor } from './drillActor';
-import { DRILL_DURATION_MS, DRILL_SCENE_HEIGHT, DRILL_SCENE_WIDTH, paintDrillScene } from './drillScenes';
+import { DRILL_DURATION_MS, DRILL_STILL_MS, DRILL_SCENE_HEIGHT, DRILL_SCENE_WIDTH, paintDrillScene } from './drillScenes';
 
 export { createDrillSceneActor } from './drillActor';
 
@@ -34,7 +34,7 @@ function drillStage({ players }: DrillPreview, state: GameState) {
 /** Show the selected players in the receipt without starting a timer or delaying the gains. */
 export function drillStill(preview: DrillPreview, state: GameState): HTMLCanvasElement {
   const { canvas, context, actors } = drillStage(preview, state);
-  if (context) paintDrillScene(context, preview.drillId, actors, 850);
+  if (context) paintDrillScene(context, preview.drillId, actors, DRILL_STILL_MS[preview.drillId]);
   canvas.setAttribute('data-drill-still', preview.drillId);
   return canvas;
 }

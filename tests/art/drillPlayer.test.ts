@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawDrillPlayer, drillPlayerAppearance, type DrillPlayerPose } from '../../src/art/drillPlayer';
+import { drawDrillPlayer, drillPlayerAppearance, drillPose, type DrillPlayerPose } from '../../src/art/drillPlayer';
 import { buildKit } from '../../src/art/match/kit';
 import { appearanceFor } from '../../src/art/prototype/player';
 import { OPENING_CATALOGUE } from '../../src/content/career/playerCatalogue';
@@ -7,7 +7,7 @@ import { profileAppearanceKey } from '../../src/data/playerAppearance';
 
 const frames: Record<DrillPlayerPose, number> = {
   idle: 2, run: 6, launch: 6, stair: 12, winded: 2, kick: 6,
-  pass: 9, catch: 9, lift: 9, liftSetup: 9, watch: 9, point: 9, bath: 9,
+  pass: 9, catch: 9, lift: 11, liftSetup: 9, watch: 9, point: 9, bath: 9,
 };
 
 const kit = buildKit(0x257657, 0xfaec94, 'v');
@@ -47,9 +47,28 @@ describe('training drill player art', () => {
     expect(sample('pass', 0).anchor).toEqual(sample('catch', 8).anchor);
     expect(sample('liftSetup', 8).anchor).toEqual(sample('lift', 0).anchor);
     expect(sample('lift', 8).anchor![1]).toBeLessThan(sample('lift', 0).anchor![1] - 15);
+    expect(sample('kick', 2).anchor).toEqual(sample('kick', 1).anchor);
     expect(sample('kick', 2).anchor![1]).toBeLessThan(sample('kick', 3).anchor![1]);
     expect(sample('kick', 4).anchor).toEqual(sample('kick', 3).anchor);
     expect(sample('kick', 5).anchor).toEqual(sample('kick', 3).anchor);
+  });
+
+  it('keeps both boots planted while the crate shakes in the hands', () => {
+    const ready = drillPose('liftSetup', 0)!;
+    for (const pose of ['liftSetup', 'lift'] as const) {
+      for (let frame = 0; frame < frames[pose]; frame++) {
+        const { body } = drillPose(pose, frame)!;
+        expect(body.foot).toEqual(ready.body.foot);
+        expect(body.farFoot).toEqual(ready.body.farFoot);
+      }
+    }
+    const holds = [8, 9, 10].map(frame => drillPose('lift', frame)!);
+    expect(new Set(holds.map(hold => hold.prop![0])).size).toBe(3);
+    for (const hold of holds) {
+      const [x, y] = hold.prop!;
+      expect(hold.near).toEqual([x, y + 1]);
+      expect(hold.far).toEqual([x - 5, y]);
+    }
   });
 
   it('uses the legacy career ID and the natural position when the saved art key is absent', () => {
