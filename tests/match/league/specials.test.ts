@@ -401,7 +401,7 @@ describe('Flat chat in the catalogue, the tray and the rule', () => {
     expect(pickAutoSpecial([{ ...chance, room: { overlap: false, openM: SPECIALS.flatChat.openM } }], not)).toMatchObject({ id: 'flat-chat' });
     expect(pickAutoSpecial([chance], not)).toBeNull();
     expect(flatChatWanted({ overlap: false, openM: Infinity })).toBe(true);
-    expect(SPECIALS.flatChat).toEqual({ drain: 0.5, edge: 2, carryM: 20, openM: 12, find: 1, broken: 0.8, contacts: 9 });
+    expect(SPECIALS.flatChat).toEqual({ drain: 0.5, edge: 2, carryM: 20, openM: 12, find: 1, rare: { broken: 0.8, contacts: 1 }, gold: { broken: 0.8, contacts: 9 } });
   });
 
   it('a Jets II winger has it on the tray; Jets I does not', () => {
@@ -474,13 +474,18 @@ describe('Flat chat in the live sim', () => {
     expect(off.sim.passTo()).not.toBe(off.sim.slotIndex(off.wing));
   });
 
-  it('his first specials.flatChat.contacts contacts in the set get specials.flatChat.broken on their own roll, and nobody else does', () => {
-    restore = applyTuning({ 'specials.flatChat.broken': 0.3, 'specials.flatChat.contacts': 2 });
+  it('the bust lift goes by his tier: Jets II on his first contact in the set, Jets III on every one, nobody else (Leon, 17 Dec)', () => {
     const { sim, wing } = called();
     expect(sim.liftFor(sim.dh('home'))).toBe(0);
-    expect(sim.liftFor(wing)).toBe(0.3);
-    expect(sim.liftFor(wing)).toBe(0.3);
+    expect(sim.liftFor(wing)).toBe(SPECIALS.flatChat.rare.broken);
     expect(sim.liftFor(wing)).toBe(0);
+    // Gold: every contact up to gold.contacts (2 here, to see it stop).
+    restore = applyTuning({ 'specials.flatChat.gold.broken': 0.3, 'specials.flatChat.gold.contacts': 2 });
+    const gold = called();
+    gold.wing.traits = [{ id: 'jets', level: 3 }];
+    expect(gold.sim.liftFor(gold.wing)).toBe(0.3);
+    expect(gold.sim.liftFor(gold.wing)).toBe(0.3);
+    expect(gold.sim.liftFor(gold.wing)).toBe(0);
   });
 
   it('its verdict always settles by the end of the set, and his drain goes back to 1', () => {

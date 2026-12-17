@@ -56,7 +56,7 @@ interface FlatChatRun {
   /** It came off (his line break, or `carryM` on a carry); the verdict waits for that carry to end. */
   came: 'break' | 'run' | null;
   settled: boolean;
-  /** How many of his contacts in the set have had the bust lift (`specials.flatChat.broken`). */
+  /** How many of his contacts in the set have had the bust lift (`specials.flatChat.rare` / `.gold`). */
   lifts: number;
 }
 
@@ -567,15 +567,17 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   }
 
   /**
-   * His first `specials.flatChat.contacts` contacts in the set on Flat chat: the bust lift
-   * (`specials.flatChat.broken`) on each contest's own roll, as a set play's last man gets
-   * his bonus (live/contact.ts); else 0.
+   * His first `contacts` contacts in the set on Flat chat: the bust lift (`broken`) on each
+   * contest's own roll, as a set play's last man gets his bonus (live/contact.ts); else 0.
+   * Both by his Jets tier: `specials.flatChat.rare` for II, `.gold` for III.
    */
   protected flatChatLift(c: Player): number {
     const run = this.flatChat[c.side];
-    if (!run || run.lifts >= SPECIALS.flatChat.contacts || SPECIALS.flatChat.broken <= 0 || this.flatChatMan(run) !== c) return 0;
+    if (!run || this.flatChatMan(run) !== c) return 0;
+    const tier = traitLevel(c.traits, 'jets') >= 3 ? SPECIALS.flatChat.gold : SPECIALS.flatChat.rare;
+    if (run.lifts >= tier.contacts || tier.broken <= 0) return 0;
     run.lifts++;
-    return SPECIALS.flatChat.broken;
+    return tier.broken;
   }
 
   /** The edge his Flat chat's next play prefers from `passer` (+1 / −1 in y), or 0: his live y against the passer's, not a slot name. */

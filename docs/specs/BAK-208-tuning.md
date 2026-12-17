@@ -1994,8 +1994,8 @@ A coach's call waits for the next play-the-ball where he is ready, and fires the
 before the dummy-half moves it: his tank fills to his legs at once and a blown tank
 clears (`refillTank`, `gas.ts`). It takes the set's play. On that play the dummy-half's
 pass goes to him, wherever he stands, as a called Grubber finds the kicker (`find`;
-no dart roll). Every contact of his for the rest of the set busts more often
-(`broken`), on that contest's own roll. Level III is the same rule; Jets' own bigger
+no dart roll). His contacts for the rest of the set bust more often, on each contest's
+own roll, by tier (Leon, 17 Dec 2026): Jets II on the first, Jets III on every one. Level III is the same rule; Jets' own bigger
 tank (`gas.jetsTank`) is the difference. No new dice.
 
 | Knob | Default | Meaning |
@@ -2004,8 +2004,10 @@ tank (`gas.jetsTank`) is the difference. No new dice.
 | `specials.flatChat.edge` | 2 | The next play (until the next tackle) adds this to every receiver's pick on his side of the passer, by his live `y` against the passer's, as Shift's `calls.shift.sidePrefer` (2) does. The play also takes Shift's widening (`calls.shift.width`, `.cutOut`, `.edges`) when no coach's play call is in force. |
 | `specials.flatChat.carryM` | 20 m | Came off: this many metres on one carry of his, measured from where he caught it. His line break or his try also count. A break or long carry is settled when that carry ends ("Flat chat: gone, 42 m", his best carry's metres); anything else is settled at the end of the set as "no room". |
 | `specials.flatChat.find` | 1 | 1: on his Flat chat's play the dummy-half's pass goes to him (`flatChatTarget`, `live/setPlays.ts`; `chooseRuck`, `live/restarts.ts`) while he is free and behind the ball, with no dart roll, as a called Grubber or 40/20 finds the kicker. 0: only his edge (`edge`), as first built. Added after the first version came off on 2% of calls; with it alone, 6%. |
-| `specials.flatChat.broken` | 0.8 | Added to the bust odds (`mods.broken`, `resolveContest`) on each of his first `contacts` contacts in the set while Flat chat runs, as a set play's last man gets `bonus.broken` (`flatChatLift`, `live/contact.ts`). The contest's own roll; no new dice. Picked from a sweep as the lowest value that brings the Jets II called row into 40 to 60% (41.8%). |
-| `specials.flatChat.contacts` | 9 | How many of his contacts in the set get `broken`; 9 is more than a set holds, so every one. At 1 or 2 the cover's second tackle stops him: `broken` 1 on the first contact alone reaches only 29%. |
+| `specials.flatChat.rare.broken` | 0.8 | Jets II (Rare): added to the bust odds (`mods.broken`, `resolveContest`) on each of his first `rare.contacts` contacts in the set while Flat chat runs, as a set play's last man gets `bonus.broken` (`flatChatLift`, `live/contact.ts`). The contest's own roll; no new dice. The same lift as Gold, so the tiers differ only in reach. 27% came off and 63.5% won (called) at these values. |
+| `specials.flatChat.rare.contacts` | 1 | Jets II: how many of his contacts in the set get `rare.broken`. 1 is his first only (Leon, 17 Dec 2026). The first-contact sweep: `broken` 0.15 / 0.3 / 0.5 / 1.0 came off on 12 / 16 / 21 / 29%. |
+| `specials.flatChat.gold.broken` | 0.8 | Jets III (Gold): as `rare.broken`, on his first `gold.contacts` contacts. The lowest value that put the every-contact sweep in 40 to 60% (41.8% on the Jets II row it was swept on). |
+| `specials.flatChat.gold.contacts` | 9 | Jets III: 9 is more than a set holds, so every contact. 42% came off and 78.2% won (called). |
 | `specials.flatChat.openM` | 12 m | The rule (`pickAutoSpecial`) calls it at a play-the-ball when nobody is goal-side of him within this many metres, or his side has the overlap on his side of the ruck (`overlapSide` from the dummy-half). |
 
 
