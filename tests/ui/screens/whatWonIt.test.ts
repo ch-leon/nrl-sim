@@ -57,6 +57,27 @@ describe('buildWhatWonIt', () => {
     expect(said(SPECIALS_BY_ID['posts-charge'].lines.cost, 'Kali')).toContain(r.cost[0]!.line);
   });
 
+  it('shows a coach-called Flat chat that came off as a What won it row, "your call"', () => {
+    const jets = (clubId: string, name: string, level: 2 | 3): TeamSheet => ({
+      clubId, name: clubId, colors: ['#123456', '#abcdef'], roster: [{ name, position: 'winger', traits: [{ id: 'jets', level }] }],
+    } as unknown as TeamSheet);
+    const c = { ids: ctx.ids, sheets: { home: jets('player', 'Ben Rowe', 3), away: jets('rival', 'Mo Kali', 2) } };
+    const r = buildWhatWonIt({ traits: [], specials: [special({ special: 'flat-chat', player: 'Ben Rowe', byCoach: true })] }, c)!;
+    expect(r.won).toHaveLength(1);
+    expect(r.won[0]).toMatchObject({ kind: 'special', name: 'Ben Rowe', move: 'Flat chat', level: 3 });
+    expect(r.won[0]!.verdict).toBe('Came off · your call');
+    expect(said(SPECIALS_BY_ID['flat-chat'].lines.cameOff, 'Rowe')).toContain(r.won[0]!.line);
+  });
+
+  it('shows a rival’s Flat chat that came off as What cost it', () => {
+    const rival = { ...ctx, sheets: { home, away: { ...away, roster: [{ name: 'Mo Kali', position: 'winger', traits: [{ id: 'jets', level: 2 }] }] } as unknown as TeamSheet } };
+    const r = buildWhatWonIt({ traits: [], specials: [special({ special: 'flat-chat', side: 'away', player: 'Mo Kali' })] }, rival)!;
+    expect(r.won).toEqual([]);
+    expect(r.cost).toHaveLength(1);
+    expect(r.cost[0]).toMatchObject({ name: 'Mo Kali', side: 'away', move: 'Flat chat', level: 2 });
+    expect(said(SPECIALS_BY_ID['flat-chat'].lines.cost, 'Kali')).toContain(r.cost[0]!.line);
+  });
+
   it('never shows a rival’s passive trait, and skips a trait already shown as the special', () => {
     const r = buildWhatWonIt({
       traits: [credit('Mo Kali', 'Wrecking Ball III', 20, 'away'), credit('Sione Taufa', 'Wrecking Ball II', 8), credit('Ben Rowe', 'Dancing Feet I', 3)],

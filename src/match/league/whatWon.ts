@@ -23,13 +23,14 @@ export class WhatWonTally {
 
   note(e: SimEvent): void {
     if (e.recalled || e.side === undefined || !e.player) return;
-    if (e.kind === 'signature-play') {
-      // `posts-charge:coach` when the coach called it, `posts-charge` when the player or a rival's rule did (live/setPlays.ts).
+    if (e.kind === 'signature-play' || e.kind === 'special') {
+      // Posts charge launches as `signature-play`, Flat chat (no script of its own) as `special`, as in
+      // specialCard.specialFired. Detail: `posts-charge:coach` when the coach called it, `posts-charge` when the player or a rival's rule did (live/setPlays.ts).
       const [id, by] = (e.detail ?? '').split(':');
       if (isSpecialId(id)) this.specials.push({ side: e.side, player: e.player, special: id, byCoach: by === 'coach', cameOff: false });
       return;
     }
-    if (e.kind === 'signature-success') {
+    if (e.kind === 'signature-success' || e.kind === 'special-success') {
       // The man's latest firing of it that has not come off yet.
       for (let i = this.specials.length - 1; i >= 0; i--) {
         const s = this.specials[i]!;

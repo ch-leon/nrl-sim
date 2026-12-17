@@ -62,6 +62,28 @@ describe('WhatWonTally', () => {
     ]);
   });
 
+  it('tallies Flat chat from its own pair, `special` and `special-success`, like specialFired reads them', () => {
+    const t = new WhatWonTally();
+    t.note(ev('special', { detail: 'flat-chat:coach', trait: 'Jets II' }));
+    t.note(ev('special-success', { detail: 'flat-chat', trait: 'Jets II' }));
+    t.note(ev('special', { detail: 'flat-chat', side: 'away', player: 'Ben Rowe' }));
+    expect(t.result()).toEqual({
+      traits: [],
+      specials: [
+        { side: 'home', player: 'Sione Taufa', special: 'flat-chat', byCoach: true, cameOff: true },
+        { side: 'away', player: 'Ben Rowe', special: 'flat-chat', byCoach: false, cameOff: false },
+      ],
+    });
+  });
+
+  it('a Flat chat success does not settle a Posts charge of the same man, or the other way round', () => {
+    const t = new WhatWonTally();
+    t.note(ev('signature-play', { detail: 'posts-charge' }));
+    t.note(ev('special', { detail: 'flat-chat' }));
+    t.note(ev('special-success', { detail: 'flat-chat' }));
+    expect(t.result()!.specials.map((s) => `${s.special}:${s.cameOff}`)).toEqual(['posts-charge:false', 'flat-chat:true']);
+  });
+
   it('a success finds the same man’s latest firing, so two halves are two records', () => {
     const t = new WhatWonTally();
     t.note(ev('signature-play', { detail: 'posts-charge' }));

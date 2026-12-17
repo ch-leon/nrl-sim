@@ -20,7 +20,7 @@ import type { TeamSheet, WeatherKind } from '../../sim/events';
 import type { PlayerAnim } from '../../art/match/players';
 import type { MatchOverlayHandle, TimedMatchEvents } from '../../ui/screens/matchOverlay';
 import { replayRange, Runner, TICK_MS, type SimFactory } from '../core/engine';
-import type { Side, SimEvent, Snapshot } from '../core/snapshot';
+import { copySnapshot, type Side, type SimEvent, type Snapshot } from '../core/snapshot';
 import { LiveSim, type LiveOptions, type PlanInput } from '../league/live';
 import { MatchRecorder, type MatchClock, type MatchRunReply, type RunMatchOptions } from '../league/match';
 import { callIsBench, callIsPenalty, callResultText, type CallInput, type CallVerdict, type CoachCall } from '../league/calls';
@@ -28,7 +28,7 @@ import type { PlayId } from '../../data/plays';
 import type { SpecialId } from '../../data/specials';
 import { SPECIALS } from '../league/specials';
 import type { SpecialTile } from '../league/live/setPlays';
-import { SPECIAL_CARD_MS, specialOfEvent } from './specialCard';
+import { SPECIAL_CARD_MS, specialFired } from './specialCard';
 import type { KickoffCall, RestartLane } from '../league/kickoff';
 import type { PlayFit } from '../league/plays';
 import type { DifficultyEdge } from '../league/spread';
@@ -1209,7 +1209,7 @@ export class LivePlayback {
         this.contest.note(e, cur);
         if (this.opts.keyMoments?.()) this.keyMoments.note(e);
         // A special fired: the player's card, whoever called it, and the match eased to ×1 while it is up.
-        const special = e.kind === 'signature-play' && !restoring ? specialOfEvent(e.detail) : null;
+        const special = !restoring ? specialFired(e) : null;
         if (special && e.side !== undefined && e.slot !== undefined && SPECIALS.on > 0) {
           this.specialHoldMs = SPECIAL_CARD_MS;
           const who = cur.players.find((q) => q.side === e.side && q.slot === e.slot)?.who;
@@ -1312,7 +1312,7 @@ export class LivePlayback {
     }
     if (snaps === null) {
       const t1 = performance.now();
-      snaps = replayRange(this.factory, this.opts.seed, from, endTick);
+      snaps = replayRange(this.factory, this.opts.seed, from, endTick, copySnapshot);
       block = performance.now() - t1;
     }
     this.opts.overlay?.noteReplayBlock(block);

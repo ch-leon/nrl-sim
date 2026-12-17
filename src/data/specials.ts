@@ -8,7 +8,7 @@
 // is the player's surname.
 import type { TraitId } from './traits';
 
-export type SpecialId = 'posts-charge';
+export type SpecialId = 'posts-charge' | 'flat-chat';
 
 export interface SpecialDef {
   id: SpecialId;
@@ -63,6 +63,37 @@ export const SPECIALS_CATALOGUE: readonly SpecialDef[] = [
         '{player} went through us like we were a screen door.',
         'Short ball, big man, straight line. We watched it happen.',
         'That’s the one that cost us. Ask the bloke holding the ball over the line.',
+      ],
+    },
+  },
+  {
+    id: 'flat-chat',
+    name: 'Flat chat',
+    trait: 'jets',
+    minLevel: 2,
+    way: 'attack',
+    scope: 'set',
+    tile: 'full tank, his edge',
+    lines: {
+      card: [
+        'Find {player}. Then find a seat.',
+        'Fill his tank and point him at the corner.',
+        '{player}’s had a sleep and a lolly. Look out.',
+      ],
+      cameOff: [
+        'Nobody laid a hand on him. Nobody got close enough to try.',
+        'He’s still going. Someone ring his mum.',
+        'Their winger’s seen the number on his back. Plenty of it.',
+      ],
+      didnt: [
+        'He ran out of paddock before he ran out of puff.',
+        'All gas, no gap.',
+        'Quickest bloke on the park, stood still in traffic.',
+      ],
+      cost: [
+        '{player} had a sleep and a lolly, then ran us ragged.',
+        'We never laid a hand on him. We barely saw him.',
+        'Somebody tell {player} it’s only a footy game. He’s not listening.',
       ],
     },
   },
