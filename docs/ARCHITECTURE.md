@@ -116,22 +116,29 @@ this document does not start their implementation.
 Other sports will be forks of this repository
 ([decision](project/records/decision-log/other-sports-are-forks-rugby-league-imports-are-pinned.md),
 [#1586](https://github.com/ch-leon/nrl-sim/issues/1586)). The sport is
-`src/match/` outside `core/`: the rugby league rules in `league/`, and the view, lab,
-balance and preview code built on them. The club shell is everything in `src/`
-outside `src/match/`. `src/match/core/` is sport-neutral and the shell may import
-it freely.
+`src/match/`: the rugby league rules in `league/`, and the view, lab, balance and
+preview code built on them. The club shell is everything in `src/` outside
+`src/match/`. The shell may import `src/match/core/` freely.
 
-A second sport reuses these as they are
+Ten files in `src/match/` are shared: a second sport uses them unchanged
 ([#1595](https://github.com/ch-leon/nrl-sim/issues/1595) to
-[#1598](https://github.com/ch-leon/nrl-sim/issues/1598)): in `core/`, the engine
-(`Runner`, `replayTo` and `replayRange`, generic over the snapshot type), Flag codes,
-bodies, ball flights and the knob registry (`knobs.ts`); `lab/runControl.ts`, which
-drives a `Runner` and reads and writes the seed, tick and Flag code; and in
-`balance/`, `sweep.ts`, `stats.ts` and `run.ts` (plan expansion, statistics and the
-run loop, which takes the sport's plan check, measure, report and knob list).
+[#1598](https://github.com/ch-leon/nrl-sim/issues/1598),
+[#1609](https://github.com/ch-leon/nrl-sim/issues/1609)).
+
+- In `core/`: `engine.ts` (`Runner`, `replayTo` and `replayRange`, generic over the
+  snapshot type), `flag.ts`, `vec.ts`, `body.ts`, `ball.ts` and `knobs.ts` (the knob
+  registry).
+- `lab/runControl.ts`: `RunControl` drives a `Runner` for any snapshot type and
+  reads and writes the seed, tick and Flag code.
+- In `balance/`: `sweep.ts`, `stats.ts` and `run.ts` (plan expansion, statistics and
+  the run loop, which takes the sport's plan check, measure, report and knob list).
+
 `tests/qa/sportNeutral.test.ts` lists them and fails if one imports anything but
-another of them or a Node built-in. `core/snapshot.ts` and `core/field.ts` are still
-rugby league: the snapshot's types and a field with in-goals.
+another of them or a Node built-in. Importing nothing from the sport is not the same
+as holding nothing of it: Flag codes start `nrl1`, and `ball.ts` has kick and grubber
+flights beside the general ones. The rest of `core/` is rugby league: `snapshot.ts`
+(the snapshot's types, which the engine's type parameter defaults to) and `field.ts`
+(a field with in-goals).
 
 The shell's existing imports of `src/match/league/` are pinned, one line per file
 and module, in `tests/qa/sportBoundary.pinned.json`, and
@@ -146,10 +153,10 @@ another sport starts. It is not the whole list. The test guards `league/` only: 
 shell's imports of `src/match/view/`, `lab/`, `balance/`, `preview.ts` and
 `fieldSettings.ts` are not pinned, and a re-export through them is not caught
 (`src/match/view/counterRead.ts` passes on the league's counter matrix). A fork
-replaces those folders too, apart from the shared files above. It also changes what no import shows: positions and
-stats typed in `src/core/state.ts`, the content pack (`src/content/`), the match
-art in `src/art/match/`, the save keys in `src/core/storageKeys.ts` and the app id
-in `capacitor.config.ts`.
+replaces those folders too, apart from the shared files above. It also changes what
+no import shows: positions and stats typed in `src/core/state.ts`, the content pack
+(`src/content/`), the match art in `src/art/match/`, the save keys in
+`src/core/storageKeys.ts` and the app id in `capacitor.config.ts`.
 
 ## 2. Directory layout
 

@@ -33,13 +33,23 @@ function targetOf(importer: string, specifier: string): string {
   return /\.(?:[cm]?[jt]s|tsx)$/.test(path) ? path : `${path}.ts`;
 }
 
-/** `file -> target` for every import of `file` that is not another shared module or a Node built-in. */
+/** The specifiers of `import type … from '…'` statements: imports erased at build. */
+function typeOnlySpecifiers(source: string): string[] {
+  const form = /^[ \t]*import\s+type\b[^;'"`]*?\bfrom\s*(['"])([^'"\n]+)\1/gm;
+  return [...stripLineComments(source).matchAll(form)].map((m) => m[2]!);
+}
+
+/** `file -> target` for every import of `file` that is not another shared module or a Node
+ *  built-in. The engine's snapshot import passes only as an `import type` statement: a
+ *  runtime import, a re-export, a side-effect or a dynamic import of it is a stray. */
 function strays(file: string, source: string): string[] {
   const out: string[] = [];
+  const exempt = file === TYPE_ONLY.file ? TYPE_ONLY.target : null;
+  let typeOnly = exempt ? typeOnlySpecifiers(source).filter((spec) => targetOf(file, spec) === exempt).length : 0;
   for (const spec of moduleSpecifiers(source)) {
     const target = targetOf(file, spec);
     if (target.startsWith('node:') || SHARED.includes(target)) continue;
-    if (file === TYPE_ONLY.file && target === TYPE_ONLY.target) continue;
+    if (target === exempt && typeOnly-- > 0) continue;
     out.push(`${file} -> ${target}`);
   }
   return out;
@@ -53,9 +63,24 @@ describe('sport-neutral match modules', () => {
   });
 
   it('the engine takes the rugby league snapshot as a type only', () => {
-    const imports = stripLineComments(read(TYPE_ONLY.file)).match(/^import\b[^;]*?from\s*['"]\.\/snapshot['"]/gm) ?? [];
-    expect(imports.length).toBe(1);
-    expect(imports[0]).toMatch(/^import\s+type\b/);
+    const engine = "import type { Snapshot } from './snapshot';\n";
+    expect(strays(TYPE_ONLY.file, engine)).toEqual([]);
+    const stray = [`${TYPE_ONLY.file} -> ${TYPE_ONLY.target}`];
+    for (const line of [
+      "import { copySnapshot } from './snapshot';",
+      "import { type Snapshot, copySnapshot } from './snapshot';",
+      "import { copySnapshot } from './snapshot.ts';",
+      "import { copySnapshot } from '../core/snapshot';",
+      "export { copySnapshot } from './snapshot';",
+      "export * from './snapshot';",
+      "import './snapshot';",
+      "export const lazy = () => import('./snapshot');",
+    ]) {
+      expect(strays(TYPE_ONLY.file, engine + line), line).toEqual(stray);
+      expect(strays(TYPE_ONLY.file, line), line).toEqual(stray);
+    }
+    // The exception is the engine's alone.
+    expect(strays('src/match/core/body.ts', engine)).toEqual(['src/match/core/body.ts -> src/match/core/snapshot.ts']);
   });
 
   it('catches an import of rugby league code, a package, and a side-effect import', () => {
