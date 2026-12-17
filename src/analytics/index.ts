@@ -205,11 +205,18 @@ function captureException(error: unknown, source: ExceptionSource, fallback?: Er
   } catch { /* Analytics never stops the game. */ }
 }
 
+declare const __NRL_CLOSED_TEST__: boolean;
+
 /**
  * Start analytics if this page may send it: after the title screen (main.ts), never
  * before. Resolves once the SDK is up, or analytics is off; never rejects.
  */
 export function startAnalytics(opts: StartOptions = {}): Promise<void> {
+  // Fold the SDK import out of the native closed test entirely.
+  if (__NRL_CLOSED_TEST__) {
+    stop();
+    return Promise.resolve();
+  }
   if (status !== 'idle') return Promise.resolve();
   try {
     const setup = analyticsSetup(opts.env ?? (import.meta.env as AnalyticsEnv), opts.page ?? readPage());
