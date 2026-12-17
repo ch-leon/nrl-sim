@@ -12,6 +12,7 @@ import { buildMatchReport, initMatchReport, showFullTime } from '../../../src/ui
 import { finishMatch, leagueCareer, playSlot } from '../../helpers/clubLoopCareer';
 import { createLegacyGame } from '../../helpers/legacyGame';
 import { installCupTestHooks } from '../../helpers/openCupCareer';
+import { closeModal } from '../../../src/ui/dom';
 import { stubDocument, StubNode } from '../stubDom';
 
 function standings(size: number, playerPosition: number): FullTimeLadderRow[] {
@@ -218,6 +219,66 @@ describe('full-time ladder presentation', () => {
       clearHeldWeek();
       clearTickHooks();
     }
+  });
+
+  describe('What won it in a calendar career (#1585): the tally comes with match:finished, the report waits for match:committed', () => {
+    const played: Events['match:finished']['result'] = {
+      homeScore: 24, awayScore: 0, events: [], injuries: [], weather: 'clear', momentumTimeline: [],
+      stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
+    };
+    /** A trait credit for the player's own side, whichever end of the fixture he is. */
+    const tally = (fixture: Events['match:finished']['fixture'], name: string): NonNullable<Events['match:finished']['whatWon']> =>
+      ({ traits: [{ side: fixture.homeId === 'player' ? 'home' : 'away', player: name, trait: 'Dancing Feet I', count: 4 }], specials: [] });
+
+    async function twoPlayerFixtures() {
+      await leagueCareer();
+      const mine = leagueSeasonView(getState())!.fixtures
+        .filter(f => f.stageKind === 'league' && [f.bridge.homeId, f.bridge.awayId].includes('player'))
+        .map(f => f.bridge);
+      expect(mine.length).toBeGreaterThan(1);
+      return { first: mine[0]!, other: mine[1]! };
+    }
+    const reportOpen = () => (document.body as unknown as StubNode).querySelector('.nrl-report') !== null;
+    const section = () => (document.body as unknown as StubNode).querySelector('[data-what-won-it]');
+    const report = (fixture: Events['match:finished']['fixture'], whatWon?: Events['match:finished']['whatWon']) => {
+      bus.emit('match:finished', { fixture, result: played, ...(whatWon ? { whatWon } : {}) });
+    };
+    const commit = (fixture: Events['match:finished']['fixture']) => bus.emit('match:committed', { fixture, result: played });
+
+    it('finished with a tally, then committed for the same fixture, opens the report with the section', async () => {
+      const { first } = await twoPlayerFixtures();
+      const stop = initMatchReport();
+      try {
+        report(first, tally(first, 'Ben Rowe'));
+        expect(section()).toBeNull(); // a calendar career's report waits for the commit
+        commit(first);
+        expect(section()).not.toBeNull();
+        expect(section()!.words()).toContain('Fired 4 times');
+      } finally { stop(); closeModal(); clearHeldWeek(); clearTickHooks(); }
+    });
+
+    it('a commit for a different fixture does not inherit the earlier tally', async () => {
+      const { first, other } = await twoPlayerFixtures();
+      const stop = initMatchReport();
+      try {
+        report(first, tally(first, 'Ben Rowe'));
+        commit(other);
+        expect(reportOpen()).toBe(true);
+        expect(section()).toBeNull();
+      } finally { stop(); closeModal(); clearHeldWeek(); clearTickHooks(); }
+    });
+
+    it('a later finish without a tally clears the earlier one', async () => {
+      const { first } = await twoPlayerFixtures();
+      const stop = initMatchReport();
+      try {
+        report(first, tally(first, 'Ben Rowe'));
+        report(first);
+        commit(first);
+        expect(reportOpen()).toBe(true);
+        expect(section()).toBeNull();
+      } finally { stop(); closeModal(); clearHeldWeek(); clearTickHooks(); }
+    });
   });
 
   it.each([false, true])('reads the pre-round ladder when the match is resumed = %s', resumed => {
