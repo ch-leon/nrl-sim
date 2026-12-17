@@ -1,0 +1,42 @@
+{
+  "name": "flat-chat-lift",
+  "description": "Flat chat step 2 (#1581): with the pass finding him (find 1), which bust lift on his first contact in the set (specials.flatChat.broken, on that contest's own roll) lands the Jets II called row's came-off rate in 40-60%? 200 seeds both ways.",
+  "seeds": 200,
+  "scenarios": [
+    {
+      "name": "Jets II wings v flat, home calls it",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "winger": [
+            {
+              "id": "jets",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "flat-chat"
+          }
+        ]
+      }
+    }
+  ],
+  "sweep": {
+    "specials.flatChat.broken": [
+      0.15,
+      0.3,
+      0.5,
+      1
+    ]
+  }
+}
