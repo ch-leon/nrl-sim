@@ -1,0 +1,45 @@
+{
+  "name": "flat-chat-lift2",
+  "description": "Flat chat step 2b (#1581): the bust lift on the first one only reaches 29% of calls even at 1.0. Which bust lift (specials.flatChat.broken) on how many of his contacts in the set (specials.flatChat.contacts; 9 = every one) lands the Jets II called row in 40-60%? find 1. 200 seeds both ways.",
+  "seeds": 200,
+  "scenarios": [
+    {
+      "name": "Jets II wings v flat, home calls it",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "winger": [
+            {
+              "id": "jets",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "flat-chat"
+          }
+        ]
+      }
+    }
+  ],
+  "sweep": {
+    "specials.flatChat.broken": [
+      0.6,
+      0.8,
+      1
+    ],
+    "specials.flatChat.contacts": [
+      2,
+      9
+    ]
+  }
+}
