@@ -1992,14 +1992,20 @@ tackles 1 to 4 (in nines, anything but the last) while he is on, fit, not in a
 tackle, not busy and not in the ruck (the man playing the ball or the dummy-half).
 A coach's call waits for the next play-the-ball where he is ready, and fires there
 before the dummy-half moves it: his tank fills to his legs at once and a blown tank
-clears (`refillTank`, `gas.ts`). It takes the set's play. Level III is the same rule;
-Jets' own bigger tank (`gas.jetsTank`) is the difference. No dice.
+clears (`refillTank`, `gas.ts`). It takes the set's play. On that play the dummy-half's
+pass goes to him, wherever he stands, as a called Grubber finds the kicker (`find`;
+no dart roll). Every contact of his for the rest of the set busts more often
+(`broken`), on that contest's own roll. Level III is the same rule; Jets' own bigger
+tank (`gas.jetsTank`) is the difference. No new dice.
 
 | Knob | Default | Meaning |
 |---|---|---|
 | `specials.flatChat.drain` | 0.5 | His sprint drains the tank at this × the usual rate until the set ends (a new set, half-time or full time). 0.5 is double sprint time. Also in §10a. |
 | `specials.flatChat.edge` | 2 | The next play (until the next tackle) adds this to every receiver's pick on his side of the passer, by his live `y` against the passer's, as Shift's `calls.shift.sidePrefer` (2) does. The play also takes Shift's widening (`calls.shift.width`, `.cutOut`, `.edges`) when no coach's play call is in force. |
 | `specials.flatChat.carryM` | 20 m | Came off: this many metres on one carry of his, measured from where he caught it. His line break or his try also count. A break or long carry is settled when that carry ends ("Flat chat: gone, 42 m", his best carry's metres); anything else is settled at the end of the set as "no room". |
+| `specials.flatChat.find` | 1 | 1: on his Flat chat's play the dummy-half's pass goes to him (`flatChatTarget`, `live/setPlays.ts`; `chooseRuck`, `live/restarts.ts`) while he is free and behind the ball, with no dart roll, as a called Grubber or 40/20 finds the kicker. 0: only his edge (`edge`), as first built. Added after the first version came off on 2% of calls; with it alone, 6%. |
+| `specials.flatChat.broken` | 0.8 | Added to the bust odds (`mods.broken`, `resolveContest`) on each of his first `contacts` contacts in the set while Flat chat runs, as a set play's last man gets `bonus.broken` (`flatChatLift`, `live/contact.ts`). The contest's own roll; no new dice. Picked from a sweep as the lowest value that brings the Jets II called row into 40 to 60% (41.8%). |
+| `specials.flatChat.contacts` | 9 | How many of his contacts in the set get `broken`; 9 is more than a set holds, so every one. At 1 or 2 the cover's second tackle stops him: `broken` 1 on the first contact alone reaches only 29%. |
 | `specials.flatChat.openM` | 12 m | The rule (`pickAutoSpecial`) calls it at a play-the-ball when nobody is goal-side of him within this many metres, or his side has the overlap on his side of the ruck (`overlapSide` from the dummy-half). |
 
 

@@ -769,7 +769,9 @@ above runs untouched. Knobs: Tuning, Specials.
 path: the tray row, the card, the verdict and the rule. With the ball on tackles 1 to
 4 and him out of the ruck, it fires at the next play-the-ball before the dummy-half
 moves it: his tank fills at once, a blown tank clears, and his sprint drains it at
-half rate for the rest of the set. The next play prefers his edge as Shift does. It
+half rate for the rest of the set. The next play prefers his edge as Shift does, and
+the dummy-half's pass on it goes to him (as a called Grubber finds the kicker). Every
+contact of his for the rest of the set adds 0.8 to the bust odds on its own roll. It
 came off on his line break, his try or 20 m on one carry ("Flat chat: gone, 42 m";
 else "no room"). The rule calls it with the overlap on his edge or nobody within
 12 m goal-side of him. Knobs: Tuning, Specials, Flat chat; the drain is also in §10a.
@@ -1134,7 +1136,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #329 | Handbags after a high shot, big hit or slow ruck. Both players serve the usual bin and the original penalty stands. An outright winner earns a momentum lift and one set of stronger carries. Labs only, awaiting phone sign-off. Tuning §22 | §8.1 |
 | #1326 | Grand Final Week reserves two opening returns for the prologue only. Live Nines scoring, golden point and seeded finals decider. Awaiting phone sign-off. Tuning §22 | §8.1 |
 | #1580 | Specials 1/6: the coach calls Posts charge from the COACH tray's Specials row; uncalled, the prop calls it himself in the last quarter of a half, and rivals call theirs by rule. The player's card shows whenever one fires and a coach's call gets a verdict on the COACH tag. Match lab chips for both sides. Awaiting lab sign-off. Tuning: Specials | §5 Signature play |
-| #1581 | Specials 2/6: Flat chat. A Jets II or III man's special fills his tank, clears a blown one and halves its drain for the rest of the set, and the next play prefers his edge. Came off: his line break, his try or 20 m on a carry. The rule calls it with room on his edge. Lab trait modes `jets2` / `jets3`. Comes off on 2% of coach calls at the starting numbers (budget 40 to 60%); awaiting Leon's call on the design and lab sign-off. Tuning: Specials, Flat chat; §10a | §5 Signature play, §8.2 |
+| #1581 | Specials 2/6: Flat chat. A Jets II or III man's special fills his tank, clears a blown one and halves its drain for the rest of the set, and the next play prefers his edge. Came off: his line break, his try or 20 m on a carry. The rule calls it with room on his edge. Lab trait modes `jets2` / `jets3`. The dummy-half's pass finds him on that play, and each of his contacts for the rest of the set adds `broken` 0.8 to the bust odds. Comes off on 42% of coach calls (budget 40 to 60%; 2% as first built), and a Jets II side's win rate against a flat side goes from 46.2% to 74.8%. Awaiting Leon's ruling and lab sign-off. Tuning: Specials, Flat chat; §10a | §5 Signature play, §8.2 |
 
 Then BAK-207 Phase 2 (full match, scoring, halves) and Phase 3 (balance).
 

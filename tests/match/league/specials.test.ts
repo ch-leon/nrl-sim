@@ -307,6 +307,17 @@ class FlatSim extends LiveSim {
   holdRuck(): void {
     if (this.phase.kind === 'ruck') this.phase.heldAt = this.tick + 1;
   }
+  /** Let the dummy-half move it on the next tick. */
+  releaseRuck(): void {
+    if (this.phase.kind === 'ruck') this.phase.heldAt = this.tick - LIVE.dhHoldTicks;
+  }
+  /** Who the ball is flying to, if it is a pass. */
+  passTo(): number | null {
+    return this.ball.kind === 'flight' && this.ball.via === 'pass' ? this.ball.receiver : null;
+  }
+  liftFor(p: Player): number {
+    return this.flatChatLift(p);
+  }
   prefer(passer: Player): Map<number, number> {
     return new Map(this.candidates(passer).map((c) => [c.idx, c.prefer ?? 0]));
   }
@@ -390,7 +401,7 @@ describe('Flat chat in the catalogue, the tray and the rule', () => {
     expect(pickAutoSpecial([{ ...chance, room: { overlap: false, openM: SPECIALS.flatChat.openM } }], not)).toMatchObject({ id: 'flat-chat' });
     expect(pickAutoSpecial([chance], not)).toBeNull();
     expect(flatChatWanted({ overlap: false, openM: Infinity })).toBe(true);
-    expect(SPECIALS.flatChat).toEqual({ drain: 0.5, edge: 2, carryM: 20, openM: 12 });
+    expect(SPECIALS.flatChat).toEqual({ drain: 0.5, edge: 2, carryM: 20, openM: 12, find: 1, broken: 0.8, contacts: 9 });
   });
 
   it('a Jets II winger has it on the tray; Jets I does not', () => {
@@ -447,6 +458,29 @@ describe('Flat chat in the live sim', () => {
     const off = plain.prefer(plain.dh('home'));
     const gain = (p: Player) => on.get(sim.slotIndex(p))! - off.get(sim.slotIndex(p))!;
     expect(gain(wing) - gain(far)).toBeCloseTo(SPECIALS.flatChat.edge, 6);
+  });
+
+  it('on its play the dummy-half finds him, wide as he is, with no dart roll (specials.flatChat.find)', () => {
+    const { sim, wing } = called();
+    sim.releaseRuck();
+    sim.step();
+    expect(sim.passTo()).toBe(sim.slotIndex(wing));
+    expect(sim.tickEvents.find((e) => e.kind === 'dart')).toBeUndefined();
+    // find 0 (the first version): only his edge, and he is past the usual 12 m window.
+    restore = applyTuning({ 'specials.flatChat.find': 0 });
+    const off = called();
+    off.sim.releaseRuck();
+    off.sim.step();
+    expect(off.sim.passTo()).not.toBe(off.sim.slotIndex(off.wing));
+  });
+
+  it('his first specials.flatChat.contacts contacts in the set get specials.flatChat.broken on their own roll, and nobody else does', () => {
+    restore = applyTuning({ 'specials.flatChat.broken': 0.3, 'specials.flatChat.contacts': 2 });
+    const { sim, wing } = called();
+    expect(sim.liftFor(sim.dh('home'))).toBe(0);
+    expect(sim.liftFor(wing)).toBe(0.3);
+    expect(sim.liftFor(wing)).toBe(0.3);
+    expect(sim.liftFor(wing)).toBe(0);
   });
 
   it('its verdict always settles by the end of the set, and his drain goes back to 1', () => {

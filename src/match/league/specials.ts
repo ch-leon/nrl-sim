@@ -32,11 +32,14 @@ export const SPECIALS = {
    * Flat chat (Jets, specials.md "The first four"): his tank refills at once and drains at
    * `drain` × the usual rate for the rest of the set (0.5 = double sprint time); the next
    * play prefers his edge by `edge` on each receiver's pick, as Shift's `calls.shift.sidePrefer`
-   * does, with Shift's plan widening. It came off on his line break, his try, or `carryM`
-   * metres on one carry of his. The rule calls it (`pickAutoSpecial`) when his side has
-   * the overlap on his edge or nobody is goal-side within `openM` metres of him.
+   * does, with Shift's plan widening, and with `find` 1 the dummy-half's pass on that play
+   * goes to him (no dart roll), as a called Grubber finds the kicker. His first `contacts`
+   * contacts in the set (9: every one) add `broken` to the bust odds on each contest's own
+   * roll. It came off on his line break, his try, or `carryM` metres on one carry of his.
+   * The rule calls it (`pickAutoSpecial`) when his side has the overlap on his edge or
+   * nobody is goal-side within `openM` metres of him.
    */
-  flatChat: { drain: 0.5, edge: 2, carryM: 20, openM: 12 },
+  flatChat: { drain: 0.5, edge: 2, carryM: 20, openM: 12, find: 1, broken: 0.8, contacts: 9 },
 };
 
 /** The shirts a special is run from. Posts charge is the prop's short ball (POSTS_CHARGE_PLAY's script). */

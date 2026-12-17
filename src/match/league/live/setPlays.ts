@@ -17,6 +17,9 @@ import { PLAYS, POSTS_CHARGE, POSTS_CHARGE_PLAY, livePlay, pickAutoPlay, playBon
 import { FIVE_EIGHTH, FULLBACK, HOOKER, KICKER, PROP, ROLES } from '../roles';
 import { inPack, scrumWing } from '../scrum';
 import { other, type Phase, type Player, type ScriptedPlay } from './types';
+
+/** Flat chat's pass must go back to him by at least this, as pickReceiver's own "behind the passer" (tactics.ts). */
+const FLAT_CHAT_BEHIND_M = 0.3;
 import { LivePairingRecords } from './pairingRecords';
 import { SPECIALS, SPECIAL_SLOTS, lateInHalf, pickAutoSpecial, sheetSpecials, specialRefusal, type SheetSpecial, type SpecialChance } from '../specials';
 import { refillTank } from '../gas';
@@ -53,6 +56,8 @@ interface FlatChatRun {
   /** It came off (his line break, or `carryM` on a carry); the verdict waits for that carry to end. */
   came: 'break' | 'run' | null;
   settled: boolean;
+  /** How many of his contacts in the set have had the bust lift (`specials.flatChat.broken`). */
+  lifts: number;
 }
 
 export abstract class LiveSetPlays extends LivePairingRecords {
@@ -542,10 +547,35 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     this.spend(p, 'flat-chat');
     refillTank(p.gas, p.energy);
     p.sprintDrain = Math.max(0.01, SPECIALS.flatChat.drain);
-    this.flatChat[side] = { side, slot: p.slot, key: p.key, byCoach, firedAt: this.tackles, carryTick: -1, carryFromX: 0, bestM: 0, came: null, settled: false };
+    this.flatChat[side] = { side, slot: p.slot, key: p.key, byCoach, firedAt: this.tackles, carryTick: -1, carryFromX: 0, bestM: 0, came: null, settled: false, lifts: 0 };
     // The card (specials.md): `flat-chat:coach`, or the player himself.
     this.emit('special', `${p.name} goes flat chat!`, p);
     this.events[this.events.length - 1]!.detail = byCoach ? 'flat-chat:coach' : 'flat-chat';
+  }
+
+  /**
+   * The man the dummy-half's pass finds on his Flat chat's play (`specials.flatChat.find`),
+   * as a called Grubber finds the kicker: while he is free and behind the ball, else null.
+   */
+  protected flatChatTarget(h: Player): Player | null {
+    if (SPECIALS.flatChat.find <= 0) return null;
+    const run = this.flatChat[h.side];
+    if (!run || h.side !== this.attacking || this.tackles !== run.firedAt) return null;
+    const p = this.flatChatMan(run);
+    if (!p || p === h || !this.onField(p) || this.locked(p) || this.tick < p.busyUntil) return null;
+    return (h.body.pos.x - p.body.pos.x) * this.dir >= FLAT_CHAT_BEHIND_M ? p : null;
+  }
+
+  /**
+   * His first `specials.flatChat.contacts` contacts in the set on Flat chat: the bust lift
+   * (`specials.flatChat.broken`) on each contest's own roll, as a set play's last man gets
+   * his bonus (live/contact.ts); else 0.
+   */
+  protected flatChatLift(c: Player): number {
+    const run = this.flatChat[c.side];
+    if (!run || run.lifts >= SPECIALS.flatChat.contacts || SPECIALS.flatChat.broken <= 0 || this.flatChatMan(run) !== c) return 0;
+    run.lifts++;
+    return SPECIALS.flatChat.broken;
   }
 
   /** The edge his Flat chat's next play prefers from `passer` (+1 / −1 in y), or 0: his live y against the passer's, not a slot name. */

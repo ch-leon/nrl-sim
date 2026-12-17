@@ -139,6 +139,8 @@ export interface RuckDecision {
   tiredMarker?: true;
   /** The pass is the next man in an open-side shift, not a fresh receiver draw. */
   openSide?: true;
+  /** The pass finds the man on Flat chat (specials.md), not a fresh receiver draw. */
+  flatChat?: true;
 }
 
 export type Phase =
