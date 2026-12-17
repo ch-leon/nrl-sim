@@ -92,7 +92,8 @@ fixes cross by cherry-pick.
 1. **Identity.** The name, the Android and iOS app ids, the save keys in
    `src/core/storageKeys.ts` (prefixed `nrl-sim-`, `nrl-live-match-` or `nrlsim.`
    today), the analytics project, the
-   hosting projects and the app icon. Two games on one web origin share browser storage,
+   hosting projects, the app icon, and the `nrl1` prefix on Flag codes
+   (`src/match/core/flag.ts`), so a code from one game is not read by the other. Two games on one web origin share browser storage,
    so the save keys must change before the first public build.
 2. **Saves.** Reset to version 1. That removes about 60 migration steps and a 20 MB corpus of
    old saves.
