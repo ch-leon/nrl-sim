@@ -589,3 +589,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261217-030758-specials | specials | c3f7aa01 (uncommitted changes) | claude/1581-specials-flat-chat-725ec9 | [report](runs/20261217-030758-specials/report.md) |
 | 20261217-031948-standard | standard | c3f7aa01 (uncommitted changes) | claude/1581-specials-flat-chat-725ec9 | [report](runs/20261217-031948-standard/report.md) |
 | 20261217-040150-standard | standard | 6ace9d0 | main | [report](runs/20261217-040150-standard/report.md) |
+| 20261217-061312-standard | standard | 180d94a | main | [report](runs/20261217-061312-standard/report.md) |
