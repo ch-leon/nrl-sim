@@ -121,6 +121,18 @@ balance and preview code built on them. The club shell is everything in `src/`
 outside `src/match/`. `src/match/core/` is sport-neutral and the shell may import
 it freely.
 
+A second sport reuses these as they are
+([#1595](https://github.com/ch-leon/nrl-sim/issues/1595) to
+[#1598](https://github.com/ch-leon/nrl-sim/issues/1598)): in `core/`, the engine
+(`Runner`, `replayTo` and `replayRange`, generic over the snapshot type), Flag codes,
+bodies, ball flights and the knob registry (`knobs.ts`); `lab/runControl.ts`, which
+drives a `Runner` and reads and writes the seed, tick and Flag code; and in
+`balance/`, `sweep.ts`, `stats.ts` and `run.ts` (plan expansion, statistics and the
+run loop, which takes the sport's plan check, measure, report and knob list).
+`tests/qa/sportNeutral.test.ts` lists them and fails if one imports anything but
+another of them or a Node built-in. `core/snapshot.ts` and `core/field.ts` are still
+rugby league: the snapshot's types and a field with in-goals.
+
 The shell's existing imports of `src/match/league/` are pinned, one line per file
 and module, in `tests/qa/sportBoundary.pinned.json`, and
 `tests/qa/sportBoundary.test.ts` fails on any new one. Do not add one: take what
@@ -134,7 +146,7 @@ another sport starts. It is not the whole list. The test guards `league/` only: 
 shell's imports of `src/match/view/`, `lab/`, `balance/`, `preview.ts` and
 `fieldSettings.ts` are not pinned, and a re-export through them is not caught
 (`src/match/view/counterRead.ts` passes on the league's counter matrix). A fork
-replaces those folders too. It also changes what no import shows: positions and
+replaces those folders too, apart from the shared files above. It also changes what no import shows: positions and
 stats typed in `src/core/state.ts`, the content pack (`src/content/`), the match
 art in `src/art/match/`, the save keys in `src/core/storageKeys.ts` and the app id
 in `capacitor.config.ts`.
@@ -166,7 +178,8 @@ src/
                            #   freeagency, contracts, aging, youth, morale, board, staff,
                            #   events, cardWeek (#846), suspension, undo, liveMatchRecord, …
   match/                   # the match sim (BAK-207), §6
-    core/                  # sport-neutral: fixed-step engine, bodies, ball, field, snapshots,
+    core/                  # fixed-step engine (generic over the snapshot), bodies, ball, Flag codes,
+                           #   field and snapshots (rugby league),
                            #   knobs.ts (the knob registry: path, check, apply, restore, list)
     league/                # rugby league (Nines): rules, roles, tactics, traits, fatigue,
                            #   sheets.ts, match.ts (runMatch), tuning.ts (the league's knob tables)
@@ -184,7 +197,8 @@ src/
         contact.ts         #   passing, the tackle contest, the wrestle, scoring
         positioning.ts     #   attack options, defensive targets, movement, legs
     view/                  # LivePlayback and the drawn layers (§6), commentary, replay
-    lab/                   # /#lab dev page: teams/seed, play/pause/step/scrub, Flag
+    lab/                   # /#lab dev page: teams/seed, play/pause/step/scrub, Flag;
+                           #   runControl.ts is the sport-neutral part (Runner, seed, tick, Flag code)
     balance/               # balance harness: plans, measures, reports (balance/README.md);
                            #   sweep.ts, stats.ts and run.ts are sport-neutral (plan expansion, statistics, run loop)
   sim/                     # MatchEvent / MatchResult types, weather

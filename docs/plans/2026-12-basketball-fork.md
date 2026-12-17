@@ -69,11 +69,11 @@ number to be settled by watching: quarter length (its O1).
 **Reused as it is:** the 20 Hz engine's fixed step and `Runner`, replay from a seed,
 Flag codes, 2D bodies and steering.
 
-**Made sport-neutral here first, then shared:** the engine's snapshot type, the lab's
-controller, the knob registry, and the balance harness's plan, sweep and report code.
-They import rugby league modules today. Four small PRs in this repository separate
-them, with no change in behaviour; the spec's [Code](../specs/basketball-live-match.md#14-code)
-section lists them and the slice each must come before.
+**Made sport-neutral here, then shared:** the engine's snapshot type, the part of the
+lab's controller that drives a match, the knob registry, and the balance harness's
+sweep, statistics and run loop. Four PRs in this repository separated them from the
+rugby league code with no change in behaviour, all merged on 17 December 2026; the
+spec's [Code](../specs/basketball-live-match.md#14-code) section lists them.
 
 **Built new:** slices M1 to M9 in the spec's
 [delivery table](../specs/basketball-live-match.md#15-delivery), each with lab sign-off.
