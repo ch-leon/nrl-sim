@@ -271,6 +271,8 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
   let last = 0;
   let timer: ReturnType<typeof setInterval> | null = null;
   const weekStartHolds = new Set<WeekStartHold>();
+  let wasAdvancing = false;
+  let advanceTrimPending = false;
 
   const matchOn = (): boolean => document.body.classList.contains(MATCH_ON_CLASS);
   const visible = (sel: string): boolean => {
@@ -310,8 +312,7 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     return null;
   };
   /** Each list the toast in view lies over keeps room for it, so its last row scrolls clear. */
-  const reserve = (toastTop: number): void => {
-    const r = shown?.getBoundingClientRect();
+  const reserve = (r: DOMRect | undefined, toastTop: number): void => {
     const next = new Map<HTMLElement, number>();
     if (r && r.width > 0) {
       // Its left end, middle and right end: a two-column sheet has a list under each.
@@ -368,19 +369,20 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     const hint = shown ? notices.get(shown) : undefined;
     const long = !!hint && isLongInfo(hint);
     const play = long ? document.querySelector('.nrl-dock-play-group')?.getBoundingClientRect() : undefined;
-    const toastH = shown?.getBoundingClientRect().height ?? 0;
     const g = dockLane(hint, {
       vh: window.innerHeight,
       navH: parseFloat(document.documentElement.style.getPropertyValue(NAV_INSET_VAR)) || 0,
       playLeft: play && play.width > 0 ? play.left : null,
       dockLeft: play && play.width > 0 ? dock.getBoundingClientRect().left : 0,
-      toastH,
+      toastH: 0,
     });
     setLane('dock', g.left === null ? '' : `left: ${g.left}px; width: ${g.width}px; transform: none; justify-content: flex-start;`);
+    const toastRect = shown?.getBoundingClientRect();
+    const toastH = toastRect?.height ?? 0;
     // Bottom action bars can't scroll around the toast. Lift those sheets as we do for the install hint.
     const needsLift = activeScreen()?.hasAttribute('data-screen-action-bar') || long;
-    setLift(needsLift ? toastLiftPx(shown?.getBoundingClientRect().height ?? 0) : 0);
-    reserve(g.top);
+    setLift(needsLift ? toastLiftPx(toastH) : 0);
+    reserve(toastRect, g.top - toastH);
   };
   let placementFrame: number | null = null;
   const flushPlacement = (): void => {
@@ -388,10 +390,10 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     placementFrame = null;
     if (!lane.hidden) place();
   };
-  // A multi-week advance can update the queue and swap cards several times
-  // before paint. Measure the final DOM once while keeping queue state current.
+  // An advance, including the stop publication, can change the queue and
+  // swap cards several times before paint. Measure the final DOM once.
   const requestPlacement = (): void => {
-    if (advancing() && !matchOn()) {
+    if (!matchOn() && (advancing() || wasAdvancing || advanceTrimPending || placementFrame !== null)) {
       placementFrame ??= requestAnimationFrame(() => {
         placementFrame = null;
         flushPlacement();
@@ -524,7 +526,12 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     const byNotice = new Map(els.map((t) => [notices.get(t), t]));
     const stay = new Set(kept);
     for (const t of els) if (!stay.has(notices.get(t) as Notice)) t.remove();
-    for (const n of kept) lane.appendChild(byNotice.get(n) ?? build(n));
+    let next = lane.firstElementChild;
+    for (const n of kept) {
+      const keptToast = byNotice.get(n);
+      if (keptToast === next) next = next.nextElementSibling;
+      else lane.insertBefore(keptToast ?? build(n), next);
+    }
     render();
   };
 
@@ -537,18 +544,19 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
       if (waiting.length > TOAST_CAP) waiting = trimQueue(waiting);
     } else {
       show(n);
-      if (lane.childElementCount > TOAST_CAP) trimLane();
+      if (lane.childElementCount > TOAST_CAP && !advanceTrimPending) trimLane();
     }
   });
   // #411: when a run ends, trim what it queued. After its stop line has joined (it
   // is emitted just after the run's last state:changed), so that line is kept.
-  let wasAdvancing = false;
   bus.on('state:changed', () => {
     const on = advancing();
-    if (wasAdvancing && !on) {
+    if (wasAdvancing && !on && !advanceTrimPending) {
+      advanceTrimPending = true;
       queueMicrotask(() => {
         trimLane();
         waiting = trimQueue(waiting);
+        advanceTrimPending = false;
       });
     }
     wasAdvancing = on;

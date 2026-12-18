@@ -71,7 +71,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **[Match entry and fast-forward](https://github.com/ch-leon/nrl-sim/issues/1626).** Touch judges use the same artwork as before, with the fallback images drawn only if needed. Skip ahead several weeks and the club keeps the current squad moving until it can show the final lineup. The game still plays each fixture and saves each settled week.
+- **[Match entry and fast-forward](https://github.com/ch-leon/nrl-sim/issues/1626).** Touch judges use the same artwork as before, with the fallback images drawn only if needed. Skip ahead several weeks and the club keeps the current squad moving until it can show the final lineup. The game still plays each fixture and saves each settled week. When a run stops, the inbox updates its decision count straight away and the game positions the remaining notices together before the next frame.
 
 - **Quicker club screen.** The grounds reuse the same floor until a path changes. Buildings, players and markers still move independently. Advancing several weeks updates the dock badges together.
 
