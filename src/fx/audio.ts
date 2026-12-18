@@ -1,3 +1,4 @@
+import { changesRow } from '../ui/whatsNew';
 import { clubLoopOn } from '../systems/clubLoop';
 // src/fx/audio.ts — WebAudio-synthesised SFX and the match crowd. See BAK-200 (WU-13)
 // and ARCHITECTURE §4 (settings) / §5 (event bus). No binary assets: every sound
@@ -392,12 +393,31 @@ function resolveAudioCtor(): AudioCtor | null {
   return w.AudioContext ?? w.webkitAudioContext ?? null;
 }
 
+// WebKit can finish starting a new context *after* close() resolved. Listen only
+// on the discarded context and close it once more if that late start arrives.
+async function closeFailedContext(ctx: AudioContext, watchStartup = true): Promise<void> {
+  try {
+    const starting = watchStartup && ctx.state === 'suspended';
+    await ctx.close();
+    if (!starting) return;
+    const afterStart = (): void => {
+      if (ctx.state !== 'running') return;
+      ctx.removeEventListener('statechange', afterStart);
+      void closeFailedContext(ctx, false);
+    };
+    ctx.addEventListener('statechange', afterStart);
+    afterStart();
+  } catch {
+    // A refused audio device can also refuse cleanup. The game stays silent.
+  }
+}
+
 const SFX_GAP = 0.05; // the same SFX again within this many seconds is dropped (one burst, one sound)
 
 // ── AudioEngine ────────────────────────────────────────────────────────────
 
 export class AudioEngine {
-  private ctx: AudioContext | null;
+  private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
   private crowdBus: GainNode | null = null;
@@ -419,25 +439,33 @@ export class AudioEngine {
   private coaching = false;
 
   /** `ctx` injectable for tests. If omitted, one is created when available. */
-  constructor(ctx?: AudioContext) {
-    if (ctx) {
-      this.ctx = ctx;
-    } else {
-      const Ctor = resolveAudioCtor();
-      this.ctx = Ctor ? new Ctor() : null;
+  constructor(ctx?: AudioContext, private readonly preview?: { volume: number; muted: boolean }) {
+    try {
+      const Ctor = ctx ? null : resolveAudioCtor();
+      if (Ctor) ctx = new Ctor();
+    } catch {
+      return; // A browser may expose AudioContext even when it cannot open one.
     }
-    if (this.ctx) {
-      this.master = this.ctx.createGain();
-      this.master.gain.value = masterGainFor(getState().settings);
+    if (!ctx) return;
+
+    const gain = masterGainFor(this.preview ?? getState().settings);
+    try {
+      this.master = ctx.createGain();
+      this.master.gain.value = gain;
       // A limiter after the master (#636): the crowd, a tackle and a cheer can sum past full scale, which clips.
-      this.limiter = this.ctx.createDynamicsCompressor();
+      this.limiter = ctx.createDynamicsCompressor();
       this.limiter.threshold.value = -10;
       this.limiter.knee.value = 8;
       this.limiter.ratio.value = 12;
       this.limiter.attack.value = 0.003;
       this.limiter.release.value = 0.25;
       this.master.connect(this.limiter);
-      this.limiter.connect(this.ctx.destination);
+      this.limiter.connect(ctx.destination);
+      this.ctx = ctx;
+    } catch {
+      this.master = null;
+      this.limiter = null;
+      void closeFailedContext(ctx);
     }
   }
 
@@ -495,12 +523,12 @@ export class AudioEngine {
   /** Re-read settings and push master gain (also used after external changes). */
   applyMasterGain(): void {
     if (!this.ctx || !this.master) return;
-    const target = masterGainFor(getState().settings);
+    const target = masterGainFor(this.preview ?? getState().settings);
     this.master.gain.setValueAtTime(target, this.ctx.currentTime);
   }
 
   get commentaryVolume(): number {
-    return masterGainFor(getState().settings);
+    return masterGainFor(this.preview ?? getState().settings);
   }
 
   async loadCommentaryClip(url: string, signal: AbortSignal): Promise<AudioBuffer | null> {
@@ -541,7 +569,7 @@ export class AudioEngine {
   playSfx(name: SfxName, opts: { gain?: number; delay?: number; vary?: boolean } = {}): void {
     if (!this.ctx || !this.master) return;
     if (this.ctx.state !== 'running') return;
-    if (getState().settings.muted) return;
+    if ((this.preview ?? getState().settings).muted) return;
     const now = this.ctx.currentTime;
     // A skipped match lands the rest of its events in one go (N10.4): hundreds of the same few
     // sounds at one moment, each a fresh noise buffer, cost Skip ~200 ms of main thread at ×4
@@ -731,6 +759,10 @@ export class AudioEngine {
     this.unsubs.push(bus.on('match:event', (ev) => this.onMatchEvent(ev)));
     this.unsubs.push(bus.on('match:penalty', () => this.onPenalty()));
     this.unsubs.push(bus.on('match:clean-break', () => this.onCleanBreak()));
+    this.unsubs.push(bus.on('match:try-saved', ({ teamId }) => {
+      const swell = this.cheersFor(teamId) ? CROWD_SWELL['clean-break'] : CROWD_SWELL['big-hit'];
+      this.setCrowdBase(crowdLevel(this.ballX, this.momentum), swell);
+    }));
     this.unsubs.push(bus.on('match:goal-line-stand', ({ x }) => this.onGoalLineStand(x)));
     this.unsubs.push(bus.on('match:call-paid', () => this.playSfx('callPaid')));
     this.unsubs.push(bus.on('match:play-called', () => this.playSfx('playCalled')));
@@ -923,8 +955,8 @@ export function _resetAudioForTest(): void {
 }
 
 /**
- * Build the Settings dialog (#349 E1) and return its opener, for Office's
- * Settings tile and the match's pause sheet: sound, the
+ * Build the Settings dialog (#349 E1) and return its opener, for the ⚙ menu's
+ * Settings item and the match's pause sheet: sound, the
  * match settings (coach calls, rival matches on the engine, #350 X3: they were
  * on Fixtures), the tutorial's Replay, saves and the PWA Install. Every switch is
  * read from getState().settings when the dialog opens; sound flows through the
@@ -1085,9 +1117,9 @@ export function initAudioUi(): () => void {
     openAllRow.hidden = !available;
     openAllRow.style.display = available ? '' : 'none';
     if (!available) return;
-    openAllRow.append(button(cardWeek ? 'Open Office tiles now' : 'Open everything now', () => {
+    openAllRow.append(button(cardWeek ? 'Open Club tiles now' : 'Open everything now', () => {
       openAllRow.replaceChildren(
-        el('span', { text: cardWeek ? 'Open every Office tile now? Locked facilities still need blueprints.' : 'Open every facility and Office tile now?' }),
+        el('span', { text: cardWeek ? 'Open every Club tile now? Locked facilities still need blueprints.' : 'Open every facility and Club tile now?' }),
         button('Confirm', () => { openAllUnlocks(); syncUnlocks(); }),
         button('Cancel', syncUnlocks),
       );
@@ -1113,7 +1145,7 @@ export function initAudioUi(): () => void {
         label('Your save', 'nrl-settings-save-label'),
         el('div', { class: 'nrl-audio-row nrl-audio-btnrow nrl-settings-pair' }, exportBtn, replayBtn),
         importRow,
-        installRow, openAllRow, privacyLink()),
+        installRow, openAllRow, changesRow(), privacyLink()),
     ),
     // #398: text only, so it costs the popup no row; under the right column, as in the mockup.
     el('p', { class: 'nrl-settings-disclaimer', text: BRAND.disclaimer }),
@@ -1203,7 +1235,7 @@ export function openTitleSettings(onRemove?: () => void, onArchiveDelete?: () =>
   ensureAudioStyles();
   const content = el('div', { class: 'nrl-audio-settings' },
     el('div', { class: 'nrl-audio-title nrl-settings-head' }, el('h2', { text: 'Settings' })),
-    el('p', { class: 'nrl-settings-text', text: 'Career options are in Office Settings once a career is open.' }));
+    el('p', { class: 'nrl-settings-text', text: 'Career options are in ⚙ ▸ Settings once a career is open.' }));
   if (devSettingsEntryVisible()) content.append(developerSettingsButton(onRemove));
   if (canInstall()) {
     const install = button('Install app', () => {
@@ -1215,11 +1247,11 @@ export function openTitleSettings(onRemove?: () => void, onArchiveDelete?: () =>
   }
   const retiredSaves = el('section', { class: 'nrl-retired-saves' });
   renderRetiredSaves(retiredSaves, onArchiveDelete);
-  content.append(retiredSaves, privacyLink());
+  content.append(changesRow(), retiredSaves, privacyLink());
   openModal(content, { ...SETTINGS_MODAL, ...(onRemove ? { onRemove } : {}) });
 }
 
-/** Office's Settings tile: "Sound on", "Muted". */
+/** A Settings status line: "Sound on", "Muted". */
 export function soundStatus(settings: Pick<GameState['settings'], 'muted' | 'volume'>): string {
   return settings.muted || clampVolume(settings.volume) === 0 ? 'Muted' : 'Sound on';
 }
