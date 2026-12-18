@@ -432,8 +432,16 @@ function trackDockInset(wrap: HTMLElement): void {
     root.setProperty(RAIL_INSET_VAR, on ? `${wrap.offsetWidth}px` : '0px');
   };
   publish();
-  rail?.addEventListener?.('change', publish);
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(publish).observe(wrap);
+  // The rail's width from the observer goes a frame later: it moves the strip, which has its own
+  // observer, and resizing that inside this callback is a ResizeObserver loop error. The bottom
+  // dock's height goes at once, as it always has.
+  let frame = 0;
+  const later = (): void => {
+    if (!rail?.matches || typeof requestAnimationFrame !== 'function') return publish();
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; publish(); });
+  };
+  rail?.addEventListener?.('change', later);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(later).observe(wrap);
 }
 
 /**
@@ -1814,7 +1822,7 @@ body.nrl-match-active .nrl-update-toast { display: none; }
    The dock stands down the left: the week, the tabs, then PLAY WEEK at the foot. Its width is
    published as --nrl-rail-w (--nrl-nav-h is 0), so the strip, the sheets, the Club sheet and the
    toasts start right of it and a sheet runs from under the strip to the foot of the screen. */
-:root { --nrl-rail-w: 0px; }
+:root { --nrl-rail-w: 0px; --nrl-tray-h: 0px; }
 @media ${RAIL_QUERY} {
   .nrl-dock-wrap { top: 0; right: auto; bottom: 0; padding: calc(4px + var(--nrl-safe-t)) 0 max(4px, var(--nrl-safe-b)) calc(4px + var(--nrl-safe-l)); }
   .nrl-dock { height: 100%; width: max-content; max-width: 11rem; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px; overflow-y: auto; scrollbar-width: none; }
@@ -1837,7 +1845,9 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   .nrl-dock-advance-sub { max-width: 7.5rem; }
   .nrl-resource-strip { left: calc(var(--nrl-rail-w) + 6px); max-width: calc(100vw - 70px - var(--nrl-rail-w) - var(--nrl-safe-r)); }
   body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100vw - 70px - var(--nrl-inbox-w, 48px) - var(--nrl-rail-w) - var(--nrl-safe-r)); }
-  .nrl-screen-region { left: calc(var(--nrl-rail-w) + 6px); right: calc(6px + var(--nrl-safe-r)); top: calc(var(--nrl-hud-h, 0px) + 4px + var(--nrl-safe-t)); bottom: calc(max(4px, var(--nrl-safe-b)) + var(--nrl-toast-lift, 0px)); max-width: none; }
+  /* A card career's tray (cardTray.ts) lies along the foot beside the rail, not on top of it. */
+  .nrl-dock-wrap > .nrl-card-tray { position: fixed; left: calc(var(--nrl-rail-w) + 6px); right: calc(6px + var(--nrl-safe-r)); bottom: max(2px, var(--nrl-safe-b)); padding: 0; }
+  .nrl-screen-region { left: calc(var(--nrl-rail-w) + 6px); right: calc(6px + var(--nrl-safe-r)); top: calc(var(--nrl-hud-h, 0px) + 4px + var(--nrl-safe-t)); bottom: calc(max(4px, var(--nrl-safe-b)) + var(--nrl-tray-h, 0px) + var(--nrl-toast-lift, 0px)); max-width: none; }
   .nrl-dialog-region { left: var(--nrl-rail-w); padding-left: 6px; padding-right: calc(6px + var(--nrl-safe-r)); }
   .nrl-nav-sheet { left: calc(var(--nrl-rail-w) + 6px); right: calc(6px + var(--nrl-safe-r)); bottom: max(4px, var(--nrl-safe-b)); max-height: calc(100dvh - 8px - var(--nrl-safe-t, 0px)); max-width: none; }
   .nrl-toast-lane { left: calc(50% + var(--nrl-rail-w) / 2); width: min(30rem, calc(100vw - 2rem - var(--nrl-rail-w))); }
