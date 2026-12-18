@@ -569,6 +569,7 @@ export async function runOpenCupEntry(browser) {
       await installSave(page, openAu, 'click');
       await page.locator('.nrl-nav [data-screen="events"]').click(); // SEASON, then its Fixtures (#1377)
       await page.locator('[data-dock-seg="fixtures"]').click();
+      await openLeaguePanel(page, 'extras'); // the Cup card, behind the strip's Cups & camps chip (#1651)
       await page.locator(DETAILS).click();
       await inspectOffer(page);
       await shot('offer');

@@ -297,6 +297,7 @@ export async function runLeagueSelection(browser) {
       await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
       await skipIntro(page);
       await openNav(page, 'ladder'); // the career path, on SEASON's league sheet (#1378)
+      await openLeaguePanel(page, 'about'); // behind the strip's Career path chip (#1651)
       await page.getByRole('button', { name: 'View first Series win' }).tap();
       const banner = page.locator('[data-champions-series-banner="4"]');
       await banner.waitFor();
