@@ -116,8 +116,14 @@ export function devPrologueModeOn(): boolean {
 /**
  * Store the prologue toggle as an explicit override ('1' on, '0' off), so turning it off
  * sticks on the dev site, where it is on by default. The flag is read again on its next ask.
+ * False when storage is missing or refused the write: the toggle stays as it was.
  */
-export function setDevPrologueModeStored(on: boolean): void {
-  try { browserStorage()?.setItem(DEV_PROLOGUE_MODE_KEY, on ? '1' : '0'); } catch { /* Storage blocked: the toggle stays as it was. */ }
+export function setDevPrologueModeStored(on: boolean): boolean {
+  let stored = false;
+  try {
+    const storage = browserStorage();
+    if (storage) { storage.setItem(DEV_PROLOGUE_MODE_KEY, on ? '1' : '0'); stored = true; }
+  } catch { /* Storage blocked: the toggle stays as it was. */ }
   cached = null;
+  return stored;
 }

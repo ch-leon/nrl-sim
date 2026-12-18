@@ -38,7 +38,7 @@ export interface PrologueModeDeps {
   probe: MatchProbe;
   save: () => boolean;
   storage: StorageLike | null;
-  persist: (on: boolean) => void;
+  persist: (on: boolean) => boolean;
   forgetEntitlements: () => void;
   reload: () => void;
 }
@@ -58,7 +58,7 @@ export function applyPrologueMode(on: boolean, deps: PrologueModeDeps = pageDeps
   const wait = transitionRefusal(deps.probe);
   if (wait) return { ok: false, why: wait };
   if (!deps.save()) return { ok: false, why: "Your career's latest change didn't save, so the mode wasn't changed." };
-  deps.persist(on);
+  if (!deps.persist(on)) return { ok: false, why: "This browser's storage refused the change, so the mode wasn't changed." };
   deps.reload();
   return { ok: true };
 }

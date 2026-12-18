@@ -87,7 +87,7 @@ describe('switching the mode', () => {
     const order: string[] = [];
     const d = deps({
       save: vi.fn(() => { order.push('save'); return true; }),
-      persist: vi.fn((on: boolean) => { order.push(`persist:${on}`); setDevPrologueModeStored(on); }),
+      persist: vi.fn((on: boolean) => { order.push(`persist:${on}`); return setDevPrologueModeStored(on); }),
       reload: vi.fn(() => { order.push('reload'); }),
     });
     expect(applyPrologueMode(true, d)).toEqual({ ok: true });
@@ -119,6 +119,15 @@ describe('switching the mode', () => {
     expect(d.save).not.toHaveBeenCalled();
     expect(d.persist).not.toHaveBeenCalled();
     expect(d.reload).not.toHaveBeenCalled();
+  });
+
+  it('reports a refused write instead of reloading as if the mode changed', () => {
+    const d = deps();
+    (d.storage as Storage).setItem = () => { throw new Error('QuotaExceededError'); };
+    expect(applyPrologueMode(true, d)).toMatchObject({ ok: false, why: expect.stringMatching(/refused/) });
+    expect(d.persist).toHaveBeenCalledWith(true);
+    expect(d.reload).not.toHaveBeenCalled();
+    expect(commercialEnabled()).toBe(false);
   });
 
   it('leaves the mode alone when the career did not save', () => {
