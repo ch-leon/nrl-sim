@@ -542,7 +542,10 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
         const tag = el('span', { class: 'nrl-pcard-tag nrl-lineup-lent', attrs: { 'data-lent-trait': lent.trait.id, title: `${text}, lent by ${gearDef(lent.lentBy!).name}` } },
           gearIcon(lent.lentBy!), `${TRAITS[lent.trait.id].short} ${ROMAN[lent.trait.level]}`);
         badges.append(tag);
-        c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. ${text}, lent by ${gearDef(lent.lentBy!).name}`);
+        // A card with no label of its own must not be read out as "null." (#1583 review).
+        const prior = c.getAttribute('aria-label');
+        const lentText = `${text}, lent by ${gearDef(lent.lentBy!).name}`;
+        c.setAttribute('aria-label', prior ? `${prior}. ${lentText}` : lentText);
       }
       if (banked) {
         const badge = squadPointBadge(banked);

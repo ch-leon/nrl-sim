@@ -16,11 +16,6 @@ export function gearPrizeText(state: GameState, id: GearId, condition: string): 
   return `${condition} to earn ${item.name}. ${item.effect}`;
 }
 
-/** The trait chip a lent trait wears on the Lineup: "Big Boot II" (the name, then its level). */
-export function lentTraitText(trait: { id: keyof typeof TRAITS; level: 1 | 2 | 3 }): string {
-  return `${TRAITS[trait.id].name} ${ROMAN[trait.level]}`;
-}
-
 /**
  * What putting `item` on this man does to his next match, for the change-gear preview: the level he
  * will actually hold (the sheet's own rule, `lendTraitLevel`), the special that opens, or plainly that
@@ -46,8 +41,9 @@ export function gearReviewCopy(preview: GearPreview): { current: string | null; 
     return 'Kit bag';
   };
   const lending = player && preview.moves.find(move => move.item.id === preview.item.id && move.to?.playerId === player.id);
+  const lendLine = lending ? gearLendReviewLine(preview.item, player!) : null;
   return {
-    ...(lending && gearLendReviewLine(preview.item, player!) ? { lend: gearLendReviewLine(preview.item, player!)! } : {}),
+    ...(lendLine ? { lend: lendLine } : {}),
     current: player ? `${player.name} wears ${preview.current?.item.name ?? 'no gear'} now.` : null,
     moves: preview.moves.map(move =>
       `${move.item.name} · ${name(move.from?.playerId)} → ${name(move.to?.playerId)}. ${move.worksAfter ? 'Works from next week.' : 'Off straight away.'}`),
