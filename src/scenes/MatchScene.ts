@@ -19,6 +19,7 @@ import { halfTimeNumbers } from '../ui/matchupRead';
 //
 // Pure geometry lives in ./matchField and src/art/match (Phaser-free, tested).
 import { commentaryMode, experimentOn } from '../labs/flags';
+import type { PopupView } from '../match/view/popups';
 import { ControlsLayer } from '../match/view/controlsLayer';
 import Phaser from 'phaser';
 import { CameraController } from '../world/camera';
@@ -29,14 +30,19 @@ import { button, getRoot, mount, tapBuzz } from '../ui/dom';
 import { MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT, SKIPPING_EXIT_TEXT } from '../ui/hud';
 import type { TeamSheet, MatchEvent, WeatherKind } from '../sim/events';
 import { getState, type Fixture } from '../core/state';
-import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, scrumChoiceTray, showMatchSheet, showPlanCard, showRestartKickCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayPlay } from '../ui/screens/matchOverlay';
+import { setMatchBack } from '../ui/back';
+import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, scrumChoiceTray, showMatchSheet, showPlanCard, showRestartKickCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayButton, type TrayPlay } from '../ui/screens/matchOverlay';
+import { SpecialCards, cardFactsFor, sheetPortrait, specialCardView } from '../match/view/specialCard';
+import type { SpecialId } from '../data/specials';
 import { PLAYS_BY_ID, type PlayId } from '../data/plays';
-import { setFullTimeExit, shortName } from '../ui/screens/matchReport';
+import { setFullTimeExit } from '../ui/screens/matchReport';
+import { shortName } from '../match/view/commentary';
 import { styleLine, whenBehindLine } from '../ui/tacticsBlurbs';
 import { hasStaff } from '../systems/staff';
 import { halfTimePlaysLine } from '../ui/playbookText';
 import {
   LivePlayback,
+  type LivePlaybackOptions,
   LIVE_DEFAULT_SPEED,
   keyMomentsOn,
   playbackSpeedOf,
@@ -52,6 +58,7 @@ import { CALL_RESULT_MS, COACH_CALLS, callIsBench, callMoment, callIsKickoff, ca
 import { runMatch } from '../match/league/match';
 import { canUseWorker, playMatchesInWorker } from '../systems/matchJobs';
 
+import { showHandbags, type HandbagsHandle } from '../ui/handbags';
 import { initAudio } from '../fx/audio';
 import { VoiceCommentary } from '../fx/voiceCommentary';
 import { attachMatchFx } from '../fx/particles';
@@ -74,7 +81,8 @@ import {
 import { fixtureArtKey, fixtureArtPieces, paintFixtureArt, type FixtureArt } from '../art/match/fixtureArt';
 import { CROSSBAR_AX, CROSSBAR_AY, LIGHT_DX, LIGHT_DY, SHADOW_LENGTH, UPRIGHT_H, UPRIGHT_W } from '../art/match/props';
 import { lightingForFixture, type Lighting } from '../art/match/atmosphere';
-import type { BallMotion } from '../match/view/liveView';
+import type { BallMotion, LiveView } from '../match/view/liveView';
+import type { Runner } from '../match/core/engine';
 import {
   CROWD_BASE,
   CROWD_FW,
@@ -193,7 +201,14 @@ const WAVE_REST_MS = 40_000;
 /** Width (world px) of the team ring under every player (#340); the carrier's ring is 22. */
 const CARRIER_RING_W = 22;
 
+/** Optional drawing for this browser only. It observes the same clock as the match. */
+export interface MatchArt {
+  createView(scene: MatchScene, sheets: { home: TeamSheet; away: TeamSheet }): LiveView;
+  onStep(runner: Pick<Runner, 'prev' | 'cur'>): void;
+}
+
 export interface MatchSceneData {
+  playerArt?: MatchArt;
   home: TeamSheet;
   away: TeamSheet;
   fixture?: Fixture; // carried through so `match:finished` can echo it (BAK-194)
@@ -310,6 +325,9 @@ export class MatchScene extends Phaser.Scene {
 
   protected stadiumWind(): WindDirection { return this.wind; }
 
+  /** Read at FX emission time so the optional large-player presentation follows playback. */
+  protected get largePlayers(): boolean { return this.playback?.largePlayers ?? false; }
+
   private readonly offsetX = fieldOffsetX();
   /** The ground this match paints: the club's buildings at home, the league's ground away. */
   private ground: GroundLook = CLASSIC_GROUND;
@@ -379,6 +397,7 @@ export class MatchScene extends Phaser.Scene {
   // ── WU-12 playback + overlay ──────────────────────────────────────────────
   private controlsLayer: ControlsLayer | null = null;
   private playback: LivePlayback | null = null;
+  private playerArt: MatchArt | undefined;
   private live: LiveMatchData | undefined;
   private overlay: MatchOverlayHandle | null = null;
   private controlsEl: HTMLDivElement | null = null;
@@ -390,6 +409,7 @@ export class MatchScene extends Phaser.Scene {
   }
 
   init(data: MatchSceneData): void {
+    this.playerArt = data.playerArt;
     this.home = data.home;
     this.away = data.away;
     this.fixture = data.fixture;
@@ -577,7 +597,7 @@ export class MatchScene extends Phaser.Scene {
     // Publish sheets for the crowd emitters' kit tints (read by attachMatchFx).
     this.data.set('home', this.home);
     this.data.set('away', this.away);
-    attachMatchFx(this); // BAK-201: pooled try/big-hit/crowd particle FX (WU-14)
+    attachMatchFx(this, () => this.largePlayers); // BAK-201: pooled try/big-hit/crowd particle FX (WU-14)
     // GitHub #16: rain/wind, dusk/night lighting (per fixture), stand reactions.
     attachMatchAtmosphere(this, { weather: this.weather, fixture: this.fixture, wind: () => this.stadiumWind(), ground: this.ground });
 
@@ -598,22 +618,42 @@ export class MatchScene extends Phaser.Scene {
     this.scale.on('resize', this.onResize);
   }
 
+  /** The live presentation for an isolated fixture. Without a career fixture
+   * no finish event can advance a week or pay a league reward. */
+  protected watchScenario(opts: Omit<LivePlaybackOptions, 'fixture'|'overlay'|'closeUpDone'>,
+    calls: readonly CoachCall[], pause: () => void): LivePlayback {
+    this.overlay = this.makeOverlay(opts.weather, opts.coachSide, opts.knockout);
+    const playback = this.playback = new LivePlayback(this, {
+      ...opts, overlay: this.overlay, fixture: undefined, closeUpDone: () => this.endCloseUp(),
+      onCallResult: v => this.showCallResult(v),
+      onPlayPayoff: how => this.zoomForCalledPlay(how),
+    });
+    this.mountPlaybackControls(playback.getSpeed(), pause);
+    if (opts.coachSide) this.mountCoach(opts.coachSide, calls);
+    return playback;
+  }
+
+  private makeOverlay(weather: WeatherKind, mine?: TeamSide, knockout?: boolean) {
+    return mountMatchOverlay({
+      home: this.home, away: this.away, weather, halfMinutes: NINES.halfMinutes,
+      worn: { home: cssHex(this.markerColors.home), away: cssHex(this.markerColors.away) },
+      ...(mine ? { mine } : {}),
+      ...(knockout ? { occasion: 'final' as const } : {}),
+    });
+  }
+
   private startPlayback(): void {
     if (this.live) {
       // The overlay reads Nines halves and the sim's running clock.
       const live = this.live;
       const mine = live.coachSide ?? live.planSide;
-      this.overlay = mountMatchOverlay({
-        home: this.home,
-        away: this.away,
-        weather: live.weather,
-        halfMinutes: NINES.halfMinutes,
-        worn: { home: cssHex(this.markerColors.home), away: cssHex(this.markerColors.away) },
-        ...(mine ? { mine } : {}),
-        ...(live.knockout ? { occasion: 'final' as const } : {}),
-      });
+      this.overlay = this.makeOverlay(live.weather, mine, live.knockout);
       const voiceMode = commentaryMode();
       this.playback = new LivePlayback(this, {
+        ...(this.playerArt ? { art: {
+          view: this.playerArt.createView(this, { home: this.home, away: this.away }),
+          onStep: this.playerArt.onStep,
+        } } : {}),
         ...(voiceMode === 'off' ? {} : { voice: new VoiceCommentary(voiceMode, initAudio()) }),
         home: this.home,
         away: this.away,
@@ -623,6 +663,7 @@ export class MatchScene extends Phaser.Scene {
         ...(live.difficultyEdge ? { difficultyEdge: live.difficultyEdge } : {}),
         calls: live.calls ?? [],
         controls: live.controls ?? [],
+        ...(live.scuffles ? { scuffles:live.scuffles } : {}),
         ...(experimentOn('match-controls') && live.planSide ? { controlsSide: live.planSide } : {}),
         ...(live.planSide ? { restartSide: live.planSide } : {}),
         ...(live.plans ? { plans: live.plans } : {}),
@@ -644,9 +685,15 @@ export class MatchScene extends Phaser.Scene {
         keyMoments: () => this.keyMomentsOn(),
         onCallResult: (v) => this.showCallResult(v),
         onPlayPayoff: (how) => this.zoomForCalledPlay(how),
+        onSpecial: (sp) => this.showSpecialCard(sp),
         ...(mine ? { coachSide: mine, coachCallsOn: () => getState().settings.coachCalls !== false } : {}),
       });
       this.mountPlaybackControls(this.playback.getSpeed());
+      setMatchBack(() => {
+        if (this.sheet) this.sheet.close();
+        else if (this.planCard) this.planCard.close();
+        else this.openPauseSheet();
+      });
       // Labs: match controls (Leon, 30 Oct). Snapshot the switch for this match.
       if (experimentOn('match-controls') && live.planSide && this.controlsEl) this.controlsLayer = new ControlsLayer(this, this.playback, live.planSide, this.controlsEl, (held) => this.camController.holdPan(held));
       if (live.coachSide) {
@@ -704,6 +751,7 @@ export class MatchScene extends Phaser.Scene {
       this.refreshPlan();
     }
     this.refreshRestartKick();
+    this.refreshScuffle();
 
     this.updateReadability(delta);
 
@@ -846,6 +894,37 @@ export class MatchScene extends Phaser.Scene {
     }
   }
 
+  /** Use the drawn frame, including airborne balls, substitutions and shared tackles. */
+  popupFrame(): { view: PopupView; obstacles: PopupView[] } {
+    // Phaser only refreshes worldView at pre-render. Use this frame's scroll
+    // and zoom so a close-up doesn't push a label under the score bar.
+    const cam = this.cameras.main;
+    const width = cam.width / cam.zoom, height = cam.height / cam.zoom;
+    const left = (cam.useBounds ? cam.clampX(cam.scrollX) : cam.scrollX) + (cam.width - width) / 2;
+    const top = (cam.useBounds ? cam.clampY(cam.scrollY) : cam.scrollY) + (cam.height - height) / 2;
+    const blocks: PopupView[] = [];
+    const add = (object: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | Phaser.GameObjects.Text, pad = 0) => {
+      if (!object.visible || object.alpha <= 0) return;
+      const { x, y, width, height } = object.getBounds();
+      blocks.push({ left: x - pad, top: y - pad, width: width + 2 * pad, height: height + 2 * pad });
+    };
+    for (const side of ['home', 'away'] as const) {
+      for (const actor of this.players[side]) {
+        add(actor.sprite);
+        // The shared texture is mostly transparent. LiveView still places
+        // each participant at the hip and sole of the painted tackle.
+        if (this.contact?.sprite.visible && actor.inContact) {
+          blocks.push({ left: actor.sprite.x - 36, top: actor.groundY - 49, width: 72, height: 61 });
+        }
+      }
+    }
+    add(this.ball.sprite, 8);
+    this.officials?.eachFigure(add);
+    if (this.tagText) add(this.tagText);
+    for (const letter of this.letters) add(letter.text);
+    return { view: { left, top, width, height }, obstacles: blocks };
+  }
+
   private updateReadability(delta: number): void {
     const cam = this.cameras.main;
     // Team letters follow the Settings switch, the pause sheet's included; off in the lab, which has no save.
@@ -936,7 +1015,11 @@ export class MatchScene extends Phaser.Scene {
     this.time.addEvent({ delay: CROWD_TICK_MS, loop: true, callback: () => this.animateCrowd() });
     const offEvent = bus.on('match:event', (ev) => this.crowdReact(ev));
     const offStand = bus.on('match:goal-line-stand', () => this.rise(0.45, 3000));
-    this.offCrowd = () => { offEvent(); offStand(); };
+    const offSave = bus.on('match:try-saved', ({ side }) => {
+      this.hype(side, 0.8, 2200);
+      this.groan(side === 'home' ? 'away' : 'home', 0.7, 1800);
+    });
+    this.offCrowd = () => { offEvent(); offStand(); offSave(); };
   }
 
   /** Raise a side's excitement for a while (decays on the crowd tick). */
@@ -1063,13 +1146,13 @@ export class MatchScene extends Phaser.Scene {
   }
 
   // ── The speed pill (3m): pause, 1×/2×/4×/8×, SKIP, in the overlay's bottom row ──
-  private mountPlaybackControls(start: PlaybackSpeed): void {
+  private mountPlaybackControls(start: PlaybackSpeed, onPause = () => this.openPauseSheet()): void {
     const pill = document.createElement('div');
     pill.className = 'nrl-mo-controls';
     pill.setAttribute('role', 'group');
     pill.setAttribute('aria-label', 'Playback');
     // Skip to full time and Save & exit also wait behind the pause (#348 M3).
-    const pause = button('❚❚', () => this.openPauseSheet(), { class: 'nrl-mo-pause' });
+    const pause = button('❚❚', onPause, { class: 'nrl-mo-pause' });
     pause.setAttribute('aria-label', 'Pause');
     pause.setAttribute('data-pause', '');
     pill.append(pause);
@@ -1260,6 +1343,10 @@ export class MatchScene extends Phaser.Scene {
   /** The set play called this set (#326): the badge names it until the set's play is spent. */
   private madePlay: PlayId | null = null;
   private madePlayAt = 0;
+  /** A special the coach called (specials.md) and when: the badge names it until it has run. */
+  private madeSpecial: SpecialId | null = null;
+  /** The player's card when a special fires (specials.md): one up at a time. */
+  protected readonly specialCards = new SpecialCards();
   /** The tray's Plays section (#326): only made for a side that took plays into the match, so a club with no playbook has today's tray. */
   private trayPlaysEl: HTMLDivElement | null = null;
   private trayPlaysList: HTMLDivElement | null = null;
@@ -1404,7 +1491,7 @@ export class MatchScene extends Phaser.Scene {
   }
 
   /** Open or close the tray. The match does not pause for it. */
-  private toggleTray(open = !this.trayOpen()): void {
+  protected toggleTray(open = !this.trayOpen()): void {
     if (!this.callsEl || !this.coachBtn) return;
     if (open && this.playback?.scrumDecision) {
       this.scrumTray?.focus({ preventScroll: true });
@@ -1486,10 +1573,13 @@ export class MatchScene extends Phaser.Scene {
     // While they show, the calls keep to TRAY_CAP_WITH_PLAYS so the tray never scrolls.
     const plays = this.trayPlaysEl ? trayPlays(this.playTiles(pb, side), attacking) : [];
     const cap = plays.length > 0 ? TRAY_CAP_WITH_PLAYS : TRAY_CAP;
-    const usable = trayRows(buttons, attacking, cap);
+    // The Specials row (specials.md): each man holding one, with his face, greyed with the reason when it can't go.
+    const specials = this.specialButtons(pb, side, attacking);
+    const usable = trayRows([...buttons, ...specials], attacking, cap);
+    if (this.madeSpecial && !specials.some((b) => b.special?.pending)) this.madeSpecial = null;
     if (this.madePlay && pb.pendingPlay(side) === null && pb.callRefusal(side, 'set-play', this.madePlay) !== 'one play a set' && pb.tick > this.madePlayAt + 1) this.madePlay = null;
     const playLatest = this.madePlay !== null && (this.madeCall === null || this.madePlayAt >= this.madeAt);
-    const badge = coachBadge(trayCallsOn(usable), attacking, this.madeCall, { on: trayPlaysOn(plays), made: playLatest ? this.madePlay : null });
+    const badge = coachBadge(trayCallsOn(usable), attacking, this.madeCall, { on: trayPlaysOn(plays), made: playLatest ? this.madePlay : null, special: this.madeSpecial });
     if (this.coachBadgeEl) renderCoachBadge(this.coachBadgeEl, badge.text);
     if (this.coachBadgeEl) this.coachBadgeEl.dataset.state = badge.state;
     this.pulseCoach(callMoment(buttons.filter((b) => b.why === null).map((b) => b.call), attacking, pb.controlTackle >= SET_TACKLES - 1));
@@ -1506,7 +1596,7 @@ export class MatchScene extends Phaser.Scene {
     this.trayTitle.parentElement?.toggleAttribute('data-theirs', !attacking && title !== 'Kick-off');
     const tackleText = title === 'Kick-off' ? '' : ` · tackle ${Math.min(SET_TACKLES, pb.controlTackle + 1)}`;
     if (this.trayTackle && this.trayTackle.textContent !== tackleText) this.trayTackle.textContent = tackleText;
-    const key = `${title}:${columns}:${plays.length > 0}:${rows.map((r) => r.buttons.map((b) => `${b.call}${b.locked !== undefined ? '#' : b.why === null ? '' : '-'}`).join('+')).join(',')}`;
+    const key = `${title}:${columns}:${plays.length > 0}:${rows.map((r) => r.buttons.map((b) => `${b.call}${b.locked !== undefined ? '#' : b.why === null ? '' : '-'}${b.special ? `@${b.special.slot}:${b.special.pending ? 'next' : b.why ?? ''}` : ''}`).join('+')).join(',')}`;
     // Just opened, nothing was under the finger yet. From then on new tiles, or the same ones moved, are a change (#608).
     const opened = this.trayKey === '';
     let changed = false;
@@ -1515,7 +1605,7 @@ export class MatchScene extends Phaser.Scene {
       changed = true;
       const rookieDefence = !attacking && !this.unlocked.includes('rush');
       const cells = anchoredTrayCells(rows, columns, plays.length > 0, rookieDefence);
-      const els: HTMLElement[] = trayRowEls(cells ? cells.map(c => c.row) : rows, (call) => this.makeCall(call), (level) => this.noteLocked(level));
+      const els: HTMLElement[] = trayRowEls(cells ? cells.map(c => c.row) : rows, (call, b) => (b.special ? this.makeSpecial(b) : this.makeCall(call)), (level) => this.noteLocked(level));
       const trackCount = cells ? Math.max(...cells.map(c => c.fromBottom)) : 0;
       this.trayList.toggleAttribute('data-anchored', !!cells);
       this.trayList.style.gridTemplateRows = cells ? `repeat(${trackCount}, var(--nrl-tray-row))` : '';
@@ -1543,7 +1633,7 @@ export class MatchScene extends Phaser.Scene {
     // A tap on a locked tile says what unlocks it, in the footer, for a moment.
     const foot = this.time.now < this.lockedNoteUntil
       ? this.lockedNoteText
-      : callsUnlockLine(buttons, overflow.map((b) => ({ call: b.call, level: b.locked ?? 0 })), trayHidden(buttons, attacking, rows));
+      : callsUnlockLine(buttons, overflow.map((b) => ({ call: b.call, level: b.locked ?? 0 })), trayHidden([...buttons, ...specials], attacking, rows));
     if (this.trayFoot.textContent !== foot) this.trayFoot.textContent = foot;
     // The Plays section coming or going, or the footer taking another line, moves every tile: the tray sits on its bottom edge.
     const height = this.callsEl.offsetHeight;
@@ -1579,6 +1669,49 @@ export class MatchScene extends Phaser.Scene {
       this.shutTrayCalled(`[data-call="${call}"]`);
     }
     // A refusal (the play moved on under the finger) just rebuilds the rows.
+    this.refreshCallChips();
+  }
+
+  /** His side's specials as tray tiles (specials.md): attack specials while his side has the ball. */
+  private specialButtons(pb: LivePlayback, side: 'home' | 'away', attacking: boolean): TrayButton[] {
+    if (!attacking) return [];
+    return pb.specialsOf(side).map((t) => ({
+      call: 'special' as const,
+      why: t.pending ? 'called' : t.why,
+      special: { id: t.id, slot: t.slot, name: t.name, portrait: this.portraitOf(side, t.key), level: t.level, pending: t.pending },
+    }));
+  }
+
+  /** A man's face from his side's sheet, by the sim's key for him (squad id, else name). */
+  private portraitOf(side: 'home' | 'away', key: string | undefined): string {
+    return sheetPortrait(side === 'home' ? this.home : this.away, key);
+  }
+
+  /** The coach calls a special (specials.md): it waits for the next play-the-ball. The tray closes and the badge names it. */
+  private makeSpecial(b: TrayButton): void {
+    const pb = this.playback;
+    const sp = b.special;
+    if (!(pb instanceof LivePlayback) || !sp || this.trayTapWaits()) return;
+    if (pb.callSpecial(this.callSide, sp.id, sp.slot) === null) {
+      this.madeSpecial = sp.id;
+      tapBuzz();
+      this.shutTrayCalled(`[data-special="${sp.id}"][data-slot="${sp.slot}"]`);
+    }
+    this.refreshCallChips();
+  }
+
+  /**
+   * A special fired (specials.md, On screen): the player's card from the edge away from the
+   * ball, whoever called it, a rival's in his club's colours. The tray tile greys at once.
+   */
+  private showSpecialCard(sp: { side: 'home' | 'away'; slot: number; name: string; who?: string; id: SpecialId; byCoach: boolean; tick: number }): void {
+    if (this.finished) return;
+    const cam = this.cameras.main;
+    const v = cam.worldView;
+    const ballX = v.width > 0 ? (this.ball.sprite.x - v.x) / v.width : 0.5;
+    const mine = sp.side === (this.live?.coachSide ?? this.live?.planSide ?? 'home');
+    const sheet = sp.side === 'home' ? this.home : this.away;
+    this.specialCards.show(specialCardView(cardFactsFor(sheet, sp, mine), ballX), sheetPortrait(sheet, sp.who, sp.name));
     this.refreshCallChips();
   }
 
@@ -1701,6 +1834,23 @@ export class MatchScene extends Phaser.Scene {
   }
 
   // ── Restart kick selection ────────────────────────────────────────────────
+  private scuffleCard: HandbagsHandle | null = null;
+
+  private refreshScuffle(): void {
+    const pb = this.playback;
+    if (!this.live || this.scuffleCard || this.finished || !(pb instanceof LivePlayback) || this.sheet) return;
+    const prompt = pb.scufflePrompt;
+    if (!prompt) return;
+    pb.hold();
+    this.toggleTray(false);
+    this.scuffleCard = showHandbags({
+      prompt, home:this.home, away:this.away, side:this.live?.coachSide ?? this.live?.planSide ?? 'home',
+      save:winner => pb.recordScuffle(winner),
+      whistle:() => initAudio().playSfx('whistle'),
+      resume:() => { this.scuffleCard = null; pb.release(); },
+    });
+  }
+
   private restartCard: PlanCardHandle | null = null;
 
   private refreshRestartKick(): void {
@@ -1856,11 +2006,14 @@ export class MatchScene extends Phaser.Scene {
   private onFinished = ({ result }: { result: { homeScore: number; awayScore: number } }): void => {
     if (this.finished) return;
     this.finished = true;
+    setMatchBack(null);
     this.clearCallResult();
     if (result.homeScore !== result.awayScore) this.hype(result.homeScore > result.awayScore ? 'home' : 'away', 0.9, 60_000);
     this.removeCoach();
     this.closePlan();
     this.closeRestartKick();
+    this.scuffleCard?.close();
+    this.scuffleCard = null;
     this.sheet?.close();
     this.disarmSkip();
     if (this.controlsEl) {
@@ -1929,6 +2082,7 @@ export class MatchScene extends Phaser.Scene {
     this.marker = null;
     this.markerSide = null;
     this.letters = [];
+    setMatchBack(null);
     this.overlay?.destroy();
     this.overlay = null;
     this.controlsLayer?.destroy();
@@ -1942,12 +2096,15 @@ export class MatchScene extends Phaser.Scene {
     this.removeCoach();
     this.closePlan();
     this.closeRestartKick();
+    this.scuffleCard?.close();
+    this.scuffleCard = null;
     this.sheet?.close();
     this.disarmSkip();
     this.settingsWatch?.disconnect();
     this.settingsWatch = null;
     setFullTimeExit(null);
     this.clearCallResult();
+    this.specialCards.clear();
     this.slowShown = null;
     this.speedButtons = [];
     if (this.backBtn) {

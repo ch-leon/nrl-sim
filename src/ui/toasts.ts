@@ -1,8 +1,8 @@
 // src/ui/toasts.ts — the toast lane for 'ui:notify' (the §5 event every system
 // emits). #339: one toast at a time with a "+n" counter for the rest, a tap
 // dismisses it, and it sits where no control is:
-//   - at the club, just above the dock, centred (the decisions chip has the
-//     top-left corner and a sheet's header row its top edge); at the top while
+//   - at the club, just above the dock, centred (the resource strip has the
+//     top-left corner, ✉ and ⚙ the top right, and a sheet's header row its top edge); at the top while
 //     Office's tiles take that place. The open sheet's list under it keeps room
 //     at its foot while it shows, so the last row scrolls clear of it, and a
 //     long info toast (the install hint) sits left of PLAY WEEK (Wave 3);
@@ -25,13 +25,13 @@
 // #411: a long run (▾ To finals) queues a toast for every week while its summary
 // and decision cards hold the lane, and they used to replay one by one for minutes
 // after it. When a run ends, or the queue passes TOAST_CAP, the plain lines (all
-// in News already) go but for the newest few, folded into one "+n more in News";
+// in News already) go but for the newest few, folded into one "+n more in the inbox";
 // an Undo and a problem always stay.
 import { bus, type Events } from '../core/events';
-import { NAV_INSET_VAR, activeScreen, button, el, ensureStyles, onScreenChange } from './dom';
+import { NAV_INSET_VAR, activeScreen, button, el, ensureStyles, onDialogChange, onScreenChange } from './dom';
 
 type Notice = Events['ui:notify'];
-type WeekStartHold = 'settlement' | 'receipt';
+type WeekStartHold = 'settlement' | 'receipt' | 'prologue';
 
 /** Shortest and longest a toast stays in view, unless it names its own time. */
 export const TOAST_MIN_MS = 2500;
@@ -201,12 +201,12 @@ export const TOAST_CAP = 8;
 /** Plain toasts a trim keeps: the newest few, the stop line of a run among them (#411). */
 export const TRIM_KEEP = 3;
 
-/** The "+n more in News" line a trim leaves, by its count (#411). */
+/** The "+n more in the inbox" line a trim leaves, by its count (#411). */
 const moreCounts = new WeakMap<Notice, number>();
 
 /** The line standing in for `count` trimmed toasts; News has every one of them. */
 export function moreInNews(count: number): Notice {
-  const n: Notice = { text: `+${count} more in News`, kind: 'info' };
+  const n: Notice = { text: `+${count} more in the inbox`, kind: 'info' };
   moreCounts.set(n, count);
   return n;
 }
@@ -296,10 +296,14 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
   const release = (): void => {
     if (reserved.size) reserved = holdReserve(reserved, new Map());
   };
-  /** The innermost scrolling list under (x, y), not the toast itself. */
+  /** The innermost scrolling list the toast covers at (x, y). */
   const listAt = (x: number, y: number): HTMLElement | null => {
-    for (const e of document.elementsFromPoint(x, y)) {
-      if (lane.contains(e) || !(e instanceof HTMLElement)) continue;
+    const stack = document.elementsFromPoint(x, y);
+    // A dialog can cover the dock lane. Only reserve where the notice takes the tap.
+    if (!shown?.contains(stack[0] ?? null)) return null;
+    for (let i = 1; i < stack.length; i++) {
+      const e = stack[i];
+      if (!(e instanceof HTMLElement) || lane.contains(e)) continue;
       if (/(auto|scroll)/.test(getComputedStyle(e).overflowY)) return e;
     }
     return null;
@@ -405,7 +409,10 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     }
     // Settlement holds notices on the grounds. An open sheet gets its own feedback
     // while it delays the receipt. An Undo's offer timer keeps running while hidden.
-    const weekStartOn = weekStartHolds.has('receipt') || (weekStartHolds.has('settlement') && !activeScreen());
+    // The new ground and reunion have their own full-screen guidance. A
+    // notice behind them would reserve empty space in the middle of the card.
+    const weekStartOn = weekStartHolds.has('prologue') || weekStartHolds.has('receipt')
+      || (weekStartHolds.has('settlement') && !activeScreen());
     lane.hidden = !first || rowTaken() || (weekStartOn && !matchOn());
     if (!lane.hidden) place();
     else {
@@ -523,6 +530,9 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
   onScreenChange(() => {
     if (weekStartHolds.size) render();
     else if (shown && !lane.hidden) place();
+  });
+  onDialogChange(() => {
+    if (shown && !lane.hidden) place();
   });
   let wasOn = matchOn();
   new MutationObserver(() => {

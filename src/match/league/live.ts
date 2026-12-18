@@ -42,6 +42,7 @@ import { BENCH } from './bench';
 import { GROUND_PICKUP_TICKS, INTERCEPT_TICKS, INTERCHANGE_EXIT_TICKS, QUICK_TAP_PICTURE_TICKS, REACT_SNAP_TICKS, type GroundPickupSnap, type PlayerSnap, type Snapshot } from '../core/snapshot';
 import type { Vec } from '../core/vec';
 import { clockText } from './rules';
+import { isSpecialsHold } from './calls';
 import { goalStrikeTick } from './goals';
 import { LIVE } from './live/knobs';
 import { LivePositioning } from './live/positioning';
@@ -81,6 +82,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
     this.observeRivalPlay();
     this.tick++;
     this.events = [];
+    if (this.pendingScuffle) this.settleScuffle();
     const beforeSide = this.attacking;
     const beforeTackles = this.tackles;
     // Labs: match controls (Leon, 30 Oct). One pending intent per attacking side.
@@ -97,7 +99,11 @@ export class LiveSim extends LivePositioning implements MatchSim {
     // Coach calls due this tick (#73).
     while (this.callRead < this.callList.length && this.callList[this.callRead]!.tick <= this.tick) {
       const c = this.callList[this.callRead++]!;
-      if (c.tick === this.tick && c.call !== 'scrum-delegate') this.call(c.side, c.call, c.play, c.restartLane);
+      // A specials marker is a state from its tick on (read however late); a call is made on its own tick.
+      if (isSpecialsHold(c.call)) this.holdSpecials(c.side, c.call);
+      else if (c.tick !== this.tick || c.call === 'scrum-delegate') continue;
+      else if (c.call === 'special') this.callSpecial(c.side, c.special, c.slot);
+      else this.call(c.side, c.call, c.play, c.restartLane);
     }
     // Plan changes due this tick (N11); a new plan comes in as the restart is set.
     while (this.planRead < this.planList.length && this.planList[this.planRead]!.tick <= this.tick) {
@@ -157,6 +163,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
       default:
         break;
     }
+    if (this.pendingScuffle) return; // The whistle froze the ball and both clocks.
     // Fresh legs (#367): one test a tick, and nothing more, until a coach calls it.
     if (this.freshLegs.home.pending || this.freshLegs.away.pending) this.landFreshLegs();
     this.prepareAttackShape();
@@ -225,6 +232,10 @@ export class LiveSim extends LivePositioning implements MatchSim {
     const b = this.ball; const ph = this.phase;
     const live = ph.kind === 'play' || ph.kind === 'tackle' || ph.kind === 'ruck';
     const scorer = ph.kind === 'try' ? this.players[ph.scorer] : undefined;
+    // The kick-off flag can outlive its flight. Only the kick that opened
+    // this play inherits the restart direction after the pending kick clears.
+    const restartKicker = ph.kind === 'play' && this.kickoffUp && b.kind === 'flight'
+      && b.via === 'kick' && b.t0 === this.phaseSince ? this.players[this.lastKicker] : undefined;
     const players: PlayerSnap[] = this.players.map((p) => {
       const pending = this.pendingKick && this.players[this.pendingKick.kicker] === p ? this.pendingKick : null;
       const goal = this.pendingGoal && this.players[this.pendingGoal.kicker] === p ? this.pendingGoal : null;
@@ -234,6 +245,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
         strikeTick: pending?.at ?? goal?.at ?? (b.kind === 'flight' && b.via === 'kick' ? b.t0 : startedTick + LIVE.kickContactTicks),
         kind: pending?.kind === 'grubber' || (!pending && b.kind === 'flight' && b.bounces > 0) ? 'grubber'
           : goal || this.goalUp || ph.kind === 'conversion' ? 'drop' : 'punt',
+        ...(pending?.kickoff || restartKicker === p ? { restartDir: this.dirOf(p.side) } : {}),
       } : undefined;
       const step = p.visualStep;
       const stepping = live && step && this.tick < step.untilTick && this.onField(p) && (step.role === 'carrier'
@@ -381,7 +393,10 @@ export class LiveSim extends LivePositioning implements MatchSim {
       const holding = ((ph.kind === 'tackle' && ph.t0 === contact.startedTick) || (ph.kind === 'ruck' && ph.stage !== 'dh' && ph.contactStartedTick === contact.startedTick)) && this.players[ph.carrier] === c;
       const escaping = ph.kind === 'play' && (contact.outcome === 'strip' || contact.outcome === 'break-tackle') && this.tick - contact.resolvedTick! <= 20;
       const offloading = ph.kind === 'play' && contact.outcome === 'offload' && c?.side === this.attacking && this.tick < contact.releaseTick!;
-      if (holding || escaping || offloading) snap.contact = { ...contact,
+      const heldUp = contact.outcome === 'held-up' && this.tick < contact.releaseTick! && c
+        && (ph.kind === 'set-piece' || ph.kind === 'half-time' || ph.kind === 'full-time')
+        && contact.defenders.every(d => this.at(d.side, d.slot).key === d.who);
+      if (holding || escaping || offloading || heldUp) snap.contact = { ...contact,
         phaseTick: ph.kind === 'ruck' || ph.kind === 'tackle' ? ph.t0 : contact.resolvedTick ?? contact.startedTick,
         ...(ph.kind === 'ruck' && ph.stage !== 'dh' ? { releaseTick: ph.stage === 'down' ? ph.t0 + ph.down : ph.t0 } : {}),
       };

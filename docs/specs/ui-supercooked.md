@@ -181,6 +181,10 @@ Build these once in Phase 0 (in `dom.ts` or a new `src/ui/parts.ts`) and use the
 | Empty state, locked tile | see `01` | |
 | Dock | ink, radius 16; status block (cash, "CASH · WK n/27"); tabs Oswald 15, current = raised fill + accent text + 2px accent underline; Play Week right; alert = 8px round red dot | `nav.ts`, `hud.ts` |
 
+When a club notice covers a scrolling list, the list keeps room at its foot so
+its last row can scroll clear. A normal notice behind a dialog waits until the
+dialog closes, leaving the foreground layout alone. [#1510](https://github.com/ch-leon/nrl-sim/issues/1510)
+
 ---
 
 ## 5. Screens
@@ -201,7 +205,7 @@ Each row: mockup → current source → what changes. Anything not listed keeps 
   - **Header (always):** ◂ back, name, "Position · age · #n", fitness pill and morale pill (colour from §3.7), rating as five stars.
   - **Stats:** his four stats as big stat tiles (focus stat in accent); the faint bar is the ceiling (`p.ceilings`). Footer: where he plays ("Starting halfback") and **Spend n point(s)** as the one primary, shown only when `unspentPoints > 0`. Manual spending is decided: see §7 #1 for how it works.
   - **Traits:** a card per trait: name, level as three pips (I–III), what it does, "On the pitch: …" (`traitTip`).
-  - **Deal:** goal-kicker and captain switches (starters only, as today); contract card ("Ends season n", "$X a season on the cap"), **Renew** (disabled with the reason until his last season) and **Release** (destructive, priced).
+  - **Deal:** goal-kicker and captain switches (starters only, as today); contract card ("Ends season n", "$X a season on the cap"), **Renew** (disabled with the reason until his last season) and **Release** (destructive, priced). On short sheets with Larger text and several action explanations, the whole page scrolls so the contract, reasons and buttons can each be brought into view.
   - **Moved off the page:** XP bar and level text, potential text, morale reasons, injury-risk word, season and career tallies. Keep them reachable later if wanted, but not on the first view.
   - **Sell** ("No buyer") is hidden until there is a buyer.
   - Free agents: Deal shows Sign instead. A rival's player: read-only, no Deal actions.
@@ -231,7 +235,7 @@ Each row: mockup → current source → what changes. Anything not listed keeps 
 
 ### Club (Phase 3)
 
-- **`20-club-home`** → `screens/clubHome.ts`: grounds clear; one decisions card top-left (count badge in accent, the top item, Review). The dock's money is labelled **CASH**.
+- **`20-club-home`** → `screens/clubHome.ts`: grounds clear, with no card on them (#1378). Decisions are the ✉ inbox top right (a red "✉ n TO ANSWER" pill while one waits) and, when one falls due, PLAY WEEK in red ("ANSWER n FIRST ▸"). The dock's money is labelled **CASH**.
 - **`21-building-popup`** → `screens/build.ts` (facility popup): name + ✕, level as three bars, **Now / Next level** boxes side by side (the effect values), upkeep line "on the salary cap", **Upgrade to Ln · $X**, then Move and Demolish.
 - **`22-build`** → `screens/build.ts`: All / Training / Club; tiles show name, price (accent), one plain line of what it does, footprint and upkeep on the cap. Built: "BUILT · Ln · tap it on the grounds". One-only already built: amber "ONE ONLY · ALREADY BUILT".
 - **`23-league`** → `screens/fixtures.ts` and the ladder: ladder with last-5 form as lettered dots (W green, L amber), your row highlighted, dashed accent line under the finals cut; right column **next opponent card** (home/away, their stars, ladder spot, record, last meeting), then your run of fixtures.
@@ -245,7 +249,7 @@ Each row: mockup → current source → what changes. Anything not listed keeps 
 
 - **`50-office`** → `nav.ts` Office sheet: all real tiles (Finance, Contracts, Staff & Board, Coach calls, Playbook, News, History, Kit & colours, Guide, Settings, Save & quit) in 4 columns; a tile that wants you gets an accent dot and accent status line.
 - **`51-finance`** → `screens/finance.ts`: left: Salary cap tile (used / cap, bar, next season), Next home gate, Contracts (accent when any are due, View ▸). Right: This week / Season P&L / Ledger. This week = cash in lines and Net, plus the note that wages, upkeep and staff come off the cap, not cash.
-- **`52-staff-board`** → `screens/board.ts`: patience as five pips; each objective a card with one status chip; staff rows with wage and Hire (outline) / Release (destructive); the attack coach as four choice buttons with wages, locked ones saying why.
+- **`52-staff-board`** → `screens/board.ts`: "The board wants" (`boardGoals.ts`, #1379, also atop SEASON ▸ Ladder): each objective a row with one status chip and its detail on a tap, then patience as five pips; staff rows with wage and Hire (outline) / Release (destructive); the attack coach as four choice buttons with wages, locked ones saying why.
 - **`53-news`** → `inbox.ts`: filter (All/Info/Good/Alert); the decisions banner on top with **Review** as the primary; feed grouped by week; dot colour = kind; coach lines with the Coach tag in italics; contract rows keep their Contracts button.
 - **`54-history`** → `screens/history.ts`: summary line, Seasons / Records; each season a card row (best finish highlighted green), Review and Books buttons.
 - **`55-kit`** → `screens/kit.ts`: big home and away previews left; club name + Rename, home pattern and trim, away jersey and trim on the right; Club default and **Save kit**.

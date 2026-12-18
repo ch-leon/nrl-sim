@@ -70,6 +70,8 @@ export interface Player {
   gas: GasState;
   tankS: number;
   refillS: number;
+  /** Share of the usual drain his sprint takes from the tank: 1, or less while his Flat chat runs (specials.flatChat.drain). */
+  sprintDrain: number;
   wantsSprint: boolean;
   sprinting: boolean;
   /** Tick he last gained the ball. */
@@ -137,6 +139,8 @@ export interface RuckDecision {
   tiredMarker?: true;
   /** The pass is the next man in an open-side shift, not a fresh receiver draw. */
   openSide?: true;
+  /** The pass finds the man on Flat chat (specials.md), not a fresh receiver draw. */
+  flatChat?: true;
 }
 
 export type Phase =
@@ -167,6 +171,8 @@ export interface PendingKick {
   wingBombRoll?: number;
   /** The trait behind the kick, if one shaped it. */
   trait?: string;
+  /** The actual player whose Big Boot modified the long kick at selection. */
+  bootActorId?: string;
   /** A territory kick going for touch, or for the 40/20 (2d). */
   aim?: 'touch' | '40-20';
   /** A goal-line drop-out (2d): a kick-off from the try line. */
@@ -196,6 +202,8 @@ export interface ScriptedPlay {
   fromScrum?: boolean;
   signatureCredited?: boolean;
   until: number;
+  /** A special (specials.md): which, whether the coach called it (else the player himself), and whether its verdict is in. */
+  special?: { id: import('../../../data/specials').SpecialId; byCoach: boolean; settled: boolean };
 }
 
 export const other = (s: Side): Side => (s === 'home' ? 'away' : 'home');
@@ -222,6 +230,7 @@ export const KICK_TEXT: Readonly<Record<KickChoice, (name: string) => string>> =
 };
 
 export interface LiveOptions {
+  scuffles?: import('../scuffle').ScuffleRecord;
   controls?: ControlInput[] | undefined;
   /** Track the touch judges' presentation positions for a watched match or replay. */
   touchJudges?: boolean;

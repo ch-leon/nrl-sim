@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, buildListView, confirmStartingLeague, log, openNav, playPhoneWeek, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, buildListView, confirmStartingLeague, log, openNav, playPhoneWeek, setupStep, toGrounds } from '../common.mjs';
 
 const PICK = '[data-card-pick]';
 const IN_PLAY = '[data-cards-screen]';
@@ -11,9 +11,20 @@ const TRAY_PICK = '[data-tray-picks]';
 // Upright phones only get the rotate card's Cards shortcut (#690): the pick when one is waiting, else the hand.
 const upright = (page) => page.evaluate(() => innerWidth < innerHeight);
 
+/**
+ * The grounds, with the tray drawn from the state again. The walk plants offers straight into the
+ * state, which no event announces; the CLUB home tab's tap used to redraw the tray, and with no home
+ * tab (#1377) a sheet that comes down does: SQUAD, then back.
+ */
+async function groundsAfresh(page) {
+  await openNav(page, 'club');
+  await openNav(page, 'squad');
+  await openNav(page, 'club');
+}
+
 async function openTrayPick(page) {
   if (await upright(page)) { await page.locator('[data-portrait-cards]').tap(); return; }
-  await openNav(page, 'club');
+  await groundsAfresh(page);
   await page.locator(TRAY_PICK).tap();
 }
 
@@ -137,8 +148,7 @@ async function checkCampFatigueScreens(page, out) {
     const opponent = state.league.clubs.find(c => c.id !== state.clubId && [afterCamp.homeId, afterCamp.awayId].includes(c.id));
     return { id, name: player.name, size: state.squad.length, fixture: `Round ${afterCamp.round} v ${opponent.name}` };
   });
-  await openNav(page, 'club');
-  await page.locator('[data-open-events]').tap();
+  await openNav(page, 'events'); // SEASON ▸ Events (#1378: the grounds' Events card is gone)
   await page.locator('[data-open-opportunity="skills-camp"]').tap();
   await page.locator('[data-camp-player]').selectOption(expected.id);
   await page.locator('[data-camp-review]').tap();
@@ -414,12 +424,41 @@ async function checkBoosterCard(page, out) {
   await handTarget.tap();
   await page.locator('[data-card-confirm]').tap();
   await page.locator(`${HAND} .nrl-screen-x`).tap();
+  const previousRoles = await page.evaluate(id => {
+    const { lineup } = window.__nrlState();
+    const before = { captain: lineup.captain, kicker: lineup.kicker };
+    lineup.captain = lineup.kicker = id;
+    return before;
+  }, id);
   await openNav(page, 'lineup');
   const label = page.locator(`[data-lineup-booster="${id}"]`);
   assert.equal(await label.textContent(), effect);
   await fits(label, false);
-  assert.ok((await page.locator(`[data-player-open="${id}"]`).getAttribute('aria-label')).includes(effect));
+  const player = page.locator(`[data-player-open="${id}"]`);
+  assert.equal(await player.locator('.nrl-pcard-tag').textContent(), 'C K');
+  assert.equal(await label.evaluate(node => getComputedStyle(node, '::before').content), 'none');
+  const aria = await player.getAttribute('aria-label');
+  const fixture = effect.replace(/^Speed \d+ → \d+ for /, '');
+  const layouts = [];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    await label.scrollIntoViewIfNeeded();
+    const gaps = await label.evaluate(node => {
+      const card = node.closest('.nrl-pcard');
+      const role = card.querySelector('.nrl-pcard-tag').getBoundingClientRect();
+      const dot = card.querySelector('.nrl-pcard-fit').getBoundingClientRect();
+      return { textToRole: role.top - node.getBoundingClientRect().bottom,
+        textToFitness: dot.top - node.getBoundingClientRect().bottom, roleToFitness: dot.left - role.right,
+        target: Math.min(card.offsetWidth, card.offsetHeight) };
+    });
+    layouts.push({ width, height, ...gaps });
+  }
+  assert.ok(layouts.every(({ textToRole, textToFitness, roleToFitness, target }) =>
+    textToRole >= 0 && textToFitness >= 0 && roleToFitness >= 0 && target >= 44),
+  `Booster text, role badge and fitness dot must fit at both phone sizes: ${JSON.stringify({ layouts, aria })}`);
+  assert.ok(aria.includes(effect) && aria.split(fixture).length === 2 && !aria.includes('Next match.'), aria);
   await page.screenshot({ animations: 'disabled', path: join(out, '667x375-lineup-booster.png') });
+  await page.evaluate(roles => Object.assign(window.__nrlState().lineup, roles), previousRoles);
   log('ok Booster pick, hand, target rows and Lineup at both phone sizes at Larger text');
 }
 
@@ -506,16 +545,20 @@ async function checkPlayerCombination(page) {
     s.lineup.plays = ['cut-out-winger'];
     s.cardWeek.hand = [];
     s.cardWeek.offers = [];
-    // Keep a fit Playmaker on the bench. Give the card room to improve the
-    // starter's position regardless of which fixed players the career dealt.
+    // The card must beat the bench Playmaker's rating even before rounding.
+    // Leave a clear gap to the starter so rounded lineup ratings cannot tie.
     bench.position = 'halfback';
     bench.traits = [{ id: 'playmaker', level: 1 }];
     bench.injuredWeeks = 0;
     bench.suspendedWeeks = 0;
-    starter.traits = starter.traits.filter(trait => trait.id !== 'playmaker');
     for (const p of s.squad) {
+      // Keep the deliberate bench rival and left winger as the only possible
+      // Cut-out partners before the signing, whatever the opening draw.
+      if (p !== bench && p !== wing) {
+        p.traits = p.traits.filter(trait => trait.id !== 'playmaker' && trait.id !== 'finisher');
+      }
       if (p.position === 'halfback' || p === starter) {
-        for (const stat of Object.keys(p.stats)) p.stats[stat] = Math.min(p.stats[stat], 45);
+        for (const stat of Object.keys(p.stats)) p.stats[stat] = p === starter ? 40 : 45;
       }
     }
     return { winger: wing.name, benchHalfback: bench.name };
@@ -531,6 +574,7 @@ async function checkPlayerCombination(page) {
   const half = await face.locator('.nrl-cardpart-title').textContent();
   const preview = await face.textContent();
   assert.notEqual(half, benchHalfback);
+  assert.ok(!preview.includes('Projected with ' + half + ' at halfback'), preview);
   assert.ok(preview.includes('Left open edge · ' + half + ' (Playmaker) to ' + winger));
   // The floor may name the bench halfback; only the chosen pairing must exclude him.
   assert.ok(!preview.includes('· ' + benchHalfback + ' (Playmaker) to '));
@@ -572,14 +616,14 @@ export async function runCardWeek(browser) {
     assert.equal(await option.isChecked(), false);
     await option.check();
     const veteran = page.locator('[data-nrl-open-all]');
-    assert.match(await veteran.locator('..').textContent(), /open Office tiles now.*blueprints/i);
+    assert.match(await veteran.locator('..').textContent(), /open Club tiles now.*blueprints/i);
     await veteran.check();
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     assert.equal(await page.evaluate(() => window.__nrlState().unlocks.screens === undefined), true);
     await page.locator('[data-expansion-work]').tap();
     await page.locator('.nrl-tutorial-skip').tap();
-    await page.locator('[data-screen="club"]').tap();
+    await toGrounds(page);
     await page.locator(PICK).waitFor();
     const larger = await page.evaluate(() => {
       const root = document.documentElement;
@@ -615,7 +659,7 @@ export async function runCardWeek(browser) {
       await takeFromPick(page, id);
     }
     await page.locator(`${PICK} .nrl-screen-x`).tap();
-    await page.locator('[data-screen="club"]').tap();
+    await toGrounds(page);
     const trayPick = page.locator(TRAY_PICK);
     assert.equal(await trayPick.locator('.nrl-tray-badge').textContent(), '1');
     await page.screenshot({ animations: 'disabled', path: join(out, '667x375-tray-larger.png') });

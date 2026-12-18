@@ -55,7 +55,7 @@ Leon's choices on 2 December 2026. The reasons are in the section named.
 | 4 | Gear that speeds player growth | None in the first set (Growth) |
 | 5 | Swapping | Free between matches, and a new item takes a week to wear in (Wearing gear) |
 | 6 | When a player leaves or retires | His gear goes back in the kit bag (Wearing gear) |
-| 7 | Gear that changes a match | Not in Stage 4. Later, one item at a time, through the match lab (Reaching the match) |
+| 7 | Gear that changes a match | Not in Stage 4. Later, one item at a time, through the match lab (Reaching the match). **Withdrawn 16 December 2026:** gear reaches the match by lending a trait, with no kit-bag budget ([Specials](specials.md), D2) |
 | 8 | When to build | #1006 to #1012 can be built before Stage 3 lands, from rewards already in the game (Where gear comes from) |
 
 ## One gear concept
@@ -272,6 +272,13 @@ code that already owns that rule; none is in `src/match`.
 
 ## Reaching the match
 
+**16 December 2026. Leon withdrew decision 7.** [Specials](specials.md) is the way in:
+an item lends its wearer a trait, so the match reads the trait and still reads no gear.
+The kit-bag budget below ("less than one level of a coach call") no longer applies;
+strong gear is wanted and is toned down only if a match stops being a contest. What is
+below still describes Stage 4 as built, and "one item at a time, through the lab"
+still holds.
+
 Stage 4 adds no match rule, no match input and no dice (decision 7). The team sheet
 for a given squad is the same with gear on or off, and nothing under `src/match`
 reads gear. #1008 tests both and compares seeded match results on those sheets.
@@ -351,8 +358,9 @@ The five rewards write the existing gear ownership receipts, so #1012 uses v60.
 ## On screen
 
 - **Squad ▸ ⋯ ▸ Kit bag.** Listed with Drills and Stage 3a's Missions, with a count
-  ("Kit bag 3 of 8"). The screen (`src/ui/screens/kitBag.ts`) shows all eight
-  items. One the club owns has its picture, what it does and who wears it. One it
+  ("Kit bag 3 of 9"). The screen (`src/ui/screens/kitBag.ts`) shows all nine
+  items, including Gold Laces for the minor premiership. Each owned item shows
+  its picture, what it does and who wears it. One the club
   doesn't own is a grey outline with how to get it ("Win Big Mick's Break the
   Line"). The catalogue shows each effect and source, including for items the club
   hasn’t earned. Nan's Scarf said "Not yet" until #1013; nothing does now. The two sponsor items name
@@ -362,8 +370,9 @@ The five rewards write the existing gear ownership receipts, so #1012 uses v60.
 - **The player card** has a gear line, with the item, its effect, and CHANGE. An
   item still wearing in says so.
 - **Squad and Lineup** show a small gear icon by a wearer's name.
-- **Pictures.** Each item has a pixel icon drawn in code (`src/ui/clubLoop.ts`), as
-  the currencies do.
+- **Pictures.** Each item ID selects a 48 px drawing for the Kit bag and player
+  page, and a 16 px badge for short rows and prize lines. Locked cards use the
+  outline of the same drawing. [Icon source](../../src/art/gearIcons.ts) · [#1427](https://github.com/ch-leon/nrl-sim/issues/1427)
 - **When gear arrives.** A toast and a News line with the item, its effect and
   Mick. "Kit bag's heavier, coach. White Boots. Give them to someone who can back
   it up."

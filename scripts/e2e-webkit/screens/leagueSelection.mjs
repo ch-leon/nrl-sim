@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, reachProblems, skipFromPill, log, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, reachProblems, skipFromPill, log, setupStep, toGrounds } from '../common.mjs';
 
 const CHOOSER = '[data-nrl-league-selection]';
 const CONFIRM = '[data-nrl-league-confirm]';
@@ -22,6 +22,13 @@ const progress = s => s.competitions.leagueCareer;
 /** Read the outcome after scrolling the outer card, including every rendered text line. */
 export async function checkFinalsOutcome(page) {
   const receipt = page.locator('.nrl-mo-ft [data-finals-result]');
+  // The winning confetti temporarily extends the panel's scroll height.
+  // Measure the settled receipt, including all its text, on wins and losses.
+  await receipt.evaluate(async panel => {
+    const reveal = panel.getAnimations({ subtree: true })
+      .filter(a => a.id === 'season-receipt' || a.id === 'season-confetti');
+    await Promise.all(reveal.map(a => a.finished));
+  });
   await receipt.scrollIntoViewIfNeeded();
   const result = await receipt.locator('h2').evaluate(heading => {
     const panel = heading.closest('[data-finals-result]');
@@ -190,10 +197,10 @@ export async function runLeagueSelection(browser) {
         'Explicit Local confirmation failed');
       await resume(page); await skipIntro(page);
       assert(JSON.stringify(progress(await state(page))) === JSON.stringify(progress(accepted)), 'Accepted entry changed on reload');
-      const shortcut = page.locator('[data-home-career-path]');
-      assert((await shortcut.textContent()).includes('unlock Championship'), 'Club omits the Local title goal');
-      await shortcut.tap();
+      // #1378: the career path lives on SEASON's league sheet (the grounds' shortcut card is gone).
+      await openNav(page, 'ladder');
       const path = page.locator('[data-league-career-path]');
+      assert((await path.innerText()).includes('unlock Championship'), 'The career path omits the Local title goal');
       assert(await path.getByRole('listitem').count() === 4, 'The career path is missing a step');
       assert((await path.innerText()).includes('$40,000'), 'League omits the current title prize');
       await shot('accepted-schedule'); await openNav(page, 'club');
@@ -244,7 +251,7 @@ export async function runLeagueSelection(browser) {
       await skipIntro(page);
       if (!(await page.locator(CHOOSER).isVisible())) await openChoice(page);
       await closeChoice(page);
-      await page.locator('[data-home-career-path]').tap();
+      await openNav(page, 'ladder'); // the career path, on SEASON's league sheet (#1378)
       const path = page.locator('[data-league-career-path]');
       assert((await path.innerText()).includes('Invitation ready'), 'League omits the earned Series invitation');
       await page.locator('[data-choose-league]').tap();
@@ -287,7 +294,7 @@ export async function runLeagueSelection(browser) {
       await page.locator('[data-nrl-continue-1]').tap();
       await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
       await skipIntro(page);
-      await page.locator('[data-home-career-path]').tap();
+      await openNav(page, 'ladder'); // the career path, on SEASON's league sheet (#1378)
       await page.getByRole('button', { name: 'View first Series win' }).tap();
       const banner = page.locator('[data-champions-series-banner="4"]');
       await banner.waitFor();
@@ -377,15 +384,21 @@ export async function runLeagueSelection(browser) {
       await page.locator('.nrl-mo-ft [data-back-to-club]').tap();
       const celebration = page.locator('[data-minor-premiership]');
       await celebration.waitFor();
-      assert(await celebration.locator('[data-minor-reward="goldLaces"]').count(), 'Celebration omits the Kit Bag reward');
+      assert(await celebration.locator('[data-minor-reward="goldLaces"] [data-gear-icon="goldLaces"]').count(), 'Celebration omits the Kit Bag reward');
       await shot('minor-premiership');
       await celebration.getByRole('button', { name: 'Back to club' }).tap();
-      // Week Start follows the celebration and hides Club updates until its receipt closes.
+      // Week Start follows the celebration. The finals card heads SEASON ▸ Fixtures (#1378),
+      // and SEASON wears its dot.
       const weekStart = page.locator('[data-week-start]');
       await weekStart.waitFor({ state: 'visible' });
       await weekStart.waitFor({ state: 'detached' });
-      await page.locator('[data-home-finals]').waitFor({ state: 'visible' });
-      assert((await page.locator('[data-home-finals]').innerText()).includes('SEMI FINAL'), 'Club home omits the upcoming Semi Final');
+      assert(await page.locator('.nrl-nav [data-screen="events"] .nrl-nav-dot').count(), 'SEASON has no dot with finals on');
+      await openNav(page, 'fixtures');
+      const finals = page.locator('[data-fixtures-finals]');
+      await finals.waitFor({ state: 'visible' });
+      assert(/semi final/i.test(await finals.innerText()), 'SEASON ▸ Fixtures omits the upcoming Semi Final');
+      await shot('finals-on-fixtures');
+      await toGrounds(page);
       const earned = (await state(page)).clubLoop.gear.owned.filter(gear => gear.gearId === 'goldLaces');
       assert(earned.length === 1 && earned[0].season === source.season, 'Last regular round did not save exactly one reward');
       await resume(page);

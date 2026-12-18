@@ -1,4 +1,4 @@
-// #1023: Office ▸ Sponsors on an iPhone held sideways. A fresh Local career opens the
+// #1023: Club ▸ Sponsors (Office ▸ Sponsors before #1377) on an iPhone held sideways. A fresh Local career opens the
 // screen with no Sponsor Board (the list greyed under a line saying to build one), builds
 // a board, plays slots until it has 15 Snags, and at Normal and then Large text checks that
 // the sign spaces, the Snags and the eight sponsors read whole, that a sponsor that can't be
@@ -12,24 +12,13 @@
 // Screenshots go to e2e-output/webkit/sponsors/ (the CI artifact).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, advanceOnce, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep, squadMenu } from '../common.mjs';
+import { BASE, OUT_ROOT, advanceOnce, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep } from '../common.mjs';
+import { textSize } from '../text/textSize.mjs';
 
 const SCREEN = '[data-sponsors-screen]';
 const DIALOG = '[data-sitdown-dialog]';
 const APPLIED = '[data-sitdown-applied]';
 const DAZZA = `${SCREEN} [data-sponsor="dazzasUtes"]`;
-
-/** Put a text size on the root the way Settings does (drills.mjs). */
-async function textSize(page, size) {
-  await page.evaluate((size) => {
-    window.__nrlState().settings.textSize = size;
-    const root = document.documentElement;
-    if (size === 'normal') { root.removeAttribute('data-text-size'); root.style.removeProperty('--nrl-text-scale'); return; }
-    root.setAttribute('data-text-size', size);
-    root.style.setProperty('--nrl-text-scale', size === 'large' ? '1.15' : '1.3');
-  }, size);
-  await page.waitForTimeout(200);
-}
 
 /** Every line on the screen sits whole inside its row and its column, at a readable size. */
 function readProblems(page) {
@@ -126,16 +115,18 @@ const TAPE = 'An injured wearer heals one extra week each week.';
  * store one sit-down from signing, the physio signed with no tape, 30 Snags.
  */
 async function checkGear(page, rec, shot) {
-  // A Moon Boot is the club's own gift after a long injury in a played match (a random event), so it can already
-  // be in the bag; only the sponsors' items are what this check follows.
-  const gearNow = () => page.evaluate(() => window.__nrlState().clubLoop.gear.owned.map((o) => o.gearId).filter((id) => id !== 'moonBoot'));
+  const gearNow = () => page.evaluate(() => window.__nrlState().clubLoop.gear.owned.map((o) => o.gearId));
   await page.evaluate(() => {
     const loop = window.__nrlState().clubLoop;
+    // A long injury in an earlier match can award a Moon Boot. Remove only that
+    // gift before signing so every subsequent check sees the entire bag.
+    loop.gear.owned = loop.gear.owned.filter((item) => item.gearId !== 'moonBoot');
     loop.snags = Math.max(loop.snags, 30);
     loop.supporters.reached = ['regulars', 'standingRoom', 'gotASong'];
     loop.sponsors.quests.physioCentre = 1;
     loop.sponsors.steps = { studsAndDuds: 3 };
     loop.sponsors.signed = ['dazzasUtes', 'crackinBacks'];
+    loop.sponsors.renewed = Object.fromEntries(loop.sponsors.signed.map(id => [id, window.__nrlState().season]));
   });
   await openNav(page, 'club');
   await openNav(page, 'sponsors');
@@ -173,7 +164,22 @@ async function checkGear(page, rec, shot) {
   await page.locator(`${DIALOG} [data-sitdown-confirm]`).tap();
   await page.locator(`${APPLIED}[data-sitdown-applied="signed"]`).waitFor();
   rec.problems.push(...(await reachProblems(page, APPLIED, ['[data-sitdown-done]'])).map((p) => `gear signed: ${p}`));
+  const prize = page.locator(`${APPLIED} [data-sitdown-gear="sportsStoreSpecials"] [data-gear-icon="sportsStoreSpecials"]`);
+  if (!(await prize.evaluate(async image => {
+    await image.decode();
+    const item = image.getBoundingClientRect();
+    const list = image.closest('.nrl-drills-dlist').getBoundingClientRect();
+    return image.naturalWidth === 48 && item.top >= list.top - 1 && item.bottom <= list.bottom + 1;
+  }))) rec.problems.push('the store receipt hides the awarded boots');
+  const prizeArt = await prize.getAttribute('src');
   await shot('gear-signed');
+  const receiptRows = await page.locator(`${APPLIED} .nrl-drills-dline`).evaluateAll(rows => rows.map(row => {
+    row.scrollIntoView({ block: 'nearest' });
+    const r = row.getBoundingClientRect();
+    const view = row.closest('.nrl-drills-dlist').getBoundingClientRect();
+    return r.top >= view.top - 1 && r.bottom <= view.bottom + 1 && row.scrollWidth <= row.clientWidth + 1;
+  }));
+  if (receiptRows.length !== 4 || !receiptRows.every(Boolean)) rec.problems.push('the prize, signing, price or payout cannot be read');
   await page.locator('[data-sitdown-done]').tap();
   // The store's own item only: the physio's waits for the career to be opened.
   if ((await gearNow()).join() !== 'sportsStoreSpecials') throw new Error(`after the store signed the kit bag holds: ${await gearNow()}`);
@@ -188,18 +194,18 @@ async function checkGear(page, rec, shot) {
   await shot('gear-news');
   await page.keyboard.press('Escape');
   // The Kit bag: both owned, each under its sponsor's name, neither marked "Not yet".
-  await openNav(page, 'squad');
-  await page.locator('[data-squad-more]').tap();
-  const count = (await page.locator('[data-squad-kit-bag]').textContent()).trim();
-  const owned = await page.evaluate(() => window.__nrlState().clubLoop.gear.owned.length);
-  // The menu counts the whole bag, including a Moon Boot if the club already gave one.
-  if (count !== `Kit bag ${owned} of 9`) rec.problems.push(`the Kit bag count reads "${count}"`);
-  await squadMenu(page, '[data-squad-kit-bag]');
+  await openNav(page, 'kitbag'); // TRAINING ▸ Kit bag (#1377; it was Squad's ⋯)
   await page.locator('[data-kit-bag]').waitFor();
+  const count = (await page.locator('[data-kit-bag] .nrl-kit-count').textContent()).trim();
+  const owned = await page.evaluate(() => window.__nrlState().clubLoop.gear.owned.length);
+  // The header counts the whole bag, including a Moon Boot if the club already gave one.
+  if (count !== `${owned} of 9`) rec.problems.push(`the Kit bag count reads "${count}"`);
   for (const [id, source] of [['sportsStoreSpecials', 'Sign Studs & Duds Sports'], ['strappingTape', 'Sign Crackin\' Backs Physio']]) {
     const tile = page.locator(`[data-kit-bag] [data-kit-item="${id}"]`);
     await tile.scrollIntoViewIfNeeded();
     if (await tile.getAttribute('aria-pressed') === null) rec.problems.push(`${id} is not owned in the Kit bag`);
+    const art = await tile.locator(`[data-gear-icon="${id}"]`).getAttribute('src');
+    if (id === 'sportsStoreSpecials' && art !== prizeArt) rec.problems.push('the signed boots changed in the Kit bag');
     const text = (await tile.locator('[data-kit-source]').textContent()).trim();
     if (text !== source) rec.problems.push(`${id} comes from "${text}"`);
     if ((await tile.locator('[data-kit-wearer]').textContent()).trim() !== 'In the kit bag') rec.problems.push(`${id} is not waiting in the kit bag`);
@@ -224,6 +230,7 @@ async function checkSignDown(page, rec, shot) {
     loop.sponsors.quests.outreachDays = 3;
     loop.sponsors.steps = {};
     loop.sponsors.signed = ['crackinBacks', 'studsAndDuds', 'shedsFm'];
+    loop.sponsors.renewed = Object.fromEntries(loop.sponsors.signed.map(id => [id, window.__nrlState().season]));
     delete loop.sponsors.lastSitDown;
   });
   await openNav(page, 'club');
@@ -423,7 +430,8 @@ export async function runSponsors(browser) {
       await page.locator('[data-sitdown-done]').tap();
       const signed = await sponsorsNow(page);
       if (signed.snags !== again - 15 || signed.signed.join() !== 'dazzasUtes' || Object.keys(signed.steps).length) throw new Error(`after the second sit-down: ${JSON.stringify(signed)}`);
-      if ((await page.locator(`${DAZZA} [data-sponsor-signed]`).textContent()).trim() !== 'Signed') rec.problems.push('Dazza\'s row does not read Signed');
+      const season = await page.evaluate(() => window.__nrlState().season);
+      if ((await page.locator(`${DAZZA} [data-sponsor-signed]`).textContent()).trim() !== `Renewed for season ${season}`) rec.problems.push('Dazza\'s row does not show the current renewal season');
       await readAll(page, rec, 'large, signed');
       // A reload keeps the sign.
       await page.reload();

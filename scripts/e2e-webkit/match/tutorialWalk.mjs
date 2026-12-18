@@ -1,10 +1,10 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, openNav, NO_INSETS, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, openNav, NO_INSETS, setupStep, toGrounds } from '../common.mjs';
 
 // ── The tutorial, followed (#344, #337, #370) ────────────────────────────────
-// The three guided taps done the way the bubble says, never skipped: the paddock
-// placed on the grass, a player signed (then the Undo taken, which brings the run
+// The three guided taps done the way the bubble says, never skipped: CLUB's Build
+// tile, then the paddock placed on the grass, a player signed (then the Undo taken, which brings the run
 // back to tap 2, and signed again), then Play Week into the first match, played
 // to full time with no tutorial over it, and back to the club with the run over.
 // Each tap opens its own screen; each control it points at must be whole, out
@@ -45,10 +45,31 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
     log(`${rec.ok ? 'ok ' : 'FAIL'} tutorial ${tag} ${rec.file}${rec.notes.length ? ` — ${rec.notes.join('; ')}` : ''}`);
     if (!rec.ok) stop = true; // the steps after this one start from where it left off
   };
+  const RECRUIT_SIGN = '[data-screen-key="recruit"] .nrl-recruit-signbar .nrl-recruit-sign:not(:disabled)';
   /** The step's target (the first on show, with `text` if given): whole on screen, clear of the bubble, and the one a tap at its middle hits. Then tap it. */
   const tapTarget = async (sel, rec, text = '') => {
-    await page.waitForSelector(sel, { state: 'visible' });
-    await page.waitForTimeout(700); // the tutorial's anchor poll (500 ms) moves the bubble
+    if (sel === RECRUIT_SIGN) {
+      // Sign can be tappable while the ring still frames the list. Use the existing page timeout for both.
+      try {
+        await page.waitForFunction((sel) => {
+          const sign = document.querySelector(sel);
+          const r = sign?.getBoundingClientRect();
+          const c = document.querySelector('.nrl-tutorial-cutout')?.getBoundingClientRect();
+          return r?.width > 0 && r.height > 0 && getComputedStyle(sign).visibility === 'visible' && c
+            && r.left >= c.left && r.right <= c.right && r.top >= c.top && r.bottom <= c.bottom;
+        }, sel);
+      } catch (err) {
+        if (err.name !== 'TimeoutError') throw err;
+        const boxes = await page.evaluate((sel) => {
+          const box = (s) => document.querySelector(s)?.getBoundingClientRect().toJSON() ?? null;
+          return { sign: box(sel), bar: box('.nrl-recruit-signbar'), cutout: box('.nrl-tutorial-cutout') };
+        }, sel);
+        return [`timed out waiting for the highlight around Sign: ${JSON.stringify(boxes)}`];
+      }
+    } else {
+      await page.waitForSelector(sel, { state: 'visible' });
+      await page.waitForTimeout(700); // the tutorial's anchor poll (500 ms) moves the bubble
+    }
     const problem = await page.evaluate(([sel, text]) => {
       const t = [...document.querySelectorAll(sel)].find((e) => e.getBoundingClientRect().width > 0 && e.textContent.includes(text));
       if (!t) return `no ${sel} ${text}`;
@@ -121,10 +142,17 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
   };
   const money = () => page.evaluate(() => window.__nrlState().money);
 
-  // Build: the step opens Build itself in Cards (#1115) and frames the Training Paddock card,
-  // then Place it on the selection bar.
+  // Build (#1377): the step opens CLUB's tiles and frames the Build tile (Build is a CLUB tile,
+  // not a tab). Build opens in Cards (#1115) and frames the Training Paddock card, then Place it
+  // on the selection bar.
   await step('build-paddock', async (rec) => {
-    const out = await onItsScreen('build');
+    const tiles = await page.waitForSelector('#nrl-nav-sheet:not([hidden])', { timeout: 5000 }).catch(() => null);
+    if (!tiles) return ["the step did not open CLUB's tiles"];
+    const out = await onItsScreen(null);
+    out.push(...await tapTarget('#nrl-nav-sheet:not([hidden]) .nrl-btn[data-screen="build"]', rec));
+    if (out.length) return out;
+    await page.waitForSelector('[data-screen-key="build"]');
+    out.push(...await onItsScreen('build'));
     out.push(...await tapTarget('[data-screen-key="build"] [data-facility="trainingPaddock"]', rec));
     await page.waitForSelector('.nrl-tutorial-bubble[data-step="build"]:has-text("Tap Place it")');
     out.push(...await tapTarget('[data-screen-key="build"] [data-place-facility="trainingPaddock"]', rec));
@@ -179,7 +207,7 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
     await card.scrollIntoViewIfNeeded();
     await card.tap();
     rec.notes.push('card picked');
-    return tapTarget('[data-screen-key="recruit"] .nrl-recruit-signbar .nrl-recruit-sign:not(:disabled)', rec);
+    return tapTarget(RECRUIT_SIGN, rec);
   };
   await step('recruit-sign', async (rec) => {
     await page.waitForSelector('[data-screen-key="recruit"]');
@@ -254,7 +282,7 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
     if (!x || px(x.width) < 44 || px(x.height) < 44) out.push(`the hint's ✕ is ${x?.width}×${x?.height}px`);
     await page.screenshot({ path: join(OUT, `${String(n).padStart(2, '0')}-lineup-hint-first.png`) }).catch(() => {});
     await page.locator('.nrl-hint-x').tap();
-    await page.locator('.nrl-nav [data-nav-home]').tap();
+    await toGrounds(page);
     await openNav(page, 'lineup');
     await page.waitForTimeout(400);
     if (await page.locator('[data-hint]').count()) out.push('the Lineup hint showed twice');
@@ -263,7 +291,7 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
   });
   // #370: Undo the new Weights Room. The only Training Paddock was built in the tutorial.
   await step('undo-build', async (rec) => {
-    await page.locator('.nrl-nav [data-nav-home]').tap();
+    await toGrounds(page);
     const before = await money();
     const built = await page.evaluate(() => window.__nrlState().facilities.length);
     await openNav(page, 'build');
