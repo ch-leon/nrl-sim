@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-18
+Last updated: 2026-12-19
 
 What's in the game, with the PR that added each.
 
@@ -70,6 +70,8 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Finance counts your match payments.** Finance → This week has a Match payments line in place of the old Grant: what every match left this season pays you, home or away, spread over the weeks left like the home gates. Net, and the "/ week" figure on the Finance button, include it, so in a League season Net now lands within a few per cent of what the bank actually gains over two rounds and the quiet week after them, where before it showed the home gates alone, about a sixth of it. The Season P&L calls the same money Match payments too; the Ledger's Income column is still match payments plus sponsors. Sponsor money, win bonuses and the boot deal are still left out of Net. [#1643](https://github.com/ch-leon/nrl-sim/issues/1643)
 
 - **The anthem.** Music is back, for the big moments only. The title screen plays the vocal anthem, "Big Coach". The teams run out to about 15 seconds of its riff at your kick-off, a win ends on the song's final hit instead of the synth sting, and a Grand Final win gets the sung final chorus. Nothing plays under the footy itself or around the club. The music follows the Sound volume and Mute, and a muted game stays quiet on the title too. [#977](https://github.com/ch-leon/nrl-sim/issues/977)
 
