@@ -121,8 +121,10 @@ export const RAIL_INSET_VAR = '--nrl-rail-w';
  * A phone on its side: width to spare and no height. Under 430 tall the dock stands down the
  * left as a rail and the sheets get the full height beside it. An Android phone with its bars
  * up is ~785×360, and a sheet between the strip and a bottom dock kept only ~250 of that.
+ * From 740 wide: narrower (667, an iPhone SE) the rail at Larger text left a sheet too thin for
+ * the Lineup, so there the dock stays along the bottom.
  */
-export const RAIL_QUERY = '(orientation: landscape) and (max-height: 430px) and (min-width: 640px)';
+export const RAIL_QUERY = '(orientation: landscape) and (max-height: 430px) and (min-width: 740px)';
 
 /**
  * Pure single-slot registry for "the open screen". Opening a new entry runs the
@@ -1842,7 +1844,8 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   .nrl-dock-play-group > .nrl-btn { min-height: 46px; }
   html .nrl-dock-advance { flex: 1 1 auto; max-width: none; padding: 4px 10px; }
   .nrl-dock-advance-label { font-size: 1rem; }
-  .nrl-dock-advance-sub { max-width: 7.5rem; }
+  /* The sub-line takes PLAY WEEK's width and ellipsizes; it never widens the rail. */
+  .nrl-dock-advance-sub { width: 0; min-width: 100%; max-width: none; }
   .nrl-resource-strip { left: calc(var(--nrl-rail-w) + 6px); max-width: calc(100vw - 70px - var(--nrl-rail-w) - var(--nrl-safe-r)); }
   body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100vw - 70px - var(--nrl-inbox-w, 48px) - var(--nrl-rail-w) - var(--nrl-safe-r)); }
   /* A card career's tray (cardTray.ts) lies along the foot beside the rail, not on top of it. */
