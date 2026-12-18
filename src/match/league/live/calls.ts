@@ -135,7 +135,9 @@ export abstract class LiveCalls extends LiveBase {
    */
   private fortyTwentyReach(side: Side): number {
     const wind = this.wind !== 0 && WEATHER.windPuntOn > 0 ? puntCarry(this.wind, this.dirOf(side)) : this.wx.kickDistance;
-    return lineM(FORTY_TWENTY_INTO_M) + TOUCH.touchRollM + CALLS.fortyTwenty.reachM * bootMult(this.kicker(side).traits).dist * wind;
+    // The big one (specials.md) makes the kick his, with his Big Boot doubled: it reaches from deeper.
+    const boot = this.lastKickBoot(side);
+    return lineM(FORTY_TWENTY_INTO_M) + TOUCH.touchRollM + CALLS.fortyTwenty.reachM * bootMult(boot.traits, boot.times).dist * wind;
   }
 
   /**

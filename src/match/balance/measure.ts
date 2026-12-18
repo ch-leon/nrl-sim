@@ -209,6 +209,7 @@ export const COUNTS = [
   'scrambles', 'heldUp', 'heldUpMatches', 'trySavers', 'coverMisses', 'dummyPasses', 'dummyBites', 'dummyBreaks', 'dummyTries',
   'lapses', 'lapsesCaught', 'lapseBreaks', 'lapseTries',
   'scrumsKnockOn', 'scrumsForwardPass', 'scrumRetains', 'scrumSteals', 'elapsedSeconds',
+  'specials', 'specialsCameOff', 'pocketSets', 'pocketOneOnOne',
 ] as const;
 export type CountKey = (typeof COUNTS)[number];
 
@@ -543,6 +544,15 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
         break;
       case 'coach-call':
         c.coachCalls++;
+        break;
+      // Specials (specials.md): each that fired (its card), however it was called, and each that came off.
+      case 'special':
+      case 'signature-play':
+        c.specials++;
+        break;
+      case 'special-success':
+      case 'signature-success':
+        c.specialsCameOff++;
         break;
       case 'call-paid':
         c.callsPaid++;
@@ -990,6 +1000,9 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
         c.held2 = held[2]!;
         c.held3 = held[3]!;
         c.kickMetres = sim.kickMetres.home + sim.kickMetres.away;
+        // Pick his pocket (specials.md): its sets, and how many brought him a one-on-one tackle.
+        c.pocketSets = sim.pocketTally.home.sets + sim.pocketTally.away.sets;
+        c.pocketOneOnOne = sim.pocketTally.home.oneOnOne + sim.pocketTally.away.oneOnOne;
         c.elapsedSeconds = sim.tick * TICK_S;
         c.shortMin = bins.shortS / 60;
         c.binSwing = bins.swing;

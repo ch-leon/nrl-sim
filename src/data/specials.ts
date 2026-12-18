@@ -8,7 +8,7 @@
 // is the player's surname.
 import type { TraitId } from './traits';
 
-export type SpecialId = 'posts-charge' | 'flat-chat';
+export type SpecialId = 'posts-charge' | 'flat-chat' | 'big-one' | 'pick-his-pocket';
 
 export interface SpecialDef {
   id: SpecialId;
@@ -94,6 +94,68 @@ export const SPECIALS_CATALOGUE: readonly SpecialDef[] = [
         '{player} had a sleep and a lolly, then ran us ragged.',
         'We never laid a hand on him. We barely saw him.',
         'Somebody tell {player} it’s only a footy game. He’s not listening.',
+      ],
+    },
+  },
+  {
+    id: 'big-one',
+    name: 'The big one',
+    trait: 'bigBoot',
+    minLevel: 2,
+    way: 'attack',
+    scope: 'play',
+    tile: 'his last-tackle kick',
+    lines: {
+      card: [
+        'Put your laces through it.',
+        'Give {player} the ball and step back. Way back.',
+        'Last tackle. {player}’s been waiting all set for this.',
+      ],
+      cameOff: [
+        'That’s rolled into touch like it pays rent there.',
+        'Their fullback’s still running back for it.',
+        'Sixty metres and a bounce. The groundsman wants a word.',
+      ],
+      didnt: [
+        'Out on the full. The boots are fine. Ask the bloke in them.',
+        'Big swing, small result.',
+        'Straight down their fullback’s throat. He said thanks.',
+      ],
+      cost: [
+        '{player} put us back in our own twenty and left us there.',
+        'One kick from {player} and we spent the set walking backwards.',
+        'We had to go and fetch that one from the car park.',
+      ],
+    },
+  },
+  {
+    id: 'pick-his-pocket',
+    name: 'Pick his pocket',
+    trait: 'pickpocket',
+    minLevel: 2,
+    way: 'defence',
+    scope: 'set',
+    tile: 'their next set, one on one',
+    lines: {
+      card: [
+        'Watch the ball, not the man.',
+        '{player}’s got his eye on the ball. Hide your wallets.',
+        'Get him one on one and let {player} go shopping.',
+      ],
+      cameOff: [
+        'Had it off him before he knew he was tackled. Check your wallets.',
+        'Their bloke’s still patting himself down looking for it.',
+        'Light fingers, {player}. Don’t leave your phone in the sheds.',
+      ],
+      didnt: [
+        'He went for the ball. The ball went with the bloke.',
+        'Nobody ran at him. Smart blokes.',
+        'Hands on it, never got it. He’ll be sulking about that one.',
+      ],
+      cost: [
+        '{player} took it off us like it was his to begin with.',
+        'We ran it straight at {player}. Wouldn’t do that twice.',
+        'Lost the ball to {player} one on one. Somebody check the bloke’s pockets.',
       ],
     },
   },

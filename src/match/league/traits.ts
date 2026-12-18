@@ -66,7 +66,7 @@ function add(out: ContestTraits, key: keyof ContestMods, outcome: ContestOutcome
  * outcomes, the tackler's defensive traits lift his, and the double-edged
  * ones cut both ways. `nearLine`: the carrier is inside the Finisher zone.
  */
-export function contestTraits(carrier: readonly TraitInstance[], tackler: readonly TraitInstance[], s: Situation, nearLine: boolean): ContestTraits {
+export function contestTraits(carrier: readonly TraitInstance[], tackler: readonly TraitInstance[], s: Situation, nearLine: boolean, pocket = 1): ContestTraits {
   const out: ContestTraits = { mods: {}, credit: {} };
   const best = new Map<ContestOutcome, number>();
   // Carrier.
@@ -83,7 +83,8 @@ export function contestTraits(carrier: readonly TraitInstance[], tackler: readon
   // Tackler.
   if (s.angle === 'square') add(out, 'bigHit', 'big-hit', tackler, 'hitman', TRAIT_PTS.hitman, best);
   add(out, 'bigHit', 'big-hit', tackler, 'hothead', TRAIT_PTS.hothead, best);
-  if (s.defenders === 1) add(out, 'strip', 'strip', tackler, 'pickpocket', TRAIT_PTS.pickpocket, best);
+  // Pick his pocket (specials.md): `pocket` × his Pickpocket for a set, his tackles only (1 otherwise).
+  if (s.defenders === 1) add(out, 'strip', 'strip', tackler, 'pickpocket', TRAIT_PTS.pickpocket * pocket, best);
   if (s.defenders >= 2) {
     const wall = traitBoost(tackler, 'brickWall');
     if (wall > 0) {
@@ -159,9 +160,9 @@ export function speedMult(traits: readonly TraitInstance[], id: 'jets' | 'lastLi
   return b === 0 ? 1 : 1 + (id === 'jets' ? TRAIT_PTS.jetsSpeed : TRAIT_PTS.lastLineSpeed) * b;
 }
 
-/** Big Boot: distance and accuracy multipliers for a kick (1, 1 without it). */
-export function bootMult(traits: readonly TraitInstance[]): { dist: number; acc: number } {
-  const b = traitBoost(traits, 'bigBoot');
+/** Big Boot: distance and accuracy multipliers for a kick (1, 1 without it). `times` scales his Big Boot for one kick (The big one, specials.md; 1 otherwise). */
+export function bootMult(traits: readonly TraitInstance[], times = 1): { dist: number; acc: number } {
+  const b = traitBoost(traits, 'bigBoot') * times;
   return b === 0 ? { dist: 1, acc: 1 } : { dist: 1 + TRAIT_PTS.bigBootDist * b, acc: Math.max(0.2, 1 - TRAIT_PTS.bigBootAcc * b) };
 }
 
