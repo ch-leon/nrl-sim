@@ -595,3 +595,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261218-003942-specials | specials | 867990fc | claude/1582-specials-big-one-pocket-5a01cd | [report](runs/20261218-003942-specials/report.md) |
 | 20261218-012004-specials | specials | 4bd48d0d | claude/1582-specials-big-one-pocket-5a01cd | [report](runs/20261218-012004-specials/report.md) |
 | 20261218-014007-standard | standard | 4bd48d0d | claude/1582-specials-big-one-pocket-5a01cd | [report](runs/20261218-014007-standard/report.md) |
+| 20261218-024840-standard | standard | 9fd3cc6 | main | [report](runs/20261218-024840-standard/report.md) |
