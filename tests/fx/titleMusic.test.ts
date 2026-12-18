@@ -3,6 +3,7 @@ import {
   readSoundPrefs,
   writeSoundPrefs,
   titleVolume,
+  musicAllowed,
   startTitleMusic,
   stopTitleMusic,
   TITLE_MUSIC_GAIN,
@@ -35,6 +36,12 @@ describe('title music prefs (#977)', () => {
     expect(readSoundPrefs(store)).toBeNull();
     store.setItem(SOUND_PREFS_KEY, 'not json');
     expect(readSoundPrefs(store)).toBeNull();
+  });
+
+  it('stays off in a browser driven by automation', () => {
+    expect(musicAllowed({ webdriver: true })).toBe(false);
+    expect(musicAllowed({ webdriver: false })).toBe(true);
+    expect(musicAllowed({})).toBe(true);
   });
 
   it('a muted player hears nothing; before any career it plays at the default level', () => {

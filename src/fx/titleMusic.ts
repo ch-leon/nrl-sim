@@ -53,6 +53,15 @@ function safeStorage(): Storage | undefined {
   }
 }
 
+/**
+ * Music stays off in a browser driven by automation (navigator.webdriver): Linux WebKit on CI plays
+ * media through GStreamer with no audio device, and an <audio> playing there froze the page for the
+ * e2e runs (#977). The game's own checks cover the music logic with fakes.
+ */
+export function musicAllowed(nav: { webdriver?: boolean } | undefined = typeof navigator === 'undefined' ? undefined : navigator): boolean {
+  return nav?.webdriver !== true;
+}
+
 /** The element's volume for these prefs: nothing when muted, the default level before any career. */
 export function titleVolume(prefs: SoundPrefs | null): number {
   if (!prefs) return 0.8 * TITLE_MUSIC_GAIN;
@@ -63,7 +72,7 @@ let player: { el: HTMLAudioElement; disarm: () => void; fade?: ReturnType<typeof
 
 /** Start the title song (idempotent). Safe where there is no DOM or no audio. */
 export function startTitleMusic(): void {
-  if (typeof window === 'undefined' || typeof Audio === 'undefined') return;
+  if (typeof window === 'undefined' || typeof Audio === 'undefined' || !musicAllowed()) return;
   const volume = titleVolume(readSoundPrefs());
   if (volume === 0) return;
   if (player) {

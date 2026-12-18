@@ -21,7 +21,7 @@ import { openAllUnlocks } from '../systems/unlocks';
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
 import { commentaryMode, devSettingsEntryVisible } from '../labs/flags';
 import { unlockPhoneVoice } from './voiceCommentary';
-import { writeSoundPrefs } from './titleMusic';
+import { musicAllowed, writeSoundPrefs } from './titleMusic';
 import { bus } from '../core/events';
 import type { MatchEvent } from '../sim/events';
 import { applyMomentumEvent, decayMomentum } from '../sim/weather';
@@ -613,7 +613,7 @@ export class AudioEngine {
    * or cut off before it started), so the caller can fall back to a synth sting.
    */
   async playMusic(cue: MusicCue, delay = 0): Promise<boolean> {
-    if (!this.ctx || !this.master || !this.running) return false;
+    if (!this.ctx || !this.master || !this.running || !musicAllowed()) return false;
     if ((this.preview ?? getState().settings).muted) return false;
     if (this.music && MUSIC_CUES[this.music.cue].rank > MUSIC_CUES[cue].rank) return false;
     this.stopMusic();
@@ -921,7 +921,7 @@ export class AudioEngine {
         this.ballX = null;
         this.crowdStandUntil = 0;
         this.startCrowd();
-        if (walkoutFor(this.coaching, start)) {
+        if (walkoutFor(this.coaching, start) && musicAllowed()) {
           void this.playMusic('walkout');
           void this.loadMusic('win'); // ready for full time
         }
