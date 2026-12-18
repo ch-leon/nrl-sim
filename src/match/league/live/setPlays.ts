@@ -238,10 +238,11 @@ export abstract class LiveSetPlays extends LivePairingRecords {
    * A new set: a coach's play that never found its moment lapses (made, not paid), and each side has its play again.
    * `atBreak`: half-time, full time or golden point's end (live/clock.ts), where a special waiting for its moment lapses.
    */
-  protected expirePlays(newSet: boolean, atBreak = false): void {
+  protected expirePlays(newSet: boolean, atBreak = false, lineHimUp = true): void {
     this.watchFlatChat(newSet);
     this.watchBigOne(newSet);
-    this.watchPocket(newSet, atBreak);
+    // A scrum checks Line him up itself, once the feeding side has the ball (live/scrums.ts).
+    if (lineHimUp) this.watchPocket(newSet, atBreak);
     if (!newSet) return;
     for (const side of ['home', 'away'] as const) {
       const p = this.pendingPlay[side];
@@ -736,6 +737,14 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     if (SPECIALS.on <= 0) return;
     const side = this.attacking;
     if (this.bigOne[side] || this.tackles !== SET_TACKLES - 1) return;
+    // Leon, 18 Dec 2026: a called big one that reaches the last play-the-ball inside 40 m is dropped,
+    // and the coach has the call back (it is not spent). The set's play stays taken, as for a call that lapses.
+    const waiting = this.pendingSpecial[side];
+    if (waiting?.id === 'big-one' && this.toLineFor(side, this.mark) < SPECIALS.bigOne.ruleFromM) {
+      this.pendingSpecial[side] = null;
+      this.announcePaid(this.judge.special(side, 'big-one', false, 'lapsed'));
+      return;
+    }
     const at = this.bigOneAtPtb(side);
     if (!at) return;
     this.startBigOne(at.p, at.byCoach);
@@ -875,7 +884,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
    * of his settled it first; one called and waiting fires as their set starts, or lapses at
    * the break, unspent; with none called, the rule may fire one as their set starts.
    */
-  private watchPocket(newSet: boolean, atBreak: boolean): void {
+  protected watchPocket(newSet: boolean, atBreak: boolean): void {
     for (const side of ['home', 'away'] as const) {
       const run = this.pocket[side];
       if (run?.running && (atBreak || this.finished || !this.pocketMan(run))) {
