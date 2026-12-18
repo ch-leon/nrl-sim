@@ -545,9 +545,11 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     if (shown && !lane.hidden) place();
   });
   // A turned phone: the dock may have become the rail or left it (#1633), and a lane placed left
-  // of PLAY WEEK at the old size would sit over it. Two frames on, once the dock's insets are out.
+  // of PLAY WEEK at the old size would sit over it. At once (the layout is already the new size's),
+  // and again two frames on, once the dock's insets are out.
   let turning = 0;
   window.addEventListener('resize', () => {
+    if (shown && !lane.hidden) place();
     if (turning || typeof requestAnimationFrame !== 'function') return;
     turning = requestAnimationFrame(() => requestAnimationFrame(() => {
       turning = 0;
