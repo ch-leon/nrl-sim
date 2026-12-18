@@ -591,3 +591,5 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261217-040150-standard | standard | 6ace9d0 | main | [report](runs/20261217-040150-standard/report.md) |
 | 20261217-061312-standard | standard | 180d94a | main | [report](runs/20261217-061312-standard/report.md) |
 | 20261218-011306-standard | standard | 59fb9a5 | main | [report](runs/20261218-011306-standard/report.md) |
+| 20261218-003415-slice3-first | slice3-first | 70f20480 (uncommitted changes) | claude/1582-specials-big-one-pocket-5a01cd | [report](runs/20261218-003415-slice3-first/report.md) |
+| 20261218-003942-specials | specials | 867990fc | claude/1582-specials-big-one-pocket-5a01cd | [report](runs/20261218-003942-specials/report.md) |

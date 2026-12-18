@@ -1,0 +1,204 @@
+{
+  "name": "slice3-first",
+  "description": "First look (#1582): The big one and Pick his pocket at level II, as the spec has them, coach-called at the first legal tick, against a flat side. Pick his pocket on one position at a time, to see which gets one-on-ones.",
+  "seeds": 40,
+  "variants": [
+    {
+      "name": "specials off",
+      "tuning": {
+        "specials.on": 0
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "BB II halfback, called",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "halfback": [
+            {
+              "id": "bigBoot",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "big-one"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BB II five-eighth, called",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "five-eighth": [
+            {
+              "id": "bigBoot",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "big-one"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PP II prop, called",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "prop": [
+            {
+              "id": "pickpocket",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "pick-his-pocket"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PP II second-row, called",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "second-row": [
+            {
+              "id": "pickpocket",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "pick-his-pocket"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PP II centre, called",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "centre": [
+            {
+              "id": "pickpocket",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "pick-his-pocket"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PP II hooker, called",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "hooker": [
+            {
+              "id": "pickpocket",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "pick-his-pocket"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PP II halfback, called",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "halfback": [
+            {
+              "id": "pickpocket",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "pick-his-pocket"
+          }
+        ]
+      }
+    }
+  ]
+}
