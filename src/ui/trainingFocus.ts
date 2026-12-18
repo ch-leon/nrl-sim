@@ -13,7 +13,7 @@ import { button, el } from './dom';
 
 /** Where each training focus spends automatic stat points, or, spending by hand, that it spends none. */
 export function focusLine(f: TrainingFocus, byHand = false): string {
-  if (byHand) return `You spend stat points yourself on each player’s Stats tab, so ${focusLabel(f)} spends none.`;
+  if (byHand) return 'You spend stat points yourself on each player’s Stats tab, so your focus spends none.';
   return f === 'balanced'
     ? 'Auto-spends stat points where there’s the most room to grow.'
     : `Auto-spends stat points on ${focusLabel(f)} first when it can.`;
@@ -57,7 +57,7 @@ export function trainingFocusStrip(): { el: HTMLElement; dispose: () => void } {
     el('div', { class: 'nrl-focus-row' },
       el('span', { class: 'nrl-focus-label', text: 'Weekly focus · free' }),
       el('div', { class: 'nrl-focus-picks', attrs: { role: 'group', 'aria-label': 'Weekly training focus' } }, ...buttons)),
-    note, spend);
+    el('div', { class: 'nrl-focus-foot' }, note, spend));
   const render = (): void => {
     const s = getState();
     const now = s.training?.focus ?? 'balanced';
@@ -69,7 +69,6 @@ export function trainingFocusStrip(): { el: HTMLElement; dispose: () => void } {
     note.textContent = byHand ? focusLine(now, true) : `${focusLabel(now)}: ${focusLine(now)}`;
     note.setAttribute('data-spend', byHand ? 'hand' : 'focus');
     spend.hidden = !byHand;
-    spend.style.display = byHand ? '' : 'none';
     if (byHand) waiting.textContent = waitingLine(pointsWaiting(s));
   };
   render();
@@ -94,7 +93,9 @@ export const TRAINING_FOCUS_CSS = `
 .nrl-focus-picks > .nrl-btn { min-height: 36px; padding: 0 10px; border-radius: 8px; font-size: 0.8125rem; }
 .nrl-focus-picks > .nrl-btn[aria-pressed="true"] { background: var(--nrl-accent); color: var(--nrl-on-accent); box-shadow: none; }
 @media (pointer: coarse) { .nrl-focus-picks > .nrl-btn { min-height: 44px; } }
+.nrl-focus-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 0 10px; min-width: 0; }
 .nrl-focus-note { margin: 0; font-size: 0.75rem; color: var(--nrl-text-2); }
+.nrl-focus-spend[hidden] { display: none; }
 .nrl-focus-spend { display: flex; align-items: center; flex-wrap: wrap; gap: 0 10px; min-width: 0; font-size: 0.75rem; color: var(--nrl-text-2); }
 .nrl-focus-waiting { font-weight: 700; color: var(--nrl-text); }
 .nrl-focus-settings { flex: 0 0 auto; min-height: 44px; margin: -12px -6px; padding: 0 6px; border: 0; background: none; font: inherit; font-weight: 700; color: var(--nrl-accent); cursor: pointer; }

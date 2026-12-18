@@ -169,7 +169,7 @@ describe('TRAINING says who spends stat points (#1642)', () => {
     expect(getState().settings.spendPointsMyself).toBeUndefined();
     bank();
     const n = strip();
-    expect(note(n)).toContain('You spend stat points yourself on each player’s Stats tab, so Balanced spends none.');
+    expect(note(n)).toBe('You spend stat points yourself on each player’s Stats tab, so your focus spends none.');
     expect(n.words()).not.toContain('Auto-spends');
     expect(n.querySelector('[data-focus-note]')!.attrs['data-spend']).toBe('hand');
     expect(spendRow(n).hidden).toBe(false);
@@ -211,7 +211,7 @@ describe('TRAINING says who spends stat points (#1642)', () => {
 
   it('words the lines for any focus and count', () => {
     expect(focusLine('kicking')).toBe('Auto-spends stat points on Kicking first when it can.');
-    expect(focusLine('kicking', true)).toBe('You spend stat points yourself on each player’s Stats tab, so Kicking spends none.');
+    expect(focusLine('kicking', true)).toBe('You spend stat points yourself on each player’s Stats tab, so your focus spends none.');
     expect(waitingLine({ points: 1, players: 1 })).toBe('1 point waiting across 1 player.');
     expect(waitingLine({ points: 0, players: 0 })).toBe('No points waiting.');
     const p = { departed: false, junior: false, unspentPoints: 2 };

@@ -203,7 +203,11 @@ export async function runDrills(browser) {
       // waiting and links to Settings, whole and tappable up to Larger text, at 568×320 too.
       const strip = `${SCREEN} [data-training-focus-strip]`;
       const checkFocus = async (label) => {
-        problem(...(await reachProblems(page, strip, [`${strip} [data-training-focus="balanced"]`, `${strip} [data-focus-settings]`, `${SCREEN} [data-dock-seg="kitbag"]`])).map(p => `${label} TRAINING: ${p}`));
+        // The Drills body scrolls, so bring each target into view before tapping it.
+        for (const target of [`${strip} [data-training-focus="balanced"]`, `${strip} [data-focus-settings]`]) {
+          await page.locator(target).scrollIntoViewIfNeeded();
+          problem(...(await reachProblems(page, SCREEN, [target, `${SCREEN} [data-dock-seg="kitbag"]`])).map(p => `${label} TRAINING: ${p}`));
+        }
         const text = await page.locator(strip).textContent();
         if (!/Weekly focus · free/.test(text)) problem(`${label}: TRAINING does not say the weekly focus is free`);
         if (!/You spend stat points yourself/.test(text) || /Auto-spends/.test(text)) problem(`${label}: TRAINING does not say you spend points yourself`);
