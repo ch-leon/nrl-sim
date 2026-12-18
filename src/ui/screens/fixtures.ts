@@ -473,7 +473,7 @@ function leagueStrip(name: string | null, items: StripItem[]): HTMLElement | nul
   return el('div', { class: 'nrl-league-top', attrs: { 'data-league-strip': '' } },
     el('div', { class: 'nrl-league-strip', attrs: { role: 'group', 'aria-label': 'This season' } },
       ...(name ? [el('h2', { class: 'nrl-league-strip-name', text: name })] : []),
-      ...chips),
+      el('div', { class: 'nrl-league-chips' }, ...chips)),
     ...bodies);
 }
 
@@ -879,8 +879,11 @@ export const LEAGUE_CSS = `
 }
 /* #1651: the league's name and a chip a block over the ladder; the open block below. */
 .nrl-league-top { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px; }
-.nrl-league-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.nrl-league-strip-name { margin: 0 4px 0 0; font-family: var(--nrl-f-label); font-size: 1rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; }
+/* One line on a phone on its side: the name gives way (to two lines, then "…") before a chip wraps. */
+.nrl-league-strip { display: flex; align-items: center; gap: 6px; }
+.nrl-league-strip-name { flex: 0 1000 auto; min-width: 3.5rem; margin: 0 4px 0 0; font-family: var(--nrl-f-label); font-size: 1rem; line-height: 1.1; font-weight: 700; letter-spacing: .02em; text-transform: uppercase;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.nrl-league-chips { flex: 0 0 auto; max-width: calc(100% - 3.5rem - 10px); display: flex; flex-wrap: wrap; gap: 6px; }
 .nrl-league-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px 0 12px; border: 1px solid var(--nrl-line); border-radius: 22px;
   background: var(--nrl-panel); color: var(--nrl-text); font: inherit; font-size: .8125rem; cursor: pointer; white-space: nowrap; }
 .nrl-league-chip[aria-expanded="true"] { border-color: var(--nrl-accent); background: var(--nrl-me); }
@@ -927,6 +930,11 @@ export const LEAGUE_CSS = `
 @media (max-height: 420px) {
   .nrl-league .nrl-league-ladder { display: block; overflow-y: auto; overscroll-behavior: contain; }
   .nrl-league .nrl-ladder-scroll { overflow: visible; }
+}
+/* Safari's toolbars up (956×330): two of the ladder's 44px rows under the chip line (#1651). */
+@media (max-height: 400px) {
+  .nrl-league .nrl-league-top { margin-bottom: 2px; }
+  .nrl-league .nrl-ladder-top { min-height: 22px; }
 }
 .nrl-league-label { display: flex; align-items: center; min-height: 24px; }
 .nrl-league-empty { color: var(--nrl-muted); margin: 8px 0; }
