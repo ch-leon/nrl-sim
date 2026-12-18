@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **[Match entry and fast-forward](https://github.com/ch-leon/nrl-sim/issues/1626).** Touch judges use the same artwork as before, with the fallback images drawn only if needed. Skip ahead several weeks and the club keeps the current squad moving until it can show the final lineup. The game still plays each fixture and saves each settled week.
+
 - **Quicker club screen.** The grounds reuse the same floor until a path changes. Buildings, players and markers still move independently. Advancing several weeks updates the dock badges together.
 
 - **[Exceptional match moments](../plans/2026-12-chibi-art-and-animation.md#exceptional-match-moments).** A big hit can bring down lightning. A prop can knock a tackler out of both boots. Sell a dummy and the defender might tackle a training bag. Watch for wings at a high catch, birds circling a beaten tackler and a fiery dive over the line. Turning on Reduce Motion skips these effects from the next frame, even during a replay.

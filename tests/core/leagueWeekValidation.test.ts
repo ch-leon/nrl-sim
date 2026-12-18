@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getState, loadState, SAVE_VERSION, type GameState } from '../../src/core/state';
-import { __setStorage, __unlockSaves } from '../../src/core/save';
+import { getState, loadState, SAVE_VERSION, setState, type GameState } from '../../src/core/state';
+import { __setStorage, __unlockSaves, saveIfChanged } from '../../src/core/save';
+import { advanceUntil, stopAdvance, STOPPED_BY_YOU } from '../../src/core/advance';
 import { bus, type Events } from '../../src/core/events';
 import { selectPack } from '../../src/content';
 import { setCareerNamespace } from '../../src/core/storage/local';
@@ -176,7 +177,8 @@ describe('browser League interval checkpoints', () => {
     const callbacks: (() => void)[] = [];
     const order: string[] = [];
     time.registerTickHook('before-matches', time.TICK_ORDER.match - 1, () => order.push('before'), { trials: true });
-    time.registerTickHook('match-stub', time.TICK_ORDER.match, () => order.push('match'), { trials: true });
+    time.registerTickHook('rivals', time.TICK_ORDER.match, () => order.push('rivals'), { trials: true });
+    time.registerTickHook('match-stub', time.TICK_ORDER.match, () => order.push('match'), { trials: true, fastForwardTask: true });
     const season = getState().season;
     const week = getState().week;
     time.advanceWeek(resume => callbacks.push(resume));
@@ -187,7 +189,7 @@ describe('browser League interval checkpoints', () => {
     expect(order).toEqual(['before']);
     callbacks[0]!();
     callbacks[0]!();
-    expect(order).toEqual(['before', 'match']);
+    expect(order).toEqual(['before', 'rivals', 'match']);
     expect(time.weekHeld()).toBe(false);
     expect(getState().week).toBe(week + 1);
   });
@@ -203,6 +205,82 @@ describe('browser League interval checkpoints', () => {
     callbacks[0]!();
     expect(matches).not.toHaveBeenCalled();
     expect(getState()).toEqual(replacement);
+    expect(time.weekHeld()).toBe(false);
+  });
+
+  it('starts the player fixture in its own fast-forward task and settles the held week before stopping', async () => {
+    const state = await activeLeague();
+    loadState(state);
+    const callbacks: (() => void)[] = [];
+    const order: string[] = [];
+    const rivalSeed = (state.rngSeed + 1) >>> 0;
+    let playerSeed: number | undefined;
+    let playerRelease: time.WeekRelease | undefined;
+    time.registerTickHook('rivals', time.TICK_ORDER.match, () => {
+      setState({ rngSeed: rivalSeed });
+      order.push('rivals');
+    }, { trials: true });
+    time.registerTickHook('player', time.TICK_ORDER.match, ctx => {
+      playerSeed = getState().rngSeed;
+      playerRelease = ctx.hold?.();
+      order.push('player');
+    }, { trials: true, fastForwardTask: true });
+    time.registerTickHook('same-order', time.TICK_ORDER.match, () => order.push('same-order'), { trials: true });
+    time.registerTickHook('after-match', time.TICK_ORDER.match + 1, () => order.push('after-match'), { trials: true });
+    const run = advanceUntil({ kind: 'weeks', weeks: 2 }, async () => {}, undefined, resume => callbacks.push(resume));
+
+    callbacks[0]!();
+    expect(order).toEqual(['rivals']);
+    expect(time.weekHeld()).toBe(true);
+    expect(saveIfChanged(getState())).toBe(false);
+    stopAdvance();
+    callbacks[1]!();
+    callbacks[1]!();
+    expect(order).toEqual(['rivals', 'player', 'same-order']);
+    expect(playerSeed).toBe(rivalSeed);
+    expect(time.weekHeld()).toBe(true);
+    expect(getState().week).toBe(state.week);
+    playerRelease!();
+
+    expect(await run).toEqual({ weeksPlayed: 1, stop: { kind: 'stopped', text: STOPPED_BY_YOU } });
+    expect(order).toEqual(['rivals', 'player', 'same-order', 'after-match']);
+    expect(time.weekHeld()).toBe(false);
+    expect(getState().week).toBe(state.week + 1);
+  });
+
+  it('leaves same-order work together if an earlier match hook holds the fast-forward week', async () => {
+    loadState(await activeLeague());
+    const callbacks: (() => void)[] = [];
+    let rivalRelease: time.WeekRelease | undefined;
+    time.registerTickHook('rivals', time.TICK_ORDER.match, ctx => { rivalRelease = ctx.hold?.(); }, { trials: true });
+    const player = vi.fn();
+    time.registerTickHook('player', time.TICK_ORDER.match, player, { trials: true, fastForwardTask: true });
+    time.withFastForward(() => time.advanceWeek(resume => callbacks.push(resume)), { holds: true });
+
+    callbacks[0]!();
+    expect(callbacks).toHaveLength(1);
+    expect(player).toHaveBeenCalledTimes(1);
+    expect(time.weekHeld()).toBe(true);
+    rivalRelease!();
+    expect(time.weekHeld()).toBe(false);
+  });
+
+  it('retires the scheduled player fixture when another career is installed', async () => {
+    loadState(await activeLeague());
+    const callbacks: (() => void)[] = [];
+    const rivals = vi.fn();
+    const player = vi.fn();
+    time.registerTickHook('rivals', time.TICK_ORDER.match, rivals, { trials: true });
+    time.registerTickHook('player', time.TICK_ORDER.match, player, { trials: true, fastForwardTask: true });
+    time.withFastForward(() => time.advanceWeek(resume => callbacks.push(resume)), { holds: true });
+    callbacks[0]!();
+    expect(rivals).toHaveBeenCalledTimes(1);
+    expect(player).not.toHaveBeenCalled();
+    const replacement = await activeLeague();
+    loadState(replacement);
+    callbacks[1]!();
+    expect(player).not.toHaveBeenCalled();
+    expect(getState()).toBe(replacement);
     expect(time.weekHeld()).toBe(false);
   });
 });

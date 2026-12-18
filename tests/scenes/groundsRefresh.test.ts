@@ -5,6 +5,7 @@ import { lifePlayerLookKey } from '../../src/world/groundsLife';
 import { kitFromDesign, setKitDesign } from '../../src/art/match/kit';
 import { DEFAULT_PLAYER_COLORS, GRID_H, GRID_W } from '../../src/config';
 import { bus } from '../../src/core/events';
+import * as advance from '../../src/core/advance';
 import { createNewGame, getState, setState, type PlacedFacility } from '../../src/core/state';
 import { FACILITY_PLOTS, STADIUM_SITE } from '../../src/data/grounds';
 import { GroundsScene } from '../../src/scenes/GroundsScene';
@@ -22,7 +23,7 @@ vi.mock('../../src/world/camera', () => ({
   CameraController: class { destroy() {} },
   fitZoom: () => 0.5,
 }));
-vi.mock('../../src/scenes/groundsOccasion', () => ({ GroundsOccasion: class { show() {} destroy() {} } }));
+vi.mock('../../src/scenes/groundsOccasion', () => ({ GroundsOccasion: class { show() {} update() {} destroy() {} } }));
 
 // Run the real scene lifecycle and refresh subscribers with headless display objects.
 vi.mock('phaser', () => ({
@@ -70,6 +71,7 @@ const stand = (): PlacedFacility => ({ id: 'stand', defId: 'grandstand', level: 
 
 let scene: GroundsScene;
 let view: {
+  life: { update(delta: number, time: number): void };
   charCell: { gx: number; gy: number };
   path: PathNode[];
   char: ReturnType<typeof display>;
@@ -96,6 +98,27 @@ afterEach(() => {
 });
 
 describe('Grounds walk grid refresh', () => {
+  it('keeps the cast through intermediate weeks and redraws the settled roster once', () => {
+    const advancing = vi.spyOn(advance, 'advanceInProgress').mockReturnValue(false);
+    scene.create();
+    const sprites = vi.spyOn(scene.add, 'sprite');
+    advancing.mockReturnValue(true);
+    setState({ week: 2 });
+    view.life.update(16, 16);
+    setState({ week: 3 });
+    advancing.mockReturnValue(false);
+    bus.emit('state:changed', getState());
+    expect(sprites).not.toHaveBeenCalled();
+    view.life.update(16, 32);
+    expect(sprites).toHaveBeenCalled();
+    sprites.mockClear();
+    view.life.update(16, 48);
+    setState({ money: 1234 });
+    expect(sprites).not.toHaveBeenCalled();
+    setState({ week: 4 });
+    expect(sprites).toHaveBeenCalled();
+  });
+
   it('reuses the floor until paths change and releases it at shutdown', () => {
     const drawImage = vi.fn(), clearRect = vi.fn(), refresh = vi.fn(), remove = vi.fn();
     const createCanvas = vi.fn(() => ({ getContext: () => ({ drawImage, clearRect }), refresh }));

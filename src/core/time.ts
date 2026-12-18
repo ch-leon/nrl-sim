@@ -103,6 +103,7 @@ interface TickEntry {
   seq: number;
   fn: TickHook;
   trials: boolean;
+  fastForwardTask: boolean;
 }
 
 interface SeasonEntry {
@@ -139,9 +140,10 @@ let fastForwardHolds = false;
  * Register (or replace) a weekly hook. Ascending `order` is execution order;
  * ties break by insertion order. Re-registering an existing `name` replaces it.
  * Trial weeks run only hooks that opt in; round-based events/unlocks stay paused.
+ * A scheduled League fast-forward can start a fresh task for a marked hook.
  */
-export function registerTickHook(name: string, order: number, fn: TickHook, options: { trials?: boolean } = {}): void {
-  tickHooks.set(name, { name, order, seq: seqCounter++, fn, trials: options.trials === true });
+export function registerTickHook(name: string, order: number, fn: TickHook, options: { trials?: boolean; fastForwardTask?: boolean } = {}): void {
+  tickHooks.set(name, { name, order, seq: seqCounter++, fn, trials: options.trials === true, fastForwardTask: options.fastForwardTask === true });
 }
 
 export function unregisterTickHook(name: string): void {
@@ -462,6 +464,12 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
       const entry = entries[i]!;
       if (beforeMatches && entry.order >= TICK_ORDER.match) {
         beforeMatches = false;
+        pause(() => runEntries(entries, i));
+        return;
+      }
+      // Both match hooks keep their place in the same group. If its earlier
+      // work already took a hold, let the full group register before releasing it.
+      if (schedule && ctx.fastForward && entry.fastForwardTask && i > start && tokens.size === 0) {
         pause(() => runEntries(entries, i));
         return;
       }

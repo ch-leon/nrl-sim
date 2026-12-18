@@ -2,6 +2,14 @@
 
 [Delivery plan](../plans/2026-12-chibi-art-and-animation.md) · [Tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393) · [Candidate 819cc1bf](https://github.com/ch-leon/nrl-sim/commit/819cc1bf)
 
+## Slower phone investigation · 18 December 2026
+
+[#1626](https://github.com/ch-leon/nrl-sim/issues/1626) tracks the remaining entry and advance pauses. The local reference is `67ef1d02`, Chromium 156.0.8078.79 on Linux, 844 × 390 touch viewport, DPR 2, 4× CPU slowdown. Run `npm run e2e:perf -- --budget` twice in sequence with the same browser. Compare only the same fixture and decisions. The first fixture was Broken Hill Brollys in wind, seed 441270272, and the three short advances covered 2 + 1 + 1 weeks. The two reference runs reached season 2, week 1 with 183,700 and a valid 00:00 to 00:35 sample. They measured 1,145 and 1,092 ms to enter play, 427 and 376 ms blocked at entry and 533 and 465 ms blocked advancing.
+
+A separate CPU profile put the first player and official draw in the longest entry task. During fast-forward, a temporary away lineup could trigger another bus, travelling squad and texture rebuild while the rival round and player fixture were resolving. Toast positioning could also force layout during settlement. The candidate stages kick-off behind the hidden camera, paints legacy judge frames on demand and samples the 88 px sprites with the same colour and coverage rules. Scheduled League advances give the browser time between rival results and the player fixture when the group has no other hold. The grounds keep animating, then rebuild the settled cast on the next frame. Queue changes remain synchronous and toast positioning is batched before paint.
+
+Keep profiled timings separate from acceptance runs. Compare the candidate results in #1626 against 1,000 ms to enter play and 300 ms for each maximum block. On a physical phone check a fresh fixture at ×1 and ×2, tap Stop during fast-forward, then reload to compare the week, cash, squad and ladder. Device acceptance remains in [#1432](https://github.com/ch-leon/nrl-sim/issues/1432).
+
 ## Match highlights · 18 December 2026
 
 The [approved match reactions](../plans/2026-12-chibi-art-and-animation.md#exceptional-match-moments) run in the default fixture renderer. With the revision 41 sprint changes, 15 clear-weather samples selected 45 of 480 eligible actions. A separate 18-seed check found 16 exceptional sidesteps or fends in 172 attempts. These counts measure selection, including animations cut short by the next play.

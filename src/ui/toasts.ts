@@ -259,6 +259,7 @@ export function queueBadge(queued: number): string {
 export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean } = {}):
   (source: WeekStartHold, hold: boolean) => void {
   ensureStyles();
+  const advancing = opts.advancing ?? ((): boolean => false);
   // Every queued toast is a child; only the first shows (#45: announced without stealing focus).
   const lane = el('div', { class: 'nrl-toast-lane', attrs: { 'aria-live': 'polite', 'data-lane': 'top' } });
   root.appendChild(lane);
@@ -381,6 +382,22 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     setLift(needsLift ? toastLiftPx(shown?.getBoundingClientRect().height ?? 0) : 0);
     reserve(g.top);
   };
+  let placementFrame: number | null = null;
+  const flushPlacement = (): void => {
+    if (placementFrame !== null) cancelAnimationFrame(placementFrame);
+    placementFrame = null;
+    if (!lane.hidden) place();
+  };
+  // A multi-week advance can update the queue and swap cards several times
+  // before paint. Measure the final DOM once while keeping queue state current.
+  const requestPlacement = (): void => {
+    if (advancing() && !matchOn()) {
+      placementFrame ??= requestAnimationFrame(() => {
+        placementFrame = null;
+        flushPlacement();
+      });
+    } else flushPlacement();
+  };
   /** The toast in view, under nothing: its middle takes a tap. */
   const seen = (t: Element): boolean => {
     const r = t.getBoundingClientRect();
@@ -422,7 +439,7 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
       || (weekStartHolds.has('settlement') && !activeScreen());
     const hidden = !first || rowTaken() || (weekStartOn && !matchOn());
     if (lane.hidden !== hidden) lane.hidden = hidden;
-    if (!hidden) place();
+    if (!hidden) requestPlacement();
     else {
       release();
       setLift(0);
@@ -443,6 +460,8 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     last = now;
     const n = shown ? notices.get(shown) : undefined;
     // An action toast's time is its offer's: it runs even while covered (#370).
+    // A timer can run before the frame callback. Check coverage using the current lane.
+    if (placementFrame !== null && !lane.hidden && n && !isActionToast(n)) flushPlacement();
     if (shown && ((n && isActionToast(n)) || (!lane.hidden && seen(shown)))) left -= dt;
     if (shown && left <= 0) shown.remove();
     else if (shown) showTimeLeft(shown);
@@ -523,7 +542,6 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
   });
   // #411: when a run ends, trim what it queued. After its stop line has joined (it
   // is emitted just after the run's last state:changed), so that line is kept.
-  const advancing = opts.advancing ?? ((): boolean => false);
   let wasAdvancing = false;
   bus.on('state:changed', () => {
     const on = advancing();
@@ -537,10 +555,10 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
   });
   onScreenChange(() => {
     if (weekStartHolds.size) render();
-    else if (shown && !lane.hidden) place();
+    else if (shown && !lane.hidden) requestPlacement();
   });
   onDialogChange(() => {
-    if (shown && !lane.hidden) place();
+    if (shown && !lane.hidden) requestPlacement();
   });
   let wasOn = matchOn();
   new MutationObserver(() => {

@@ -1272,6 +1272,8 @@ export interface TimedMatchEvents {
 }
 
 export interface MatchOverlayHandle {
+  /** Keep the scoreboard measured while the scene prepares the opening frame. */
+  setVisible?(visible: boolean): void;
   /** First credited use of a taught skill. Keep scoring and replay controls free. */
   lesson?(line: string): void;
   /** Populate a freshly mounted overlay at the saved tick in one render. */
@@ -1717,6 +1719,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   };
 
   const handle: MatchOverlayHandle = {
+    setVisible(visible) { root.style.visibility = visible ? '' : 'hidden'; },
     destroy(): void {
       offEvent();
       offStand();
