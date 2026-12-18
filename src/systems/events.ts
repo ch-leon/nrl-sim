@@ -478,7 +478,7 @@ export interface Applied {
   /** Why the choice couldn't go ahead (replaces its outcome line), e.g. a signing that fell through. */
   failed?: string;
   /** A ban this call actually wrote, so a chance can name the weeks. */
-  banned?: { name: string; weeks: number };
+  banned?: { name: string; weeks: number; playerId: string };
   /** A direct ban changed by gear, so the choice summary uses the actual ruling. */
   mouthguardUsed?: true;
   /** Each chance's roll in order, true for a hit, so the outcome says only what happened (#346). */
@@ -628,7 +628,7 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
           const result = granted.weeks === 0 ? 'The charge didn’t stick.' : 'One week off the new ban.';
           news.push({ text: `${granted.mouthguard} did ${put.name} a favour. ${result}`, kind: 'info', from: 'coach' });
         }
-        if (put.applied && put.name) banned = { name: put.name, weeks: put.standing };
+        if (put.applied && put.name && ctx.subjectId) banned = { name: put.name, weeks: put.standing, playerId: ctx.subjectId };
         break;
       }
       case 'boardPatience': s = { ...s, boardPatience: clampPatience(s.boardPatience + e.amount) }; break;
@@ -679,7 +679,7 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
         const also = costs.length > 0 ? ` Also: ${costs.join(', ')}.` : '';
         if (inner.banned) {
           const { weeks } = inner.banned;
-          news.push({ text: `${story}${story ? ' ' : ''}Out ${weeks} ${weeks === 1 ? 'week' : 'weeks'}.${also}`.trim(), kind: 'danger', ...(subjectId ? { about: { ban: subjectId } } : {}) });
+          news.push({ text: `${story}${story ? ' ' : ''}Out ${weeks} ${weeks === 1 ? 'week' : 'weeks'}.${also}`.trim(), kind: 'danger', about: { ban: inner.banned.playerId } });
         } else if (e.hit.some((h) => h.kind === 'suspend')) {
           news.push({ text: `${subjectName ?? 'A player'} was in the news, but the charge didn't stick.${also}`, kind: 'info' });
         } else if (story || also) {
@@ -765,7 +765,8 @@ export function resolveEvent(state: GameState, eventId: string, index: number, n
     kind: 'info',
     // One toast per answer, and a ban's ("will sit out a week") goes unseen once it is served (#1645).
     id: `event:${ev.id}`,
-    ...(applied.banned && ev.subjectId ? { about: { ban: ev.subjectId } } : {}),
+    // The man actually banned: a chance hit can pick someone other than the card's subject.
+    ...(applied.banned ? { about: { ban: applied.banned.playerId } } : {}),
   });
   return applied;
 }
