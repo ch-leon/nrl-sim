@@ -786,14 +786,17 @@ touch inside their 20, 45 m gained, a 40/20, a drop-out won or the ball regather
 ("The big one: +50m"; else "their ball" or "no kick"). The rule calls it on the last
 tackle from 40 m out or further. Knobs: Tuning, Specials, The big one.
 
-**Pick his pocket (#1582).** The Pickpocket special, on Pickpocket II or III, and the
-first called in defence: the tray shows its row while the other side has the ball. Called
-before their set, it runs for their next set; in a tackle where he is the only defender,
-his Pickpocket strip odds count double, on the contest's own roll. No steer: nothing
-sends him at the ball. It came off on a strip or the ball coming loose in his tackle
-("Pick his pocket: stripped it!"; else "kept hold of it", or "nobody ran at him" when
-the set brought him no one-on-one). The rule calls it at the start of their set. Knobs:
-Tuning, Specials, Pick his pocket.
+**Line him up (#1582).** The Hitman special, on Hitman II or III, and the first called
+in defence: the tray shows its row while the other side has the ball. It replaced Pick
+his pocket (Pickpocket) on Leon's decision, 18 Dec 2026. Called before their set, it runs
+from their next set to the end of the half; on his own square tackles his Hitman big-hit
+bonus counts double at Hitman II and ×1.1 at Hitman III, on the contest's own roll. It
+came off on a big hit of his ("Line him up: big hit!"; else "no big hit" at the break).
+The rule calls it at the start of their set. Knobs: Tuning, Specials, Line him up.
+
+**The big one, calls inside 40 m (Leon, 18 Dec 2026).** The coach can't call The big one
+closer than 40 m from their line, the distance the rule waits for; the tray says
+"from 40 m out".
 
 ## 6. Readability (how it is shown)
 
@@ -1161,7 +1164,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #1326 | Grand Final Week reserves two opening returns for the prologue only. Live Nines scoring, golden point and seeded finals decider. Awaiting phone sign-off. Tuning §22 | §8.1 |
 | #1580 | Specials 1/6: the coach calls Posts charge from the COACH tray's Specials row; uncalled, the prop calls it himself in the last quarter of a half, and rivals call theirs by rule. The player's card shows whenever one fires and a coach's call gets a verdict on the COACH tag. Match lab chips for both sides. Awaiting lab sign-off. Tuning: Specials | §5 Signature play |
 | #1581 | Specials 2/6: Flat chat. A Jets II or III man's special fills his tank, clears a blown one and halves its drain for the rest of the set, and the next play prefers his edge. Came off: his line break, his try or 20 m on a carry. The rule calls it with room on his edge. Lab trait modes `jets2` / `jets3`. The dummy-half's pass finds him on that play, and his contacts add 0.8 to the bust odds: the first for Jets II, every one for Jets III (Leon, 17 Dec 2026: split by tier). Against a flat side Jets II comes off on 27% of coach calls and wins 63.5% (46.2% with specials off); Jets III comes off on 42% and wins 78.2%. 2% as first built. Strength signed off by Leon, 17 Dec 2026; awaiting lab sign-off. Tuning: Specials, Flat chat; §10a | §5 Signature play, §8.2 |
-| #1582 | Specials 3/6: The big one (Big Boot II or III: the last-tackle kick is his with his Big Boot doubled; a 40/20 call goes with it) and Pick his pocket (Pickpocket II or III, the first defending special: for their next set his strip odds double in a one-on-one tackle, no steer). Tray's defending row, cards, verdicts, What won it, lab trait modes `boot2` / `boot3` / `pocket2` / `pocket3`. Engine revision 42. Against a flat side the big one comes off on 36% of firings (21% of calls) at II and 38% (23%) at III, +3.0 and +6.2 points of win rate; rule-timed from 40 m, 60% of firings. Pick his pocket's set brings a one-on-one 26 to 27% of the time (under one in three: the swap rule, Leon's call) and comes off on 9 to 11% of calls. Both below the 40% budget: awaiting Leon and lab sign-off. Tuning: Specials, The big one, Pick his pocket | §5 Signature play |
+| #1582 | Specials 3/6: The big one (Big Boot II or III: the last-tackle kick is his with his Big Boot doubled; a 40/20 call goes with it) and Line him up (Hitman II or III, the first defending special: from their next set to the end of the half his Hitman big-hit bonus on his own square tackles counts ×2 at II and ×1.1 at III, and it comes off on a big hit of his; it replaced Pick his pocket on Leon's decision, 18 Dec 2026, and The big one refuses calls inside 40 m). Tray's defending row, cards, verdicts, What won it, lab trait modes `boot2` / `boot3` / `hitman2` / `hitman3`. Engine revision 42. Against a flat side the big one comes off on 36% of firings (21% of calls) at II and 38% (23%) at III, +3.0 and +6.2 points of win rate; rule-timed from 40 m, 60% of firings. Pick his pocket's set brings a one-on-one 26 to 27% of the time (under one in three: the swap rule, Leon's call) and comes off on 9 to 11% of calls. Both below the 40% budget: awaiting Leon and lab sign-off. Tuning: Specials, The big one, Line him up | §5 Signature play |
 | #1585 | Specials 6/6: the match report's "What won it" (a special that came off, the trait credited most often) and "What cost it" (a rival's special that came off). A tally off the sim's own events (`MatchResult.whatWon`, in memory only): no dice, no new knob, the recorded events unchanged | §5 Signature play |
 
 Then BAK-207 Phase 2 (full match, scoring, halves) and Phase 3 (balance).

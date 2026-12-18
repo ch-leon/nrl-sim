@@ -1673,7 +1673,7 @@ export class MatchScene extends Phaser.Scene {
     this.refreshCallChips();
   }
 
-  /** His side's specials as tray tiles (specials.md): attack specials while his side has the ball, defending ones (Pick his pocket) while it hasn't. */
+  /** His side's specials as tray tiles (specials.md): attack specials while his side has the ball, defending ones (Line him up) while it hasn't. */
   private specialButtons(pb: LivePlayback, side: 'home' | 'away', attacking: boolean): TrayButton[] {
     return pb.specialsOf(side).filter((t) => (SPECIALS_BY_ID[t.id].way === 'attack') === attacking).map((t) => ({
       call: 'special' as const,

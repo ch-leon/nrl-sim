@@ -12,7 +12,8 @@ import { FIELD_WIDTH, MID_Y } from '../../core/field';
 import type { Side } from '../../core/snapshot';
 import { dist, type Vec } from '../../core/vec';
 import { PLAYS_BY_ID, type Play, type PlayFrom, type PlayId, type RoleRef } from '../../../data/plays';
-import { traitLevel } from '../../../data/traits';
+import { traitBoost, traitLevel } from '../../../data/traits';
+import { TRAIT_PTS } from '../traits';
 import { PLAYS, POSTS_CHARGE, POSTS_CHARGE_PLAY, livePlay, pickAutoPlay, playBonus, playFit, playOdds, playOutcome, playTitle, playWhen, roleSlot, type Edge, type LivePlayId, type PlayFacts, type PlayFit } from '../plays';
 import { FIVE_EIGHTH, FULLBACK, HOOKER, KICKER, PROP, ROLES } from '../roles';
 import { inPack, scrumWing } from '../scrum';
@@ -71,17 +72,13 @@ interface BigOneRun {
   settled: boolean;
 }
 
-/** Pick his pocket (specials.md): called (armed) until their set starts, then running for that set. */
-interface PocketRun {
+/** Line him up (specials.md): called (armed) until their set starts, then running to the end of the half. */
+interface LineUpRun {
   side: Side;
   slot: number;
   key: string;
   byCoach: boolean;
   running: boolean;
-  /** The tick it fired: the new set it fired on is not its end. */
-  firedAt: number;
-  /** His one-on-one tackles in the set so far (the harness's "did the set bring him one"). */
-  oneOnOnes: number;
   settled: boolean;
 }
 
@@ -100,10 +97,8 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   private readonly flatChat: Record<Side, FlatChatRun | null> = { home: null, away: null };
   /** A side's The big one this set, once it has fired (one special a set, rule 4). */
   private readonly bigOne: Record<Side, BigOneRun | null> = { home: null, away: null };
-  /** A defending side's Pick his pocket: called and waiting for their set, or running for it. */
-  private readonly pocket: Record<Side, PocketRun | null> = { home: null, away: null };
-  /** Pick his pocket's sets, and how many brought him a one-on-one tackle, by his side (the balance harness reads it; no effect on play). */
-  readonly pocketTally: Record<Side, { sets: number; oneOnOne: number }> = { home: { sets: 0, oneOnOne: 0 }, away: { sets: 0, oneOnOne: 0 } };
+  /** A defending side's Line him up: called and waiting for their set, or running to the end of the half. */
+  private readonly pocket: Record<Side, LineUpRun | null> = { home: null, away: null };
 
   private sheetSpecialsOf(side: Side): SheetSpecial[] {
     const nine = this.players.filter((p) => p.side === side).sort((a, b) => a.slot - b.slot);
@@ -454,7 +449,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     const att = this.pendingSpecial[side];
     const pocket = this.pocket[side];
     return this.specialMen(side).map(({ id, p, level }) => {
-      const pending = id === 'pick-his-pocket' ? !!pocket && !pocket.running && pocket.key === p.key : !!att && att.key === p.key && att.id === id;
+      const pending = id === 'line-him-up' ? !!pocket && !pocket.running && pocket.key === p.key : !!att && att.key === p.key && att.id === id;
       return { id, slot: p.slot, key: p.key, name: p.name, level, why: pending ? 'called' : this.refusalFor(side, id, p), pending };
     });
   }
@@ -477,7 +472,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     const p = this.pendingSpecial[side];
     if (p) return { id: p.id, slot: p.slot };
     const pocket = this.pocket[side];
-    return pocket && !pocket.running ? { id: 'pick-his-pocket', slot: pocket.slot } : null;
+    return pocket && !pocket.running ? { id: 'line-him-up', slot: pocket.slot } : null;
   }
 
   /**
@@ -488,9 +483,9 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     const why = this.specialRefusalFor(side, id, slot);
     if (why) return why;
     const m = this.specialMen(side).find((x) => (id === undefined || x.id === id) && (slot === undefined || x.p.slot === slot) && this.refusalFor(side, x.id, x.p) === null)!;
-    if (m.id === 'pick-his-pocket') {
+    if (m.id === 'line-him-up') {
       // Defending: it waits for their set, takes none of his side's attack (rule 4), and fires at once if their set has not had a tackle yet.
-      this.pocket[side] = { side, slot: m.p.slot, key: m.p.key, byCoach: true, running: false, firedAt: -1, oneOnOnes: 0, settled: false };
+      this.pocket[side] = { side, slot: m.p.slot, key: m.p.key, byCoach: true, running: false, settled: false };
       this.emit('coach-call', `${this.names[side]} coach calls ${SPECIALS_BY_ID[m.id].name}`, m.p);
       this.events[this.events.length - 1]!.detail = `special:${m.id}`;
       if (this.tackles === 0 && this.attacking === other(side)) this.firePocket(m.p, true);
@@ -859,31 +854,31 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     if (run.byCoach) this.announcePaid(this.judge.special(run.side, 'big-one', paid, how, Math.max(0, metres)));
   }
 
-  // ── Pick his pocket (specials.md, The first four) ────────────────────────
-  /** The man a Pick his pocket runs for, while he is still on in his shirt. */
-  private pocketMan(run: PocketRun): Player | null {
+  // ── Line him up (specials.md, The first four) ────────────────────────────
+  /** The man a Line him up runs for, while he is still on in his shirt. */
+  private pocketMan(run: LineUpRun): Player | null {
     const p = this.at(run.side, run.slot);
     return p.key === run.key && this.onField(p) && p.subFor === null ? p : null;
   }
 
-  /** Pick his pocket fires (their set starts, or has had no tackle yet): spent, and the card. */
+  /** Line him up fires (their set starts, or has had no tackle yet): spent, and the card. */
   private firePocket(p: Player, byCoach: boolean): void {
     const side = p.side;
-    this.spend(p, 'pick-his-pocket');
-    this.pocket[side] = { side, slot: p.slot, key: p.key, byCoach, running: true, firedAt: this.tick, oneOnOnes: 0, settled: false };
-    this.emit('special', `${p.name} is after the ball!`, p);
-    this.events[this.events.length - 1]!.detail = byCoach ? 'pick-his-pocket:coach' : 'pick-his-pocket';
+    this.spend(p, 'line-him-up');
+    this.pocket[side] = { side, slot: p.slot, key: p.key, byCoach, running: true, settled: false };
+    this.emit('special', `${p.name} lines them up!`, p);
+    this.events[this.events.length - 1]!.detail = byCoach ? 'line-him-up:coach' : 'line-him-up';
   }
 
   /**
-   * Each tick, and at a new set: a running Pick his pocket ends with the set (or when he goes off), unless a strip
-   * or a loose ball in his tackle settled it first; one called and waiting fires as their set starts, or lapses at
+   * Each tick, and at a new set: a running Line him up ends at the break (or when he goes off), unless a big hit
+   * of his settled it first; one called and waiting fires as their set starts, or lapses at
    * the break, unspent; with none called, the rule may fire one as their set starts.
    */
   private watchPocket(newSet: boolean, atBreak: boolean): void {
     for (const side of ['home', 'away'] as const) {
       const run = this.pocket[side];
-      if (run?.running && ((newSet && (run.firedAt !== this.tick || atBreak)) || !this.pocketMan(run))) {
+      if (run?.running && (atBreak || this.finished || !this.pocketMan(run))) {
         this.endPocket(run);
         this.pocket[side] = null;
         continue;
@@ -891,20 +886,20 @@ export abstract class LiveSetPlays extends LivePairingRecords {
       if (!newSet || run?.running) continue;
       if (run && (atBreak || this.finished)) {
         this.pocket[side] = null;
-        if (run.byCoach) this.announcePaid(this.judge.special(side, 'pick-his-pocket', false, 'lapsed'));
+        if (run.byCoach) this.announcePaid(this.judge.special(side, 'line-him-up', false, 'lapsed'));
         continue;
       }
       if (atBreak || this.finished || this.attacking === side || SPECIALS.on <= 0) continue;
       if (run) {
         const p = this.pocketMan(run);
-        if (p && !p.hurt && this.spentIn(side, p.key, 'pick-his-pocket') === null) this.firePocket(p, true);
+        if (p && !p.hurt && this.spentIn(side, p.key, 'line-him-up') === null) this.firePocket(p, true);
         else {
           this.pocket[side] = null;
-          if (run.byCoach) this.announcePaid(this.judge.special(side, 'pick-his-pocket', false, 'lapsed'));
+          if (run.byCoach) this.announcePaid(this.judge.special(side, 'line-him-up', false, 'lapsed'));
         }
         continue;
       }
-      const chances: SpecialChance[] = this.specialMen(side).filter((m) => m.id === 'pick-his-pocket').map(({ id, p }) => ({
+      const chances: SpecialChance[] = this.specialMen(side).filter((m) => m.id === 'line-him-up').map(({ id, p }) => ({
         id, slot: p.slot, key: p.key,
         refusal: this.spentIn(side, p.key, id) !== null ? 'used' : this.onField(p) && p.subFor === null && !p.hurt ? null : 'not now',
       }));
@@ -916,34 +911,32 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   }
 
   /**
-   * A contact (live/contact.ts): his Pickpocket's multiplier on this tackle, `specials.pickPocket.rare` / `.gold`
-   * by tier, when he is the tackler on Pick his pocket against their carrier, else 1. A one-on-one is counted.
+   * A contact (live/contact.ts): the extra big-hit chance Line him up gives `t` on this tackle, his Hitman big-hit
+   * bonus × (`hit` − 1), `specials.lineHimUp.rare` / `.gold` by tier, when he is the tackler on a running Line him up
+   * that has not come off, on a square tackle; else 0.
    */
-  protected pocketContest(c: Player, t: Player, oneOnOne: boolean): number {
+  protected lineHimUpBonus(t: Player, square: boolean): number {
     const run = this.pocket[t.side];
-    if (!run?.running || run.settled || c.side === t.side || this.pocketMan(run) !== t) return 1;
-    if (oneOnOne) run.oneOnOnes++;
-    return (traitLevel(t.traits, 'pickpocket') >= 3 ? SPECIALS.pickPocket.gold : SPECIALS.pickPocket.rare).strip;
+    if (!square || !run?.running || run.settled || this.pocketMan(run) !== t) return 0;
+    const times = (traitLevel(t.traits, 'hitman') >= 3 ? SPECIALS.lineHimUp.gold : SPECIALS.lineHimUp.rare).hit;
+    return TRAIT_PTS.hitman * traitBoost(t.traits, 'hitman') * (times - 1);
   }
 
-  /** The ball comes free in his tackle on Pick his pocket (live/contact.ts): a strip, or lost by the carrier. It came off. */
-  protected pocketTook(t: Player, how: 'strip' | 'loose'): void {
+  /** His big hit on Line him up (live/contact.ts). It came off; the bonus stops with it. */
+  protected lineHimUpHit(t: Player): void {
     const run = this.pocket[t.side];
     if (!run?.running || run.settled || this.pocketMan(run) !== t) return;
     run.settled = true;
-    this.emit('special-success', `${t.name} picks his pocket!`, t);
-    this.events[this.events.length - 1]!.detail = 'pick-his-pocket';
-    if (run.byCoach) this.announcePaid(this.judge.special(run.side, 'pick-his-pocket', true, how));
+    this.emit('special-success', `${t.name} lines him up!`, t);
+    this.events[this.events.length - 1]!.detail = 'line-him-up';
+    if (run.byCoach) this.announcePaid(this.judge.special(run.side, 'line-him-up', true, 'big-hit'));
   }
 
-  /** Its set is over: counted for the harness, and a verdict for one that never came off. */
-  private endPocket(run: PocketRun): void {
-    const tally = this.pocketTally[run.side];
-    tally.sets++;
-    if (run.oneOnOnes > 0) tally.oneOnOne++;
+  /** The half is over, or he has gone off: a verdict for one that never came off. */
+  private endPocket(run: LineUpRun): void {
     if (run.settled) return;
     run.settled = true;
-    if (run.byCoach) this.announcePaid(this.judge.special(run.side, 'pick-his-pocket', false, run.oneOnOnes > 0 ? 'held' : 'no-chance'));
+    if (run.byCoach) this.announcePaid(this.judge.special(run.side, 'line-him-up', false, 'no-big-hit'));
   }
 
   protected launchSignature(launcher: Player): boolean {

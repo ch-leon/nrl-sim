@@ -28,11 +28,11 @@ export const DEFAULT_AWAY = LAB_CLUBS[1]?.id ?? 'away';
 /**
  * gen: traits as the club rolled them · none: strip them · stars: two level-III position traits each ·
  * jets2 / jets3: both wingers Jets II or III and nobody else a trait, so Flat chat (specials.md) is the
- * only special on the field. boot2 / boot3: the halfback Big Boot II or III (The big one); pocket2 /
- * pocket3: the hooker Pickpocket II or III (Pick his pocket), the same way.
+ * only special on the field. boot2 / boot3: the halfback Big Boot II or III (The big one); hitman2 /
+ * hitman3: the hooker Hitman II or III (Line him up), the same way.
  */
-export type TraitMode = 'gen' | 'none' | 'stars' | 'jets2' | 'jets3' | 'boot2' | 'boot3' | 'pocket2' | 'pocket3';
-export const TRAIT_MODES: readonly TraitMode[] = ['gen', 'none', 'stars', 'jets2', 'jets3', 'boot2', 'boot3', 'pocket2', 'pocket3'];
+export type TraitMode = 'gen' | 'none' | 'stars' | 'jets2' | 'jets3' | 'boot2' | 'boot3' | 'hitman2' | 'hitman3';
+export const TRAIT_MODES: readonly TraitMode[] = ['gen', 'none', 'stars', 'jets2', 'jets3', 'boot2', 'boot3', 'hitman2', 'hitman3'];
 
 /** The specials modes: the one position given the trait, at level II or III, and nobody else a trait. */
 const SPECIAL_MODES: Readonly<Partial<Record<TraitMode, { position: RosterEntry['position']; id: TraitInstance['id']; level: 2 | 3 }>>> = {
@@ -40,8 +40,8 @@ const SPECIAL_MODES: Readonly<Partial<Record<TraitMode, { position: RosterEntry[
   jets3: { position: 'winger', id: 'jets', level: 3 },
   boot2: { position: 'halfback', id: 'bigBoot', level: 2 },
   boot3: { position: 'halfback', id: 'bigBoot', level: 3 },
-  pocket2: { position: 'hooker', id: 'pickpocket', level: 2 },
-  pocket3: { position: 'hooker', id: 'pickpocket', level: 3 },
+  hitman2: { position: 'hooker', id: 'hitman', level: 2 },
+  hitman3: { position: 'hooker', id: 'hitman', level: 3 },
 };
 export const isTraitMode = (s: string | null | undefined): s is TraitMode => TRAIT_MODES.includes(s as TraitMode);
 

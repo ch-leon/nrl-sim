@@ -110,8 +110,8 @@ export function reportMarkdown(r: ReportInput): string {
     if (base.counts.bombDuels) columns.push('bombDuels', 'crossFieldDuels');
     if (base.counts.kickingPlayers) columns.push('kickingPlayers', 'sidesWithTwoKicks', 'bothSidesShared');
     if (base.counts.trySavers) columns.push('trySavers', 'coverMisses');
-    // Specials (specials.md): fired, came off, and Pick his pocket's sets with a one-on-one; only where one fired.
-    if (rows.some((r) => r.counts.specials?.mean)) columns.push('coachCalls', 'callsPaid', 'specials', 'specialsCameOff', 'pocketSets', 'pocketOneOnOne');
+    // Specials (specials.md): fired and came off; only where one fired.
+    if (rows.some((r) => r.counts.specials?.mean)) columns.push('coachCalls', 'callsPaid', 'specials', 'specialsCameOff');
     if (base.counts.elapsedSeconds) columns.push('scrumsKnockOn', 'scrumsForwardPass', 'scrumRetains', 'scrumSteals', 'possession', 'elapsedSeconds');
     // Ball-watching (#1203): shown once any row has a lapse, so the baseline's zeros sit beside them.
     if (rows.some((x) => x.counts.lapses?.mean)) columns.push('lapses', 'lapsesCaught', 'lapseBreaks', 'lapseTries');

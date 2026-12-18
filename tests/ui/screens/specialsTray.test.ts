@@ -47,11 +47,11 @@ describe('the Specials row in the coach tray', () => {
     expect(trayRows([...on('rush'), special(7, null)], false).map((r) => r.id)).toEqual(['rush']);
   });
 
-  it('Pick his pocket is a defending special: its row shows without the ball, not with it (#1582)', () => {
-    const pocket: TrayButton = { call: 'special', why: null, special: { id: 'pick-his-pocket', slot: 6, name: 'Mo Kali', portrait: '', level: 2, pending: false } };
+  it('Line him up is a defending special: its row shows without the ball, not with it (#1582)', () => {
+    const pocket: TrayButton = { call: 'special', why: null, special: { id: 'line-him-up', slot: 6, name: 'Mo Kali', portrait: '', level: 2, pending: false } };
     expect(trayRows([...on('rush'), pocket], false).map((r) => r.id)).toEqual(['special', 'rush']);
     expect(trayRows([...on('hit-up'), pocket], true).map((r) => r.id)).toEqual(['hit-up']);
-    expect(callResultText({ side: 'home', call: 'special', special: 'pick-his-pocket', paid: true, metres: 0, how: 'strip' })).toBe('Pick his pocket: stripped it!');
+    expect(callResultText({ side: 'home', call: 'special', special: 'line-him-up', paid: true, metres: 0, how: 'big-hit' })).toBe('Line him up: big hit!');
     expect(callResultText({ side: 'home', call: 'special', special: 'big-one', paid: true, metres: 0, how: 'touch' })).toBe('The big one: touch in their 20');
   });
 

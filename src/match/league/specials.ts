@@ -52,22 +52,24 @@ export const SPECIALS = {
    * by tier, `rare` for Big Boot II and `gold` for III. It does not use the set's coach call, so
    * a 40/20 call reaches from deeper. It came off on touch inside their `touchInsideM`, `gainM`
    * metres gained, a drop-out, or the kick regathered. The rule calls it at the last play-the-ball
-   * from `ruleFromM` metres or more out from their line.
+   * from `ruleFromM` metres or more out from their line, and the coach can't call it closer in than
+   * that either (Leon, 18 Dec 2026).
    */
   bigOne: { touchInsideM: 20, gainM: 45, ruleFromM: 40,
     rare: { boot: 2 },
     gold: { boot: 2 },
   },
   /**
-   * Pick his pocket (Pickpocket, specials.md "The first four"): called while defending; for
-   * their set (the one starting, else their next) his Pickpocket counts `strip` × in a
-   * one-on-one tackle of his (contestTraits), by tier: `rare` for II, `gold` for III. No steer:
-   * nothing sends a carry his way. It came off on a strip, or the ball lost in his tackle. The rule
-   * calls it as their set starts.
+   * Line him up (Hitman, specials.md "The first four"; Leon, 18 Dec 2026, replacing Pick his
+   * pocket): called while defending; from their set (the one starting, else their next) to the
+   * end of the half, his Hitman big-hit bonus counts `hit` × on his own square tackles. By tier:
+   * `rare` for Hitman II, `gold` for III. It came off on a big hit of his. The rule calls it as
+   * their set starts.
    */
-  pickPocket: {
-    rare: { strip: 2 },
-    gold: { strip: 2 },
+  lineHimUp: {
+    rare: { hit: 2 },
+    // Hitman III is weaker (Leon, 18 Dec 2026): at 1.1 both the prop and the hooker come off inside 40 to 60%.
+    gold: { hit: 1.1 },
   },
 };
 
@@ -78,8 +80,8 @@ export const SPECIAL_SLOTS: Readonly<Record<SpecialId, readonly number[]>> = {
   'flat-chat': Array.from({ length: PLAYERS }, (_, slot) => slot),
   // The big one is his wherever he stands: the dummy-half finds him for the last-tackle kick.
   'big-one': Array.from({ length: PLAYERS }, (_, slot) => slot),
-  // Pick his pocket is his own tackles, wherever he defends.
-  'pick-his-pocket': Array.from({ length: PLAYERS }, (_, slot) => slot),
+  // Line him up is his own tackles, wherever he defends.
+  'line-him-up': Array.from({ length: PLAYERS }, (_, slot) => slot),
 };
 
 /** A man on a sheet who holds a special (rule 1), keyed as the live sim keys its players (squad id, else name). */
@@ -170,6 +172,9 @@ export function specialRefusal(id: SpecialId, f: SpecialFacts): string | null {
     if (f.play.kickAway) return 'the kick’s away';
     if ((f.tacklesDone ?? 0) < CALLS.lastFrom) return 'from tackle 4';
     if (f.passedBy) return 'the ball’s gone past him';
+    // Leon, 18 Dec 2026: refuse calls inside 40 m. From closer in, most kicks are too short to gain
+    // `gainM` or find touch inside their 20. The same distance the rule waits for (`ruleFromM`).
+    if (f.play.toLine < SPECIALS.bigOne.ruleFromM) return `from ${SPECIALS.bigOne.ruleFromM} m out`;
   }
   return null;
 }

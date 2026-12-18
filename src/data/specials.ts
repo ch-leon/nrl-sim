@@ -8,7 +8,7 @@
 // is the player's surname.
 import type { TraitId } from './traits';
 
-export type SpecialId = 'posts-charge' | 'flat-chat' | 'big-one' | 'pick-his-pocket';
+export type SpecialId = 'posts-charge' | 'flat-chat' | 'big-one' | 'line-him-up';
 
 export interface SpecialDef {
   id: SpecialId;
@@ -19,8 +19,8 @@ export interface SpecialDef {
   minLevel: 2 | 3;
   /** Called with the ball (attack) or without it (defence). */
   way: 'attack' | 'defence';
-  /** How long it lasts once it fires: the next play, or the set. */
-  scope: 'play' | 'set';
+  /** How long it lasts once it fires: the next play, the set, or the rest of the half. */
+  scope: 'play' | 'set' | 'half';
   /** The tile's second line, under the move's name. */
   tile: string;
   /** Mick: on the card, when it came off, and when it didn't. At least three each. */
@@ -129,33 +129,33 @@ export const SPECIALS_CATALOGUE: readonly SpecialDef[] = [
     },
   },
   {
-    id: 'pick-his-pocket',
-    name: 'Pick his pocket',
-    trait: 'pickpocket',
+    id: 'line-him-up',
+    name: 'Line him up',
+    trait: 'hitman',
     minLevel: 2,
     way: 'defence',
-    scope: 'set',
-    tile: 'their next set, one on one',
+    scope: 'half',
+    tile: 'rest of the half, big hits',
     lines: {
       card: [
-        'Watch the ball, not the man.',
-        '{player}’s got his eye on the ball. Hide your wallets.',
-        'Get him one on one and let {player} go shopping.',
+        '{player}’s picked his man. Somebody warn him.',
+        'Eyes on the ball carrier. {player}’s got other ideas.',
+        '{player} wants one. He’ll wait all half for it.',
       ],
       cameOff: [
-        'Had it off him before he knew he was tackled. Check your wallets.',
-        'Their bloke’s still patting himself down looking for it.',
-        'Light fingers, {player}. Don’t leave your phone in the sheds.',
+        '{player} lined him up and put him in the second row.',
+        'Squared him up, dropped him. Textbook, {player}.',
+        'He saw {player} coming. Didn’t help.',
       ],
       didnt: [
-        'He went for the ball. The ball went with the bloke.',
-        'Nobody ran at him. Smart blokes.',
-        'Hands on it, never got it. He’ll be sulking about that one.',
+        'Lined them up all half. Never got one.',
+        'Plenty of shoulder. Nobody in front of it.',
+        '{player} kept lining them up. They kept stepping round.',
       ],
       cost: [
-        '{player} took it off us like it was his to begin with.',
-        'We ran it straight at {player}. Wouldn’t do that twice.',
-        'Lost the ball to {player} one on one. Somebody check the bloke’s pockets.',
+        '{player} lined ours up and left them on the deck.',
+        'Every time we ran at {player}, he was waiting.',
+        'One big hit from {player} and we never got going again.',
       ],
     },
   },

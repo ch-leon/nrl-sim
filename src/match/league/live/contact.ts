@@ -301,8 +301,9 @@ export abstract class LiveContact extends LivePenalties {
     const botched = this.scripted;
     if (botched && botched.outcome !== 'ok' && botched.step === 1 && botched.men[0] === this.indexOf(c)) this.breakDown(c);
     const sit = this.situation(c, t, committed);
-    // Pick his pocket (specials.md): his Pickpocket counts double in his own one-on-one tackles this set.
-    const tr = contestTraits(c.traits, t.traits, sit, this.toLine(c) <= FINISHER_M, this.pocketContest(c, t, sit.defenders === 1));
+    const tr = contestTraits(c.traits, t.traits, sit, this.toLine(c) <= FINISHER_M);
+    // Line him up (specials.md): his Hitman big-hit bonus counts `hit` × on his own square tackles, to the end of the half.
+    tr.mods.bigHit = (tr.mods.bigHit ?? 0) + this.lineHimUpBonus(t, sit.angle === 'square');
     // The game plans weigh in: how much the attack wants the offload, how the line tackles.
     const plan = this.atkPlan(c);
     const dplan = this.defPlan();
@@ -349,7 +350,6 @@ export abstract class LiveContact extends LivePenalties {
         if (this.recallAdvantage() || this.recallErrorAdvantage()) return;
         // One-on-one, he rips it free: the tackler is the new carrier.
         this.emit('strip', `${t.name} strips the ball from ${c.name}!`, t, credit);
-        this.pocketTook(t, 'strip');
         this.react(c, 'error');
         this.tagContact(c, [t]);
         this.lock(c, 'tackled', 14);
@@ -434,7 +434,8 @@ export abstract class LiveContact extends LivePenalties {
       this.react(c, 'error');
       this.tagContact(c, [t]);
       this.events[this.events.length - 1]!.detail = 'contact';
-      this.pocketTook(t, 'loose');
+      // A big hit that knocks the ball loose is still his big hit (Line him up comes off on it).
+      if (outcome === 'big-hit') this.lineHimUpHit(t);
       this.lock(c, 'tackled', LIVE.contactTicks);
       this.lock(t, 'tackle', LIVE.contactTicks);
       this.lastTouch = c.side;
@@ -456,6 +457,8 @@ export abstract class LiveContact extends LivePenalties {
       this.emit('touch', `${t.name} bundles ${c.name} into touch`, t);
       this.tagContact(c, [t]);
       this.events[this.events.length - 1]!.detail = 'bundled';
+      // A big hit that bundles him into touch is still his big hit (Line him up comes off on it).
+      if (outcome === 'big-hit') this.lineHimUpHit(t);
       this.lock(c, 'tackled', LIVE.contactTicks);
       this.lock(t, 'tackle', LIVE.contactTicks);
       this.lastTouch = c.side;
@@ -466,6 +469,7 @@ export abstract class LiveContact extends LivePenalties {
     if (outcome === 'big-hit') {
       // Smashed backwards at contact: no wrestle, he is down.
       this.emit('big-hit', `${t.name} smashes ${c.name} backwards!`, t, credit);
+      this.lineHimUpHit(t);
       this.tagContact(c, [t]);
       if (this.scuffles && this.offerScuffle(t, c, 'big-hit')) return;
       const drive = scale(back, LIVE.driveBack);

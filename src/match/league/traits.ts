@@ -66,7 +66,7 @@ function add(out: ContestTraits, key: keyof ContestMods, outcome: ContestOutcome
  * outcomes, the tackler's defensive traits lift his, and the double-edged
  * ones cut both ways. `nearLine`: the carrier is inside the Finisher zone.
  */
-export function contestTraits(carrier: readonly TraitInstance[], tackler: readonly TraitInstance[], s: Situation, nearLine: boolean, pocket = 1): ContestTraits {
+export function contestTraits(carrier: readonly TraitInstance[], tackler: readonly TraitInstance[], s: Situation, nearLine: boolean): ContestTraits {
   const out: ContestTraits = { mods: {}, credit: {} };
   const best = new Map<ContestOutcome, number>();
   // Carrier.
@@ -83,8 +83,7 @@ export function contestTraits(carrier: readonly TraitInstance[], tackler: readon
   // Tackler.
   if (s.angle === 'square') add(out, 'bigHit', 'big-hit', tackler, 'hitman', TRAIT_PTS.hitman, best);
   add(out, 'bigHit', 'big-hit', tackler, 'hothead', TRAIT_PTS.hothead, best);
-  // Pick his pocket (specials.md): `pocket` × his Pickpocket for a set, his tackles only (1 otherwise).
-  if (s.defenders === 1) add(out, 'strip', 'strip', tackler, 'pickpocket', TRAIT_PTS.pickpocket * pocket, best);
+  if (s.defenders === 1) add(out, 'strip', 'strip', tackler, 'pickpocket', TRAIT_PTS.pickpocket, best);
   if (s.defenders >= 2) {
     const wall = traitBoost(tackler, 'brickWall');
     if (wall > 0) {

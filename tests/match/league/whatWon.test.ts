@@ -92,26 +92,26 @@ describe('WhatWonTally', () => {
     expect(t.result()!.specials.map((s) => s.cameOff)).toEqual([false, true]);
   });
 
-  it('tallies The big one and Pick his pocket from the same pair, the pocket’s success on the tackler who took it (#1582)', () => {
+  it('tallies The big one and Line him up from the same pair, Line him up’s success on the tackler who took it (#1582)', () => {
     const t = new WhatWonTally();
     t.note(ev('special', { detail: 'big-one:coach', player: 'Ben Rowe', slot: 5 }));
     t.note(ev('special-success', { detail: 'big-one', player: 'Ben Rowe', slot: 5 }));
-    t.note(ev('special', { detail: 'pick-his-pocket', side: 'away', player: 'Mo Kali', slot: 6 }));
-    t.note(ev('special', { detail: 'pick-his-pocket:coach', player: 'Sione Taufa', slot: 6 }));
-    t.note(ev('special-success', { detail: 'pick-his-pocket', player: 'Sione Taufa', slot: 6 }));
+    t.note(ev('special', { detail: 'line-him-up', side: 'away', player: 'Mo Kali', slot: 6 }));
+    t.note(ev('special', { detail: 'line-him-up:coach', player: 'Sione Taufa', slot: 6 }));
+    t.note(ev('special-success', { detail: 'line-him-up', player: 'Sione Taufa', slot: 6 }));
     expect(t.result()!.specials).toEqual([
       { side: 'home', player: 'Ben Rowe', special: 'big-one', byCoach: true, cameOff: true },
-      { side: 'away', player: 'Mo Kali', special: 'pick-his-pocket', byCoach: false, cameOff: false },
-      { side: 'home', player: 'Sione Taufa', special: 'pick-his-pocket', byCoach: true, cameOff: true },
+      { side: 'away', player: 'Mo Kali', special: 'line-him-up', byCoach: false, cameOff: false },
+      { side: 'home', player: 'Sione Taufa', special: 'line-him-up', byCoach: true, cameOff: true },
     ]);
   });
 
-  it('a whole match with Big Boot and Pickpocket men puts both on the result, from the sim’s own events', () => {
+  it('a whole match with Big Boot and Hitman men puts both on the result, from the sim’s own events', () => {
     const sheet = (id: string): TeamSheet => {
       const s = sideSheet(id, { rating: 60 });
       for (const r of [...s.roster!, ...(s.bench ?? [])]) r.traits = [];
       s.roster![FIVE_EIGHTH]!.traits = [{ id: 'bigBoot', level: 3 }];
-      s.roster![HOOKER]!.traits = [{ id: 'pickpocket', level: 3 }];
+      s.roster![HOOKER]!.traits = [{ id: 'hitman', level: 3 }];
       return s;
     };
     const seen = new Set<string>();
@@ -123,7 +123,7 @@ describe('WhatWonTally', () => {
         if (sp.cameOff) cameOff++;
       }
     }
-    expect([...seen].sort()).toEqual(['big-one', 'pick-his-pocket']);
+    expect([...seen].sort()).toEqual(['big-one', 'line-him-up']);
     expect(cameOff).toBeGreaterThan(0);
   });
 

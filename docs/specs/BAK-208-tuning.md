@@ -2033,25 +2033,26 @@ it. No new dice: a pass to him he can no longer take becomes the dummy-half's ki
 | `specials.bigOne.gold.boot` | 2 | Big Boot III (Gold): as `rare.boot` (III 2.2 → 4.4). The tiers differ through the trait level. 38% of firings, 23% of calls, 57.8% won (51.5% off). Raising it barely moves the rate: most misses are short attacking kicks (#1582). |
 | `specials.bigOne.touchInsideM` | 20 m | Came off: the kick finds touch with its touch point inside the defending 20 (their 20 m line). A 40/20, a regather (his side keeps it), and a drop-out won also count. |
 | `specials.bigOne.gainM` | 45 m | Came off: the kick's settled ball (caught, dead or grounded) is this many metres downfield of where he struck it. Out on the full or short of this: "their ball". |
-| `specials.bigOne.ruleFromM` | 40 m | The rule (`pickAutoSpecial`) calls it on the last tackle only this far from their line or further, so the rule does not spend it on a short kick a grubber or bomb would take. |
+| `specials.bigOne.ruleFromM` | 40 m | The rule (`pickAutoSpecial`) calls it on the last tackle only this far from their line or further, so the rule does not spend it on a short kick a grubber or bomb would take. Since Leon's decision of 18 Dec 2026 the coach can't call it closer in than this either (the tray says "from 40 m out"). Coach-called with that refusal: 42.7% of firings at II, 47.6% at III. |
 
-#### Pick his pocket (#1582)
+#### Line him up (#1582)
 
-The Pickpocket special, on Pickpocket II or III, from any shirt; the first defending
-special. Callable while defending (or before their set, at a turnover or a kick), never
-with the ball. A call arms it; it fires at the start of their next set (at once if their
-set is at tackle 0) and runs to the end of that set. It does not take a coach call. For
-that set, in a tackle where he is the only defender (the contest's `defenders` is 1),
-his Pickpocket strip term counts `strip` times (`contestTraits(..., pocket)`,
-`pocketContest`, `live/contact.ts`). The contest's own roll; no new dice and no steer.
-Came off: a strip, or the ball coming loose in his tackle. The verdict settles at the
-set's end (new set, turnover, half-time, full time, golden point, scrum) as "kept hold
-of it", or "nobody ran at him" if no one-on-one came.
+The Hitman special, on Hitman II or III, from any shirt; the first defending special.
+It replaced Pick his pocket (Pickpocket) on Leon's decision, 18 Dec 2026. Callable while
+defending (or before their set, at a turnover or a kick), never with the ball. A call
+arms it; it fires at the start of their next set (at once if their set is at tackle 0)
+and runs to the end of the half, or until he goes off. It does not take a coach call.
+While it runs and has not come off, on a square tackle where he is the tackler, his
+Hitman big-hit bonus (`traits.hitman` 0.12 × his level's `LEVEL_MULT`) is added again
+× (`hit` − 1) (`lineHimUpBonus`, `live/contact.ts`). The contest's own roll; no new dice.
+Came off: a big hit of his, including one that knocks the ball loose or bundles the
+carrier into touch; the lift stops then. Otherwise the verdict settles at the break
+(half-time, full time, golden point) as "no big hit".
 
 | Knob | Default | Meaning |
 |---|---|---|
-| `specials.pickPocket.rare.strip` | 2 | Pickpocket II (Rare): his Pickpocket strip points (`traits.pickpocket` 0.08 × ×1.6) × this in a one-on-one tackle in his set. His set brought a one-on-one 27% of the time (hooker); 9% of calls came off. |
-| `specials.pickPocket.gold.strip` | 2 | Pickpocket III (Gold): as `rare.strip` (0.08 × ×2.2 × 2). 26% of sets brought a one-on-one; 11% of calls came off. |
+| `specials.lineHimUp.rare.hit` | 2 | Hitman II (Rare): his Hitman big-hit bonus on his own square tackles × this, to the end of the half (Leon, 18 Dec 2026). Against a flat side it comes off on 57.4% of firings for a Hitman II prop and 63.2% for a Hitman II hooker, coach-called or rule-timed. |
+| `specials.lineHimUp.gold.hit` | 1.1 | Hitman III (Gold): as `rare.hit`, weaker so the tier stays inside 40 to 60% (Leon, 18 Dec 2026). Against a flat side it comes off on 57.4% of firings for a Hitman II prop and 63.2% for a Hitman II hooker, coach-called or rule-timed.I |
 
 
 ## Defensive retreat correction (#625, draft)

@@ -297,11 +297,8 @@ const specialResult = (v: CallVerdict): string => {
   if (v.how === 'on-full') return 'out on the full';
   if (v.how === 'no-kick') return 'no kick';
   if (v.special === 'big-one') return v.metres > 0 ? `${v.metres} m, their ball` : 'their ball';
-  // Pick his pocket: the ball off him, or nothing doing.
-  if (v.how === 'strip') return 'stripped it!';
-  if (v.how === 'loose') return 'knocked it loose';
-  if (v.how === 'no-chance') return 'nobody ran at him';
-  if (v.special === 'pick-his-pocket') return 'kept hold of it';
+  // Line him up: a big hit of his, or none by the end of the half.
+  if (v.special === 'line-him-up') return v.paid ? 'big hit!' : 'no big hit';
   if (v.how === 'bust') return 'busted through';
   if (v.how === 'fend') return 'fended him off';
   if (v.how === 'breakdown') return 'broke down';

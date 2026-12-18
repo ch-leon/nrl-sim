@@ -549,7 +549,7 @@ export function callForRole(call: CoachCall, attacking: boolean): boolean {
  * this moment (the captain already chose it, the siren has gone). Pure: no dice.
  */
 export function trayRows(calls: readonly TrayButton[], attacking: boolean, cap: TrayCap = TRAY_CAP): TrayRow[] {
-  // A special goes by its own way (specials.md): an attacking one with the ball, a defending one (Pick his pocket) without.
+  // A special goes by its own way (specials.md): an attacking one with the ball, a defending one (Line him up) without.
   const mine = calls.filter((c) => (c.special ? (SPECIALS_BY_ID[c.special.id].way === 'attack') === attacking : callForRole(c.call, attacking)));
   const paired = new Set<CoachCall>(TRAY_PAIRS.flatMap(([, a, b]) => [a, b]));
   const rows: TrayRow[] = [];
