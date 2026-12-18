@@ -121,8 +121,8 @@ export const RAIL_INSET_VAR = '--nrl-rail-w';
  * A phone on its side: width to spare and no height. Under 430 tall the dock stands down the
  * left as a rail and the sheets get the full height beside it. An Android phone with its bars
  * up is ~785×360, and a sheet between the strip and a bottom dock kept only ~250 of that.
- * From 740 wide: narrower (667, an iPhone SE) the rail at Larger text left a sheet too thin for
- * the Lineup, so there the dock stays along the bottom.
+ * From 740 wide, and at Normal text only (trackDockInset): with less room the rail left a sheet
+ * too thin for the Lineup or the ladder's names, so there the dock stays along the bottom.
  */
 export const RAIL_QUERY = '(orientation: landscape) and (max-height: 430px) and (min-width: 740px)';
 
@@ -422,15 +422,21 @@ export function dock(): DockParts {
 
 /**
  * The dock's room, kept live: its height as --nrl-nav-h when it lies along the bottom, or its
- * width as --nrl-rail-w when it stands as the rail (RAIL_QUERY), with the other at 0. Hidden
- * (a live match) both are 0.
+ * width as --nrl-rail-w when it stands as the rail (RAIL_QUERY), with --nrl-nav-h only its foot.
+ * Hidden (a live match) both are 0.
  */
 function trackDockInset(wrap: HTMLElement): void {
   const root = document.documentElement.style;
   const rail = typeof matchMedia === 'function' ? matchMedia(RAIL_QUERY) : null;
+  // The rail is for Normal text (its CSS is under html:not([data-text-size])): at Large and
+  // Larger it would eat the sheet it makes room for, so there the dock stays along the bottom.
+  const railOn = (): boolean => !!rail?.matches && !document.documentElement.hasAttribute('data-text-size');
   const publish = (): void => {
-    const on = !!rail?.matches;
-    root.setProperty(NAV_INSET_VAR, on ? '0px' : `${wrap.offsetHeight}px`);
+    const on = railOn();
+    // On the rail what lies under everything is only its foot (the home bar's inset), so a dialog,
+    // a toast or the tutorial clears that as it clears the dock.
+    const foot = on && wrap.offsetWidth > 0 ? parseFloat(getComputedStyle(wrap).paddingBottom) || 0 : 0;
+    root.setProperty(NAV_INSET_VAR, on ? `${foot}px` : `${wrap.offsetHeight}px`);
     root.setProperty(RAIL_INSET_VAR, on ? `${wrap.offsetWidth}px` : '0px');
   };
   publish();
@@ -439,7 +445,7 @@ function trackDockInset(wrap: HTMLElement): void {
   // dock's height goes at once, as it always has.
   let frame = 0;
   const later = (): void => {
-    if (!rail?.matches || typeof requestAnimationFrame !== 'function') return publish();
+    if (!railOn() || typeof requestAnimationFrame !== 'function') return publish();
     if (!frame) frame = requestAnimationFrame(() => { frame = 0; publish(); });
   };
   rail?.addEventListener?.('change', later);
@@ -1829,40 +1835,43 @@ body.nrl-match-active .nrl-update-toast { display: none; }
 
 /* ── The rail: a phone on its side (RAIL_QUERY) ───────────────────────────
    The dock stands down the left: the week, the tabs, then PLAY WEEK at the foot. Its width is
-   published as --nrl-rail-w (--nrl-nav-h is 0), so the strip, the sheets, the Club sheet and the
+   published as --nrl-rail-w (--nrl-nav-h is just its foot: the home bar's inset), so the strip, the sheets, the Club sheet and the
    toasts start right of it and a sheet runs from under the strip to the foot of the screen. */
 :root { --nrl-rail-w: 0px; --nrl-tray-h: 0px; }
 @media ${RAIL_QUERY} {
-  .nrl-dock-wrap { top: 0; right: auto; bottom: 0; padding: calc(4px + var(--nrl-safe-t)) 0 max(4px, var(--nrl-safe-b)) calc(4px + var(--nrl-safe-l)); }
-  .nrl-dock { height: 100%; width: max-content; max-width: 11rem; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px; overflow-y: auto; scrollbar-width: none; }
-  .nrl-dock::-webkit-scrollbar { display: none; }
-  .nrl-dock-status { justify-content: center; }
-  html .nrl-dock-statusbox { min-height: 0; padding: 2px 4px 4px; align-items: center; }
-  .nrl-dock-divider { display: none; }
-  /* Up to 44 a tab; on the shortest screens (956×330) they give height back before PLAY WEEK does. */
-  .nrl-dock-tabs { flex-direction: column; align-items: stretch; flex: 0 1 auto; min-height: 0; gap: 2px; }
-  html .nrl-dock-tabs > .nrl-btn { flex: 0 1 44px; height: auto; min-height: 32px; justify-content: flex-start; padding: 0 10px; letter-spacing: 0.04em; }
-  .nrl-dock-tabs > .nrl-btn > .nrl-nav-dot { position: absolute; top: 6px; right: 6px; }
+  html:not([data-text-size]) .nrl-dock-wrap { top: 0; right: auto; bottom: 0; padding: calc(4px + var(--nrl-safe-t)) 0 max(4px, var(--nrl-safe-b)) calc(4px + var(--nrl-safe-l)); }
+  html:not([data-text-size]) .nrl-dock { height: 100%; width: max-content; max-width: 9.5rem; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px; overflow-y: auto; scrollbar-width: none; }
+  html:not([data-text-size]) .nrl-dock::-webkit-scrollbar { display: none; }
+  html:not([data-text-size]) .nrl-dock-status { justify-content: center; }
+  html:not([data-text-size]) .nrl-dock-statusbox { min-height: 0; padding: 2px 4px 4px; align-items: center; }
+  html:not([data-text-size]) .nrl-dock-divider { display: none; }
+  html:not([data-text-size]) .nrl-dock-tabs { flex-direction: column; align-items: stretch; flex: 0 0 auto; gap: 2px; }
+  html:not([data-text-size]) .nrl-dock-tabs > .nrl-btn { flex: 0 0 auto; height: 44px; min-height: 44px; justify-content: flex-start; padding: 0 10px; letter-spacing: 0.04em; }
+  html:not([data-text-size]) .nrl-dock-tabs > .nrl-btn > .nrl-nav-dot { position: absolute; top: 6px; right: 6px; }
   /* Its sheet opens beside the tab, not above it: no ▴ and no room held for one. */
-  .nrl-nav-caret, .nrl-nav-room { display: none; }
-  .nrl-dock-spacer { flex: 1 1 auto; min-height: 2px; }
-  .nrl-dock-play { height: auto; flex: 0 0 auto; }
-  .nrl-dock-play-group { flex: 1 1 auto; }
-  .nrl-dock-play-group > .nrl-btn { min-height: 46px; }
-  html .nrl-dock-advance { flex: 1 1 auto; max-width: none; padding: 4px 10px; }
-  .nrl-dock-advance-label { font-size: 1rem; }
+  html:not([data-text-size]) .nrl-nav-caret, html:not([data-text-size]) .nrl-nav-room { display: none; }
+  html:not([data-text-size]) .nrl-dock-spacer { flex: 1 1 auto; min-height: 0; }
+  html:not([data-text-size]) .nrl-dock-play { height: auto; flex: 0 0 auto; }
+  html:not([data-text-size]) .nrl-dock-play-group { flex: 1 1 auto; }
+  html:not([data-text-size]) .nrl-dock-play-group > .nrl-btn { min-height: 46px; }
+  html:not([data-text-size]) .nrl-dock-advance { flex: 1 1 auto; max-width: none; padding: 4px 10px; }
+  /* The rail is as wide as MATCHDAY, not as ANSWER 1 FIRST ▸ beside ▾: a long label takes two lines,
+     and every px it doesn't take is the sheet's (the ladder's names, a decision's story). */
+  html:not([data-text-size]) .nrl-dock-advance-label { font-size: 1rem; white-space: normal; line-height: 1.05; }
   /* The sub-line takes PLAY WEEK's width and ellipsizes; it never widens the rail. */
-  .nrl-dock-advance-sub { width: 0; min-width: 100%; max-width: none; }
-  .nrl-resource-strip { left: calc(var(--nrl-rail-w) + 6px); max-width: calc(100vw - 70px - var(--nrl-rail-w) - var(--nrl-safe-r)); }
-  body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100vw - 70px - var(--nrl-inbox-w, 48px) - var(--nrl-rail-w) - var(--nrl-safe-r)); }
+  html:not([data-text-size]) .nrl-dock-advance-sub { width: 0; min-width: 100%; max-width: none; }
+  /* Where the room beside the rail starts (less its 6px gap). With no rail up (the title, a live
+     match) it is the usual 12px in from the left inset. */
+  html:not([data-text-size]) { --nrl-rail-x: max(var(--nrl-rail-w), calc(6px + var(--nrl-safe-l))); }
+  html:not([data-text-size]) .nrl-resource-strip { left: calc(var(--nrl-rail-x) + 6px); max-width: calc(100vw - 70px - var(--nrl-rail-w) - var(--nrl-safe-r)); }
+  html:not([data-text-size]) body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100vw - 70px - var(--nrl-inbox-w, 48px) - var(--nrl-rail-w) - var(--nrl-safe-r)); }
   /* A card career's tray (cardTray.ts) lies along the foot beside the rail, not on top of it. */
-  .nrl-dock-wrap > .nrl-card-tray { position: fixed; left: calc(var(--nrl-rail-w) + 6px); right: calc(6px + var(--nrl-safe-r)); bottom: max(2px, var(--nrl-safe-b)); padding: 0; }
-  .nrl-screen-region { left: calc(var(--nrl-rail-w) + 6px); right: calc(6px + var(--nrl-safe-r)); top: calc(var(--nrl-hud-h, 0px) + 4px + var(--nrl-safe-t)); bottom: calc(max(4px, var(--nrl-safe-b)) + var(--nrl-tray-h, 0px) + var(--nrl-toast-lift, 0px)); max-width: none; }
-  .nrl-dialog-region { left: var(--nrl-rail-w); padding-left: 6px; padding-right: calc(6px + var(--nrl-safe-r)); }
-  .nrl-nav-sheet { left: calc(var(--nrl-rail-w) + 6px); right: calc(6px + var(--nrl-safe-r)); bottom: max(4px, var(--nrl-safe-b)); max-height: calc(100dvh - 8px - var(--nrl-safe-t, 0px)); max-width: none; }
-  .nrl-toast-lane { left: calc(50% + var(--nrl-rail-w) / 2); width: min(30rem, calc(100vw - 2rem - var(--nrl-rail-w))); }
-  .nrl-toast-lane[data-lane="dock"] { bottom: calc(12px + var(--nrl-week-receipt-h, 0px)); }
-  .nrl-toast-lane[data-lane="beside"] { left: calc(var(--nrl-rail-w) + 6px); bottom: 12px; }
+  html:not([data-text-size]) .nrl-dock-wrap > .nrl-card-tray { position: fixed; left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r)); bottom: max(2px, var(--nrl-safe-b)); padding: 0; }
+  html:not([data-text-size]) .nrl-screen-region { left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r)); top: calc(var(--nrl-hud-h, 0px) + 4px + var(--nrl-safe-t)); bottom: calc(max(4px, var(--nrl-safe-b)) + var(--nrl-tray-h, 0px) + var(--nrl-toast-lift, 0px)); max-width: none; }
+  html:not([data-text-size]) .nrl-dialog-region { left: var(--nrl-rail-w); padding-left: calc(var(--nrl-rail-x) - var(--nrl-rail-w) + 6px); }
+  html:not([data-text-size]) .nrl-nav-sheet { left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r)); bottom: max(4px, var(--nrl-safe-b)); max-height: calc(100dvh - 8px - var(--nrl-safe-t, 0px)); max-width: none; }
+  html:not([data-text-size]) .nrl-toast-lane { left: calc(50% + var(--nrl-rail-w) / 2); width: min(30rem, calc(100vw - 2rem - var(--nrl-rail-w))); }
+  html:not([data-text-size]) .nrl-toast-lane[data-lane="beside"] { left: calc(var(--nrl-rail-x) + 6px); }
 }
 
 /* ── News (#45): the ✉ inbox, Needs you then the news (#1378) ─────────────── */
