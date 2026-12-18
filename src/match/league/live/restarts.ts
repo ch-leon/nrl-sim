@@ -30,7 +30,7 @@ export abstract class LiveRestarts extends LivePlay {
       if (this.tick < ph.t0 + ph.down) return;
       // Up, step over it and heel it back.
       this.lock(c, 'ptb', LIVE.ptbTicks);
-      if (ph.pace === 'quick') this.emit('quick-ptb', `${c.name} is up quickly — the line is short`, c);
+      if (ph.pace === 'quick') this.emit('quick-ptb', `${c.name} is up quickly to play the ball`, c);
       else if (ph.pace === 'slow') this.emit('slow-ptb', `Slow play-the-ball — the defence is set`, c);
       ph.stage = 'ptb';
       ph.t0 = this.tick;

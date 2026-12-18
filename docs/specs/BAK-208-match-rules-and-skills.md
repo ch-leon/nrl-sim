@@ -779,6 +779,13 @@ else "no room"). The rule calls it with the overlap on his edge or nobody within
 
 ## 6. Readability (how it is shown)
 
+**Play-the-ball (#1630, 2026-12-18, pending phone sign-off).** At ×1 the ruck
+plays in real time. That gives a normal play-the-ball about 1.52 seconds from
+tackle to release, up from 0.76 seconds. The other speeds are unchanged.
+In the ticket's 150-seed sample, line breaks followed 6.6% of quick rucks
+and 10.0% of normal ones. The quick call describes the carrier getting up
+without predicting a gap. Sim timing and contest odds stay the same.
+
 | Event | Pop-up | Extra |
 |---|---|---|
 | Step / fend / bust / offload | word + player surname over his head, 1.2 s | a bust is impact tier 2 (freeze, shake, dust); a clean line break shows LINE BREAK! (tier 1: 0.9 s eased slow-mo and the close-up, as do tries and 40/20s) |
