@@ -1,8 +1,7 @@
 import { previewWeeklyFatigue } from '../../systems/fatiguePreview';
 import { fatigueBonusMatchNote } from '../weeklyFatigue';
 import { matchupRead, counterRead, fitRead } from '../matchupRead';
-import { teamSheetFromSquad } from '../../match/league/sheets';
-import { isSelectable, resolveLineup, validTactics } from '../../systems/lineup';
+import { validTactics } from '../../systems/lineup';
 // src/ui/screens/fixtures.ts — the League sheet: ladder + fixtures (BAK-184, WU-7;
 // Broadcast Quiet 3h). Built from the src/ui/dom.ts helper kit (no Phaser).
 // One sheet, two columns: the ladder on the left (the club's row starred, a
@@ -19,7 +18,8 @@ import { isSelectable, resolveLineup, validTactics } from '../../systems/lineup'
 // No nav registration here — the orchestrator wires openFixturesScreen /
 // openLadderScreen into the nav bar (main.ts).
 
-import { el, button, hintScroll, openModal, openScreen, ensureStyles } from '../dom';
+import { el, button, hintScroll, openModal, openScreen, ensureStyles, screenHead } from '../dom';
+import { seasonTabs } from '../dockTabs';
 import { getState, type GameState, type Fixture, type LadderRow, type RivalClub, type WeatherKind } from '../../core/state';
 import { bus } from '../../core/events';
 import { currentRound } from '../../core/season';
@@ -30,7 +30,7 @@ import { PLAYER_ID } from '../../systems/fixtures';
 import { seasonFormGuide, matchStage, nextFixture, nextMatchPreview, type ClubResult, type FormResult, type PreviewSide } from '../../systems/league';
 import { SEASON_ROUNDS } from '../../config';
 import { openRivalSquad } from './rivalSquad';
-import { playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
+import { kickoffRoster, playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
 import { hasStaff } from '../../systems/staff';
 import { styleLine, whenBehindLine } from '../tacticsBlurbs';
 import { shortName } from './matchReport';
@@ -39,12 +39,13 @@ import { starsForOverall } from '../../data/player';
 import { ensurePartsStyles, starsEl } from '../parts';
 import { buildIndividualChallengeCards } from './individualChallenges';
 import { buildSkillsCampCard } from './playerAssignments';
-import { awayPlayerIds } from '../../systems/playerAssignments';
 import { ordinal } from '../../utils/ordinal';
 import { fmtMoney } from '../../utils/money';
 import { careerPath } from '../../systems/careerPath';
 import { leagueTitleRewardPreview } from '../../systems/leagueTitleRewards';
 import { openHistoryScreen } from './history';
+import { finalsStatusRow, SEASON_STATUS_CSS } from '../seasonStatus';
+import { boardWantsBlock } from '../boardGoals';
 
 // ── Pure view helpers (unit-tested) ───────────────────────────────────────────
 
@@ -331,7 +332,7 @@ export function clubLabels(clubs: readonly { id: string; name: string }[]): Reco
   return m;
 }
 
-/** Open the League sheet ('fixtures' lights League; so does 'ladder', which it holds). */
+/** Open SEASON ▸ Fixtures or Ladder (#1377: SEASON holds both keys; one sheet shows the two side by side). */
 export interface LeagueScreenOptions { onChooseLeague?: () => void }
 
 export function openFixturesScreen(opts: LeagueScreenOptions = {}): HTMLElement {
@@ -351,6 +352,8 @@ export function openLadderScreen(opts: LeagueScreenOptions = {}): HTMLElement {
 function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions): HTMLElement {
   ensureLeagueStyles();
   const sheet = el('div', { class: 'nrl-screen nrl-league' });
+  // SEASON's segments over the ladder's column (#1377).
+  const head = screenHead('', { lead: [seasonTabs(key)] });
   let cols: LeagueColumn[] = [];
   const drop = (): void => { for (const c of cols) c.drop?.(); };
   const draw = (): void => {
@@ -381,7 +384,12 @@ function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions)
       cols[0]!.el.prepend(heading, ...(path ? [buildCareerPath(state, view.division.rank, path)] : []),
         ...(camp ? [camp] : []), ...(cup ? [cup] : []), ...buildIndividualChallengeCards(state));
     }
-    sheet.replaceChildren(...cols.map((c) => c.el));
+    // "The board wants" (#1379) atop the ladder, open from round 1; the finals atop the fixtures (#1378).
+    const board = boardWantsBlock(state, 'ladder');
+    if (board) cols[0]!.el.prepend(board);
+    const finals = finalsStatusRow(state);
+    if (finals) cols[1]!.el.prepend(finals);
+    sheet.replaceChildren(head, ...cols.map((c) => c.el));
   };
   // Each column goes back where it was, and the preview over the sheet is of the match now coming.
   const redraw = (): void => {
@@ -741,9 +749,7 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   };
   // How they play (N11): the style of the nine they would field today; the Guide's Tactics page explains the words.
   if (oppClub) {
-    const away = awayPlayerIds(state);
-    // With nobody fit there is no side to show (a club can have no fit players now): an empty read, not a throw.
-    const ours = state.squad.some((p) => isSelectable(p, away)) ? (teamSheetFromSquad(state.squad, state.clubId, state.clubName, ['#000000', '#ffffff'], resolveLineup(state.lineup, state.squad, away), away).roster ?? []) : [];
+    const ours = kickoffRoster(state);
     const context = playerRivalContext(state, ours);
     const style = rivalStyle(oppClub, context);
     const theirs = rivalSheet(oppClub, context).roster ?? [];
@@ -777,7 +783,7 @@ function ensureLeagueStyles(): void {
   if (document.getElementById(LEAGUE_STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = LEAGUE_STYLE_ID;
-  style.textContent = LEAGUE_CSS;
+  style.textContent = LEAGUE_CSS + SEASON_STATUS_CSS;
   document.head.appendChild(style);
 }
 
@@ -829,11 +835,16 @@ export const LEAGUE_CSS = `
 .nrl-league-calendar-fixtures .nrl-fixture-res { white-space: normal; overflow-wrap: anywhere; text-align: right; max-width: 45%; }
 .nrl-league-calendar-fixtures .nrl-fixture-row { min-height: 44px; height: auto; }
 .nrl-league-calendar-fixtures .nrl-fixtures-round { white-space: normal; }
-.nrl-screen.nrl-league { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; }
+.nrl-screen.nrl-league { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 6px 18px; }
+/* SEASON's segments head the ladder's column only (#1377): the fixtures keep the sheet's full height. */
+.nrl-league > .nrl-screen-head { grid-column: 1; grid-row: 1; margin-bottom: 0; }
+.nrl-league > .nrl-league-ladder { grid-column: 1; grid-row: 2; }
+.nrl-league > .nrl-league-fixtures { grid-column: 2; grid-row: 1 / span 2; }
 .nrl-league-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* On short screens the ladder's whole column scrolls, so "The board wants" (#1379) above it never squashes the table. */
 @media (max-height: 420px) {
-  .nrl-league-calendar .nrl-league-ladder { display: block; overflow-y: auto; overscroll-behavior: contain; }
-  .nrl-league-calendar .nrl-ladder-scroll { overflow: visible; }
+  .nrl-league .nrl-league-ladder { display: block; overflow-y: auto; overscroll-behavior: contain; }
+  .nrl-league .nrl-ladder-scroll { overflow: visible; }
 }
 .nrl-league-label { display: flex; align-items: center; min-height: 24px; }
 .nrl-league-empty { color: var(--nrl-muted); margin: 8px 0; }
@@ -949,7 +960,7 @@ button.nrl-fixture-row:focus-visible { outline: 2px solid var(--nrl-accent); out
 .nrl-fixture { flex: 0 0 auto; font-size: 0.75rem; color: var(--nrl-text-2); padding: 3px 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-fixture[data-player] { background: var(--nrl-me); box-shadow: inset 3px 0 0 var(--nrl-accent); color: var(--nrl-text); font-weight: 600; }
 /* A narrow phone: the ladder takes a little more of the width. */
-@media (max-width: 700px) { .nrl-screen.nrl-league { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; } }
+@media (max-width: 700px) { .nrl-screen.nrl-league { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 6px 12px; } }
 
 /* The next-match preview: a dialog over the League sheet. */
 .nrl-dialog-region .nrl-modal.nrl-next-modal { width: min(100%, 640px); background: var(--nrl-navy); }

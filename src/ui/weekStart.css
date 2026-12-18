@@ -2,7 +2,8 @@
   position: fixed;
   top: calc(8px + var(--nrl-safe-t));
   left: calc(12px + var(--nrl-safe-l));
-  max-width: calc(100vw - 24px - var(--nrl-safe-l) - var(--nrl-safe-r));
+  /* Clear of the ⚙ top right (nav.ts, #1377). */
+  max-width: calc(100vw - 76px - var(--nrl-safe-l) - var(--nrl-safe-r));
   z-index: 55;
   pointer-events: auto;
   display: flex;
@@ -14,7 +15,6 @@
   color: var(--nrl-text);
 }
 body.nrl-match-active .nrl-resource-strip { display: none; }
-body.nrl-week-start-focus .nrl-hub-chips,
 body.nrl-week-start-focus .nrl-update-toast { display: none; }
 .nrl-resource-slot {
   display: inline-flex;
@@ -51,6 +51,10 @@ button.nrl-resource-slot:focus-visible { outline: 2px solid var(--nrl-accent); o
 @media (max-height: 340px) {
   .nrl-resource-strip { top: calc(2px + var(--nrl-safe-t)); }
   .nrl-resource-slot { min-height: 24px; }
+}
+/* A phone in landscape: the icons say which is which, so the ⚙ beside the strip keeps it on one line (#1377). */
+@media (max-width: 700px) {
+  .nrl-resource-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-width: 410px) {
   .nrl-resource-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -103,10 +107,21 @@ button.nrl-resource-slot:focus-visible { outline: 2px solid var(--nrl-accent); o
   font: 700 .875rem var(--nrl-f-num);
   text-shadow: 0 1px 3px #000, 0 0 4px #000;
 }
+/* A flying card is 53 × 73. Keep the family stripe and the player's name. */
+.nrl-week-effects .nrl-cardpart-mini .nrl-cardpart-band {
+  flex: 0 0 4px;
+  overflow: hidden;
+  padding: 0;
+  color: transparent;
+}
+.nrl-week-effects .nrl-cardpart-mini .nrl-cardpart-body { padding: 1px 2px; align-content: center; }
+.nrl-week-effects .nrl-cardpart-mini .nrl-cardpart-title { text-align: center; text-transform: none; letter-spacing: 0; }
 .nrl-week-stamp {
   position: absolute;
-  right: -8px;
-  bottom: 10px;
+  /* Grow away from the surname as the stamp lands. */
+  right: 0;
+  top: 100%;
+  transform-origin: top right;
   border-radius: 4px;
   padding: 2px 4px;
   background: var(--nrl-accent);

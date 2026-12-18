@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, SHEET_EXIT, confirmStartingLeague, reachProblems, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, confirmStartingLeague, reachProblems, setupStep } from '../common.mjs';
 
 export async function runRecruitCards(browser) {
   const out = join(OUT_ROOT, 'webkit', 'recruit-cards');
@@ -57,12 +57,14 @@ export async function runRecruitCards(browser) {
       await press('[data-expansion-work]');
       await press('.nrl-tutorial-skip');
       await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
-      if (await page.locator('.nrl-screen-region').count()) await press(SHEET_EXIT);
+      // #1377: no home tab; the lit tab (or CLUB, for its tiles) closes what is up. Clicks: portrait has no touch.
+      const home = () => toGrounds(page, (loc) => loc.click());
+      await home();
       for (const size of ['normal', 'large', 'larger']) {
         if (size !== 'normal') {
-          await press(SHEET_EXIT);
-          await press('.nrl-nav [data-nav-more]');
-          await press('.nrl-nav-sheet [data-screen="settings"]');
+          await home();
+          await press('[data-nav-gear]'); // Settings is in the ⚙ menu (#1377)
+          await press('.nrl-gear-menu [data-screen="settings"]');
           await press(`.nrl-settings-textsize [data-seg="${size}"]`);
           await press('.nrl-settings-modal .nrl-screen-x');
           await page.waitForFunction((id) => document.documentElement.dataset.textSize === id, size);
@@ -103,10 +105,27 @@ export async function runRecruitCards(browser) {
           await press(`${bar} .nrl-btn-outline`);
           await page.locator('.nrl-player-modal.nrl-player-free').waitFor();
           await press('.nrl-player-modal.nrl-player-free .nrl-back');
-          await press(sign);
-          await page.waitForFunction((id) => window.__nrlState().squad.some((p) => p.id === id), id);
+          const cash = await page.evaluate(() => window.__nrlState().money);
+          const fee = Number((await page.locator(`${bar} [data-signbar-fee] strong`).innerText()).replace(/[^0-9]/g, ''));
+          assert.ok(fee > 0 && fee <= cash);
+          // Read in the same trusted click, after the game handler. Waiting for the press to finish
+          // would hide a lost signing when the player backgrounds the app immediately (#1439).
+          const atTap = await page.locator(sign).evaluateHandle((button, playerId) => {
+            const result = {};
+            button.addEventListener('click', (event) => {
+              const state = window.__nrlState();
+              result.trusted = event.isTrusted;
+              result.signed = state.squad.filter((p) => p.id === playerId).length;
+              result.cash = state.money;
+            }, { once: true });
+            return result;
+          }, id);
+          await page.locator(sign).tap();
+          assert.deepEqual(await atTap.jsonValue(), { trusted: true, signed: 1, cash: cash - fee });
+          await atTap.dispose();
           await page.locator('.nrl-toast-btn', { hasText: 'Undo' }).click();
           await page.locator(`[data-recruit-card="${id}"]`).waitFor();
+          assert.equal(await page.evaluate(() => window.__nrlState().money), cash);
         }
       }
       console.log(`ok Recruit Cards ${width}x${height} at Normal, Large and Larger`);

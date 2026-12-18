@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, SHEET_EXIT, confirmStartingLeague, reachProblems, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, confirmStartingLeague, openNav, reachProblems, setupStep } from '../common.mjs';
 
 const squad = '.nrl-screen-region[data-screen-key="squad"]';
 const view = (id) => `.nrl-screen-region [data-squad-view="${id}"]`;
 const dockSquad = '.nrl-nav > [data-screen="squad"]';
+// #1377: Squad is Cards / List only (the pitch is MATCHDAY's), with no Training button or ⋯.
 const controls = [
-  ...['pitch', 'cards', 'list'].map(view),
-  ...['.nrl-sq-tabs [data-seg="squad"]', '.nrl-sq-tabs [data-seg="recruit"]',
-    '[data-squad-training]', '[data-sort-menu]', '[data-squad-more]'].map(selector => `${squad} ${selector}`),
+  ...['cards', 'list'].map(view),
+  ...['.nrl-sq-tabs [data-seg="squad"]', '.nrl-sq-tabs [data-seg="recruit"]', '[data-sort-menu]'].map(selector => `${squad} ${selector}`),
 ];
 
 async function startClub(page, cardWeek = false) {
@@ -121,6 +121,57 @@ async function checkWeekRecovery(context, reduced) {
   assert.equal(recovery.frames.some(frame => 'opacity' in frame), reduced);
 }
 
+// #1413. Compare the same saved squad without revealing the names in review images.
+export async function compareSquadPortraits(browser, out) {
+  const context = await browser.newContext({
+    viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true,
+    deviceScaleFactor: 2, userAgent: IPHONE_UA, reducedMotion: 'reduce',
+  });
+  await context.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
+  const page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  try {
+    await startClub(page);
+    const capture = async (mode, width) => {
+      const shot = async (label, selector) => {
+        const images = page.locator(selector);
+        await images.first().waitFor();
+        const art = await images.evaluateAll(async nodes => {
+          await document.fonts.ready;
+          await Promise.all(nodes.map(node => node.decode()));
+          return nodes.map(node => ({ src: node.currentSrc, width: node.naturalWidth }));
+        });
+        assert.ok(art.every(image => image.width === width), mode + ' ' + label);
+        await page.screenshot({
+          path: join(out, 'portraits-' + mode + '-' + label + '.png'), animations: 'disabled',
+          style: '.nrl-row-name, .nrl-cardpart-title, .nrl-player-name { visibility: hidden !important }',
+        });
+        return art.map(image => image.src);
+      };
+      await openNav(page, 'squad');
+      const rows = await shot('list', '.nrl-squad-list .nrl-squad-face');
+      await page.locator(view('cards')).tap();
+      const cards = await shot('cards', '.nrl-squad-card-grid .nrl-cardpart-portrait');
+      assert.equal(cards.length, rows.length);
+      assert.ok(cards.every((src, i) => src === rows[i]), 'same faces in squad order');
+      await page.locator(view('list')).tap();
+      await page.locator('.nrl-squad-list .nrl-squad-face').first().tap();
+      const detail = await shot('detail', '.nrl-player-portrait');
+      assert.ok(detail[0] === rows[0], 'first row opens the same portrait');
+      return page.evaluate(() => window.__nrlState().squad.map(p => p.id));
+    };
+    const current = await capture('chibi', 84);
+    await page.locator('.nrl-player-modal .nrl-back').tap();
+    await toGrounds(page);
+    await page.goto(BASE + '&portraitTrial=game');
+    await page.locator('[data-nrl-continue-1]').tap();
+    await page.locator(dockSquad).waitFor();
+    assert.deepEqual(await capture('original', 48), current);
+  } finally {
+    await context.close();
+  }
+}
+
 export async function runSquadCards(browser) {
   const out = join(OUT_ROOT, 'webkit', 'squad-cards');
   mkdirSync(out, { recursive: true });
@@ -142,12 +193,12 @@ export async function runSquadCards(browser) {
     const tap = (selector) => page.locator(selector).tap();
     try {
       await startClub(page);
-      if (await page.locator('.nrl-screen-region').count()) await tap(SHEET_EXIT);
+      await toGrounds(page);
       for (const size of ['normal', 'large', 'larger']) {
         if (size !== 'normal') {
-          await tap(SHEET_EXIT);
-          await tap('.nrl-nav [data-nav-more]');
-          await tap('.nrl-nav-sheet [data-screen="settings"]');
+          await toGrounds(page);
+          await tap('[data-nav-gear]'); // Settings is in the ⚙ menu (#1377)
+          await tap('.nrl-gear-menu [data-screen="settings"]');
           await tap(`.nrl-settings-textsize [data-seg="${size}"]`);
           await tap('.nrl-settings-modal .nrl-screen-x');
           await page.waitForFunction(id => document.documentElement.dataset.textSize === id, size);
@@ -167,14 +218,11 @@ export async function runSquadCards(browser) {
       await card.tap();
       await page.locator(`[data-player-page="${id}"]`).waitFor();
       await tap('.nrl-player-modal .nrl-back');
-      await tap(view('pitch'));
-      await page.locator('.nrl-lineup-field').waitFor();
-      assert.deepEqual(await reachProblems(page, '.nrl-lineup', ['pitch', 'cards', 'list'].map(view)), []);
       await tap(view('list'));
       assert.deepEqual(await rosterOrder('data-row-player'), cardOrder);
       assert.equal(await page.locator(view('list')).getAttribute('aria-pressed'), 'true');
       assert.deepEqual(await reachProblems(page, squad, controls), []);
-      await tap(SHEET_EXIT);
+      await toGrounds(page);
       await tap(dockSquad);
       assert.equal(await page.locator(view('list')).getAttribute('aria-pressed'), 'true');
       await page.reload();
@@ -207,6 +255,13 @@ export async function runSquadCards(browser) {
     } finally {
       await cardWeek.close();
     }
+  }
+  try {
+    await compareSquadPortraits(browser, out);
+    console.log('ok Squad portraits at 568×320');
+  } catch (error) {
+    failures++;
+    console.log('FAIL Squad portraits — ' + error.message);
   }
   return failures;
 }
@@ -255,25 +310,26 @@ export async function runSquadDialog(browser) {
   };
   try {
     await startClub(page);
+    // #1377: no home tab. CLUB brings its tiles up over the grounds, so Squad and the dialog go.
     await openPlayer();
-    await page.locator('.nrl-nav [data-screen="club"]').tap();
-    await assertGone('Club tap', null);
+    await page.locator('.nrl-nav [data-nav-more]').tap();
+    await assertGone('CLUB tap', null);
 
     await openPlayer();
     await page.locator(dockSquad).tap();
     await assertGone('Squad toggle', null);
 
     await openPlayer();
-    await page.locator('.nrl-nav [data-screen="fixtures"]').tap();
-    const switched = await assertGone('different tab', 'fixtures', true);
-    assert.equal(switched.focus, 'fixtures', 'focus stayed on the previous dock tab');
+    await page.locator('.nrl-nav [data-screen="events"]').tap();
+    const switched = await assertGone('different tab', 'events', true);
+    assert.equal(switched.focus, 'events', 'focus stayed on the previous dock tab');
 
     // Keyboard focus stays on the card until openScreen removes the outgoing
     // Squad. Activation without pointer focus must use the new dock selection.
     await openPlayer(true);
-    await page.locator('.nrl-nav [data-screen="fixtures"]').evaluate(button => button.click());
-    const league = await assertGone('keyboard navigation', 'fixtures', true);
-    assert.equal(league.focus, 'fixtures', 'focus did not follow the new League tab');
+    await page.locator('.nrl-nav [data-screen="events"]').evaluate(button => button.click());
+    const season = await assertGone('keyboard navigation', 'events', true);
+    assert.equal(season.focus, 'events', 'focus did not follow the new SEASON tab');
 
     for (const keyboard of [false, true]) {
       await openPlayer(keyboard);
@@ -286,7 +342,7 @@ export async function runSquadDialog(browser) {
       if (keyboard) assert.ok(await page.locator('[data-squad-card]').first().evaluate(card => card === document.activeElement),
         'Back did not return to the opening card');
     }
-    await page.locator('.nrl-nav [data-screen="fixtures"]').tap();
+    await openNav(page, 'fixtures'); // SEASON ▸ Fixtures (#1377)
     const openRivalPlayer = async (list = false) => {
       await page.locator('[data-next-row]').tap();
       await page.locator('[data-next-opponent] button').tap();
@@ -317,11 +373,12 @@ export async function runSquadDialog(browser) {
       await page.locator('.nrl-rival-modal .nrl-screen-x').tap();
     }
     await openRivalPlayer();
-    await page.locator('.nrl-nav [data-screen="club"]').tap();
+    await page.locator('.nrl-nav [data-nav-more]').tap();
     await page.waitForSelector('.nrl-player-modal', { state: 'detached' });
     assert.equal(await page.locator('.nrl-rival-modal').count(), 0,
       'navigation reopened the rival squad after replacing its player page');
-    assert.ok(await page.locator('.nrl-nav [data-screen="club"]').evaluate(element => element === document.activeElement),
+    // CLUB's tiles come up (#1377): focus on CLUB or in its sheet, not on the page it replaced.
+    assert.ok(await page.evaluate(() => { const a = document.activeElement; return !!a && a.isConnected && !!a.closest('.nrl-nav, #nrl-nav-sheet'); }),
       'navigation lost focus to the replaced rival player page');
     console.log('ok Squad and rival player dialogs restore their invoking controls');
   } catch (error) {

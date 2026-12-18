@@ -1,11 +1,11 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, squadMenu, reachProblems, recruitListView, setupStep, slotMenu, unlockDevSettings } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, reachProblems, recruitListView, setupStep, slotMenu, unlockDevSettings } from '../common.mjs';
 
 // ── Landscape screens (#336, #344, #347, #343, #351) ─────────────────────────
 // Every nav screen and the main popups on a phone held sideways. Each must show
 // at least four whole rows of its list or one whole card, keep its way out (a
-// sheet's is the dock's CLUB since Broadcast Quiet; a dialog's its ✕) and its
+// sheet's is its lit tab in the dock since #1377; a dialog's its ✕) and its
 // primary action on screen and tappable, and stay out of the unsafe bands. The
 // dock has at most five tabs with labels of 12px or more, and marks the open one.
 // The toast lane (#339): a burst shows one toast at a time with a "+n" counter and
@@ -20,19 +20,28 @@ export const SCREEN_RUNS = (process.env.E2E_SCREEN_SIZES ?? '844x390@47,0,47,21 
   return { w, h, safe: { l, t, r, b } };
 });
 
+/**
+ * A sheet's way out (#1377: there is no home tab): its tab again, lit while it is open (the
+ * dock is a toggle). A screen from a CLUB tile lights CLUB.
+ */
+const LIT_TAB = '.nrl-nav > .nrl-btn[aria-current="page"]';
+/** News is the ✉ inbox beside ⚙ (#1378): its button, lit while it is open, is its way out. */
+const LIT_INBOX = '[data-nav-inbox][aria-current="page"]';
+
 /** Screens reached from the dock: what shows its content, and what must stay on screen. */
 const NAV_SCREENS = [
-  { id: 'squad', box: '.nrl-screen-region', rows: '.nrl-grid-body > .nrl-row', primary: ['[data-squad-more]', '[data-sort-menu]'], more: '.nrl-grid-body',
+  { id: 'squad', box: '.nrl-screen-region', rows: '.nrl-grid-body > .nrl-row', primary: ['[data-sort-menu]'], more: '.nrl-grid-body',
     // A 10-player start (4 Dec 2026) spreads the list across four group headings, so a short landscape phone shows three whole player rows in the first screenful rather than four.
     minRows: 3 },
-  { id: 'lineup', box: '.nrl-screen-region', rows: '.nrl-lineup-field .nrl-pcard', card: '.nrl-lineup-field', primary: ['[data-auto-pick]', '[data-swap-start]', '[data-squad-more]'] },
+  // MATCHDAY ▸ Lineup: the Game plan is its segment now (#1377; it was the Squad header's ⋯).
+  { id: 'lineup', box: '.nrl-screen-region', rows: '.nrl-lineup-field .nrl-pcard', card: '.nrl-lineup-field', primary: ['[data-auto-pick]', '[data-swap-start]', '[data-dock-seg="plan"]'] },
   // Recruit's header is two rows (recruit-redesign spec) and scrolls away with the list, so three
   // whole rows show before the first flick on a landscape phone, and the whole height after it.
   { id: 'recruit', box: '.nrl-screen-region', rows: '.nrl-grid-body > .nrl-row', minRows: 3, primary: ['.nrl-grid-body > :first-child .nrl-row-action'] },
   // The league sheet shares the phone with the events column, so two whole rows is the bar.
   { id: 'fixtures', box: '.nrl-screen-region', rows: '.nrl-fixture-row', primary: ['[data-next-row]'], minRows: 2 },
   { id: 'ladder', box: '.nrl-screen-region', rows: '.nrl-ladder-table tbody tr', more: '.nrl-league-calendar .nrl-league-ladder', minRows: 2 },
-  { id: 'news', box: '.nrl-screen-region .nrl-modal', rows: '.nrl-news-item, .nrl-news-empty', card: '.nrl-event-card' },
+  { id: 'news', box: '.nrl-screen-region .nrl-modal', rows: '.nrl-news-item, .nrl-news-empty', card: '.nrl-event-card', exit: LIT_INBOX },
   // Build opens in Cards (#1140): a 208px face is taller than a row, so one whole card is the bar there; List keeps four rows.
   { id: 'build', box: '.nrl-screen-region', rows: '.nrl-build-list > *', card: '.nrl-build-card-grid [data-build-card]', primary: ['.nrl-build-list > :first-child'] },
   // #610: THIS WEEK's seven lines all show; the seventh, Home gates, was under the sheet's foot.
@@ -42,8 +51,9 @@ const NAV_SCREENS = [
   { id: 'staff', box: '.nrl-screen-region', rows: '[data-staff-card]', minRows: 0, primary: ['[data-seg="staff"]', '[data-seg="board"]'] },
   { id: 'contracts', box: '.nrl-screen-region', rows: '.nrl-contracts-table tbody tr', primary: ['[data-back]'] },
   { id: 'history', box: '.nrl-screen-region', rows: '.nrl-history-body tr, .nrl-history-empty', card: '.nrl-history-body' },
-  { id: 'help', box: '.nrl-screen-region .nrl-modal', rows: '.nrl-guide-body :is(p, li, h3)', prose: '.nrl-guide-body', primary: ['.nrl-guide-replay'] },
-].map((s) => ({ exit: SHEET_EXIT, ...s }));
+  // The Guide is in the ⚙ menu (#1377): no tab is lit for it, and a dock tab is its way out on a phone.
+  { id: 'help', box: '.nrl-screen-region .nrl-modal', rows: '.nrl-guide-body :is(p, li, h3)', prose: '.nrl-guide-body', primary: ['.nrl-guide-replay'], exit: '.nrl-nav [data-nav-more]', gear: true },
+].map((s) => ({ exit: LIT_TAB, ...s }));
 
 /**
  * What a landscape screen gets wrong: too little of its list or card on screen,
@@ -220,7 +230,10 @@ function chromeReport(page, openId) {
       return { t: b.textContent.trim(), px: parseFloat(getComputedStyle(label).fontSize) };
     }).filter((x) => x.px < 12);
     if (small.length) out.push(`nav labels under 12px: ${small.map((x) => `${x.t} ${x.px.toFixed(1)}px`).slice(0, 3).join(', ')}`);
-    if (openId) {
+    if (openId === 'news') {
+      // The ✉ inbox beside ⚙ (#1378), not a tab, is marked while News is open.
+      if (!document.querySelector('[data-nav-inbox][aria-current="page"]')) out.push('the ✉ inbox is not marked as open (aria-current)');
+    } else if (openId) {
       const cur = document.querySelector('.nrl-nav [aria-current="page"]');
       if (!cur) out.push('no nav tab marked as open (aria-current)');
       else {
@@ -274,11 +287,11 @@ function toastReport(page, avoid, safe, tappable = true) {
 }
 
 /**
- * What a toast must never touch at the club: the dock (its tabs, money, PLAY WEEK and ▾, the ▾ menu), Office's tiles,
- * the decisions and board chips, a sheet's header row or a dialog's ✕. The lane sits just above the
+ * What a toast must never touch at the club: the dock (its tabs, money, PLAY WEEK and ▾, the ▾ menu), CLUB's tiles,
+ * the ✉ and ⚙ buttons (#1378: the grounds have no chips now), a sheet's header row or a dialog's ✕. The lane sits just above the
  * dock (Broadcast Quiet), so it may lie over the foot of an open sheet's list.
  */
-const CLUB_AVOID = ['.nrl-dock', '.nrl-hud-menu:not([hidden])', '.nrl-nav-sheet:not([hidden])', '[data-decisions-chip]:not([hidden])', '.nrl-board-chip:not([hidden])', '.nrl-screen-x', '.nrl-screen-head', '.nrl-news-head'];
+const CLUB_AVOID = ['.nrl-dock', '.nrl-hud-menu:not([hidden])', '.nrl-nav-sheet:not([hidden])', '.nrl-gear', '.nrl-screen-x', '.nrl-screen-head', '.nrl-news-head'];
 /** Match UI the toast lane needs to leave clear. */
 const MATCH_AVOID = ['.nrl-mo-scoreboard', '.nrl-mo-statsheet', '.nrl-mo-tackle', '.nrl-mo-bar [data-coach]', '.nrl-mo-playback', '.nrl-mo-calls', '.nrl-mo-replay'];
 /** The burst the check fires: a problem, a routine stop, good news, a confirmation. */
@@ -427,7 +440,7 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     if (!gone) out.push('the last toast did not go by itself');
     if (await page.evaluate(() => !document.querySelector('.nrl-toast-lane')?.hidden)) out.push('the empty lane is still shown');
     rec.notes.push(`shown in turn: ${seen.join(', ')}`);
-    await page.locator(SHEET_EXIT).tap();
+    await toGrounds(page);
     return out;
   });
   // Toasts keep off the rows (Wave 3, #339): with a toast up over Build, News and Squad, the
@@ -477,10 +490,75 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       const left = await page.evaluate(() => document.querySelectorAll('.nrl-toast-reserve').length);
       if (left) out.push(`${id}: ${left} list(s) still keep room after the toast went`);
     }
-    await page.locator(SHEET_EXIT).tap();
+    await toGrounds(page);
     return out;
   });
-  // The Office sheet (was More): every tile whole, tappable, 44px tall, 12px labels, clear of the unsafe bands.
+  // #1510: at normal text size, both deal explanations leave one switch's height at a time.
+  if (W === 844 && H === 390) await step('deal-behind-toast', async (rec) => {
+    await openNav(page, 'squad');
+    const fixture = await page.evaluate(() => {
+      const s = window.__nrlState();
+      const { kicker, captain } = s.lineup;
+      const id = s.lineup.starters.find((id) => id && id !== kicker && id !== captain
+        && s.squad.some((p) => p.id === id && p.deal?.endSeason > s.season));
+      const money = s.money;
+      s.money = 0; // The long deal blocks Renew and the budget blocks Release.
+      return { id, money, kicker, captain };
+    });
+    const notice = { kind: 'info', text: 'Mick put The Moon Boot in the kit bag. The wearer can run stat drills while he is injured.' };
+    const toast = page.locator('.nrl-toast', { hasText: notice.text });
+    const panel = page.locator('.nrl-player-modal .nrl-player-panel');
+    const goalKicker = page.locator('[data-player-role="kicker"]');
+    try {
+      if (!fixture.id) return ['no starter under a deal that runs past this season'];
+      await page.evaluate((n) => window.__nrlNotify(n), notice);
+      await page.locator('.nrl-squad-list.nrl-toast-reserve').waitFor();
+      await tap(`.nrl-squad-list [data-player-open="${fixture.id}"] .nrl-row-name`);
+      await tap('[data-player-tab="deal"]');
+      await page.evaluate(() => document.fonts.ready);
+      const problems = [];
+      if (await page.locator('.nrl-player-deal-foot .nrl-player-why .nrl-attn').count() !== 2) problems.push('expected two unavailable action explanations');
+      const { lines, covered } = await toast.evaluate((t) => {
+        const r = t.getBoundingClientRect();
+        const text = t.querySelector('.nrl-toast-text');
+        return { lines: Math.round(text.getBoundingClientRect().height / parseFloat(getComputedStyle(text).lineHeight)),
+          covered: !t.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) };
+      });
+      if (lines !== 2 || !covered) problems.push(`expected a covered two-line notice (lines: ${lines}, covered: ${covered})`);
+      const height = await panel.evaluate((p) => p.clientHeight);
+      rec.notes.push(`Deal scroller: ${height}px`);
+      if (height < await goalKicker.evaluate((b) => b.offsetHeight)) problems.push('the Deal scroller cannot hold a whole switch');
+      if (await page.locator('.nrl-toast-reserve').count()) problems.push('a list kept space while the notice was covered');
+      await goalKicker.tap();
+      await tap('[data-player-role="captain"]');
+      if (!(await page.evaluate((id) => {
+        const { kicker, captain } = window.__nrlState().lineup;
+        return kicker === id && captain === id;
+      }, fixture.id))) problems.push('the starter was not assigned both roles');
+      const contract = page.locator('.nrl-player-contract-ends');
+      await contract.scrollIntoViewIfNeeded();
+      if (!(await contract.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        return /^Ends season \d+$/.test(e.textContent) && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }))) problems.push('the contract end is clipped');
+      await tap('.nrl-player-modal [data-back]');
+      await page.locator('.nrl-squad-list.nrl-toast-reserve').waitFor();
+      await toast.tap();
+      return problems;
+    } finally {
+      await page.evaluate(({ money, kicker, captain }) => {
+        const s = window.__nrlState();
+        s.money = money;
+        Object.assign(s.lineup, { kicker, captain });
+        // Role changes save immediately. Save the restored fixture at the page checkpoint.
+        window.dispatchEvent(new Event('pagehide'));
+      }, fixture);
+      if (await page.locator('.nrl-player-modal [data-back]').count()) await tap('.nrl-player-modal [data-back]');
+      if (await toast.count()) await toast.tap();
+      await toGrounds(page);
+    }
+  });
+  // CLUB's tile sheet (the Office before #1377): every tile whole, tappable, 44px tall, 12px labels, clear of the unsafe bands.
   await step('nav-more', async (rec) => {
     await tap('.nrl-nav [data-nav-more]');
     await page.waitForSelector('.nrl-nav-sheet:not([hidden])');
@@ -488,7 +566,7 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     const out = await page.evaluate((safe) => {
       const W = innerWidth, H = innerHeight;
       const problems = [];
-      if (document.querySelector('.nrl-nav [data-nav-more]')?.getAttribute('aria-expanded') !== 'true') problems.push('OFFICE is not aria-expanded');
+      if (document.querySelector('.nrl-nav [data-nav-more]')?.getAttribute('aria-expanded') !== 'true') problems.push('CLUB is not aria-expanded');
       const items = [...document.querySelectorAll('.nrl-nav-sheet .nrl-btn:not([hidden])')];
       for (const b of items) {
         const r = b.getBoundingClientRect();
@@ -505,6 +583,21 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     return out.problems;
   });
   await page.keyboard.press('Escape');
+  await step('squad-back', async () => {
+    await page.waitForFunction(() => location.hash !== '#nrl-back');
+    const url = page.url();
+    await openNav(page, 'squad');
+    const length = await page.evaluate(() => history.length);
+    await openNav(page, 'club');
+    await openNav(page, 'squad');
+    await page.evaluate(() => history.back());
+    await page.waitForSelector('.nrl-screen-region', { state: 'detached' });
+    // The grounds (#1377: no home tab): the dock is up and no tab is lit.
+    if (page.url() !== url || !(await page.locator('.nrl-nav').count()) || await page.locator(LIT_TAB).count()) {
+      return ['Back left the game instead of returning to the grounds'];
+    }
+    if (await page.evaluate(() => history.length) !== length) return ['Reopening Squad grew history'];
+  });
   for (const spec of NAV_SCREENS) {
     await step(`screen-${spec.id}`, async (rec) => {
       await openNav(page, spec.id);
@@ -515,17 +608,18 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
         rec.notes.push('first-visit hint dismissed');
       }
       await page.locator(spec.rows).first().scrollIntoViewIfNeeded().catch(() => {});
-      const problems = await check(rec, spec, spec.id);
+      // The ⚙ menu's screens (the Guide) belong to no tab (#1377): none is marked.
+      const problems = await check(rec, spec, spec.gear ? null : spec.id);
       if (spec.more) problems.push(...await scrollCueProblems(page, spec.more));
       return problems;
     });
   }
   // #605: a sheet that takes another's place has no entrance (the rise starts from nothing, so
-  // the grounds flashed through between the two): a dock tab, Squad's segments, an Office tile,
+  // the grounds flashed through between the two): a dock tab, Squad's segments, a CLUB tile,
   // Finance's VIEW ▸ and its ◂ back. One opened on the bare grounds rises, and again after a close.
   await step('sheet-swap', async (rec) => {
     const grounds = async () => {
-      await tap(SHEET_EXIT);
+      await toGrounds(page);
       await page.waitForSelector('.nrl-screen-region', { state: 'detached' });
       await page.waitForTimeout(250);
     };
@@ -548,19 +642,20 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     await tap('[data-squad-view="cards"]');
     await grounds();
     await want('grounds → SQUAD', dockTab('squad'), 'squad', true);
-    await want('SQUAD → LEAGUE', dockTab('fixtures'), 'fixtures', false);
-    await want('LEAGUE → SQUAD', dockTab('squad'), 'squad', false);
+    await want('SQUAD → SEASON', dockTab('events'), 'events', false);
+    await want('SEASON → SQUAD', dockTab('squad'), 'squad', false);
     await want('Cards → List', '[data-squad-view="list"]', 'squad', false);
-    await want('List → Pitch', '[data-squad-view="pitch"]', 'lineup', false);
-    await want('Pitch → Recruit', '.nrl-sq-tabs [data-seg="recruit"]', 'recruit', false);
+    // #1377: Squad has no Pitch; the pitch is MATCHDAY's, a dock tab away.
+    await want('List → Recruit', '.nrl-sq-tabs [data-seg="recruit"]', 'recruit', false);
+    await want('Recruit → MATCHDAY', dockTab('lineup'), 'lineup', false);
     await tap('.nrl-nav [data-nav-more]');
     await page.waitForSelector('.nrl-nav-sheet:not([hidden])');
     await page.waitForTimeout(250);
-    await want('Office → Finance', '.nrl-nav-sheet [data-screen="finance"]', 'finance', false);
+    await want('CLUB → Finance', '.nrl-nav-sheet [data-screen="finance"]', 'finance', false);
     await want('Finance → Contracts', '[data-finance-contracts]', 'contracts', false);
     await want('Contracts ◂ Finance', '.nrl-screen-region [data-back]', 'finance', false);
     await grounds();
-    await want('grounds → LEAGUE', dockTab('fixtures'), 'fixtures', true);
+    await want('grounds → SEASON', dockTab('events'), 'events', true);
     await grounds();
     return out;
   });
@@ -570,31 +665,54 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     else document.documentElement.setAttribute('data-text-size', size);
     document.documentElement.style.setProperty('--nrl-text-scale', size === 'large' ? '1.15' : '1');
   }, size);
-  const readoutProblems = () => page.evaluate(() => {
+  const readoutProblems = async () => {
+    // The half-time card already holds playback. Finish its entrance and text
+    // reflow before measuring it, including after changing size or the summary.
+    const plan = page.locator('.nrl-mo-plan');
+    if (await plan.count()) {
+      await plan.evaluate(async card => {
+        await document.fonts.ready;
+        await Promise.all(card.getAnimations({ subtree: true })
+          .filter(a => a.effect?.getComputedTiming().endTime < Infinity)
+          .map(a => a.finished.catch(() => {})));
+      });
+    }
     const out = [];
-    for (const e of document.querySelectorAll('[data-plan-done], .nrl-mo-plan-go, [data-fit] > span, [data-matchup], [data-counters], [data-usual-fit], [data-working], [data-preview-line]')) {
-      const r = e.getBoundingClientRect();
-      if (r.width < 1) continue;
-      if (r.left < 0 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > innerHeight + 1) out.push(`off screen: ${e.textContent}`);
-      for (let a = e.parentElement; a; a = a.parentElement) {
-        const cs = getComputedStyle(a), ar = a.getBoundingClientRect();
-        if (/(auto|scroll|hidden|clip)/.test(cs.overflowY) && (r.top < ar.top - 1 || r.bottom > ar.bottom + 1)) out.push(`ancestor clips: ${e.textContent}`);
+    const { width, height } = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    const readouts = page.locator('.nrl-mo-plan-go, [data-fit] > span, [data-matchup], [data-counters], [data-usual-fit], [data-working], [data-preview-line]');
+    for (const item of await readouts.all()) {
+      // WebKit DOM rects can use different units across a CSS zoom boundary.
+      const r = await item.boundingBox();
+      if (!r || r.width < 1) continue;
+      const label = await item.textContent();
+      if (r.x < 0 || r.x + r.width > width + 1 || r.y < 0 || r.y + r.height > height + 1) out.push(`off screen: ${label}`);
+      const clips = await item.evaluateHandle(e => {
+        const parents = [];
+        for (let a = e.parentElement; a; a = a.parentElement) {
+          if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(a).overflowY)) parents.push(a);
+        }
+        return parents;
+      });
+      for (const parent of (await clips.getProperties()).values()) {
+        const ar = await parent.asElement().boundingBox();
+        if (ar && (r.y < ar.y - 1 || r.y + r.height > ar.y + ar.height + 1)) out.push(`ancestor clips: ${label}`);
+        await parent.dispose();
       }
-      if (e.scrollWidth > e.clientWidth + 1) out.push(`clipped: ${e.textContent}`);
+      await clips.dispose();
+      if (await item.evaluate(e => e.scrollWidth > e.clientWidth + 1)) out.push(`clipped: ${label}`);
     }
     return out;
-  });
+  };
   for (const size of ['normal', 'large']) {
     await textSize(size);
     await step(`fit-lineup-${size}`, async () => {
-      await openNav(page, 'lineup');
-      await squadMenu(page, '[data-plan]');
-      await page.waitForSelector('.nrl-lineup-plan');
+      await openNav(page, 'plan'); // MATCHDAY ▸ Game plan (#1377)
+      await page.waitForSelector('[data-plan-screen]');
       const out = await readoutProblems();
-      if (await page.locator('.nrl-lineup-plan [data-fit]').count() !== 8) out.push('missing fit buttons');
+      if (await page.locator('[data-plan-screen] [data-fit]').count() !== 8) out.push('missing fit buttons');
       return out;
     });
-    await tap('[data-plan-done]');
+    await toGrounds(page); // no Done (#1377): a pick is kept as it is tapped
     await step(`matchup-fixtures-${size}`, async () => {
       await openNav(page, 'fixtures');
       await tap('[data-next-row]');
@@ -651,12 +769,12 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
   });
   await page.setViewportSize({ width: W, height: H });
   await page.waitForTimeout(250);
-  // The kit designer: Office's Kit & colours tile (it was a button on Squad).
+  // The kit designer: CLUB's Kit & colours tile (it was a button on Squad).
   await step('popup-kit', async (rec) => {
     await page.locator('.nrl-player-modal [data-back]').tap().catch(() => {});
     await openNav(page, 'kit');
     await page.waitForSelector('.nrl-kit-modal');
-    return check(rec, { box: '.nrl-kit-modal', rows: '.nrl-kit-preview', card: '.nrl-kit-preview', exit: SHEET_EXIT, primary: ['.nrl-kit-save'] }, null);
+    return check(rec, { box: '.nrl-kit-modal', rows: '.nrl-kit-preview', card: '.nrl-kit-preview', exit: LIT_TAB, primary: ['.nrl-kit-save'] }, null);
   });
   await step('popup-rival-squad', async (rec) => {
     await openNav(page, 'ladder');
@@ -665,7 +783,7 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     await page.waitForSelector('.nrl-rival-modal');
     return check(rec, { box: '.nrl-rival-modal', rows: '.nrl-rival-row, .nrl-pitch-cards .nrl-pcard', card: '.nrl-pitch-cards .nrl-pcard' }, null);
   });
-  // Settings (#349 E1): an Office tile (the gear is gone), every switch whole; Import asks on its own row first.
+  // Settings (#349 E1): in the ⚙ menu (#1377), every switch whole; Import asks on its own row first.
   await step('popup-settings', async (rec) => {
     await closeAll();
     await openNav(page, 'settings');
@@ -682,14 +800,20 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     await page.locator('.nrl-settings-modal .nrl-screen-x').tap();
     return out;
   });
-  // #345: a waiting card is one row on News, which keeps its feed; Answer opens the card.
+  // #345, #1378: a waiting card is Needs you, on top of the ✉ inbox (News), which keeps its
+  // feed; the ✉ is a red pill "✉ 1 TO ANSWER"; Review opens the card.
   await step('news-decision-banner', async (rec) => {
     await closeAll();
     if (!(await page.evaluate(() => window.__nrlShowCard?.('baliTrip')))) throw new Error('card hook failed');
+    const out = [];
+    const pill = page.locator('[data-nav-inbox]');
+    const pillText = (await pill.textContent())?.trim();
+    if (pillText !== '✉ 1 TO ANSWER') out.push(`the inbox reads "${pillText}", want "✉ 1 TO ANSWER"`);
+    if (!(await pill.getAttribute('data-inbox-pending') !== null)) out.push('the inbox is not the red pill with a decision waiting');
     await openNav(page, 'news');
-    await page.waitForSelector('[data-decisions-open]');
-    // At 956×330 the banner's row leaves room for three whole news rows (a fourth part shows).
-    const out = await check(rec, { box: '.nrl-screen-region .nrl-modal', rows: '.nrl-news-item, .nrl-news-empty', shortRows: 3, exit: SHEET_EXIT, primary: ['[data-decisions-open]'] }, 'news');
+    await page.waitForSelector('[data-news-needs] [data-decisions-open]');
+    // At 956×330 the Needs you row leaves room for three whole news rows (a fourth part shows).
+    out.push(...await check(rec, { box: '.nrl-screen-region .nrl-modal', rows: '.nrl-news-item, .nrl-news-empty', shortRows: 3, exit: LIT_INBOX, primary: ['[data-decisions-open]'] }, 'news'));
     if (await page.locator('.nrl-news .nrl-event-card').count()) out.push('the decision card is in the News feed');
     return out;
   });
@@ -699,38 +823,42 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     return check(rec, { box: '.nrl-decisions-modal', rows: '.nrl-event-choice', card: '.nrl-event-card',
       primary: ['[data-event-choice="0"]', '[data-event-choice="1"]'] }, null);
   });
-  // #338: with a card waiting, Advance Week (PLAY WEEK) asks: it lists the card and takes no default.
-  // #350 H1: the button wears the count, and names the next match on its sub-line.
+  // #338, #1378: with a card this week would default, PLAY WEEK turns red, reads ANSWER 1 FIRST
+  // over the card's title, and one tap opens the card itself; it takes no default unasked.
   await step('advance-asks', async (rec) => {
     await tap('.nrl-decisions-modal .nrl-screen-x');
-    await page.locator(SHEET_EXIT).tap();
+    await toGrounds(page);
     const before = await page.evaluate(() => { const s = window.__nrlState(); return { week: s.week, pending: s.eventDeck.pending.map((p) => p.id) }; });
     if (!before.pending.length) throw new Error('no card waiting to ask about');
     const out = [];
-    const badge = (await page.locator('[data-hud="decisions"]').textContent().catch(() => ''))?.trim();
-    if (badge !== String(before.pending.length)) out.push(`Advance Week's badge reads "${badge}", want ${before.pending.length}`);
-    const chip = page.locator('[data-hud="next"]');
-    if (!(await chip.isVisible())) out.push('PLAY WEEK does not name the next match');
-    else rec.notes.push(`sub-line "${(await chip.textContent()).trim()}"`);
-    await page.locator('.nrl-dock [data-hud="advance"]').tap();
-    await page.waitForSelector('[data-advance-ask]');
+    const advance = page.locator('.nrl-dock [data-hud="advance"]');
+    if ((await advance.getAttribute('data-answer-first')) === null) out.push('PLAY WEEK is not red with a card due this week');
+    const label = (await advance.locator('.nrl-dock-advance-label').textContent().catch(() => ''))?.trim();
+    if (label !== 'ANSWER 1 FIRST ▸') out.push(`PLAY WEEK reads "${label}", want "ANSWER 1 FIRST ▸"`);
+    const sub = page.locator('[data-hud="next"]');
+    if (!(await sub.isVisible())) out.push('PLAY WEEK has no sub-line naming the card');
+    else rec.notes.push(`sub-line "${(await sub.textContent()).trim()}"`);
+    await page.screenshot({ path: join(OUT, 'advance-answer-first.png') });
+    await advance.tap();
+    await page.waitForSelector('[data-decisions] .nrl-event-card');
     await page.waitForTimeout(600);
     const after = await page.evaluate(() => { const s = window.__nrlState(); return { week: s.week, pending: s.eventDeck.pending.map((p) => p.id) }; });
-    if (after.week !== before.week) out.push(`the week moved on (W${before.week} → W${after.week}) before the ask was answered`);
+    if (after.week !== before.week) out.push(`the week moved on (W${before.week} → W${after.week}) before the card was answered`);
     if (after.pending.join() !== before.pending.join()) out.push(`a default was taken without asking (${before.pending} → ${after.pending})`);
     if (await page.locator('.nrl-mo-controls').count()) out.push('the match started without asking');
-    const rows = await page.locator('[data-ask-row]').count();
-    if (rows !== before.pending.length) out.push(`the ask lists ${rows} of ${before.pending.length} cards`);
-    out.push(...await check(rec, { box: '.nrl-decisions-modal', rows: '.nrl-ask-row', primary: ['[data-ask-answer]', '[data-ask-proceed]'] }, null));
+    if (await page.locator('[data-advance-ask]').count()) out.push('the "A decision is waiting" ask came between PLAY WEEK and the card');
+    const proceed = (await page.locator('[data-decisions] [data-ask-proceed]').textContent().catch(() => ''))?.trim();
+    if (proceed !== 'Take the default and advance') out.push(`the card's way on reads "${proceed}"`);
+    out.push(...await check(rec, { box: '.nrl-decisions-modal', rows: '.nrl-event-choice', card: '.nrl-event-card', primary: ['[data-event-choice="0"]', '[data-ask-proceed]'] }, null));
     return out;
   });
   // Answer now: the card, then Keep advancing (#350 N4) once it is answered.
   await step('advance-answer-keep', async (rec) => {
-    await tap('[data-ask-answer]');
-    await page.waitForSelector('.nrl-decisions-modal .nrl-event-card');
     await tap('[data-event-choice="1"]');
     await page.waitForSelector('[data-keep-advancing]');
     const out = await check(rec, { box: '.nrl-decisions-modal', rows: '[data-keep-advancing]', primary: ['[data-keep-advancing]'] }, null);
+    const then = (await page.locator('[data-keep-advancing]').textContent())?.trim();
+    if (then !== 'Play week ▸') out.push(`the answered card's way on reads "${then}", want "Play week ▸"`);
     const s = await page.evaluate(() => window.__nrlState().eventDeck.pending.length);
     if (s) out.push(`${s} card(s) still pending after answering`);
     return out;
@@ -1090,6 +1218,7 @@ export async function runLongNames(browser) {
         for (const [slot, id] of s.lineup.starters.entries()) {
           const player = s.squad.find((p) => p.id === id);
           player.position = positions[slot];
+          if (slot === 1) player.injuredWeeks = 1; // Fit by kickoff, including at Larger text.
           player.stats = { speed: 56, strength: 56, stamina: 56, handling: 56, kicking: 56, footyIQ: 56 };
         }
         for (const [slot, name] of ['Alexander Trescothick-Woolloomooloo', 'Benjamin Trescothick-Woolloomooloo'].entries()) {
@@ -1100,21 +1229,24 @@ export async function runLongNames(browser) {
           topScorer: { name: 'Alexander Trescothick-Woolloomooloo', tries: 31 }, review: {},
         });
       });
+      // #1377: no home tab (the lit tab closes a sheet); Settings is in the ⚙ menu; the pitch is MATCHDAY's.
+      const home = () => toGrounds(page, (loc) => loc[landscape ? 'tap' : 'click']());
+      await home();
       for (const size of ['normal', 'larger']) {
-        await press('.nrl-nav [data-nav-more]');
-        await press('.nrl-nav-sheet [data-screen="settings"]');
+        await press('[data-nav-gear]');
+        await press('.nrl-gear-menu [data-screen="settings"]');
         await press(`.nrl-settings-textsize [data-seg="${size}"]`);
         await press('.nrl-settings-modal .nrl-screen-x');
-        await press('.nrl-nav [data-screen="squad"]');
-        if (!await page.locator('.nrl-lineup-field').count()) await press('[data-squad-view="pitch"]');
+        await press('.nrl-nav [data-screen="lineup"]');
         await snapshot(`${size}-lineup`);
         await check(`${size} Lineup summary and nine distinct, whole pitch tiles`, async () => {
           const pitch = await screenProblems(page, {
             box: '.nrl-lineup', rows: '.nrl-pitch-cards > .nrl-pcard', all: '.nrl-pitch-cards > .nrl-pcard',
-            primary: ['[data-squad-more]'], exit: SHEET_EXIT,
+            primary: ['[data-dock-seg="plan"]'], exit: LIT_TAB,
           }, { l: 0, t: 0, r: 0, b: 0 });
           const labels = await page.evaluate(() => {
             const summary = document.querySelector('.nrl-lineup-summary');
+            const tag = document.querySelector('[data-spot="s1"] .nrl-pill');
             const range = document.createRange();
             if (!summary) return { count: document.querySelectorAll('.nrl-pitch-cards > .nrl-pcard').length, fit: false, names: ['', ''] };
             range.selectNodeContents(summary);
@@ -1128,35 +1260,43 @@ export async function runLongNames(browser) {
                 ? name.textContent : '';
             });
             return { count: document.querySelectorAll('.nrl-pitch-cards > .nrl-pcard').length,
+              tag: tag?.textContent === 'Fit by kickoff' && tag.scrollWidth <= tag.clientWidth + 1,
               fit: summary.textContent === '9/9 picked · rated 56 · 16/16 fit' && r.right <= sub.right + 1 && r.bottom <= sub.bottom + 1, names };
           });
           return [...pitch.problems,
+            ...(labels.tag ? [] : ['the Fit by kickoff tag is clipped or missing']),
             ...(labels.count === 9 ? [] : [`expected nine pitch tiles, got ${labels.count}`]),
             ...(labels.fit ? [] : ['the fit count is clipped or missing']),
             ...(labels.names[0]?.startsWith('A. ') && labels.names[1]?.startsWith('B. ') ? [] : ['the shared surname is not distinguished by initials']),
           ];
         });
-        await press('.nrl-lineup [data-squad-more]');
+        // MATCHDAY ▸ Game plan (#1377; the ⋯ tray's plan button, which read "Expansive · Compressed", is gone):
+        // the picked attack and defence, each label whole in its button.
+        await press('[data-dock-seg="plan"]');
+        await page.locator('[data-plan-screen]').waitFor();
         await snapshot(`${size}-plan`);
-        await check(`${size} Plan shows attack and defence`, () => page.locator('[data-plan]').evaluate((plan) => {
-          const rect = plan.getBoundingClientRect();
-          const range = document.createRange();
-          range.selectNodeContents(plan);
-          const text = range.getBoundingClientRect();
-          return /Expansive · Compressed/i.test(plan.textContent) &&
-            text.left >= Math.max(0, rect.left) - 1 && text.right <= Math.min(innerWidth, rect.right) + 1 &&
-            text.bottom <= rect.bottom + 1 ? [] : [`the plan text is clipped (${Math.round(text.width)}×${Math.round(text.height)} in a ${Math.round(rect.width)}×${Math.round(rect.height)} button)`];
+        await check(`${size} Plan shows attack and defence`, () => page.locator('[data-plan-screen]').evaluate((screen) => {
+          const picked = [...screen.querySelectorAll('.nrl-lineup-tac [data-tactic][aria-pressed="true"]')];
+          const names = picked.map((b) => (b.firstElementChild ?? b).textContent.trim()); // the plan's name, over its fit stars and reason
+          const cut = picked.filter((b) => {
+            const rect = b.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(b);
+            const text = range.getBoundingClientRect();
+            return text.left < Math.max(0, rect.left) - 1 || text.right > Math.min(innerWidth, rect.right) + 1 || text.bottom > rect.bottom + 1;
+          });
+          return /^Expansive$/i.test(names[0] ?? '') && /^Compressed$/i.test(names[1] ?? '') && !cut.length
+            ? [] : [`the plan reads "${names.join(' · ')}"${cut.length ? `, ${cut.length} label(s) clipped` : ''}`];
         }));
-        await press('[data-plan]');
-        await press('[data-plan-done]');
-        await press(SHEET_EXIT);
+        await home();
 
-        await press('.nrl-nav [data-nav-more]');
-        await press('.nrl-nav-sheet [data-screen="history"]');
+        // SEASON ▸ History (#1377; it was an Office tile). Clicks in the upright windows, so not openNav's taps.
+        await press('.nrl-nav [data-screen="events"]');
+        await press('[data-dock-seg="history"]');
         await snapshot(`${size}-history`);
         await check(`${size} History scorer, Review and Books`, async () => {
           const history = await screenProblems(page, {
-            box: '.nrl-history', rows: '[data-history-season]', exit: SHEET_EXIT,
+            box: '.nrl-history', rows: '[data-history-season]', exit: LIT_TAB,
             primary: ['.nrl-history-review', '.nrl-history-books'],
           }, { l: 0, t: 0, r: 0, b: 0 });
           const scorer = await page.locator('[data-history-season] .nrl-history-player').evaluate((el) => {
@@ -1167,7 +1307,7 @@ export async function runLongNames(browser) {
           });
           return [...history.problems, ...(scorer ? [] : ['the scorer name is cramped or overflows'])];
         });
-        await press(SHEET_EXIT);
+        await home();
 
         await press('.nrl-nav [data-nav-more]');
         await press('.nrl-nav-sheet [data-screen="finance"]');
@@ -1191,13 +1331,13 @@ export async function runLongNames(browser) {
           await page.locator(row).scrollIntoViewIfNeeded();
           await snapshot(`${size}-contracts`);
           const contract = await screenProblems(page, {
-            box: '.nrl-contracts', rows: `${row} .nrl-btn`, exit: SHEET_EXIT,
+            box: '.nrl-contracts', rows: `${row} .nrl-btn`, exit: LIT_TAB,
             primary: [`${row} .nrl-contract-actions button:nth-child(2)`, `${row} [data-contract-sell]`],
           }, { l: 0, t: 0, r: 0, b: 0 });
           const name = await page.locator(`${row} .nrl-contract-name`).textContent();
           return [...contract.problems, ...(name === 'Christopher Schoonover-Woolloomooloo' ? [] : ['the long contract name is missing'])];
         });
-        await press(SHEET_EXIT);
+        await home();
       }
     } catch (error) {
       failed++;

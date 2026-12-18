@@ -1,5 +1,5 @@
 // src/ui/screens/drills.ts — the Drills screen (#965, docs/specs/club-loop-stage-1.md).
-// Opened from Squad's ⋯. The coach picks one drill and one to three players; each
+// TRAINING ▸ Drills (#1377): the weekly focus on top, then the drills. The coach picks one drill and one to three players; each
 // player shows his stat (or injury weeks) before and after to one decimal, and the
 // bottom bar shows the session price and the balance left. RUN DRILL checks
 // the picks against the live career, saves the session and shows the gains. A locked
@@ -7,8 +7,9 @@
 // who can't be picked says why. Only in League careers with Card Week off.
 
 import { bus } from '../../core/events';
-import { getState, type Player } from '../../core/state';
+import { getState, type GameState, type Player } from '../../core/state';
 import { DRILL_MAX_PLAYERS, DRILLS, drillDef, type DrillDef, type DrillId } from '../../data/drills';
+import { DRILL_PRICE_MULTIPLIER } from '../../data/economySinks';
 import { CURRENCY_LABEL, FACILITY_CATALOG } from '../../data/facility';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { captureDrillPreview, confirmDrill, drillHeldProblem } from '../../systems/drillCommit';
@@ -20,13 +21,26 @@ import { focusLabel } from '../../systems/training';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardCurrencyAmount } from '../cards';
 import { balanceRow, SHOWN_CURRENCIES } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
-import { DRILL_ANIMATION_CSS, playDrillAnimation } from './drillAnimation';
-import { ensureScreenStyles, posShort } from './recruit';
+import { trainingTabs } from '../dockTabs';
+import { trainingFocusStrip } from '../trainingFocus';
+import { confirmDialog } from '../parts';
+import { missionSpendWarning } from '../../systems/miniMissions/headroom';
+import { DRILL_ANIMATION_CSS, drillStill, playDrillAnimation } from './drillAnimation';
+import { ensurePlayerTableStyles, posShort } from '../playerTable';
 
 /** One decimal, as the screen shows a stat. */
 const one = (n: number): string => (Math.round(n * 10) / 10).toFixed(1);
 /** A gain to the hundredth the rules work in, without trailing zeros past one decimal. */
 const gainText = (n: number): string => `+${Number.isInteger(n * 10) ? n.toFixed(1) : n.toFixed(2)}`;
+
+function drillSpendWarning(s: GameState, changes: readonly DrillPlayerPreview[]) {
+  for (const change of changes) {
+    const player = s.squad.find(p => p.id === change.playerId);
+    const warning = player && change.stat && missionSpendWarning(s,player,change.stat,change.after);
+    if (warning) return warning;
+  }
+  return undefined;
+}
 
 /** What the drill does to each player: "Speed +0.5" or "1 week off an injury". */
 export function drillEffectText(drill: DrillDef): string {
@@ -67,10 +81,15 @@ function cardPrice(cost: DrillPreview['cost'], was?: DrillPreview['usualCost'] |
 
 let selectedDrill: DrillId | null = null;
 
-/** Open the Drills screen. Returns null (opening nothing) outside the club loop. */
-export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel = 'Squad'): HTMLElement | null {
+/**
+ * Open TRAINING ▸ Drills. Returns null (opening nothing) outside the club loop, where the
+ * TRAINING tab opens the focus alone (training.ts). From the tab it is keyed 'training';
+ * from a shortcut with a way back (a Build facility's Open Drills, a mini mission), 'drills',
+ * which TRAINING holds.
+ */
+export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel = 'Back'): HTMLElement | null {
   if (!clubLoopOn(getState())) return null;
-  ensureScreenStyles();
+  ensurePlayerTableStyles();
   ensureCardPartStyles();
   ensureDrillStyles();
 
@@ -192,13 +211,27 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     const why = held?.message ?? lock ?? (!drill ? 'Pick a drill.' : !picked.length ? 'Pick one to three players.' : null);
     run.disabled = !drill || !!why;
     clear.disabled = picked.length === 0;
-    status.textContent = message || why || '';
-    status.classList.toggle('nrl-drills-warn', !!message || (!!drill && !!why && why !== 'Pick one to three players.'));
+    const warning = drill && !why && drillSpendWarning(s,picked.map(id => drillPlayerPreview(drill,s.squad.find(p => p.id === id)!)));
+    status.textContent = message || why || warning || '';
+    status.classList.toggle('nrl-drills-warn', !!message || !!warning || (!!drill && !!why && why !== 'Pick one to three players.'));
   }
 
   function runDrill(): void {
     if (!activeDrill) return;
     const captured = captureDrillPreview(activeDrill, picked);
+    const s = getState();
+    if (captured.ok && s.miniMissions.active?.terms.kind === 'specialistCoach') {
+      const warning = drillSpendWarning(s,captured.preview.players);
+      if (warning) {
+        confirmDialog({title:'Run the drill for a smaller bonus?',line:warning,cancel:'Cancel',confirm:'Run drill',
+          onConfirm:() => { if (run.isConnected && getState() === s) applySession(captured); }});
+        return;
+      }
+    }
+    applySession(captured);
+  }
+
+  function applySession(captured: ReturnType<typeof captureDrillPreview>) {
     const result = captured.ok ? confirmDrill(captured.preview) : captured;
     if (!result.ok) {
       message = result.message;
@@ -215,15 +248,15 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     };
     const drill = drillDef(result.preview.drillId)!;
     animationDialog = playDrillAnimation(result.preview, drill.name, result.state, showResults);
-    if (!animationDialog) showResults();
+    if (!animationDialog) openApplied(result.preview, drillStill(result.preview, result.state));
   }
 
-  function openApplied(preview: DrillPreview): void {
+  function openApplied(preview: DrillPreview, still?: HTMLCanvasElement): void {
     const drill = drillDef(preview.drillId)!;
     const done = button('Done', () => closeModal(), { class: 'nrl-btn-primary' });
     done.setAttribute('data-drills-done', '');
     openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': `${drill.name} done`, 'data-drills-applied': '' } },
-      el('h2', { text: `${drill.name} done` }),
+      el('h2', { class: still ? 'nrl-drill-still-heading' : '' }, `${drill.name} done`, ...(still ? [still] : [])),
       el('div', { class: 'nrl-drills-dlist' }, ...preview.players.map(p => el('div', { class: 'nrl-drills-dline', attrs: { 'data-drill-applied': p.playerId } },
         el('span', { class: 'nrl-drills-pname', text: p.name }),
         el('span', { class: 'nrl-num' }, `${p.stat ? `${focusLabel(p.stat)} ` : ''}${changeText(p)}`,
@@ -234,15 +267,20 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     done.focus();
   }
 
-  const lead = back ? [backButton(backLabel, back)] : [];
+  const lead = [...(back ? [backButton(backLabel, back)] : []), trainingTabs('training')];
+  const focus = trainingFocusStrip();
   const screen = el('div', { class: 'nrl-screen nrl-drills', attrs: { 'data-drills-screen': '', 'data-screen-action-bar': '' } },
-    screenHead('Drills', { lead, controls: [sub] }),
-    el('div', { class: 'nrl-drills-body' }, drillsCol, playersCol), bar);
+    screenHead('', { lead, controls: [sub] }),
+    el('div', { class: 'nrl-drills-body' },
+      focus.el,
+      el('div', { class: 'nrl-drills-status', text: `Drill prices rise in the Championship (x${DRILL_PRICE_MULTIPLIER.championship}) and Premier League (x${DRILL_PRICE_MULTIPLIER.premier}).` }),
+      drillsCol, playersCol), bar);
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });
   openScreen(screen, () => {
     off();
+    focus.dispose();
     if (animationDialog?.isConnected) closeModal();
-  }, 'squad');
+  }, back ? 'drills' : 'training');
   render();
   return screen;
 }
@@ -334,7 +372,10 @@ export const DRILLS_CSS = `
 .nrl-drills-selection:empty { display: none; }
 [data-drills-screen] .nrl-drills-bar .nrl-btn { min-height: 44px; }
 @media (orientation: landscape) and (max-height: 450px) {
-  [data-drills-screen] .nrl-drills-list { --nrl-drill-card-width: 118px; }
-  [data-drills-screen] [data-drill] { --nrl-cardpart-height: 166px; }
+  [data-drills-screen] .nrl-drills-list { --nrl-drill-card-width: 190px; padding-top: 4px; }
+  [data-drills-screen] [data-drill] { --nrl-cardpart-height: 136px; }
+  [data-drills-screen] .nrl-cardpart-title { display: block; overflow: visible; font-size: .8125rem; }
+  [data-drills-screen] .nrl-cardpart-art { min-block-size: 28px; }
+  [data-drills-screen] .nrl-cardpart-icon { width: 24px; height: 24px; margin-left: 6px; margin-right: auto; }
 }
 `;

@@ -16,7 +16,7 @@ import { initLeague } from '../../src/systems/fixtures';
 import { autoPickKeepingPlan, commitLineup, swapSpots } from '../../src/systems/lineup';
 import { autoPickNote, openLineupScreen } from '../../src/ui/screens/lineup';
 import { openPlayerPage } from '../../src/ui/screens/player';
-import { CHIPS_SHOWN, foldTraits, moreTraits, traitChips } from '../../src/ui/screens/recruit';
+import { CHIPS_SHOWN, foldTraits, moreTraits, traitChips } from '../../src/ui/playerTable';
 import { openSquadScreen } from '../../src/ui/screens/squad';
 
 type Scroller = StubNode & { scrollTop?: number };
@@ -54,26 +54,6 @@ describe('the swap list (#614)', () => {
   });
 });
 
-describe('Squad More menu lifetime', () => {
-  it('removes its menu and capture-phase key listener when the Pitch screen closes', () => {
-    const doc = document as unknown as { addEventListener: (type: string, listener: EventListener, capture?: boolean) => void; removeEventListener: (type: string, listener: EventListener, capture?: boolean) => void };
-    const add = vi.fn();
-    const remove = vi.fn();
-    doc.addEventListener = add;
-    doc.removeEventListener = remove;
-
-    openLineupScreen();
-    q('[data-squad-more]').click();
-    expect(body().querySelector('.nrl-squad-more-tray')).not.toBeNull();
-    expect(add.mock.calls.find(([type]) => type === 'keydown')?.[2]).toBe(true);
-
-    closeScreen();
-
-    expect(body().querySelector('.nrl-squad-more-tray')).toBeNull();
-    expect(remove.mock.calls.find(([type]) => type === 'keydown')?.[2]).toBe(true);
-  });
-});
-
 describe('AUTO PICK’s toast (#614)', () => {
   it('words nothing changed, one change and several', () => {
     expect(autoPickNote(0)).toBe('Already your best side.');
@@ -98,6 +78,19 @@ describe('AUTO PICK’s toast (#614)', () => {
 });
 
 describe('Pitch roles (#1074)', () => {
+  it('groups both roles and banked points beside the face in the same tap target', () => {
+    const { squad, lineup } = getState();
+    const player = squad.find(p => p.id === lineup.starters[0])!;
+    player.unspentPoints = 2;
+    commitLineup({ ...lineup, captain: player.id, kicker: player.id });
+    openLineupScreen();
+    const card = q('[data-spot="s0"]');
+    const badges = card.querySelector('.nrl-pcard-body')!.querySelector('.nrl-lineup-badges')!;
+    expect(badges.querySelector('.nrl-pcard-tag')?.textContent).toBe('C K');
+    expect(badges.querySelector('.nrl-squad-banked')?.textContent).toBe('+2');
+    expect(card.getAttribute('aria-label')).toContain('captain, goal-kicker');
+  });
+
   it('appoints both roles from the Pitch, updates the markers and lets either return to Automatic', () => {
     openLineupScreen();
     const before = getState().lineup;
