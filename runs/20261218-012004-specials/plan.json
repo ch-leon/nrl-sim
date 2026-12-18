@@ -1,0 +1,429 @@
+{
+  "name": "specials",
+  "description": "Specials slices 1 to 3 (#1580, #1581, #1582). Posts charge: what does it do to a side when its coach calls it at the first legal tick, against the same men timing it by rule? Even sides with Wrecking Ball II on every prop (starters and bench). Flat chat: what does a side with Jets II or III wingers get from the special, against a flat side, when its coach calls it at the first legal tick or the rule times it? Flat chat's 'first version' variant plays it as first built (the dummy-half's pass does not find him, no bust lift: find 0, rare.broken and gold.broken 0), for comparison. The big one: a Big Boot II or III halfback (or a Big Boot II five-eighth, whom the last-tackle pass has to find) against a flat side, called at the first legal tick (from tackle 4), with and without a 40/20 call, or timed by the rule. Pick his pocket: a Pickpocket II or III hooker (the position whose sets bring the most one-on-ones) against a flat side, called at the first legal tick or timed by the rule; pocketSets and pocketOneOnOne say how often his set brought him a one-on-one tackle. The 'specials off' variant plays every scenario with specials.on 0 (the same men, traits still working, no specials), so each row's change is the special itself. Coach-called rows: coachCalls and callsPaid are the special's calls and how many came off; specials and specialsCameOff count every firing (its card) and every one that came off. 200 seeds both ways, so a home row is the side's own win rate.",
+  "seeds": 200,
+  "variants": [
+    {
+      "name": "first version (no pass, no lift)",
+      "tuning": {
+        "specials.flatChat.find": 0,
+        "specials.flatChat.rare.broken": 0,
+        "specials.flatChat.gold.broken": 0
+      }
+    },
+    {
+      "name": "specials off",
+      "tuning": {
+        "specials.on": 0
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "WB props, rule-timed",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "prop": [
+            {
+              "id": "wreckingBall",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60,
+        "positionTraits": {
+          "prop": [
+            {
+              "id": "wreckingBall",
+              "level": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "WB props, home calls it",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "prop": [
+            {
+              "id": "wreckingBall",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60,
+        "positionTraits": {
+          "prop": [
+            {
+              "id": "wreckingBall",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "posts-charge"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Jets II wings v flat, home calls it",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "winger": [
+            {
+              "id": "jets",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "flat-chat"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Jets II wings v flat, rule-timed",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "winger": [
+            {
+              "id": "jets",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "Jets III wings v flat, home calls it",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "winger": [
+            {
+              "id": "jets",
+              "level": 3
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "flat-chat"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Jets III wings v flat, rule-timed",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "winger": [
+            {
+              "id": "jets",
+              "level": 3
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "Big Boot II halfback v flat, home calls it",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "halfback": [
+            {
+              "id": "bigBoot",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "big-one"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Big Boot II halfback v flat, rule-timed",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "halfback": [
+            {
+              "id": "bigBoot",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "Big Boot III halfback v flat, home calls it",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "halfback": [
+            {
+              "id": "bigBoot",
+              "level": 3
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "big-one"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Big Boot III halfback v flat, rule-timed",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "halfback": [
+            {
+              "id": "bigBoot",
+              "level": 3
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "Big Boot II halfback v flat, home calls it with a 40/20",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "halfback": [
+            {
+              "id": "bigBoot",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "big-one"
+          },
+          {
+            "call": "forty-twenty"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Big Boot II five-eighth v flat, home calls it",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "five-eighth": [
+            {
+              "id": "bigBoot",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "big-one"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Pickpocket II hooker v flat, home calls it",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "hooker": [
+            {
+              "id": "pickpocket",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "pick-his-pocket"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Pickpocket II hooker v flat, rule-timed",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "hooker": [
+            {
+              "id": "pickpocket",
+              "level": 2
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "Pickpocket III hooker v flat, home calls it",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "hooker": [
+            {
+              "id": "pickpocket",
+              "level": 3
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "calls": {
+        "home": [
+          {
+            "call": "special",
+            "special": "pick-his-pocket"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Pickpocket III hooker v flat, rule-timed",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "positionTraits": {
+          "hooker": [
+            {
+              "id": "pickpocket",
+              "level": 3
+            }
+          ]
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "even 60 v 60, no specials",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60
+      },
+      "away": {
+        "rating": 60
+      }
+    }
+  ]
+}
