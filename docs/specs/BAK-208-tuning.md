@@ -2042,6 +2042,10 @@ It replaced Pick his pocket (Pickpocket) on Leon's decision, 18 Dec 2026. Callab
 defending (or before their set, at a turnover or a kick), never with the ball. A call
 arms it; it fires at the start of their next set (at once if their set is at tackle 0)
 and runs to the end of the half, or until he goes off. It does not take a coach call.
+One live run a side at a time (a design choice, kept): while it runs, another Hitman's
+call waits; once it has come off it is cleared, so another Hitman on the sheet may be
+called or fired by the rule. Nothing fires or arms at the break, by either path
+(`endHalf`, then the same tick's `expireCalls`).
 While it runs and has not come off, on a square tackle where he is the tackler, his
 Hitman big-hit bonus (`traits.hitman` 0.12 × his level's `LEVEL_MULT`) is added again
 × (`hit` − 1) (`lineHimUpBonus`, `live/contact.ts`). The contest's own roll; no new dice.
@@ -2051,8 +2055,8 @@ carrier into touch; the lift stops then. Otherwise the verdict settles at the br
 
 | Knob | Default | Meaning |
 |---|---|---|
-| `specials.lineHimUp.rare.hit` | 2 | Hitman II (Rare): his Hitman big-hit bonus on his own square tackles × this, to the end of the half (Leon, 18 Dec 2026). Against a flat side it comes off on 57.4% of firings for a Hitman II prop and 63.2% for a Hitman II hooker, coach-called or rule-timed. |
-| `specials.lineHimUp.gold.hit` | 1.1 | Hitman III (Gold): as `rare.hit`, weaker so the tier stays inside 40 to 60% (Leon, 18 Dec 2026). Against a flat side it comes off on 57.4% of firings for a Hitman II prop and 63.2% for a Hitman II hooker, coach-called or rule-timed.I |
+| `specials.lineHimUp.rare.hit` | 2 | Hitman II (Rare): his Hitman big-hit bonus on his own square tackles × this, to the end of the half (Leon, 18 Dec 2026). Against a flat side it comes off on 57.1% of firings for a Hitman II prop and 63.2% for a Hitman II hooker, coach-called or rule-timed. |
+| `specials.lineHimUp.gold.hit` | 1.1 | Hitman III (Gold): as `rare.hit`, weaker so the tier stays inside 40 to 60% (Leon, 18 Dec 2026). Against a flat side it comes off on 51.4% of firings for a Hitman III prop and 59.7% for a Hitman III hooker, coach-called or rule-timed. Swept 1 / 1.1 / 1.25 / 1.5 / 2: prop 49.1 / 51.4 / 54.1 / 57.6 / 64.7%, hooker 57.7 / 59.7 / 61.0 / 64.7 / 71.3% (specials.md). |
 
 
 ## Defensive retreat correction (#625, draft)
