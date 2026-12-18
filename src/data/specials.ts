@@ -148,7 +148,7 @@ export const SPECIALS_CATALOGUE: readonly SpecialDef[] = [
         'He saw {player} coming. Didn’t help.',
       ],
       didnt: [
-        'Lined them up all half. Never got one.',
+        'Kept picking his man. Never got one.',
         'Plenty of shoulder. Nobody in front of it.',
         '{player} kept lining them up. They kept stepping round.',
       ],

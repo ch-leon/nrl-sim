@@ -1,6 +1,6 @@
 {
   "name": "specials",
-  "description": "Specials slices 1 to 3 (#1580, #1581, #1582). Posts charge: what does it do to a side when its coach calls it at the first legal tick, against the same men timing it by rule? Even sides with Wrecking Ball II on every prop (starters and bench). Flat chat: what does a side with Jets II or III wingers get from the special, against a flat side, when its coach calls it at the first legal tick or the rule times it? Flat chat's 'first version' variant plays it as first built (the dummy-half's pass does not find him, no bust lift: find 0, rare.broken and gold.broken 0), for comparison. The big one: a Big Boot II or III halfback (or a Big Boot II five-eighth, whom the last-tackle pass has to find) against a flat side, called at the first legal tick (from tackle 4), with and without a 40/20 call, or timed by the rule. Line him up (replacing Pick his pocket, Leon, 18 Dec 2026): a Hitman II or III prop or hooker against a flat side, called at the first legal tick while defending or timed by the rule. The 'specials off' variant plays every scenario with specials.on 0 (the same men, traits still working, no specials), so each row's change is the special itself. Coach-called rows: coachCalls and callsPaid are the special's calls and how many came off; specials and specialsCameOff count every firing (its card) and every one that came off. 200 seeds both ways, so a home row is the side's own win rate.",
+  "description": "Specials slices 1 to 3 (#1580, #1581, #1582). Posts charge: what does it do to a side when its coach calls it at the first legal tick, against the same men timing it by rule? Even sides with Wrecking Ball II on every prop (starters and bench). Flat chat: what does a side with Jets II or III wingers get from the special, against a flat side, when its coach calls it at the first legal tick or the rule times it? Flat chat's 'first version' variant plays it as first built (the dummy-half's pass does not find him, no bust lift: find 0, rare.broken and gold.broken 0), for comparison. The big one: a Big Boot II or III halfback (or a Big Boot II five-eighth, whom the last-tackle pass has to find) against a flat side, called at the first legal tick (from tackle 4), with and without a 40/20 call, or timed by the rule. Line him up (replacing Pick his pocket, Leon, 18 Dec 2026): a Hitman II or III prop or hooker against a flat side, called at the first legal tick while defending or timed by the rule. The 'specials off' variant plays every scenario with specials.on 0 (the same men, traits still working, no specials), so each row's change is the special itself. Coach-called rows: coachCalls and callsPaid are the special's calls and how many came off; specials and specialsCameOff count every firing (its card) and every one that came off. 200 seeds both ways, so a home row is the side's own win rate. The 'Hitman III ×N' variants sweep Line him up's Hitman III multiplier (specials.lineHimUp.gold.hit; the baseline is ×1.1, so with these the sweep is 1, 1.1, 1.25, 1.5 and 2) so Leon can choose it from this run; they change only the Hitman III rows, and every other row repeats the baseline's matches.",
   "seeds": 200,
   "variants": [
     {
@@ -15,6 +15,30 @@
       "name": "specials off",
       "tuning": {
         "specials.on": 0
+      }
+    },
+    {
+      "name": "Hitman III ×1",
+      "tuning": {
+        "specials.lineHimUp.gold.hit": 1
+      }
+    },
+    {
+      "name": "Hitman III ×1.25",
+      "tuning": {
+        "specials.lineHimUp.gold.hit": 1.25
+      }
+    },
+    {
+      "name": "Hitman III ×1.5",
+      "tuning": {
+        "specials.lineHimUp.gold.hit": 1.5
+      }
+    },
+    {
+      "name": "Hitman III ×2",
+      "tuning": {
+        "specials.lineHimUp.gold.hit": 2
       }
     }
   ],

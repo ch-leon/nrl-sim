@@ -97,8 +97,8 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   private readonly flatChat: Record<Side, FlatChatRun | null> = { home: null, away: null };
   /** A side's The big one this set, once it has fired (one special a set, rule 4). */
   private readonly bigOne: Record<Side, BigOneRun | null> = { home: null, away: null };
-  /** A defending side's Line him up: called and waiting for their set, or running to the end of the half. */
-  private readonly pocket: Record<Side, LineUpRun | null> = { home: null, away: null };
+  /** A defending side's Line him up: called and waiting for their set, or running until his big hit or the end of the half. One live run a side. */
+  private readonly lineUp: Record<Side, LineUpRun | null> = { home: null, away: null };
 
   private sheetSpecialsOf(side: Side): SheetSpecial[] {
     const nine = this.players.filter((p) => p.side === side).sort((a, b) => a.slot - b.slot);
@@ -241,7 +241,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   protected expirePlays(newSet: boolean, atBreak = false): void {
     this.watchFlatChat(newSet);
     this.watchBigOne(newSet);
-    this.watchPocket(newSet, atBreak);
+    this.watchLineUp(newSet, atBreak);
     if (!newSet) return;
     for (const side of ['home', 'away'] as const) {
       const p = this.pendingPlay[side];
@@ -424,7 +424,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
       fit: !p.hurt,
       spentIn: this.spentIn(side, p.key, id),
       // A defending special waits in its own place (it takes none of the attack's set play, rule 4).
-      called: defence ? this.pocket[side] !== null : this.pendingSpecial[side] !== null,
+      called: defence ? this.lineUp[side] !== null : this.pendingSpecial[side] !== null,
       playTaken: defence ? false : this.playUsed[side] || this.pendingPlay[side] !== null,
       passedBy: this.lastPlay && this.holder() !== p,
       tacklesDone: this.tackles,
@@ -447,9 +447,9 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   specialsOf(side: Side): SpecialTile[] {
     if (SPECIALS.on <= 0) return [];
     const att = this.pendingSpecial[side];
-    const pocket = this.pocket[side];
+    const lineUp = this.lineUp[side];
     return this.specialMen(side).map(({ id, p, level }) => {
-      const pending = id === 'line-him-up' ? !!pocket && !pocket.running && pocket.key === p.key : !!att && att.key === p.key && att.id === id;
+      const pending = id === 'line-him-up' ? !!lineUp && !lineUp.running && lineUp.key === p.key : !!att && att.key === p.key && att.id === id;
       return { id, slot: p.slot, key: p.key, name: p.name, level, why: pending ? 'called' : this.refusalFor(side, id, p), pending };
     });
   }
@@ -471,8 +471,8 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   pendingSpecialOf(side: Side): { id: SpecialId; slot: number } | null {
     const p = this.pendingSpecial[side];
     if (p) return { id: p.id, slot: p.slot };
-    const pocket = this.pocket[side];
-    return pocket && !pocket.running ? { id: 'line-him-up', slot: pocket.slot } : null;
+    const lineUp = this.lineUp[side];
+    return lineUp && !lineUp.running ? { id: 'line-him-up', slot: lineUp.slot } : null;
   }
 
   /**
@@ -485,10 +485,10 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     const m = this.specialMen(side).find((x) => (id === undefined || x.id === id) && (slot === undefined || x.p.slot === slot) && this.refusalFor(side, x.id, x.p) === null)!;
     if (m.id === 'line-him-up') {
       // Defending: it waits for their set, takes none of his side's attack (rule 4), and fires at once if their set has not had a tackle yet.
-      this.pocket[side] = { side, slot: m.p.slot, key: m.p.key, byCoach: true, running: false, settled: false };
+      this.lineUp[side] = { side, slot: m.p.slot, key: m.p.key, byCoach: true, running: false, settled: false };
       this.emit('coach-call', `${this.names[side]} coach calls ${SPECIALS_BY_ID[m.id].name}`, m.p);
       this.events[this.events.length - 1]!.detail = `special:${m.id}`;
-      if (this.tackles === 0 && this.attacking === other(side)) this.firePocket(m.p, true);
+      if (this.tackles === 0 && this.attacking === other(side)) this.fireLineUp(m.p, true);
       return null;
     }
     this.cancelRuckDecision();
@@ -856,16 +856,16 @@ export abstract class LiveSetPlays extends LivePairingRecords {
 
   // ── Line him up (specials.md, The first four) ────────────────────────────
   /** The man a Line him up runs for, while he is still on in his shirt. */
-  private pocketMan(run: LineUpRun): Player | null {
+  private lineUpMan(run: LineUpRun): Player | null {
     const p = this.at(run.side, run.slot);
     return p.key === run.key && this.onField(p) && p.subFor === null ? p : null;
   }
 
   /** Line him up fires (their set starts, or has had no tackle yet): spent, and the card. */
-  private firePocket(p: Player, byCoach: boolean): void {
+  private fireLineUp(p: Player, byCoach: boolean): void {
     const side = p.side;
     this.spend(p, 'line-him-up');
-    this.pocket[side] = { side, slot: p.slot, key: p.key, byCoach, running: true, settled: false };
+    this.lineUp[side] = { side, slot: p.slot, key: p.key, byCoach, running: true, settled: false };
     this.emit('special', `${p.name} lines them up!`, p);
     this.events[this.events.length - 1]!.detail = byCoach ? 'line-him-up:coach' : 'line-him-up';
   }
@@ -875,26 +875,29 @@ export abstract class LiveSetPlays extends LivePairingRecords {
    * of his settled it first; one called and waiting fires as their set starts, or lapses at
    * the break, unspent; with none called, the rule may fire one as their set starts.
    */
-  private watchPocket(newSet: boolean, atBreak: boolean): void {
+  private watchLineUp(newSet: boolean, atBreak: boolean): void {
+    // The break however it is reached (endHalf, then the same tick's calls; a scrum restart): nothing fires or arms.
+    const ph = this.phase.kind;
+    atBreak ||= this.finished || ph === 'half-time' || ph === 'full-time';
     for (const side of ['home', 'away'] as const) {
-      const run = this.pocket[side];
-      if (run?.running && (atBreak || this.finished || !this.pocketMan(run))) {
-        this.endPocket(run);
-        this.pocket[side] = null;
+      const run = this.lineUp[side];
+      if (run?.running && (atBreak || !this.lineUpMan(run))) {
+        this.endLineUp(run);
+        this.lineUp[side] = null;
         continue;
       }
       if (!newSet || run?.running) continue;
-      if (run && (atBreak || this.finished)) {
-        this.pocket[side] = null;
+      if (run && atBreak) {
+        this.lineUp[side] = null;
         if (run.byCoach) this.announcePaid(this.judge.special(side, 'line-him-up', false, 'lapsed'));
         continue;
       }
-      if (atBreak || this.finished || this.attacking === side || SPECIALS.on <= 0) continue;
+      if (atBreak || this.attacking === side || SPECIALS.on <= 0) continue;
       if (run) {
-        const p = this.pocketMan(run);
-        if (p && !p.hurt && this.spentIn(side, p.key, 'line-him-up') === null) this.firePocket(p, true);
+        const p = this.lineUpMan(run);
+        if (p && !p.hurt && this.spentIn(side, p.key, 'line-him-up') === null) this.fireLineUp(p, true);
         else {
-          this.pocket[side] = null;
+          this.lineUp[side] = null;
           if (run.byCoach) this.announcePaid(this.judge.special(side, 'line-him-up', false, 'lapsed'));
         }
         continue;
@@ -906,7 +909,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
       if (chances.length === 0) continue;
       const late = lateInHalf(this.half, this.length.halves, this.clockTicks * TICK_S, this.length.halfMinutes * 60);
       const pick = pickAutoSpecial(chances, { held: this.specialsHeld[side], late });
-      if (pick) this.firePocket(this.at(side, pick.slot), false);
+      if (pick) this.fireLineUp(this.at(side, pick.slot), false);
     }
   }
 
@@ -916,24 +919,26 @@ export abstract class LiveSetPlays extends LivePairingRecords {
    * that has not come off, on a square tackle; else 0.
    */
   protected lineHimUpBonus(t: Player, square: boolean): number {
-    const run = this.pocket[t.side];
-    if (!square || !run?.running || run.settled || this.pocketMan(run) !== t) return 0;
+    const run = this.lineUp[t.side];
+    if (!square || !run?.running || run.settled || this.lineUpMan(run) !== t) return 0;
     const times = (traitLevel(t.traits, 'hitman') >= 3 ? SPECIALS.lineHimUp.gold : SPECIALS.lineHimUp.rare).hit;
     return TRAIT_PTS.hitman * traitBoost(t.traits, 'hitman') * (times - 1);
   }
 
   /** His big hit on Line him up (live/contact.ts). It came off; the bonus stops with it. */
   protected lineHimUpHit(t: Player): void {
-    const run = this.pocket[t.side];
-    if (!run?.running || run.settled || this.pocketMan(run) !== t) return;
+    const run = this.lineUp[t.side];
+    if (!run?.running || run.settled || this.lineUpMan(run) !== t) return;
     run.settled = true;
     this.emit('special-success', `${t.name} lines him up!`, t);
     this.events[this.events.length - 1]!.detail = 'line-him-up';
     if (run.byCoach) this.announcePaid(this.judge.special(run.side, 'line-him-up', true, 'big-hit'));
+    // Over: it no longer holds the side's one live run, so another Hitman may go (his own use is spent).
+    this.lineUp[t.side] = null;
   }
 
   /** The half is over, or he has gone off: a verdict for one that never came off. */
-  private endPocket(run: LineUpRun): void {
+  private endLineUp(run: LineUpRun): void {
     if (run.settled) return;
     run.settled = true;
     if (run.byCoach) this.announcePaid(this.judge.special(run.side, 'line-him-up', false, 'no-big-hit'));

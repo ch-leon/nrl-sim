@@ -405,7 +405,8 @@ export abstract class LiveCalls extends LiveBase {
     const tackled = this.tackles !== this.callTackles;
     this.countSet(newSet);
     this.announcePaid(this.judge.observe([...this.events], this.ballPos().x, !newSet && this.tackles > this.callTackles, newSet));
-    this.expirePlays(newSet);
+    // At the break (endHalf has already run its own expirePlays), nothing may fire or arm (#1582).
+    this.expirePlays(newSet, atBreak);
     if (newSet) {
       for (const st of [this.callState.home, this.callState.away]) {
         st.attack = st.defence = null;
