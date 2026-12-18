@@ -8,7 +8,7 @@ import { cardDefById } from '../data/cards';
 import { divisionForClub } from '../data/competitionDivisions';
 import { FINANCE_TIERS, matchCashQuote, tierForRank, type FinanceLevel, type FinanceTier, type MatchCashInput, type MatchCashQuote } from '../data/financeRules';
 import { AI_OPENING_CASH } from './cap';
-import { clubLoopOn } from './clubLoop';
+import { clubLoopOn } from './clubLoopRules';
 import { isCashSponsorId, payingSponsors, sponsorMatchElectrolytes, sponsorPayments, sponsorUnlockNotices, type SponsorPayment } from './sponsors';
 import { SPONSOR_IDS, type SponsorId } from '../data/sponsors';
 import { BOOT_DEAL_RATE } from '../data/gear';
