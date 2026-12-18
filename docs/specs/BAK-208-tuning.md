@@ -2029,8 +2029,8 @@ it. No new dice: a pass to him he can no longer take becomes the dummy-half's ki
 
 | Knob | Default | Meaning |
 |---|---|---|
-| `specials.bigOne.rare.boot` | 2 | Big Boot II (Rare): his Big Boot trait multiplier on the big one's kick is × this (II 1.6 → 3.2 on the kick weight's Big Boot term). Also widens a 40/20 call's reach. |
-| `specials.bigOne.gold.boot` | 2 | Big Boot III (Gold): as `rare.boot` (III 2.2 → 4.4). The tiers differ through the trait level. |
+| `specials.bigOne.rare.boot` | 2 | Big Boot II (Rare): his Big Boot trait multiplier on the big one's kick is × this (II 1.6 → 3.2 on the kick weight's Big Boot term). Also widens a 40/20 call's reach. Coach-called against a flat side: 36% of firings came off, 21% of calls, 53.2% won (50.2% with specials off). |
+| `specials.bigOne.gold.boot` | 2 | Big Boot III (Gold): as `rare.boot` (III 2.2 → 4.4). The tiers differ through the trait level. 38% of firings, 23% of calls, 57.8% won (51.5% off). Raising it barely moves the rate: most misses are short attacking kicks (#1582). |
 | `specials.bigOne.touchInsideM` | 20 m | Came off: the kick finds touch with its touch point inside the defending 20 (their 20 m line). A 40/20, a regather (his side keeps it), and a drop-out won also count. |
 | `specials.bigOne.gainM` | 45 m | Came off: the kick's settled ball (caught, dead or grounded) is this many metres downfield of where he struck it. Out on the full or short of this: "their ball". |
 | `specials.bigOne.ruleFromM` | 40 m | The rule (`pickAutoSpecial`) calls it on the last tackle only this far from their line or further, so the rule does not spend it on a short kick a grubber or bomb would take. |
@@ -2050,8 +2050,8 @@ of it", or "nobody ran at him" if no one-on-one came.
 
 | Knob | Default | Meaning |
 |---|---|---|
-| `specials.pickPocket.rare.strip` | 2 | Pickpocket II (Rare): his Pickpocket strip points (`traits.pickpocket` 0.08 × ×1.6) × this in a one-on-one tackle in his set. |
-| `specials.pickPocket.gold.strip` | 2 | Pickpocket III (Gold): as `rare.strip` (0.08 × ×2.2 × 2). |
+| `specials.pickPocket.rare.strip` | 2 | Pickpocket II (Rare): his Pickpocket strip points (`traits.pickpocket` 0.08 × ×1.6) × this in a one-on-one tackle in his set. His set brought a one-on-one 27% of the time (hooker); 9% of calls came off. |
+| `specials.pickPocket.gold.strip` | 2 | Pickpocket III (Gold): as `rare.strip` (0.08 × ×2.2 × 2). 26% of sets brought a one-on-one; 11% of calls came off. |
 
 
 ## Defensive retreat correction (#625, draft)
