@@ -498,7 +498,7 @@ export async function runLeagueSelection(browser) {
       await page.goto(BASE); await page.locator('[data-nrl-continue-1]').tap(); await page.locator(CHOOSER).waitFor();
       await closeChoice(page);
 
-      assert(await page.evaluate(() => window.__nrlShowCard('homesick')), 'Could not plant a decision');
+      assert(await page.evaluate(() => window.__nrlShowCard('fanDay')), 'Could not plant a decision');
       await openDecisionsFromInbox(page);
       const cards = page.locator('[data-event-choice]');
       assert(await cards.count() === 2, 'Waiting decision has no choice cards');
@@ -518,8 +518,10 @@ export async function runLeagueSelection(browser) {
         assert(/grayscale/.test(look.filter ?? ''), `Locked card is not greyed out: ${look.filter}`);
       }
       await shot('locked-decision-cards');
-      await cards.first().tap();
-      assert(await page.evaluate(() => window.__nrlState().eventDeck.pending.length) === 1, 'A locked card answered the decision');
+      const pending = () => page.evaluate(() => window.__nrlState().eventDeck.pending.map(p => p.id).join());
+      const waiting = await pending();
+      await cards.first().tap({ force: true }); // aria-disabled: Playwright would not tap it unforced
+      assert(await pending() === waiting, 'A locked card answered the decision');
       await page.getByRole('button', { name: 'Later', exact: true }).tap();
 
       await openChoice(page);
@@ -542,12 +544,13 @@ export async function runLeagueSelection(browser) {
       const sheet = page.locator('.nrl-screen-region[data-screen-key="contracts"]');
       await sheet.waitFor();
       const back = sheet.locator('[data-back]').first();
-      assert((await back.innerText()).includes('League'), 'Contracts does not lead back to the league');
+      assert((await back.textContent()).includes('League'), 'Contracts does not lead back to the league');
       await sheet.locator(`[data-contract-renew="${leaving[0].id}"]`).tap();
-      await page.waitForFunction(id => {
+      // A deal in its last season is replaced on the spot (no queued renewal): it now ends after this season.
+      await page.waitForFunction(([id, season]) => {
         const deal = window.__nrlState().squad.find(p => p.id === id)?.deal;
-        return !!deal?.renewal;
-      }, leaving[0].id);
+        return !!deal && (deal.endSeason > season || !!deal.renewal);
+      }, [leaving[0].id, before.season]);
       await shot('contracts-renewed');
       await back.tap();
       await page.locator(CHOOSER).waitFor();
