@@ -68,8 +68,8 @@ export const SPECIALS = {
    */
   lineHimUp: {
     rare: { hit: 2 },
-    // Hitman III is weaker (Leon, 18 Dec 2026): at 1.1 both the prop and the hooker come off inside 40 to 60%.
-    gold: { hit: 1.1 },
+    // Leon, 19 Dec 2026: Gold lifts as much as Rare; it runs over the 60% top, and that is accepted.
+    gold: { hit: 2 },
   },
 };
 

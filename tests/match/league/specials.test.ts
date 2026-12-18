@@ -963,9 +963,9 @@ describe('Line him up in the catalogue and the refusal', () => {
     for (const pool of Object.values(def.lines)) expect(pool.length).toBeGreaterThanOrEqual(3);
   });
 
-  it('the Hitman III knob is weaker than Hitman II’s (Leon, 18 Dec 2026)', () => {
+  it('the Hitman III knob lifts as much as Hitman II’s (Leon, 19 Dec 2026)', () => {
     expect(SPECIALS.lineHimUp.rare.hit).toBe(2);
-    expect(SPECIALS.lineHimUp.gold.hit).toBeLessThan(SPECIALS.lineHimUp.rare.hit);
+    expect(SPECIALS.lineHimUp.gold.hit).toBe(SPECIALS.lineHimUp.rare.hit);
   });
 });
 

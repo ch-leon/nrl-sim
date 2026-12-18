@@ -2056,7 +2056,7 @@ carrier into touch; the lift stops then. Otherwise the verdict settles at the br
 | Knob | Default | Meaning |
 |---|---|---|
 | `specials.lineHimUp.rare.hit` | 2 | Hitman II (Rare): his Hitman big-hit bonus on his own square tackles × this, to the end of the half (Leon, 18 Dec 2026). Against a flat side it comes off on 57.1% of firings for a Hitman II prop and 63.2% for a Hitman II hooker, coach-called or rule-timed. |
-| `specials.lineHimUp.gold.hit` | 1.1 | Hitman III (Gold): as `rare.hit`, weaker so the tier stays inside 40 to 60% (Leon, 18 Dec 2026). Against a flat side it comes off on 51.4% of firings for a Hitman III prop and 59.7% for a Hitman III hooker, coach-called or rule-timed. Swept 1 / 1.1 / 1.25 / 1.5 / 2: prop 49.1 / 51.4 / 54.1 / 57.6 / 64.7%, hooker 57.7 / 59.7 / 61.0 / 64.7 / 71.3% (specials.md). |
+| `specials.lineHimUp.gold.hit` | 2 | Hitman III (Gold): as `rare.hit`. Leon, 19 Dec 2026: Gold lifts as much as Rare (it was 1.1); it runs over the 60% top, and that is accepted. Against a flat side it comes off on 64.7% of firings for a Hitman III prop and 71.3% for a Hitman III hooker, coach-called or rule-timed (the ×2 row of the sweep in run 20261218-124204-specials). Swept 1 / 1.1 / 1.25 / 1.5 / 2: prop 49.1 / 51.4 / 54.1 / 57.6 / 64.7%, hooker 57.7 / 59.7 / 61.0 / 64.7 / 71.3% (specials.md). |
 
 
 ## Defensive retreat correction (#625, draft)
