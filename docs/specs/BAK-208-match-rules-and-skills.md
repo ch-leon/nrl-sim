@@ -777,6 +777,24 @@ came off on his line break, his try or 20 m on one carry ("Flat chat: gone, 42 m
 else "no room"). The rule calls it with the overlap on his edge or nobody within
 12 m goal-side of him. Knobs: Tuning, Specials, Flat chat; the drain is also in §10a.
 
+**The big one (#1582).** The Big Boot special, on Big Boot II or III. Called with the
+ball from tackle 4 (as 40/20 is) until the kick is struck: the last-tackle kick is his,
+the dummy-half's pass finding him as a called Grubber or 40/20 finds the kicker, and his
+Big Boot counts double for that kick, the 40/20 reach included. It does not use the
+set's coach call, so with a 40/20 call the kick reaches from deeper. It came off on
+touch inside their 20, 45 m gained, a 40/20, a drop-out won or the ball regathered
+("The big one: +50m"; else "their ball" or "no kick"). The rule calls it on the last
+tackle from 40 m out or further. Knobs: Tuning, Specials, The big one.
+
+**Pick his pocket (#1582).** The Pickpocket special, on Pickpocket II or III, and the
+first called in defence: the tray shows its row while the other side has the ball. Called
+before their set, it runs for their next set; in a tackle where he is the only defender,
+his Pickpocket strip odds count double, on the contest's own roll. No steer: nothing
+sends him at the ball. It came off on a strip or the ball coming loose in his tackle
+("Pick his pocket: stripped it!"; else "kept hold of it", or "nobody ran at him" when
+the set brought him no one-on-one). The rule calls it at the start of their set. Knobs:
+Tuning, Specials, Pick his pocket.
+
 ## 6. Readability (how it is shown)
 
 | Event | Pop-up | Extra |

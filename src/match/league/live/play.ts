@@ -156,12 +156,13 @@ export abstract class LivePlay extends LiveKicks {
         return;
       }
     }
-    // Grubber and 40/20 (#396) are for the last tackle: the kicker keeps it till then.
+    // Grubber and 40/20 (#396) are for the last tackle: the kicker keeps it till then. So does a called The big one (#1582).
+    const bigOneWaits = this.bigOneCalled(h.side);
     const forLast = called === 'grubber' || called === 'forty-twenty';
     const kickEarly = called === 'kick-early' && !this.lastPlay;
     // Chasing late (#651): a half with the ball before the last may chip and chase, from anywhere.
-    const chip = own && !this.lastPlay && !kickEarly && !called && !intent && !this.scripted && this.chaseChip(h, toLine);
-    const early = !chip && this.tackles === SET_TACKLES - 2 && !forLast && (toLine <= LIVE.earlyKickM || zone === 'own20' || zone === 'ownHalf');
+    const chip = own && !this.lastPlay && !kickEarly && !called && !bigOneWaits && !intent && !this.scripted && this.chaseChip(h, toLine);
+    const early = !chip && this.tackles === SET_TACKLES - 2 && !forLast && !bigOneWaits && (toLine <= LIVE.earlyKickM || zone === 'own20' || zone === 'ownHalf');
     const alternate = this.phase.kind === 'play' ? this.phase.secondKicker : undefined;
     const tookLastPass = this.lastPlay && alternate?.side === h.side && alternate.slot === h.slot
       && alternate.who === h.key && alternate.catchTick === h.catchTick && this.onField(h) && h.subFor === null;

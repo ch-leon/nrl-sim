@@ -774,6 +774,14 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     return !!run && run.kickedAt < 0 && this.lastPlay && h.side === this.attacking && this.bigOneMan(run) === h;
   }
 
+  /**
+   * The coach has called The big one and it waits for the last: as a called Grubber or 40/20 does, it keeps
+   * the side's kick for the last tackle (no early kick or chip before it). A read: no roll.
+   */
+  protected bigOneCalled(side: Side): boolean {
+    return this.pendingSpecial[side]?.id === 'big-one';
+  }
+
   /** His Big Boot for this kick (bootMult's `times`): by his tier on The big one (`specials.bigOne.rare` / `.gold`), else 1. */
   protected bigOneBoot(h: Player): number {
     if (!this.bigOneKicks(h)) return 1;

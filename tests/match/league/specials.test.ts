@@ -1000,6 +1000,29 @@ describe('The big one and Pick his pocket, whole matches', () => {
     expect(stream(both('H', 2), both('A', 3), 5).some((e) => e.includes(':special:'))).toBe(false);
   });
 
+  it('a called big one keeps the side’s kick for the last, as a called Grubber does: no early kick or chip while it waits', () => {
+    let waited = 0;
+    let fired = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const calls: CallInput[] = [{ tick: 1, side: 'home', call: 'specials-held' }];
+      const sim = new LiveSim(traitSheet('H', FIVE, 'bigBoot', 2), traitSheet('A', FIVE, 'bigBoot', 1), seed, { calls });
+      while (!sim.finished && sim.tick < 40000) {
+        const t = sim.specialsOf('home').find((x) => x.id === 'big-one' && x.why === null);
+        if (t) calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: t.id, slot: t.slot });
+        // Waiting before the last tackle (on the last, a man not ready to take it leaves the kick to the usual kicker).
+        const waiting = sim.pendingSpecialOf('home')?.id === 'big-one' && sim.tackleCount < 4;
+        sim.step();
+        for (const e of sim.tickEvents) {
+          if (e.kind === 'special' && e.side === 'home') fired++;
+          if (waiting && e.kind === 'kick' && e.side === 'home') expect(`${seed}:${e.tick}:${e.detail}`).toBe('no kick');
+        }
+        if (waiting && sim.tackleCount === 3) waited++;
+      }
+    }
+    expect(fired).toBeGreaterThan(0);
+    expect(waited).toBeGreaterThan(0);
+  });
+
   it('Big Boot and Pickpocket at level I open no special: the match is the one specials.on 0 plays', () => {
     const one = (id: string) => {
       const sheet = traitSheet(id, FIVE, 'bigBoot', 1);

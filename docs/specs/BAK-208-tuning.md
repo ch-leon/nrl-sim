@@ -2012,6 +2012,46 @@ with the ball) becomes the dummy-half's carry, as a called kick's does: never a 
 | `specials.flatChat.gold.contacts` | 9 | Jets III: 9 is more than a set holds, so every contact. 42% came off and 78.2% won (called). |
 | `specials.flatChat.openM` | 12 m | The rule (`pickAutoSpecial`) calls it at a play-the-ball when nobody is goal-side of him within this many metres, or his side has the overlap on his side of the ruck (`overlapSide` from the dummy-half). |
 
+#### The big one (#1582)
+
+The Big Boot special, on Big Boot II or III, from any shirt. Callable with the ball
+from tackle 4 (`calls.lastFrom` tackles made, as 40/20) until the kick is struck,
+while he is on, fit and the ball has not gone past him. A coach's call waits for the
+last play-the-ball and fires there (or at once if it is already the last play and he
+has the ball). The last-tackle kick is his: the dummy-half's pass finds him with no
+rotation or dart roll, as a called Grubber or 40/20 finds the kicker (`bigOneKicker`,
+`chooseRuck`), and the last-play choice is always a kick for him (`callLastPlay` keeps
+its roll). His Big Boot counts `boot` times for that kick (`bootMult(traits, times)`,
+`planKick`), and the 40/20 reach reads the same doubled boot (`lastKickBoot`,
+`fortyTwentyReach`). It does not take the set's coach call, so a 40/20 call goes with
+it. No new dice: a pass to him he can no longer take becomes the dummy-half's kick.
+
+| Knob | Default | Meaning |
+|---|---|---|
+| `specials.bigOne.rare.boot` | 2 | Big Boot II (Rare): his Big Boot trait multiplier on the big one's kick is × this (II 1.6 → 3.2 on the kick weight's Big Boot term). Also widens a 40/20 call's reach. |
+| `specials.bigOne.gold.boot` | 2 | Big Boot III (Gold): as `rare.boot` (III 2.2 → 4.4). The tiers differ through the trait level. |
+| `specials.bigOne.touchInsideM` | 20 m | Came off: the kick finds touch with its touch point inside the defending 20 (their 20 m line). A 40/20, a regather (his side keeps it), and a drop-out won also count. |
+| `specials.bigOne.gainM` | 45 m | Came off: the kick's settled ball (caught, dead or grounded) is this many metres downfield of where he struck it. Out on the full or short of this: "their ball". |
+| `specials.bigOne.ruleFromM` | 40 m | The rule (`pickAutoSpecial`) calls it on the last tackle only this far from their line or further, so the rule does not spend it on a short kick a grubber or bomb would take. |
+
+#### Pick his pocket (#1582)
+
+The Pickpocket special, on Pickpocket II or III, from any shirt; the first defending
+special. Callable while defending (or before their set, at a turnover or a kick), never
+with the ball. A call arms it; it fires at the start of their next set (at once if their
+set is at tackle 0) and runs to the end of that set. It does not take a coach call. For
+that set, in a tackle where he is the only defender (the contest's `defenders` is 1),
+his Pickpocket strip term counts `strip` times (`contestTraits(..., pocket)`,
+`pocketContest`, `live/contact.ts`). The contest's own roll; no new dice and no steer.
+Came off: a strip, or the ball coming loose in his tackle. The verdict settles at the
+set's end (new set, turnover, half-time, full time, golden point, scrum) as "kept hold
+of it", or "nobody ran at him" if no one-on-one came.
+
+| Knob | Default | Meaning |
+|---|---|---|
+| `specials.pickPocket.rare.strip` | 2 | Pickpocket II (Rare): his Pickpocket strip points (`traits.pickpocket` 0.08 × ×1.6) × this in a one-on-one tackle in his set. |
+| `specials.pickPocket.gold.strip` | 2 | Pickpocket III (Gold): as `rare.strip` (0.08 × ×2.2 × 2). |
+
 
 ## Defensive retreat correction (#625, draft)
 
