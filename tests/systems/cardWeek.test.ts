@@ -1148,8 +1148,9 @@ describe('a League week with the card week on', () => {
     // Conditioning (#1362) adds the fitness guru to seed 577's decision draws.
     // Revision 41's bigger tank and line-break second wind change the matches in both careers
     // (577 was 93600882…, 911 was 4b6dda15…).
-    [577, '382663b6f0b5f156c478ef9b43df3fe93499ebebda98c259e090b630ba9021c7'],
-    [911, 'db611c69f0069c0b120e5373a03a50c8dd5cad5dc35c404c4510413d2120f85d'],
+    // BIFF (#329) adds the incident log at kick-off and enables the same rolls in simulated fixtures.
+    [577, 'b3a7a7d607a9a58b13dc8dfc22c7147908e1eec6ffd1e0f9d4a7cbbc44b5e1f3'],
+    [911, '48458496f96be19c652321de62705262a51ef1362df4f744e263b9075296f6a8'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
     const run = (hook: boolean): string[] => {

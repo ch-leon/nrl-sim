@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **BIFF!** A high tackle, a big hit or a messy ruck can stop play once a match. Control your own player for up to ten seconds. Swipe down to pull their jumper, tap Punch for a jab, hold for a heavy or block late to counter. Both players go to the bin. The winning side gets a lift for its next set. Skipped fights settle automatically. [#329](https://github.com/ch-leon/nrl-sim/issues/329)
+
 - **Kev's Last Pair: gear that reaches the match.** Kev's Specialist Session now turns up now and then from Round 1 on the Missions list (one of your best nine, one week, 60 Snags) until you have his boots. Back home he brings Kev's Last Pair, a Rare pair of boots that lends their wearer Big Boot II, or one level above his own Big Boot if that is higher, never above III. Put them on a player in the Kit bag and, once they have worn in a week, his next match sheet carries the trait for real: its longer, truer kick, its cue and its label. Take them off and the next sheet is as it was. The Kit bag card and the change-gear confirm say what the boots lend and what that opens. The player page shows the lent trait on a card with the gear icon and "Lent", and the Lineup shows it as a small gear-marked tag on his card. The other nine items, free swaps, one item a player and the week to wear in are unchanged, and a match with no lending gear worn is the same match as before. The special it opens, The big one, arrives with #1582; until then the boots lend the trait alone. The gear never enters the match: the boots lend a trait when the coach's sheet is built, and nothing under `src/match` imports gear. No new save version. [#1583](https://github.com/ch-leon/nrl-sim/issues/1583)
 
 - **Quicker club screen.** The grounds reuse the same floor until a path changes. Buildings, players and markers still move independently. Advancing several weeks updates the dock badges together.
@@ -197,11 +199,6 @@ What's in the game, with the PR that added each.
 - **Contest a high kick.** The chaser leads with a shoulder while the receiver lifts a knee. Both reach with open hands and bend their legs as they land.
 
 - **Saturday under lights.** Coach a live Nines Grand Final with the Reapers side you picked. Make the calls at full speed, get Mick’s read at half-time and take his phone call after the board’s verdict. [#1326](https://github.com/ch-leon/nrl-sim/issues/1326)
-
-
-
-
-- **Handbags** is available in Labs. In a watched match, drag, swing or brace before the whistle. Both players sit down, the winner’s side gets a lift and the original penalty stands. [#329](https://github.com/ch-leon/nrl-sim/issues/329)
 
 - **The Reapers week** takes you from a breakfast radio spat to a named Grand Final nine. Explore the grounds, check the squad or open the playbook between decisions. [#1325](https://github.com/ch-leon/nrl-sim/issues/1325)
 - **Grand Final Week** opens on the commercial title. Monday’s radio decision saves outside the three career slots. Owners can go straight to a new club. [#1323](https://github.com/ch-leon/nrl-sim/issues/1323)
