@@ -2029,11 +2029,11 @@ it. No new dice: a pass to him he can no longer take becomes the dummy-half's ki
 
 | Knob | Default | Meaning |
 |---|---|---|
-| `specials.bigOne.rare.boot` | 2 | Big Boot II (Rare): his Big Boot trait multiplier on the big one's kick is × this (II 1.6 → 3.2 on the kick weight's Big Boot term). Also widens a 40/20 call's reach. Coach-called against a flat side: 36% of firings came off, 21% of calls, 53.2% won (50.2% with specials off). |
-| `specials.bigOne.gold.boot` | 2 | Big Boot III (Gold): as `rare.boot` (III 2.2 → 4.4). The tiers differ through the trait level. 38% of firings, 23% of calls, 57.8% won (51.5% off). Raising it barely moves the rate: most misses are short attacking kicks (#1582). |
+| `specials.bigOne.rare.boot` | 2 | Big Boot II (Rare): his Big Boot trait multiplier on the big one's kick is × this (II 1.6 → 3.2 on the kick weight's Big Boot term). Also widens a 40/20 call's reach. Coach-called against a flat side, with Leon's 18 Dec 2026 rules (calls inside 40 m refused, and a called one dropped and handed back if the last play-the-ball is inside 40 m): 63.0% of firings came off, 16.5% of calls, 51.2% won (50.2% with specials off). Before those rules: 36% of firings, 21% of calls, 53.2% won. |
+| `specials.bigOne.gold.boot` | 2 | Big Boot III (Gold): as `rare.boot` (III 2.2 → 4.4). The tiers differ through the trait level. With the same 18 Dec 2026 rules, coach-called: 72.3% of firings, 18.8% of calls, 50.7% won (51.5% off). Before those rules: 38% of firings, 23% of calls, 57.8% won. Raising it barely moves the rate: most misses are short attacking kicks (#1582). |
 | `specials.bigOne.touchInsideM` | 20 m | Came off: the kick finds touch with its touch point inside the defending 20 (their 20 m line). A 40/20, a regather (his side keeps it), and a drop-out won also count. |
 | `specials.bigOne.gainM` | 45 m | Came off: the kick's settled ball (caught, dead or grounded) is this many metres downfield of where he struck it. Out on the full or short of this: "their ball". |
-| `specials.bigOne.ruleFromM` | 40 m | The rule (`pickAutoSpecial`) calls it on the last tackle only this far from their line or further, so the rule does not spend it on a short kick a grubber or bomb would take. Since Leon's decision of 18 Dec 2026 the coach can't call it closer in than this either (the tray says "from 40 m out"). Coach-called with that refusal: 42.7% of firings at II, 47.6% at III. |
+| `specials.bigOne.ruleFromM` | 40 m | The rule (`pickAutoSpecial`) calls it on the last tackle only this far from their line or further, so the rule does not spend it on a short kick a grubber or bomb would take. Since Leon's decision of 18 Dec 2026 the coach can't call it closer in than this either (the tray says "from 40 m out"), and since 9:49pm AEST the same day a called one that reaches the last play-the-ball inside 40 m is dropped and handed back, unspent. Coach-called with both: 63.0% of firings at II, 72.3% at III (with the refusal only: 42.7% and 47.6%). |
 
 #### Line him up (#1582)
 
@@ -2055,8 +2055,8 @@ carrier into touch; the lift stops then. Otherwise the verdict settles at the br
 
 | Knob | Default | Meaning |
 |---|---|---|
-| `specials.lineHimUp.rare.hit` | 2 | Hitman II (Rare): his Hitman big-hit bonus on his own square tackles × this, to the end of the half (Leon, 18 Dec 2026). Against a flat side it comes off on 57.1% of firings for a Hitman II prop and 63.2% for a Hitman II hooker, coach-called or rule-timed. |
-| `specials.lineHimUp.gold.hit` | 1.1 | Hitman III (Gold): as `rare.hit`, weaker so the tier stays inside 40 to 60% (Leon, 18 Dec 2026). Against a flat side it comes off on 51.4% of firings for a Hitman III prop and 59.7% for a Hitman III hooker, coach-called or rule-timed. Swept 1 / 1.1 / 1.25 / 1.5 / 2: prop 49.1 / 51.4 / 54.1 / 57.6 / 64.7%, hooker 57.7 / 59.7 / 61.0 / 64.7 / 71.3% (specials.md). |
+| `specials.lineHimUp.rare.hit` | 2 | Hitman II (Rare): his Hitman big-hit bonus on his own square tackles × this, to the end of the half (Leon, 18 Dec 2026). Against a flat side it comes off on 57.4% of firings for a Hitman II prop and 63.2% for a Hitman II hooker, coach-called or rule-timed. |
+| `specials.lineHimUp.gold.hit` | 1.1 | Hitman III (Gold): as `rare.hit`, weaker so the tier stays inside 40 to 60% (Leon, 18 Dec 2026). Against a flat side it comes off on 51.6% of firings for a Hitman III prop and 59.7% for a Hitman III hooker, coach-called or rule-timed. |
 
 
 ## Defensive retreat correction (#625, draft)
