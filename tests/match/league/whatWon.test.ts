@@ -10,7 +10,7 @@ import { traitOfLabel } from '../../../src/data/traits';
 import { MatchRecorder, runMatch } from '../../../src/match/league/match';
 import { LiveSim } from '../../../src/match/league/live';
 import { sideSheet } from '../../../src/match/balance/measure';
-import { PROP, FIVE_EIGHTH } from '../../../src/match/league/roles';
+import { PROP, FIVE_EIGHTH, HOOKER } from '../../../src/match/league/roles';
 import { SPECIALS_CATALOGUE, TRAIT_LINES } from '../../../src/data/specials';
 import { POOL_IDS, TRAITS } from '../../../src/data/traits';
 import type { CallInput } from '../../../src/match/league/calls';
@@ -90,6 +90,41 @@ describe('WhatWonTally', () => {
     t.note(ev('signature-play', { detail: 'posts-charge', tick: 900 }));
     t.note(ev('signature-success', { detail: 'posts-charge', tick: 910 }));
     expect(t.result()!.specials.map((s) => s.cameOff)).toEqual([false, true]);
+  });
+
+  it('tallies The big one and Pick his pocket from the same pair, the pocket’s success on the tackler who took it (#1582)', () => {
+    const t = new WhatWonTally();
+    t.note(ev('special', { detail: 'big-one:coach', player: 'Ben Rowe', slot: 5 }));
+    t.note(ev('special-success', { detail: 'big-one', player: 'Ben Rowe', slot: 5 }));
+    t.note(ev('special', { detail: 'pick-his-pocket', side: 'away', player: 'Mo Kali', slot: 6 }));
+    t.note(ev('special', { detail: 'pick-his-pocket:coach', player: 'Sione Taufa', slot: 6 }));
+    t.note(ev('special-success', { detail: 'pick-his-pocket', player: 'Sione Taufa', slot: 6 }));
+    expect(t.result()!.specials).toEqual([
+      { side: 'home', player: 'Ben Rowe', special: 'big-one', byCoach: true, cameOff: true },
+      { side: 'away', player: 'Mo Kali', special: 'pick-his-pocket', byCoach: false, cameOff: false },
+      { side: 'home', player: 'Sione Taufa', special: 'pick-his-pocket', byCoach: true, cameOff: true },
+    ]);
+  });
+
+  it('a whole match with Big Boot and Pickpocket men puts both on the result, from the sim’s own events', () => {
+    const sheet = (id: string): TeamSheet => {
+      const s = sideSheet(id, { rating: 60 });
+      for (const r of [...s.roster!, ...(s.bench ?? [])]) r.traits = [];
+      s.roster![FIVE_EIGHTH]!.traits = [{ id: 'bigBoot', level: 3 }];
+      s.roster![HOOKER]!.traits = [{ id: 'pickpocket', level: 3 }];
+      return s;
+    };
+    const seen = new Set<string>();
+    let cameOff = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const r = runMatch(sheet('H'), sheet('A'), { seed, includeWhatWon: true });
+      for (const sp of r.whatWon?.specials ?? []) {
+        seen.add(sp.special);
+        if (sp.cameOff) cameOff++;
+      }
+    }
+    expect([...seen].sort()).toEqual(['big-one', 'pick-his-pocket']);
+    expect(cameOff).toBeGreaterThan(0);
   });
 
   it('ignores a play that is not in the specials catalogue', () => {
