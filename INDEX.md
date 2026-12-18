@@ -599,3 +599,5 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261218-030146-standard | standard | 843e8d5 | main | [report](runs/20261218-030146-standard/report.md) |
 | 20261218-101355-standard | standard | 7f874bd | main | [report](runs/20261218-101355-standard/report.md) |
 | 20261218-115703-standard | standard | 7f874bd1 (uncommitted changes) | fix/1630-ruck-pace | [report](runs/20261218-115703-standard/report.md) |
+| 20261218-115741-break-rule | break rule | 7f874bd1 | fix/breaks-late-lead-match-length | [report](runs/20261218-115741-break-rule/report.md) |
+| 20261218-120242-break-rule | break rule | 7f874bd1 (uncommitted changes) | fix/breaks-late-lead-match-length | [report](runs/20261218-120242-break-rule/report.md) |
