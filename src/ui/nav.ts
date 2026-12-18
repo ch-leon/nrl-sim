@@ -298,7 +298,7 @@ export function createNav(opts: NavOptions = {}): Nav {
   if (tray) {
     parts.wrap.prepend(tray.el);
     // On the rail the tray leaves the dock for the foot of the screen; a sheet stands on it (#1633).
-    trackChromeInset(tray.el, '--nrl-tray-h');
+    trackChromeInset(tray.el, '--nrl-tray-h', { defer: true });
   }
 
   const registry = new ScreenRegistry();

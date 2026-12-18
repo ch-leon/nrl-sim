@@ -452,7 +452,7 @@ function trackDockInset(wrap: HTMLElement): void {
  * display:none → 0). Returns a disposer that stops observing and resets the
  * property to 0px. No-ops gracefully where ResizeObserver is unavailable.
  */
-export function trackChromeInset(node: HTMLElement, cssVar: string): () => void {
+export function trackChromeInset(node: HTMLElement, cssVar: string, opts: { defer?: boolean } = {}): () => void {
   const rootStyle = document.documentElement.style;
   const publish = (): void => {
     rootStyle.setProperty(cssVar, `${node.offsetHeight}px`);
@@ -461,10 +461,17 @@ export function trackChromeInset(node: HTMLElement, cssVar: string): () => void 
   if (typeof ResizeObserver === 'undefined') {
     return () => rootStyle.setProperty(cssVar, '0px');
   }
-  const ro = new ResizeObserver(publish);
+  // `defer`: a node deeper than the sheet it moves publishes a frame later, or resizing the sheet
+  // inside this callback is a ResizeObserver loop error (the card tray on the rail, #1633).
+  let frame = 0;
+  const onResize = opts.defer && typeof requestAnimationFrame === 'function'
+    ? () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; publish(); }); }
+    : publish;
+  const ro = new ResizeObserver(onResize);
   ro.observe(node);
   return () => {
     ro.disconnect();
+    if (frame) cancelAnimationFrame(frame);
     rootStyle.setProperty(cssVar, '0px');
   };
 }
