@@ -34,24 +34,16 @@ import { createNav, TAB_HOLDS } from './ui/nav';
 import { button, closeModal, closeScreen, dialogOpen } from './ui/dom';
 import { showAssignmentRecovery } from './ui/assignmentRecovery';
 import { initToasts } from './ui/toasts';
-import { getCurrentFixture, initLeague, registerFixturesSystem } from './systems/fixtures';
-import { registerUnlockSystem } from './systems/unlocks';
+import { getCurrentFixture, initLeague } from './systems/fixtures';
+import { registerGameSystems } from './systems/registerGameSystems';
 import { uiScreenLockReason } from './labs/screenOverride';
-import { playersWithSpendablePoints, registerTrainingSystem } from './systems/training';
-import { registerEconomySystem, registerFinanceSystem } from './systems/economy';
-import { registerFreeAgencySystem } from './systems/freeagency';
-import { playerMatchPending, registerPlayerMatchSystem } from './systems/matchday';
-import { registerAgingSystem } from './systems/aging';
-import { registerMoraleSystem } from './systems/morale';
-import { registerYouthSystem } from './systems/youth';
-import { registerStatsSystem } from './systems/stats';
-import { registerBoardSystem } from './systems/board';
-import { plantPending, registerEventsSystem } from './systems/events';
-import { pickBlocked, plantCard, registerCardWeekSystem } from './systems/cardWeek';
+import { playersWithSpendablePoints } from './systems/training';
+import { playerMatchPending } from './systems/matchday';
+import { plantPending } from './systems/events';
+import { pickBlocked, plantCard } from './systems/cardWeek';
 import { initCardWeekPick, openCardPick } from './ui/cardWeek';
 import { createCardWeekTray } from './ui/cardTray';
 import { openCardHand } from './ui/screens/cardHand';
-import { registerRivalsSystem } from './systems/rivals';
 import { contractsEndingSoon, endingSoonLabel } from './systems/contracts';
 import { initBoardUi, openStaffScreen, STAFF_SCREEN_TITLE } from './ui/screens/board';
 import { FEATURES } from './config';
@@ -316,23 +308,7 @@ async function boot(): Promise<void> {
   window.removeEventListener('pageshow', restoreTitle);
   enableAutosave();
 
-  // Week-tick pipeline (ARCHITECTURE §5): training/injuries → economy →
-  // matches (player + rivals) → ladder → free agents → autosave.
-  registerTrainingSystem();
-  registerEconomySystem();
-  registerFinanceSystem(); // the club's books by season (#172)
-  registerFixturesSystem();
-  registerPlayerMatchSystem();
-  registerFreeAgencySystem();
-  registerMoraleSystem();
-  registerAgingSystem();
-  registerYouthSystem();
-  registerStatsSystem();
-  registerBoardSystem();
-  registerEventsSystem();
-  registerCardWeekSystem();
-  registerRivalsSystem();
-  registerUnlockSystem();
+  registerGameSystems();
   initMatchReport({ onReason: (screen) => nav.open(screen) }); // "Why did I lose?" (#368)
   initBoardUi();
   // The next fixture's match art, painted in a Worker during the week and uploaded in idle slices (N10.5).
@@ -562,8 +538,6 @@ async function boot(): Promise<void> {
   }, { gear: true });
   // The ✉ pill: the decisions waiting (#1378). Unread news alone shows no badge.
   const refreshNewsBadge = (): void => nav.setBadge('news', pendingDecisionCount(getState()));
-  bus.on('state:changed', refreshNewsBadge);
-  refreshNewsBadge();
   bus.on('ui:openScreen', ({ id }) => nav.open(id));
 
   // Squad's number counts players ready to spend points. The red dot flags expiring contracts (#369).
@@ -573,16 +547,30 @@ async function boot(): Promise<void> {
     nav.setBadge('squad', playersWithSpendablePoints(state).length);
     nav.setDot('squad', n > 0, endingSoonLabel(n));
   };
-  bus.on('state:changed', refreshSquadBadges);
-  refreshSquadBadges();
   // SEASON's dot (#1378): an event or mission on offer, a mini mission on the go, or finals on.
   const refreshSeasonDot = (): void => {
     const state = getState();
     const label = seasonDotLabel(state, !!trackedMiniMissionView(state));
     nav.setDot('events', label !== null, label ?? undefined);
   };
-  bus.on('state:changed', refreshSeasonDot);
-  refreshSeasonDot();
+  // As with the HUD, read the latest snapshot once per painted frame during
+  // fast-forward. The final synchronous notification also cancels a pending draw.
+  let badgeFrame: number | undefined;
+  const refreshBadges = (): void => {
+    badgeFrame = undefined;
+    refreshNewsBadge();
+    refreshSquadBadges();
+    refreshSeasonDot();
+  };
+  bus.on('state:changed', () => {
+    if (advanceInProgress()) {
+      badgeFrame ??= requestAnimationFrame(refreshBadges);
+    } else {
+      if (badgeFrame !== undefined) cancelAnimationFrame(badgeFrame);
+      refreshBadges();
+    }
+  });
+  refreshBadges();
 
   setTutorialScreens((id) => nav.open(id)); // each step opens its own screen (#337)
   if (!getState().competitions?.leagueCareer) startTutorial();
