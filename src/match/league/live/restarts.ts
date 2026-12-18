@@ -6,6 +6,7 @@ import { bounceFlight, kickFlight, landed, rollFlight, type BallState } from '..
 import type { ConversionSnap, QuickTapSnap, Side } from '../../core/snapshot';
 import { add, clamp, dist, scale, type Vec } from '../../core/vec';
 import { FIVE_EIGHTH, FULLBACK, KICKER } from '../roles';
+import { KICK_CONTEST } from '../kickContest';
 import { SECOND_KICKER } from '../lastTackle';
 import { CHASE } from '../chase';
 import { FATIGUE, tiredness } from '../fatigue';
@@ -70,7 +71,8 @@ export abstract class LiveRestarts extends LivePlay {
       ph.t0 = this.tick;
       return;
     }
-    // 'dh': wait for the heel to arrive, a beat, then move it.
+    // 'dh': wait for the heel to arrive, a beat, then move it. Flat chat (specials.md) goes from here until it is moved.
+    this.fireFlatChat();
     const h = this.holder();
     if (!h || h !== this.dummyHalf(this.attacking)) {
       const heel = this.ball.kind === 'flight' && this.ball.via === 'roll' && ph.heldAt === 0;
@@ -142,7 +144,7 @@ export abstract class LiveRestarts extends LivePlay {
   }
 
   private secondKickerAvailable(h: Player, p: Player): boolean {
-    return p.slot === FIVE_EIGHTH && p.side === h.side && p !== h && this.onField(p) && p.subFor === null
+    return (p.slot === FIVE_EIGHTH || p.slot === FULLBACK) && p.side === h.side && p !== h && this.onField(p) && p.subFor === null
       && this.retreatLine(p) === null && pickReceiver(h.body.pos, this.dir, [{
         idx: p.slot, pos: p.body.pos, busy: this.locked(p) || this.tick < p.busyUntil,
       }]) !== null;
@@ -159,6 +161,20 @@ export abstract class LiveRestarts extends LivePlay {
       space = Math.min(space, next);
     }
     return space;
+  }
+
+  /** A safe alternative after the pressure read. On a tie take the player with more space. */
+  private rotateKicker(h: Player, k: Player): Player | null {
+    if (SECOND_KICKER.on <= 0 || SECOND_KICKER.rotation <= 0 || this.directedLastPlay()
+      || k.slot !== KICKER || k === h || k.subFor !== null || this.pendingControl[h.side] || this.pendingPlay[h.side]) return null;
+    const space = Math.min(this.kickerSpace(k), LIVE.engageM);
+    const rating = (p: Player) => p.stats.kicking + 10 * traitBoost(p.traits, 'bigBoot');
+    const options = [this.at(h.side, FIVE_EIGHTH), this.at(h.side, FULLBACK)]
+      .filter(p => this.secondKickerAvailable(h, p) && this.kickerSpace(p) >= space);
+    if (!options.length) return null;
+    const best = options.sort((a, b) => rating(b) - rating(a) || this.kickerSpace(b) - this.kickerSpace(a))[0]!;
+    const chance = SECOND_KICKER.rotation + (rating(best) - rating(k)) * SECOND_KICKER.bootPerPoint;
+    return this.rng.next() < chance ? best : null;
   }
 
   protected secondKicker(h: Player, halfback: Player): Player | null {
@@ -193,7 +209,7 @@ export abstract class LiveRestarts extends LivePlay {
     if (last) {
       const k = this.kicker(this.attacking);
       if (!this.locked(k) && this.tick >= k.busyUntil) {
-        const alternate = this.secondKicker(h, k);
+        const alternate = this.secondKicker(h, k) ?? this.rotateKicker(h, k);
         receiver = this.indexOf(alternate ?? k);
         kicker = true;
         secondKicker = alternate !== null;
@@ -201,6 +217,9 @@ export abstract class LiveRestarts extends LivePlay {
     }
     // The coach's Grubber or 40/20 (#396): the dummy-half finds the kicker rather than dart (no roll for it).
     const toKicker = last && receiver !== null && (this.callState[this.attacking].attack === 'grubber' || this.callState[this.attacking].attack === 'forty-twenty');
+    // Flat chat (specials.md): on its play the dummy-half finds him the same way, with no roll for it.
+    const flat = receiver === null ? this.flatChatTarget(h) : null;
+    if (flat) receiver = this.indexOf(flat);
     if (receiver === null) {
       // The first receiver (#649): weighted like an open-play pass while it is on at the ruck, one roll before the dart's.
       receiver = LIVE.receiverMargin > 0 && LIVE.receiverAtRuck > 0
@@ -214,7 +233,7 @@ export abstract class LiveRestarts extends LivePlay {
       }
     }
     let tiredMarker = false;
-    if (receiver !== null && !toKicker) {
+    if (receiver !== null && !toKicker && !flat) {
       const roll = this.rng.next();
       const base = roll < LIVE.dartChance;
       const markerLegs = ordinary && !this.callState[h.side].attack ? this.markerTiredness(h) : null;
@@ -228,7 +247,8 @@ export abstract class LiveRestarts extends LivePlay {
     return { from: ref(h), to: receiver === null ? null : ref(this.players[receiver]!), decidedAt: this.tick, until, kicker,
       ...(secondKicker && receiver !== null ? { secondKicker: true } : {}),
       ...(tiredMarker ? { tiredMarker: true } : {}),
-      ...(openSide && receiver !== null ? { openSide: true } : {}) };
+      ...(openSide && receiver !== null ? { openSide: true } : {}),
+      ...(flat ? { flatChat: true } : {}) };
   }
 
   /** Pure identity/eligibility check, also used by snapshot projection. Never recruits a replacement. */
@@ -241,6 +261,7 @@ export abstract class LiveRestarts extends LivePlay {
     if (!to) return null;
     if (d.secondKicker) return !this.directedLastPlay() && this.secondKickerAvailable(h, to) ? to : null;
     if (d.kicker) return to === this.kicker(h.side) && !this.locked(to) && this.tick >= to.busyUntil ? to : null;
+    if (d.flatChat) return this.flatChatTarget(h) === to ? to : null;
     if (d.openSide) {
       const shape = this.currentAttackShape();
       return shape?.openSide && this.wideReceiver(h, shape) === to
@@ -393,7 +414,7 @@ export abstract class LiveRestarts extends LivePlay {
   /**
    * A defender with the ball in his own in-goal off the other side's kick: with
    * an attacker close or deep in-goal he grounds it for a 20 m restart; else he
-   * runs it out. Having raced an attacker to a grubber (#99) he grounds it.
+   * runs it out. A defender who beats the chase to a grubber concedes a drop-out.
    * Returns true when he grounded it.
    */
   protected groundInGoal(p: Player, raced = false): boolean {
@@ -406,6 +427,12 @@ export abstract class LiveRestarts extends LivePlay {
     if (this.siren) {
       this.emit('dead-ball', `${p.name} grounds it in-goal`, p);
       this.endHalf();
+      return true;
+    }
+    if (raced && KICK_CONTEST.grubber.forceDropOut > 0) {
+      this.emit('dead-ball', `${p.name} grounds the grubber — forced drop-out!`, p);
+      this.events[this.events.length - 1]!.detail = 'drop-out';
+      this.startDropOut(p.side);
       return true;
     }
     this.emit('dead-ball', `${p.name} grounds it in-goal — 20-metre restart`, p);

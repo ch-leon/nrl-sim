@@ -1,5 +1,5 @@
 // tests/ui/screens/drills.test.ts — the Drills screen (#965) on the stand-in DOM: opened
-// from Squad's ⋯ with the bank, locked and unaffordable drills that say why, players who
+// as the TRAINING tab (#1377) with the weekly focus and the bank, locked and unaffordable drills that say why, players who
 // can't be picked and why, before and after to one decimal, and the gains
 // applied and saved. And the Build copy that replaces the XP bonus in the club loop.
 import { readFileSync } from 'node:fs';
@@ -13,8 +13,10 @@ import { FACILITY_CATALOG } from '../../../src/data/facility';
 import { drillDef, type DrillId } from '../../../src/data/drills';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { facilityBlurb, openBuildScreen, openFacilityPopup } from '../../../src/ui/screens/build';
+import { DRILL_DURATION_MS } from '../../../src/ui/screens/drillScenes';
 import { openDrillsScreen } from '../../../src/ui/screens/drills';
 import { openSquadScreen } from '../../../src/ui/screens/squad';
+import { openTrainingScreen, TRAINING_NO_DRILLS } from '../../../src/ui/screens/training';
 import { CLUB_PAGES, guidePageForCareer } from '../../../src/ui/guide/pages';
 import { StubNode, stubDocument } from '../stubDom';
 
@@ -66,47 +68,33 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Squad opens Drills', () => {
-  it('the ⋯ menu has Drills with both balances, and no Snags', () => {
+describe('TRAINING opens Drills (#1377)', () => {
+  it('is the TRAINING tab: Drills and Kit bag segments, the bank without Snags, and no way back but the dock', () => {
     install({ electrolytes: 12, smarts: 5 });
-    openSquadScreen('list');
-    body().querySelector('[data-squad-more]')!.click();
-    const drills = body().querySelector('[data-squad-drills]')!;
-    expect(amount(drills, 'electrolytes')).toBe('12');
-    expect(amount(drills, 'smarts')).toBe('5');
-    expect(drills.querySelector('[data-currency="snags"]')).toBeNull();
-    drills.click();
-    expect(body().querySelector('[data-drills-screen]')).not.toBeNull();
-    // ◂ Squad goes back.
-    body().querySelector('[data-drills-screen]')!.querySelector('[data-back]')!.click();
-    expect(body().querySelector('[data-drills-screen]')).toBeNull();
+    const screen = openTrainingScreen() as unknown as StubNode;
+    expect(screen.attrs['data-drills-screen']).toBe('');
+    expect(screen.querySelector('[data-back]')).toBeNull();
+    expect(screen.querySelectorAll('[data-dock-seg]').map((b) => [b.attrs['data-dock-seg'], b.textContent])).toEqual([['training', 'Drills'], ['kitbag', 'Kit bag']]);
+    expect(screen.querySelector('[data-dock-seg="training"]')!.attrs['aria-pressed']).toBe('true');
+    const bank = screen.querySelector('[data-loop-balance]')!;
+    expect(amount(bank, 'electrolytes')).toBe('12');
+    expect(amount(bank, 'smarts')).toBe('5');
+    expect(bank.querySelector('[data-currency="snags"]')).toBeNull();
   });
 
-  it('shows the same named Training entry on the Pitch, where Squad opens first', () => {
+  it('leads with the free weekly focus, saved at once, apart from the paid drills', () => {
     install({ electrolytes: 8, smarts: 0 });
-    openSquadScreen('pitch');
-    const entry = body().querySelector('[data-squad-training]')!;
-    expect(entry.textContent).toBe('Training');
-    entry.click();
-    body().querySelector('[data-training-drills]')!.click();
-    const back = body().querySelector('[data-drills-screen]')!.querySelector('[data-back]')!;
-    back.click();
-    expect(body().querySelector('[data-lineup-roles]')).not.toBeNull();
-    expect(body().querySelector('[data-squad-training]')).not.toBeNull();
-  });
-
-  it('gives Squad a named Training route and separates free focus from paid Drills', () => {
-    install({ electrolytes: 8, smarts: 0 });
-    openSquadScreen('list');
-    const entry = body().querySelector('[data-squad-training]')!;
-    expect(entry.textContent).toBe('Training');
-    entry.click();
-    const dialog = body().querySelector('[data-squad-training-dialog]')!;
-    expect(dialog.words()).toContain('Free. Auto-spends stat points');
-    expect(dialog.words()).toContain('spend Protein or Electrolytes');
-    expect(dialog.querySelectorAll('[data-training-focus]').some(b => b.attrs['aria-pressed'] === 'true')).toBe(true);
-    dialog.querySelector('[data-training-drills]')!.click();
-    expect(body().querySelector('[data-drills-screen]')).not.toBeNull();
+    const screen = openTrainingScreen() as unknown as StubNode;
+    const strip = screen.querySelector('[data-training-focus-strip]')!;
+    expect(strip.words()).toContain('Weekly focus · free');
+    expect(strip.querySelectorAll('[data-training-focus]').filter((b) => b.attrs['aria-pressed'] === 'true')).toHaveLength(1);
+    const pick = strip.querySelectorAll('[data-training-focus]').find((b) => b.attrs['aria-pressed'] !== 'true')!;
+    pick.click();
+    const focus = pick.attrs['data-training-focus'];
+    expect(getState().training?.focus).toBe(focus);
+    expect(JSON.parse(bytes.get(slotKey(1))!).training.focus).toBe(focus);
+    expect(pick.attrs['aria-pressed']).toBe('true');
+    expect(strip.querySelector('[data-focus-note]')!.words()).toContain('Auto-spends stat points');
     expect(getState().clubLoop.electrolytes).toBe(8);
   });
 
@@ -137,7 +125,7 @@ describe('Squad opens Drills', () => {
     const paddock = s.facilities[0]!;
     const board = { id: 'drill-board', defId: 'sponsorBoard' as const, level: 1 as const, x: 4, y: 0 };
     install({ electrolytes: 6, smarts: 0 }, { facilities: [paddock, board],
-      clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'] } } });
+      clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'], renewed: { dazzasUtes: s.season } } } });
     openFacilityPopup(paddock);
     expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Bank covers Chase the Ute: 6 Protein per session.');
     body().querySelector('[data-paddock-drills]')!.click();
@@ -150,13 +138,15 @@ describe('Squad opens Drills', () => {
     expect(JSON.parse(bytes.get(slotKey(1))!).clubLoop.electrolytes).toBe(0);
   });
 
-  it('a Card Week career has no Drills', () => {
+  it('a Card Week career has no Drills: TRAINING is the focus and a line saying so', () => {
     install({ electrolytes: 12, smarts: 5 });
     setState({ cardWeek: newCardWeek(5) });
-    openSquadScreen('list');
-    body().querySelector('[data-squad-more]')!.click();
-    expect(body().querySelector('[data-squad-drills]')).toBeNull();
     expect(openDrillsScreen()).toBeNull();
+    const screen = openTrainingScreen() as unknown as StubNode;
+    expect(screen.attrs['data-training-screen']).toBe('');
+    expect(screen.querySelector('[data-training-focus-strip]')).not.toBeNull();
+    expect(screen.words()).toContain(TRAINING_NO_DRILLS);
+    expect(screen.querySelectorAll('[data-dock-seg]').map((b) => b.textContent)).toEqual(['Training']);
   });
 });
 
@@ -203,7 +193,7 @@ describe('the Drills screen', () => {
     install({ electrolytes: 20, smarts: 0 });
     const s = getState();
     install({ electrolytes: 20, smarts: 0 }, { facilities: [paddock, board],
-      clubLoop: { ...s.clubLoop, electrolytes: 20, smarts: 0, sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'] } } });
+      clubLoop: { ...s.clubLoop, electrolytes: 20, smarts: 0, sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'], renewed: { dazzasUtes: s.season } } } });
     const screen = openDrills();
     const was = (n: StubNode): string | undefined => n.querySelector('.nrl-loop-was')?.textContent;
     const tile = (id: string) => screen.querySelector(`[data-drill="${id}"]`)!;
@@ -355,7 +345,7 @@ describe('the Guide in the club loop', () => {
     const words = (id: string, state: GameState) => JSON.stringify(page(id, state).sections);
     const loop = getState();
     expect(words('squad', loop)).toContain('Buildings give no XP bonus.');
-    expect(words('squad', loop)).toContain('Squad ▸ Training');
+    expect(words('squad', loop)).toContain('Training ▸ Drills');
     expect(words('grounds', loop)).toMatch(/Training Paddock \(\$8,000\): 4 \/ 5 \/ 6 Protein a week by level; unlocks Chase the Ute and Hot Potato/);
     expect(words('grounds', loop)).toMatch(/Physio Centre \(\$22,000\): unlocks Ice baths/);
     expect(words('grounds', loop)).toMatch(/Canteen \(\$12,000\): 4 \/ 5 \/ 6 Snags a week by level; opens Sausage Sizzle Open Day/);
@@ -433,7 +423,7 @@ describe('Drill playback', () => {
     scene!.querySelector('[data-drill-skip]')!.click();
     expect(body().querySelector('[data-drills-applied]')!.querySelectorAll('[data-drill-applied]')
       .map(row => row.attrs['data-drill-applied'])).toEqual(ids);
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(DRILL_DURATION_MS + 50);
     expect(body().querySelector('[data-drill-animation]')).toBeNull();
   });
 
@@ -459,9 +449,9 @@ describe('Drill playback', () => {
     const id = runHotPotato();
     const animation = body().querySelector('[data-drill-animation="hotPotato"]')!;
     expect(animation.querySelectorAll('[data-drill-actor]').map(n => n.attrs['data-drill-actor'])).toEqual([id]);
-    vi.advanceTimersByTime(1800);
+    vi.advanceTimersByTime(DRILL_DURATION_MS - 1);
     expect(body().querySelector('[data-drills-applied]')).toBeNull();
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(1);
     expect(body().querySelector('[data-drill-animation]')).toBeNull();
     expect(body().querySelector('[data-drills-applied]')!.querySelector('[data-drill-applied]')!.attrs['data-drill-applied']).toBe(id);
     expect(getState().clubLoop.smarts).toBe(4);
@@ -470,6 +460,7 @@ describe('Drill playback', () => {
   it('shows the drill gains immediately with reduced motion', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }));
     const id = runHotPotato();
+    expect(body().querySelector('[data-drill-still="hotPotato"]')).not.toBeNull();
     expect(body().querySelector('[data-drill-animation]')).toBeNull();
     expect(body().querySelector('[data-drills-applied]')!.querySelector('[data-drill-applied]')!.attrs['data-drill-applied']).toBe(id);
   });
@@ -479,7 +470,7 @@ describe('Drill playback', () => {
     runHotPotato();
     expect(body().querySelector('[data-drill-animation]')).not.toBeNull();
     closeModal();
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(DRILL_DURATION_MS + 50);
     expect(body().querySelector('[data-drills-applied]')).toBeNull();
     expect(getState().clubLoop.smarts).toBe(4);
   });
@@ -490,7 +481,7 @@ describe('Drill playback', () => {
     expect(body().querySelector('[data-drill-animation]')).not.toBeNull();
     closeScreen();
     expect(Boolean(body().querySelector('[data-drill-animation]'))).toBe(false);
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(DRILL_DURATION_MS + 50);
     expect(body().querySelector('[data-drills-applied]')).toBeNull();
   });
 });

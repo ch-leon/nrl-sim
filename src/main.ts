@@ -1,4 +1,5 @@
 import { gearDef, type GearId } from './data/gear';
+import { applyTuning } from './match/league/tuning';
 import { grantGear } from './systems/gear';
 import { handOverSignedSponsorGear } from './systems/sponsors';
 import Phaser from 'phaser';
@@ -22,11 +23,14 @@ import { generateObjectives } from './systems/board';
 import { advanceWeek, weekHeld } from './core/time';
 import { advanceInProgress, advanceUntil, nextFrame } from './core/advance';
 import { openEvents } from './ui/eventOpportunities';
+import { openTrainingScreen } from './ui/screens/training';
+import { openKitBagScreen } from './ui/screens/kitBag';
 import { advanceFromClub, createHud } from './ui/hud';
 import { createWeekStart } from './ui/weekStart';
 import { initWeekSummary } from './ui/weekSummary';
 import { initMatchArtAhead, warmMatchArt } from './scenes/matchArtAhead';
-import { createNav } from './ui/nav';
+import { installBack, reloadApp } from './ui/back';
+import { createNav, TAB_HOLDS } from './ui/nav';
 import { button, closeModal, closeScreen, dialogOpen } from './ui/dom';
 import { showAssignmentRecovery } from './ui/assignmentRecovery';
 import { initToasts } from './ui/toasts';
@@ -34,7 +38,7 @@ import { getCurrentFixture, initLeague } from './systems/fixtures';
 import { registerGameSystems } from './systems/registerGameSystems';
 import { uiScreenLockReason } from './labs/screenOverride';
 import { playersWithSpendablePoints } from './systems/training';
-import { coachsOfficeLevel, playerMatchPending } from './systems/matchday';
+import { playerMatchPending } from './systems/matchday';
 import { plantPending } from './systems/events';
 import { pickBlocked, plantCard } from './systems/cardWeek';
 import { initCardWeekPick, openCardPick } from './ui/cardWeek';
@@ -42,49 +46,57 @@ import { createCardWeekTray } from './ui/cardTray';
 import { openCardHand } from './ui/screens/cardHand';
 import { contractsEndingSoon, endingSoonLabel } from './systems/contracts';
 import { initBoardUi, openStaffScreen, STAFF_SCREEN_TITLE } from './ui/screens/board';
-import { BOARD, FEATURES } from './config';
+import { FEATURES } from './config';
 import { fmtMoney } from './ui/hud';
 import { initMatchReport } from './ui/screens/matchReport';
 import { setMatchSettingsOpener } from './ui/screens/matchOverlay';
 import { openBuildScreen } from './ui/screens/build';
-import { COACH_CALLS_TITLE, coachCallsStatus, openCoachCallsScreen } from './ui/screens/coachCalls';
-import { PLAYBOOK_TITLE, openPlaybookScreen, playbookStatus } from './ui/screens/playbook';
+import { COACH_CALLS_TITLE, openCoachCallsScreen } from './ui/screens/coachCalls';
+import { PLAYBOOK_TITLE, openPlaybookScreen } from './ui/screens/playbook';
 import { clubLoopOn } from './systems/clubLoop';
 import { SUPPORTERS_TITLE, openSupportersScreen, supportersStatus } from './ui/screens/supporters';
 import { SPONSORS_TITLE, openSponsorsScreen, sponsorsStatus } from './ui/screens/sponsors';
 import { initPlacementBar } from './ui/placementBar';
 import { openKitDesigner, syncKitDesign } from './ui/screens/kit';
 import { openSquadScreen } from './ui/screens/squad';
-import { openLineupScreen } from './ui/screens/lineup';
+import { openLineupScreen, openPlanScreen, openPlaysScreen } from './ui/screens/lineup';
 import { openRecruitScreen } from './ui/screens/recruit';
 import { leagueChoiceRequired } from './systems/leagueSeasonView';
 import { firstClubBackdrop } from './ui/firstClubBackdrop';
 import { openLeagueSelection } from './ui/screens/leagueSelection';
-import { openFixturesScreen } from './ui/screens/fixtures';
+import { openFixturesScreen, openLadderScreen } from './ui/screens/fixtures';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
 import { initMinorPremiershipCelebration } from './ui/seasonCelebration';
 import { financeSummary, initFinanceLedger, openFinanceScreen } from './ui/screens/finance';
 import { runwayWeeks } from './systems/runway';
 import { openContractsScreen } from './ui/screens/contracts';
-import { initNewsInbox, newsInbox, openInboxScreen } from './ui/inbox';
-import { advanceUntilAsked, askBeforeAdvance, decisionChipItems, openDecisions, pendingDecisionCount } from './ui/decisions';
-import { initAudio, initAudioUi, soundStatus } from './fx/audio';
+import { initNewsInbox, openInboxScreen } from './ui/inbox';
+import { seasonDotLabel } from './ui/seasonStatus';
+import { staffTileStatus } from './ui/boardGoals';
+import { trackedMiniMissionView } from './ui/miniMission';
+import { advanceUntilAsked, askBeforeAdvance, pendingDecisionCount, playWeekDue } from './ui/decisions';
+import { initAudio, initAudioUi } from './fx/audio';
 import { textSizeSync } from './ui/textSize';
 import { captureInstallPrompt, initPwa } from './fx/pwa';
 import { initLandscapeGuard, sleepLoopIfPortrait } from './ui/orientation';
 import { densityScaleConfig, trackDensity } from './world/density';
 import { initFirstVisitHints, setTutorialScreens, startTutorial, whenTutorialDone, STEPS as TUTORIAL_STEPS } from './ui/tutorial';
+import { afterGuidance } from './ui/whatsNew';
 import { commitUndo, initUndo } from './systems/undo';
 import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
 import { clearLiveMatch, readLiveMatch } from './systems/liveMatchRecord';
 import { isLabHash } from './match/lab/controller';
-import { commercialEnabled } from './commercial/flags';
-import { initCommercial, recordFirstRun } from './commercial/demo';
+import { COMMERCIAL_AVAILABLE, commercialEnabled } from './commercial/flags';
+import { demoBlocked, initCommercial, recordFirstRun } from './commercial/demo';
+import { followReunionNews } from './prologue/reunion';
+import { introduceReunion } from './ui/prologue/reunion';
+import { showFirstDay } from './ui/prologue/firstDay';
 import { openPaywall } from './ui/screens/paywall';
 import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlaytestLeagueStart, markPlaytestBuilt, setMatchSceneProbe } from './labs/devCareer';
 import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
 import { devBootTarget, e2eHooksOn } from './labs/flags';
+import { loadPlayerArt, loadPortraitArt } from './labs/playerArt';
 import { startAnalytics, track } from './analytics';
 import { dockTab } from './analytics/events';
 import { initGameAnalytics } from './analytics/gameEvents';
@@ -100,9 +112,13 @@ declare const __NRL_PLATFORM__: string | undefined;
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game-root',
+  audio: { noAudio: true }, // The game's audio engine owns sound, including in dev.
   backgroundColor: BRAND.colors.app, // the page's navy (#622)
   pixelArt: true,
   roundPixels: true,
+  // Phaser allocates WebGL render targets and compiles shaders for Pre FX at boot.
+  // Re-enable this pipeline before adding a Phaser Pre FX effect.
+  disablePreFX: true,
   // #18: the canvas fills the viewport (no letterboxing); scenes re-clamp
   // their cameras on the 'resize' event. #627: at the screen's pixel density
   // (world/density.ts), so zooms are whole device px, not whole CSS px.
@@ -130,11 +146,16 @@ async function boot(): Promise<void> {
     bootArtLab();
     return;
   }
+  // Start both artwork chunks together before the title draws its first player.
+  const [playerArt] = await Promise.all([
+    loadPlayerArt(location.search, devTool === 'lab'),
+    devTool === 'lab' ? undefined : loadPortraitArt(location.search),
+  ]);
   // BAK-207: `/#lab` opens the live match sim lab instead of the club game.
   // Its own chunk (#400): a player's first load never fetches it.
   if (devTool === 'lab') {
     const { bootLab } = await import('./match/lab/boot');
-    bootLab();
+    bootLab(playerArt);
     return;
   }
   captureInstallPrompt();
@@ -154,6 +175,7 @@ async function boot(): Promise<void> {
       requestAnimationFrame(() => game?.scale.refresh());
     },
   });
+  installBack();
   const holdClubNotices = initToasts(uiRoot, { advancing: advanceInProgress });
   initUndo(); // a match starting ends the 5-second Undo (#370)
   initSeasonEndFeedback({onChooseLeague});
@@ -263,6 +285,7 @@ async function boot(): Promise<void> {
   // page is idle, and any failure leaves the game as it was (src/analytics/index.ts).
   void startAnalytics();
   initGameAnalytics(getState(), freshGame);
+  if (getState().prologue) followReunionNews();
   if (freshGame && !getState().competitions?.leagueCareer) {
     for (const text of expansionIntroLines(getState(), generateObjectives(getState())).slice(0, 2)) {
       bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach' });
@@ -270,7 +293,10 @@ async function boot(): Promise<void> {
     await showExpansionIntro();
   }
   // The demo gate's slot (#362), and the paywall at the demo's end (#364).
-  if (commercialEnabled()) initCommercial(getActiveSlot(), () => void openPaywall({ reason: 'demo' }));
+  if (commercialEnabled()) initCommercial(getActiveSlot(), () => {
+    // The Local overlay owns its offer and keeps it behind both saved choices.
+    if (!getState().prologue) openPaywall({ reason: 'demo' });
+  });
   // The player's kit design (#79) feeds every kit drawn from here on.
   syncKitDesign(getState());
   bus.on('state:changed', (s) => syncKitDesign(s));
@@ -310,10 +336,12 @@ async function boot(): Promise<void> {
     const w = window as unknown as {
       __nrlGame?: Phaser.Game; __nrlState?: () => GameState; __nrlTutorialText?: string[];
       __nrlShowCard?: (cardId: string) => boolean; __nrlNotify?: (n: Events['ui:notify']) => void;
-      __nrlGrantGear?: (id: GearId) => void;
+      __nrlGrantGear?: (id: GearId) => void; __nrlTune?: (knobs: Record<string, number>) => void;
       __nrlShowCardWeek?: (cardId: string) => string | null;
     };
     w.__nrlGame = g;
+    // Replays a recorded run on the tuning it was recorded under (the webkit playtest's seeded scenes).
+    w.__nrlTune = knobs => { applyTuning(knobs); };
     w.__nrlState = () => getState();
     w.__nrlShowCard = plantPending;
     // Plant gear for the Kit bag journey until its rewards are wired (#1012).
@@ -352,14 +380,11 @@ async function boot(): Promise<void> {
     // The older timing and soak probes can opt in during their own builds.
     ...(import.meta.env.VITE_E2E_ADVANCE_PROBE === '1' && e2eHooksOn(location.search) ? { onAdvanceUntil: (t: import('./core/advanceRules').AdvanceTarget) => {
       commitUndo();
-      advanceUntilAsked(t, (target, acknowledged) => advanceUntil(target, undefined, acknowledged, scheduleTickTask));
+      advanceUntilAsked(t, (target, acknowledged, risk) => advanceUntil(target, undefined, acknowledged, scheduleTickTask, risk));
     } } : {}),
-    onNextMatch: () => nav.open('fixtures'),
     onMoney: () => nav.open('finance'),
-    onBoard: () => nav.open('staff'), // the objective at risk (#368)
-    onDecisions: () => void openDecisions(),
-    decisions: decisionChipItems,
-    onEvents: () => openEvents(),
+    // A decision this week would default turns PLAY WEEK red (#1378, club-dock.md rule 2).
+    decisionDue: playWeekDue,
     runwayWeeks,
   });
   // #368: the weekly summary, from the club as it stands now; its Play Week is the dock's.
@@ -377,21 +402,28 @@ async function boot(): Promise<void> {
   // pure playback; a live match (coach calls #73) holds the week and its result
   // comes back with 'match:finished'. The scene's own Back-to-Club button
   // returns to Grounds at full-time.
-  bus.on('match:started', ({ fixture, home, away, live }) => {
+  bus.on('match:started', ({ fixture, home, away, live, reunion }) => {
     // Screens stay usable alongside the HUD (Advance Week is reachable with one
     // open), so clear any screen/dialog before the match takes over the view.
     closeScreen();
     closeModal();
     g.scene.stop('IndividualChallenge');
-    g.scene.stop('Grounds');
-    g.scene.start('Match', { home, away, fixture, live });
+    const play = () => {
+      g.scene.stop('Grounds');
+      g.scene.start('Match', { home, away, fixture, live, ...(playerArt ? { playerArt } : {}) });
+    };
+    if (reunion) {
+      holdClubNotices('prologue', true);
+      introduceReunion(reunion, play, () => holdClubNotices('prologue', false));
+    } else play();
   });
 
   initPlacementBar(); // build/move instructions + Cancel (#78)
 
-  // The dock (Broadcast Quiet): CLUB · SQUAD · LEAGUE · BUILD · OFFICE. Lineup
-  // and Recruit are Squad's segments, the ladder is in League; the rest of the
-  // club is Office's tiles, each with a status line.
+  // The dock (#1377, docs/specs/club-dock.md): SQUAD · TRAINING · MATCHDAY · SEASON · CLUB.
+  // Each tab registers under its first segment's key and holds the rest; CLUB is the tile
+  // sheet (internal id 'office'; 'club' is the grounds). Guide, Settings and Save & quit
+  // are the ⚙ menu, top right.
   initAudio();
   const openSettings = initAudioUi();
   setMatchSettingsOpener(openSettings); // the pause sheet's Settings
@@ -402,11 +434,15 @@ async function boot(): Promise<void> {
       if (tab) track('tab_viewed', { tab });
     },
   });
-  nav.registerScreen('squad', 'Squad', () => openSquadScreen(), { holds: ['lineup', 'recruit'], showPoints: true,
+  nav.registerScreen('squad', 'Squad', () => openSquadScreen(), { holds: [...TAB_HOLDS.squad], showPoints: true,
     badgeLabel: n => `${n} player${n === 1 ? '' : 's'} with stat points to spend`,
   });
-  nav.registerScreen('fixtures', 'League', () => openFixturesScreen({onChooseLeague}), { holds: ['ladder'] });
-  nav.registerScreen('build', 'Build', () => openBuildScreen());
+  // TRAINING ▸ Drills opens in every mode (the weekly focus, then the drills with the club loop on).
+  nav.registerScreen('training', 'Training', () => { openTrainingScreen(); }, { holds: [...TAB_HOLDS.training] });
+  // MATCHDAY ▸ Lineup · Game plan · Plays; Coach calls and the Playbook sit behind their links.
+  nav.registerScreen('lineup', 'Matchday', () => openLineupScreen(), { holds: [...TAB_HOLDS.lineup] }); // the coach's nine (#69)
+  // SEASON ▸ Events · Fixtures · Ladder · History; Missions under Events.
+  nav.registerScreen('events', 'Season', () => { openEvents(); }, { holds: [...TAB_HOLDS.events] });
   if (getState().cardWeek) {
     // Portrait stays blocked on a touch phone (#690): the Club hub is not reachable upright, only the
     // pick (when one is waiting) and the hand, from this one shortcut.
@@ -418,8 +454,35 @@ async function boot(): Promise<void> {
     portraitCards.setAttribute('data-portrait-cards', '');
     document.querySelector('.nrl-rotate-card')?.append(portraitCards);
   }
-  nav.registerScreen('lineup', 'Lineup', () => openLineupScreen(), { hidden: true }); // the coach's nine (#69)
   nav.registerScreen('recruit', 'Recruit', () => openRecruitScreen(), { hidden: true });
+  nav.registerScreen('drills', 'Drills', () => { openTrainingScreen(); }, { hidden: true });
+  nav.registerScreen('kitbag', 'Kit bag', () => { if (!openKitBagScreen()) openTrainingScreen(); }, { hidden: true });
+  nav.registerScreen('plan', 'Game plan', () => { openPlanScreen(); }, { hidden: true });
+  nav.registerScreen('plays', 'Plays', () => { openPlaysScreen(); }, { hidden: true });
+  nav.registerScreen('missions', 'Missions', () => { openEvents(); }, { hidden: true });
+  nav.registerScreen('fixtures', 'Fixtures', () => openFixturesScreen({onChooseLeague}), { hidden: true });
+  nav.registerScreen('ladder', 'Ladder', () => openLadderScreen({onChooseLeague}), { hidden: true });
+  nav.registerScreen('history', 'History', () => openHistoryScreen(), { hidden: true });
+  // CLUB's tiles: Build first, then the business (club-dock.md).
+  nav.registerScreen('build', 'Build', () => openBuildScreen(), {
+    more: true,
+    status: () => {
+      const n = getState().facilities.length;
+      return { text: n === 0 ? 'Nothing built yet' : `${n} on the grounds` };
+    },
+  });
+  // CLUB ▸ Sponsors (#1023): sign spaces, sit-downs and the eight named sponsors, club loop careers only.
+  nav.registerScreen('sponsors', SPONSORS_TITLE, () => { openSponsorsScreen(); }, {
+    more: true,
+    shown: () => clubLoopOn(getState()),
+    status: () => ({ text: sponsorsStatus(getState()) }),
+  });
+  // CLUB ▸ Supporters (#987): the count, milestones, Snags and outreach days, club loop careers only.
+  nav.registerScreen('supporters', SUPPORTERS_TITLE, () => { openSupportersScreen(); }, {
+    more: true,
+    shown: () => clubLoopOn(getState()),
+    status: () => ({ text: supportersStatus(getState()) }),
+  });
   nav.registerScreen('finance', 'Finance', () => openFinanceScreen(), {
     more: true,
     status: () => {
@@ -427,53 +490,21 @@ async function boot(): Promise<void> {
       return { text: `${net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(net))} / week`, attn: net < 0 };
     },
   });
-  nav.registerScreen('contracts', 'Contracts', () => openContractsScreen(), { more: true }); // also from Finance's VIEW ▸
   nav.registerScreen('staff', STAFF_SCREEN_TITLE, () => openStaffScreen(), {
     more: true,
     locked: () => uiScreenLockReason(getState(), 'staff'),
-    status: () => {
-      const p = getState().boardPatience;
-      return { text: `Board patience ${p}/${BOARD.MAX_PATIENCE}`, attn: p <= 2 };
-    },
+    // The worst board goal ("Top 4 · at risk"), from the goals block (#1379, club-dock.md rule 3).
+    status: () => staffTileStatus(getState()),
   });
-  // Every coach call and what unlocks it (the Coach's Office), beside the staff: the club's football side.
-  nav.registerScreen('calls', COACH_CALLS_TITLE, () => openCoachCallsScreen(), {
-    more: true,
-    status: () => ({ text: coachCallsStatus(coachsOfficeLevel(getState())) }),
-  });
-  // Set plays (#326): your attack coach's plays to buy and the three you take in, beside the calls.
-  nav.registerScreen('playbook', PLAYBOOK_TITLE, () => openPlaybookScreen(), {
-    more: true,
-    status: () => ({ text: playbookStatus(getState()) }),
-  });
-  // Office ▸ Supporters (#987): the count, milestones, Snags and outreach days, club loop careers only.
-  nav.registerScreen('supporters', SUPPORTERS_TITLE, () => { openSupportersScreen(); }, {
-    more: true,
-    shown: () => clubLoopOn(getState()),
-    status: () => ({ text: supportersStatus(getState()) }),
-  });
-  // Office ▸ Sponsors (#1023): sign spaces, sit-downs and the eight named sponsors, club loop careers only.
-  nav.registerScreen('sponsors', SPONSORS_TITLE, () => { openSponsorsScreen(); }, {
-    more: true,
-    shown: () => clubLoopOn(getState()),
-    status: () => ({ text: sponsorsStatus(getState()) }),
-  });
-  nav.registerScreen('news', 'News', () => openInboxScreen(), {
-    more: true,
-    status: () => {
-      const n = newsInbox.unreadCount + pendingDecisionCount(getState());
-      return n > 0 ? { text: `${n} unread`, attn: true } : { text: 'All read' };
-    },
-  });
-  nav.registerScreen('history', 'History', () => openHistoryScreen(), {
-    more: true,
-    status: () => {
-      const n = getState().history.length;
-      return { text: n === 0 ? 'No seasons yet' : `${n} past season${n === 1 ? '' : 's'}` };
-    },
-  });
+  nav.registerScreen('contracts', 'Contracts', () => openContractsScreen(), { more: true }); // also from Finance's VIEW ▸
   // Kit designer (#79), behind the cosmetic-kits flag.
   if (FEATURES.cosmeticKits) nav.registerScreen('kit', 'Kit & colours', () => openKitDesigner(), { more: true, status: () => ({ text: 'Home / away' }) });
+  // The ✉ inbox beside ⚙ (#1378): News, with the decisions waiting on top. No tile.
+  nav.registerScreen('news', 'News', () => openInboxScreen(), { inbox: true });
+  // Every coach call and what unlocks it (the Coach's Office): MATCHDAY ▸ Game plan's Coach calls ▸.
+  nav.registerScreen('calls', COACH_CALLS_TITLE, () => openCoachCallsScreen(), { hidden: true });
+  // Set plays (#326): your attack coach's plays to buy, MATCHDAY ▸ Plays' Playbook ▸.
+  nav.registerScreen('playbook', PLAYBOOK_TITLE, () => openPlaybookScreen(), { hidden: true });
   // The Guide (#188); Replay tutorial is in its footer. Its own chunk (#400), fetched on the first open.
   let guideAttempts = 0;
   const loadGuide = (): Promise<typeof import('./ui/guide/guide')> => {
@@ -497,16 +528,16 @@ async function boot(): Promise<void> {
       bus.emit('ui:notify', { text: "Couldn't load the Guide. Check the connection and try again.", kind: 'danger' });
     },
   );
-  nav.registerScreen('help', 'Guide', () => void openGuide(), { more: true, status: () => ({ text: 'How to play' }) });
-  nav.registerScreen('settings', 'Settings', openSettings, { more: true, status: () => ({ text: soundStatus(getState().settings) }) });
+  // The ⚙ menu, top right (#1377).
+  nav.registerScreen('help', 'Guide', () => void openGuide(), { gear: true });
+  nav.registerScreen('settings', 'Settings', openSettings, { gear: true });
   // Save & quit: write the slot and go back to the title's slots (#34's reload).
   nav.registerScreen('quit', 'Save & quit', () => {
     save(getState());
-    location.reload();
-  }, { more: true, status: () => ({ text: playtest ? 'Playtest career' : `Slot ${getActiveSlot()}` }) });
-  // News badge: unread messages plus event cards waiting for a choice (#75).
-  const refreshNewsBadge = (): void => nav.setBadge('news', newsInbox.unreadCount + pendingDecisionCount(getState()));
-  newsInbox.onChange(refreshNewsBadge);
+    reloadApp();
+  }, { gear: true });
+  // The ✉ pill: the decisions waiting (#1378). Unread news alone shows no badge.
+  const refreshNewsBadge = (): void => nav.setBadge('news', pendingDecisionCount(getState()));
   bus.on('state:changed', refreshNewsBadge);
   refreshNewsBadge();
   bus.on('ui:openScreen', ({ id }) => nav.open(id));
@@ -520,11 +551,25 @@ async function boot(): Promise<void> {
   };
   bus.on('state:changed', refreshSquadBadges);
   refreshSquadBadges();
+  // SEASON's dot (#1378): an event or mission on offer, a mini mission on the go, or finals on.
+  const refreshSeasonDot = (): void => {
+    const state = getState();
+    const label = seasonDotLabel(state, !!trackedMiniMissionView(state));
+    nav.setDot('events', label !== null, label ?? undefined);
+  };
+  bus.on('state:changed', refreshSeasonDot);
+  refreshSeasonDot();
 
   setTutorialScreens((id) => nav.open(id)); // each step opens its own screen (#337)
   if (!getState().competitions?.leagueCareer) startTutorial();
   initFirstVisitHints(); // a line atop Lineup, News, Finance and Contracts the first time each opens (#370)
-  initPwa({ holdIosHint: whenTutorialDone }); // the install hint waits for the tutorial (#337 U4)
+  // Register the offline cache immediately. On the free first day Mick's
+  // tutorial only begins after unlock, so hold the install hint until then.
+  let firstDayHint: (() => void) | undefined;
+  initPwa({ holdIosHint: show => {
+    if (getState().prologue && demoBlocked()) firstDayHint = show;
+    else whenTutorialDone(show);
+  } });
 
   // A live match in progress when the app was closed (#73): the save is from the
   // week before it, so advancing again rebuilds the same match, which picks up
@@ -541,7 +586,11 @@ async function boot(): Promise<void> {
   if (pending && fixture && !fixture.result && pending.season === getState().season
     && pending.week === getState().week && pending.round === fixture.round
     && pending.homeId === fixture.homeId && pending.awayId === fixture.awayId) {
-    const recover = showAssignmentRecovery(() => location.reload());
+    const recover = showAssignmentRecovery(reloadApp);
+    // Resuming skips league guidance, so arm the release notes for after this match.
+    if (getState().competitions?.leagueCareer) {
+      const off = bus.on('match:finished', () => { off(); afterGuidance(); });
+    }
     const resume = (): void => void setTimeout(recover ?? advanceWeek, 0);
     if (g.isBooted) resume();
     else g.events.once(Phaser.Core.Events.READY, resume);
@@ -566,9 +615,20 @@ async function boot(): Promise<void> {
   async function startLeagueGuidance(): Promise<void> {
     const state = getState();
     if (state.sacked || weekHeld() || playerMatchPending() || leagueChoiceRequired(state)) return;
+    if (COMMERCIAL_AVAILABLE && state.prologue && demoBlocked(state)) {
+      const release = holdFirstClubBackdrop();
+      holdClubNotices('prologue', true);
+      try { await showFirstDay(); } finally { release(); holdClubNotices('prologue', false); }
+      if (getState().prologue?.runId === state.prologue.runId && !demoBlocked()) {
+        startTutorial();
+        if (firstDayHint) whenTutorialDone(firstDayHint);
+        firstDayHint = undefined;
+      }
+      return;
+    }
     const installation = stateInstallation();
     // The hint is what gates it, including Continue of a career that has not seen it yet.
-    if (state.season === 1 && !state.settings.hintsSeen?.includes(EXPANSION_INTRO_HINT)) {
+    if (!state.prologue && state.season === 1 && !state.settings.hintsSeen?.includes(EXPANSION_INTRO_HINT)) {
       for (const text of expansionIntroLines(state, state.objectives))
         bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach' });
       const release = holdFirstClubBackdrop();
