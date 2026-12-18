@@ -47,15 +47,15 @@ const SQUAD_TABS: readonly { id: SquadTab; label: string; title: string }[] = [
   { id: 'recruit', label: 'Recruit', title: 'Free agents' },
 ];
 
-/**
- * PLAYERS / RECRUIT: the segmented control at the left of the sheets' header row. Players
- * opens the coach's preferred view; the dock lights SQUAD for both.
- */
 /** The summary's wage line (#1647): the salary cap used, as Finance puts it. Wages never touch the cash. */
 export function squadCapText(used: number, cap: number): string {
   return `cap used ${fmtMoney(used)} of ${fmtMoney(cap)}`;
 }
 
+/**
+ * PLAYERS / RECRUIT: the segmented control at the left of the sheets' header row. Players
+ * opens the coach's preferred view; the dock lights SQUAD for both.
+ */
 export function squadTabs(selected: SquadTab): HTMLElement {
   return segmented(SQUAD_TABS, selected, (id) => (id === 'recruit' ? openRecruitScreen() : openSquadScreen()),
     { class: 'nrl-sq-tabs', label: 'Squad', main: true }).el;
