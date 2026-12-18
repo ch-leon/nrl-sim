@@ -163,7 +163,8 @@ function receiptView(state: GameState, r: MissionReceipt): ReceiptView {
     : `came back with a recruit, ${r.reward.playerName}`;
   // The scarf is kept in the kit bag, not on the receipt (#1013); the receipt line still says it came back.
   const gearId = missionGearBrought(state, r);
-  const text = `${MISSIONS[r.missionId].name} · ${r.playerName} · ${when} · ${what}${gearId ? ` and ${gearDef(gearId).name}` : ''}`;
+  // A gear reward already names the item in `what`; only a scarf riding along on another reward is added.
+  const text = `${MISSIONS[r.missionId].name} · ${r.playerName} · ${when} · ${what}${gearId && r.reward?.kind !== 'gear' ? ` and ${gearDef(gearId).name}` : ''}`;
   return { text, gearId };
 }
 

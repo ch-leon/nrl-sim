@@ -10,7 +10,7 @@ import { MISSION_IDS, MISSION_OFFER_RULES, MISSIONS, missionCost } from '../../s
 import { missionOfferProblem, missionOfferLine, postMissionOffer } from '../../src/systems/missionOffers';
 import { applyGear, grantGear, previewGear, wornGear } from '../../src/systems/gear';
 import { applyMission, missionCandidates, missionReturnText, previewMission, settleMissions } from '../../src/systems/missions';
-import { missionsView, rewardText } from '../../src/ui/screens/missions';
+import { missionsView, receiptText, rewardText } from '../../src/ui/screens/missions';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { installCupTestHooks } from '../helpers/openCupCareer';
 
@@ -91,6 +91,17 @@ describe('the trip', () => {
     expect(valid(state)).toBeNull();
     // Settling the same slot again brings nothing more.
     expect(settleMissions(state).returned).toBeNull();
+  });
+
+  it('names the boots once on the receipt line, and says plainly when he was called home', () => {
+    const { state, returned } = sendAndReturn(getState());
+    const line = receiptText(state, returned!);
+    expect(line).toMatch(/came back with Kev's Last Pair$/);
+    expect(line.match(/Kev's Last Pair/g)).toHaveLength(1);
+    expect(line).not.toContain(' and ');
+    // The view the screen renders agrees, and still carries the item for its icon.
+    expect(missionsView(state).receipts[0]).toMatchObject({ text: line, gearId: 'kevsLastPair' });
+    expect(receiptText(state, { ...returned!, calledHome: true, reward: null })).toMatch(/called home, came back with nothing$/);
   });
 
   it('refuses a receipt that names the wrong item, or a gear receipt on another mission', () => {

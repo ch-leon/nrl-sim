@@ -54,13 +54,14 @@ export interface GearLend {
 }
 
 /**
- * What a lend says on the card and in the kit bag: "Lends the wearer Big Boot II, which opens
- * The big one." The special is read from the catalogue, so a trait whose special isn't built yet
+ * What a lend says on the card and in the kit bag: "Lends the wearer Big Boot II, or one level
+ * above his own if that is higher (never above III). That opens The big one." The special is read from the catalogue, so a trait whose special isn't built yet
  * promises nothing, and one that is built says so with no edit here.
  */
 export function lendEffectText(lend: GearLend): string {
   const special = SPECIALS_CATALOGUE.find(s => s.trait === lend.trait && s.minLevel <= lend.level);
-  return `Lends the wearer ${TRAITS[lend.trait].name} ${ROMAN[lend.level]}${special ? `, which opens ${special.name}` : ''}.`;
+  return `Lends the wearer ${TRAITS[lend.trait].name} ${ROMAN[lend.level]}, or one level above his own if that is higher (never above III)`
+    + `${special ? `. That opens ${special.name}` : ''}.`;
 }
 
 export interface GearDef {

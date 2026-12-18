@@ -145,7 +145,7 @@ interface GearMove {
   worksAfter: CalendarSlot | null;
 }
 
-type Wearer = Pick<Player, 'id' | 'name'>;
+type Wearer = Pick<Player, 'id' | 'name'> & { traits?: readonly TraitInstance[] };
 
 export interface GearPreview {
   item: GearDef;
@@ -190,7 +190,7 @@ export function previewGear(state: GameState, gearId: GearId, playerId: string |
       to: wearer ? { ...slot, playerId: wearer.id } : null, worksAfter: wearer ? worksAfter : null });
   }
   return { ok: true, preview: { item, playerId,
-    player: player ? { id: player.id, name: player.name } : null,
+    player: player ? { id: player.id, name: player.name, traits: (player.traits ?? []).map(t => ({ ...t })) } : null,
     wearer: wearer ? { id: wearer.id, name: wearer.name } : null, current, moves } };
 }
 

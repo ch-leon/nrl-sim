@@ -1,8 +1,9 @@
 import type { GameState } from '../core/state';
-import { gearDef, GEAR_SOURCE_TEXT, lendEffectText, type GearDef, type GearId } from '../data/gear';
-import { ROMAN, TRAITS } from '../data/traits';
+import { gearDef, GEAR_SOURCE_TEXT, type GearDef, type GearId } from '../data/gear';
+import { SPECIALS_CATALOGUE } from '../data/specials';
+import { ROMAN, TRAITS, type TraitInstance } from '../data/traits';
 import { clubLoopOn } from '../systems/clubLoop';
-import type { GearPreview } from '../systems/gear';
+import { lendTraitLevel, type GearPreview } from '../systems/gear';
 
 // Every source hands its item out: the sponsors since #1014, Show and Tell since #1013.
 export function gearSourceText(item: GearDef): string {
@@ -21,13 +22,20 @@ export function lentTraitText(trait: { id: keyof typeof TRAITS; level: 1 | 2 | 3
 }
 
 /**
- * What putting `item` on a man does to his next match, for the change-gear preview: the trait it
- * lends, the special that opens, and that it waits a week. Null for gear that lends nothing.
+ * What putting `item` on this man does to his next match, for the change-gear preview: the level he
+ * will actually hold (the sheet's own rule, `lendTraitLevel`), the special that opens, or plainly that
+ * the boots add nothing. Null for gear that lends nothing.
  */
-export function gearLendReviewLine(item: GearDef, wearerName: string): string | null {
-  return item.lend
-    ? `${lendEffectText(item.lend).replace('the wearer', wearerName)} From his first match after it wears in.`
-    : null;
+export function gearLendReviewLine(item: GearDef, wearer: { name: string; traits?: readonly TraitInstance[] }): string | null {
+  const lend = item.lend;
+  if (!lend) return null;
+  const own = wearer.traits?.find(t => t.id === lend.trait)?.level ?? 0;
+  const held = lendTraitLevel(own, lend.level);
+  const name = TRAITS[lend.trait].name;
+  if (own && held === own) return `${wearer.name} already has ${name} ${ROMAN[own]}. ${item.name} add nothing.`;
+  const special = SPECIALS_CATALOGUE.find(s => s.trait === lend.trait && s.minLevel > own && s.minLevel <= held);
+  return `${wearer.name} will play with ${name} ${ROMAN[held]}${own ? `, up from ${ROMAN[own]}` : ''}`
+    + `${special ? `. That opens ${special.name}` : ''}. From his first match after it wears in.`;
 }
 
 export function gearReviewCopy(preview: GearPreview): { current: string | null; moves: string[]; lend?: string } {
@@ -39,7 +47,7 @@ export function gearReviewCopy(preview: GearPreview): { current: string | null; 
   };
   const lending = player && preview.moves.find(move => move.item.id === preview.item.id && move.to?.playerId === player.id);
   return {
-    ...(lending && gearLendReviewLine(preview.item, player!.name) ? { lend: gearLendReviewLine(preview.item, player!.name)! } : {}),
+    ...(lending && gearLendReviewLine(preview.item, player!) ? { lend: gearLendReviewLine(preview.item, player!)! } : {}),
     current: player ? `${player.name} wears ${preview.current?.item.name ?? 'no gear'} now.` : null,
     moves: preview.moves.map(move =>
       `${move.item.name} · ${name(move.from?.playerId)} → ${name(move.to?.playerId)}. ${move.worksAfter ? 'Works from next week.' : 'Off straight away.'}`),
