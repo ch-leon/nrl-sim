@@ -602,3 +602,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261218-115741-break-rule | break rule | 7f874bd1 | fix/breaks-late-lead-match-length | [report](runs/20261218-115741-break-rule/report.md) |
 | 20261218-120242-break-rule | break rule | 7f874bd1 (uncommitted changes) | fix/breaks-late-lead-match-length | [report](runs/20261218-120242-break-rule/report.md) |
 | 20261218-124204-specials | specials | 1aae994e | claude/1582-specials-big-one-pocket-5a01cd | [report](runs/20261218-124204-specials/report.md) |
+| 20261218-131713-standard | standard | 1aae994e | claude/1582-specials-big-one-pocket-5a01cd | [report](runs/20261218-131713-standard/report.md) |
