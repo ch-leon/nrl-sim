@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, confirmStartingLeague, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, confirmStartingLeague, setupStep, toGrounds } from '../common.mjs';
 
 const specialists = [
   'sweeper', 'support-runner', 'corner-post', 'ball-hawk', 'left-boot', 'footwork-kid',
@@ -32,7 +32,7 @@ async function signAndReload(page, card, out) {
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();
   await page.locator('.nrl-tutorial-skip').tap();
-  await page.locator('[data-screen="club"]').tap();
+  await toGrounds(page);
   await page.locator('[data-tray-in-play]').tap();
   await page.locator(`[data-opening-card="${card.cardId}"]`).tap();
   await page.locator('[data-opening-play]').tap();

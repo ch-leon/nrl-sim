@@ -26,8 +26,15 @@ export class StubNode {
   removeAttribute(k: string): void { delete this.attrs[k]; }
   toggleAttribute(k: string, on: boolean): void { if (on) this.setAttribute(k, ''); else this.removeAttribute(k); }
   remove(): void { this.parentNode?.removeChild(this); }
+  after(node: StubNode): void {
+    const parent = this.parentNode;
+    if (!parent) return;
+    const next = parent.childNodes[parent.childNodes.indexOf(this) + 1];
+    if (next) parent.insertBefore(node, next);
+    else parent.appendChild(node);
+  }
   private text = '';
-  private listeners: Record<string, (() => void)[]> = {};
+  private listeners: Record<string, ((event: {target: StubNode}) => void)[]> = {};
 
   constructor(tag: string, text = '') {
     this.tagName = tag.toUpperCase();
@@ -45,7 +52,7 @@ export class StubNode {
   hasAttribute(k: string): boolean { return k in this.attrs; }
   addEventListener(ev: string, fn: () => void): void { (this.listeners[ev] ||= []).push(fn); }
   removeEventListener(ev: string, fn: () => void): void { this.listeners[ev] = (this.listeners[ev] ?? []).filter((f) => f !== fn); }
-  click(): void { if (!this.disabled) for (const fn of this.listeners.click ?? []) fn(); }
+  click(): void { if (!this.disabled) for (const fn of this.listeners.click ?? []) fn({target:this}); }
   focus(): void {}
   scrollIntoView(): void {}
 
@@ -89,8 +96,9 @@ export class StubNode {
   all(): StubNode[] {
     return this.childNodes.flatMap((c) => [c, ...c.all()]);
   }
-  /** `[data-x]` or `[data-x="v"]` only. */
+  /** A tag (`button`), `.class`, `[data-x]` or `[data-x="v"]` only. */
   querySelectorAll(sel: string): StubNode[] {
+    if (/^[a-z][a-z0-9]*$/.test(sel)) return this.all().filter((n) => n.tagName === sel.toUpperCase());
     if (sel.startsWith('.')) return this.all().filter((n) => n.className.split(' ').includes(sel.slice(1)));
     const m = sel.match(/^\[([^\]=]+)(?:="([^"]*)")?\]$/);
     if (!m) throw new Error(`stub DOM: unsupported selector ${sel}`);
