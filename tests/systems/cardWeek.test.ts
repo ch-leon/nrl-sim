@@ -1084,7 +1084,7 @@ describe('a League week with the card week on', () => {
   it('keeps granting picks in the finals and saves the queue at season end', async () => {
     // Chasing late (#651, revision 30) put seed 573's season out on a starter's injury; 574 plays through.
     // Flat chat (#1581, revision 40) moves rival flyers' matches and puts 574 out on one too, so it plays with specials off.
-    // Revision 45 (quick play-the-ball edge, #1630) puts 574 out on a starter's injury again; 575 plays through.
+    // Revision 46 (quick play-the-ball edge, #1630) puts 574 out on a starter's injury again; 575 plays through.
     onTestFinished(applyTuning({ 'specials.on': 0 }));
     activeLeague(575);
     const s = getState();
@@ -1151,7 +1151,7 @@ describe('a League week with the card week on', () => {
     // (577 was 93600882…, 911 was 4b6dda15…).
     // Revision 43 changes both again through goal-line defence (577 was 382663b6…, 911 was db611c69…).
     // BIFF (#329) turns the occasional incident on for these careers.
-    // Revision 45 (quick play-the-ball edge, #1630) changes both again (577 was c4a79d42…, 911 was 00bc33a0…).
+    // Revision 46 (quick play-the-ball edge, #1630) changes both again (577 was c4a79d42…, 911 was 00bc33a0…).
     [577, '67cc24b3ef1aa632d0bb615cdea947be7d8d5e7545107c6f9f20c5dc0b7a2495'],
     // With #1625's specials off, seed 911's goal-line fingerprint is a16137af… (3bc813f0… was measured with specials on).
     [911, 'c1cc3bbcf7a2ecf63d1ec81882558a1070c5847750bf6b6d651a1889b108566d'],
@@ -1466,7 +1466,7 @@ describe('League match offers', () => {
       expect(vsPlayer.scrumPlays).toEqual(['tap-rambo', 'long-ball']);
       expect(vsRival.scrumPlays).toEqual(vsPlayer.scrumPlays);
     }
-    expect(gameplayDigest(before)).toMatchInlineSnapshot(`"a7184eae4a0430cca87a61c9af84ae8b2c392d7efc666cac1052266359f69d26"`);
+    expect(gameplayDigest(before)).toMatchInlineSnapshot(`"8552f77055c37e76e21fb74989b85f99ca6f36fd69aa5c6a07cf937ed406d667"`);
     expect(sheets(dealt)).toEqual(before);
     expect(sheets(rerolled)).toEqual(before);
   });

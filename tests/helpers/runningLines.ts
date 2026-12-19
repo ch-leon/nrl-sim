@@ -2,7 +2,7 @@
 // whose seed, event tick or scripted sequence depends on the old movement.
 // Also restores the pre-rev-41 gas (0.5 s base tank, no line-break second wind).
 // Replay the old uncapped defensive line too (before revision 44), and no quick play-the-ball
-// edge on a short line (before revision 45).
+// edge on a short line (before revision 46).
 import { onTestFinished } from 'vitest';
 import { applyTuning } from '../../src/match/league/tuning';
 

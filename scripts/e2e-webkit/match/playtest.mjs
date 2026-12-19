@@ -250,7 +250,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   // Catch each call on the smallest phone, before a following play can replace it.
   if (labSheets) {
     // The reload after the Lab dropped its knobs: replay these runs on the pre-lines tuning (and pre-rev-41 gas,
-    // pre-rev-44 goal line, pre-rev-45 short line) again.
+    // pre-rev-44 goal line, pre-rev-46 short line) again.
     await page.evaluate(() => window.__nrlTune({
       'runningLines.on': 0, 'live.fullbackEarlyPull': 0.6, 'gas.tankBase': 0.5, 'gas.breakRefill': 0,
       'live.holdGoalLine': 0, 'live.shortLineBust': 0,

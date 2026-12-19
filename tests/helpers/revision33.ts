@@ -1,7 +1,7 @@
 // Existing staged replays use seeds chosen before the extra last-tackle draw.
 // Restore only the earlier odds for these clips. Current defaults have separate pins.
 // Rev 41 gas defaults (bigger tank, line-break second wind) are rolled back too, as are rev 44's
-// goal-line hold and rev 45's quick play-the-ball edge.
+// goal-line hold and rev 46's quick play-the-ball edge.
 import { applyTuning } from '../../src/match/league/tuning';
 
 export function revision33Odds() {
