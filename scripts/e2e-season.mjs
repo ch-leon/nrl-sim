@@ -1556,18 +1556,30 @@ async function play() {
         }
       }).observe(lane, { childList: true });
     });
-    const said = (n) => page.waitForFunction((k) => window.__nrlToastLog.filter((t) => /still being played/.test(t)).length >= k, n, { timeout: 10000 });
+    const said = (after) => page.waitForFunction((start) => window.__nrlToastLog.slice(start).some((t) => /still being played/.test(t)), after, { timeout: 10000 });
     await tapAdvanceWeek();
-    await said(1).catch(() => { throw new Error('Advance Week during the held week said nothing'); });
+    await said(0).catch(() => { throw new Error('Advance Week during the held week said nothing'); });
     if (await page.locator('.nrl-mo-controls').count()) throw new Error('Advance Week started a match while the week was held');
     // Identical notices are suppressed while the first is queued. Dismiss it and any
     // plain notices ahead of it as a player would. Action toasts keep their own timers.
     const heldToast = page.locator('.nrl-toast', { hasText: /still being played/ });
-    const dismissibleToast = page.locator('.nrl-toast:first-child[title="Tap to dismiss"]');
-    while (await heldToast.count()) await press(dismissibleToast);
+    for (const toast of await page.locator('.nrl-toast').elementHandles()) {
+      if (!(await heldToast.count())) break;
+      if (await toast.evaluate((el) => el.title === 'Tap to dismiss')) {
+        try {
+          await press(toast);
+        } catch (err) {
+          // The notice may have expired while the pointer was getting to it.
+          if (await toast.evaluate((el) => el.isConnected)) throw err;
+        }
+      }
+      await page.waitForFunction((el) => !el.isConnected, toast);
+    }
+    await heldToast.waitFor({ state: 'detached' });
     if (!(await held())) throw new Error('the hold ended before the second tap: the slowed Worker was not slow enough');
+    const beforeMenu = await page.evaluate(() => window.__nrlToastLog.length);
     await advanceMenu(0);
-    await said(2).catch(() => { throw new Error('×4 weeks during the held week said nothing'); });
+    await said(beforeMenu).catch(() => { throw new Error('×4 weeks during the held week said nothing'); });
     if (await page.locator('.nrl-mo-controls').count()) throw new Error('×4 weeks started a match while the week was held');
     const claimed = await page.evaluate(() => window.__nrlToastLog.find((t) => /^Advanced/.test(t)));
     if (claimed) throw new Error(`×4 weeks during the held week reported "${claimed}"`);
