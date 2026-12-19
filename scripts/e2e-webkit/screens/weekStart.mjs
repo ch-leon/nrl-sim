@@ -144,6 +144,8 @@ export async function runWeekStart(browser) {
         assert.ok(countAt >= 1500 && countAt < 1840, 'Protein starts counting with the leading icon (got ' + countAt + ' ms)');
       }
       await page.locator(report).waitFor();
+      // The four-second hold starts with the receipt, before the checks below.
+      const receiptSeen = await page.evaluate(() => performance.now());
       if (reducedMotion === 'no-preference') {
         const portrait = await page.evaluate(() => window.weekPortraits[0]);
         assert.ok(portrait?.width > 0 && portrait.loadedAt < portrait.riseAt, 'The player portrait is ready before the level card rises');
@@ -182,7 +184,7 @@ export async function runWeekStart(browser) {
         const animations = await page.evaluate(() => window.weekAnimations.map(({ effect: a }) => a).filter(a => a.id.startsWith('week-')).map(a => a.effect.getKeyframes()));
         assert.ok(animations.flat().every(frame => !frame.transform && !frame.offsetPath), 'Reduced motion uses opacity only');
       }
-      await page.waitForTimeout(3000);
+      await page.waitForFunction(seen => performance.now() - seen >= 3000, receiptSeen);
       assert.equal(await page.locator(report).isVisible(), true, 'The receipt stays readable past the old timeout');
       assert.equal(await notices.isVisible(), false);
       if (video) await page.waitForTimeout(500); // Keep the receipt readable in the recording.
@@ -268,6 +270,8 @@ export async function runWeekStart(browser) {
       });
       await page.reload();
       await page.locator('[data-nrl-continue-1]').tap();
+      await page.locator('.nrl-dock').waitFor();
+      await page.locator('[data-nrl-league-loading]').waitFor({ state: 'detached' });
       assert.deepEqual(await page.evaluate(() => {
         const { electrolytes, smarts, snags } = window.__nrlState().clubLoop;
         return { electrolytes, smarts, snags };
