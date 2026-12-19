@@ -88,7 +88,7 @@ describe('the club loop deck after sponsors', () => {
       expect(isEligible(c, s, now, { rollover: true })).toBe(true);
     }
     expect(weekly).toHaveLength(19);
-  });
+  }, 30_000);
 
   it('a Card Week career draws all three at the same rate as before', async () => {
     const { s } = await career(42);

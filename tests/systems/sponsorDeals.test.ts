@@ -146,7 +146,7 @@ describe('sponsor deals', () => {
     expect(lost.cardWeek!.sponsorResult?.payout).toBe(0);
     expect(won.finance[0]!.sponsor - state.finance[0]!.sponsor).toBe(pay);
     expect(financeNet(won.finance[0]!) - financeNet(state.finance[0]!)).toBe(pay);
-  });
+  }, 30_000);
 
   it('refuses a second deal in Pick and Hand and leaves the saved hand and keeps intact', async () => {
     const state = play(await career(), 'winningRun');

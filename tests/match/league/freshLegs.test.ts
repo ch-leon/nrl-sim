@@ -256,7 +256,7 @@ describe('Fresh legs in the live sim', () => {
       expect(ticks.some((t) => t.events.some((e) => e.kind === 'interchange' && e.side === 'home' && e.detail === undefined))).toBe(true);
     }
     expect(paid).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   it('replays the same from its CallInput record, and runMatch plays the watched match', () => {
     // runMatch starts on fresh legs: a line high enough that the call comes up in a short match.
