@@ -18,11 +18,13 @@ export type AdvanceTarget =
  * Why a multi-advance halted. `target` means it finished normally; the others
  * are the "needs attention" stops.
  */
-export type StopKind = 'forfeit' | 'injury' | 'contract' | 'bankruptcy' | 'decision' | 'choice-required' | 'challenge-decision' | 'event-deadline' | 'career-complete' | 'target';
+export type StopKind = 'forfeit' | 'injury' | 'contract' | 'bankruptcy' | 'decision' | 'mini-mission' | 'choice-required' | 'challenge-decision' | 'event-deadline' | 'career-complete' | 'target';
 
 export interface StopReason {
   kind: StopKind;
   text: string;
+  /** A decision stop's card (its pending id), so its toast goes once the card is answered (#1645). */
+  about?: { decision: string };
 }
 
 /** Minimal player shape the rules need — keeps this module independent of state.ts. */

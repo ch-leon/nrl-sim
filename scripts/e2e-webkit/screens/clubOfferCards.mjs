@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, IPHONE_UA, log, openNav, reachProblems, setupStep, squadMenu } from '../common.mjs';
+import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, IPHONE_UA, log, openNav, reachProblems, setupStep } from '../common.mjs';
 
 // Landscape phones only: upright phones stay on the rotate screen (#690), so the catalogues open from the nav.
 const SIZES = [[844, 390], [667, 375]];
@@ -8,6 +8,55 @@ const SCREENS = [
   { name: 'missions', screen: '[data-missions-screen]', action: '[data-mission-send]', dialog: '[data-mission-pick]', cancel: '[data-mission-cancel]' },
   { name: 'outreach', screen: '[data-supporters-screen]', action: '[data-supporters-book]', dialog: '[data-outreach-dialog]', cancel: '[data-outreach-cancel]' },
 ];
+
+async function touchCenter(page, target, label) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error(`no box for ${label}`);
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+/** Try the real action under a queued lineup notice. Let both notices take taps afterwards. */
+async function checkBusyFooter(page, screen, action, dialog, cancel, tag) {
+  const notice = '.nrl-toast-lane > .nrl-toast:first-child';
+  const button = `${screen} ${action}`;
+  await page.waitForFunction(() => !document.querySelector('.nrl-toast-lane > .nrl-toast'));
+  const receipts = await page.evaluateHandle(() => {
+    const lineup = 'Lineup: Rafe Haumate fills in at fullback for the injured Ollie Whakarua.';
+    window.__nrlNotify({ text: lineup, kind: 'info' });
+    window.__nrlNotify({ text: 'New kit note', kind: 'info' });
+    const items = [...document.querySelectorAll('.nrl-toast-lane > .nrl-toast')];
+    if (items.length !== 2 || items[0].querySelector('.nrl-toast-text')?.textContent !== lineup ||
+        items[1].querySelector('.nrl-toast-text')?.textContent !== 'New kit note') throw new Error('Expected lineup and kit notices');
+    // The game's click handler runs first. Natural expiry must never count as a dismissal.
+    const tapped = [false, false];
+    items.forEach((item, i) => item.addEventListener('click', (event) => {
+      tapped[i] = event.isTrusted && !item.isConnected;
+    }, { once: true }));
+    return tapped;
+  });
+  const checkQueue = async (box, targets) => {
+    const issues = await reachProblems(page, box, targets);
+    if (issues.length) throw new Error(`${tag}: ${issues.join(', ')}`);
+    if ((await page.locator(notice).evaluate((el) => el.querySelector('.nrl-toast-more')?.textContent)) !== '+1')
+      throw new Error(`${tag}: the notice queue changed`);
+  };
+  await checkQueue(screen, [button, notice]);
+  await touchCenter(page, page.locator(button), button);
+  const preview = page.locator(dialog);
+  await preview.waitFor({ state: 'visible', timeout: 5000 });
+  await checkQueue(dialog, [notice, `${dialog} ${cancel}`]);
+  for (const [i, label] of ['lineup', 'kit'].entries()) {
+    await touchCenter(page, page.locator(notice), label);
+    if (!await receipts.evaluate((taps, index) => taps[index], i))
+      throw new Error(`${tag}: ${label} notice did not close on a trusted tap`);
+  }
+  await receipts.dispose();
+  await preview.locator(cancel).tap();
+  await preview.waitFor({ state: 'detached' });
+  if (await page.evaluate(() => !!document.querySelector('.nrl-toast-lane > .nrl-toast, .nrl-toast-reserve') ||
+      document.documentElement.style.getPropertyValue('--nrl-toast-lift')))
+    throw new Error(`${tag}: notice or reserved space remains after dismissal`);
+}
 
 export async function runClubOfferCards(browser) {
   const out = join(OUT_ROOT, 'webkit', 'club-offer-cards');
@@ -48,8 +97,7 @@ export async function runClubOfferCards(browser) {
           for (const [edge, inset] of Object.entries({ t: 0, r: 24, b: 8, l: 24 })) document.documentElement.style.setProperty(`--nrl-safe-${edge}`, `${inset}px`);
         });
         if (name === 'missions') {
-          await openNav(page, 'squad');
-          await squadMenu(page, '[data-squad-missions]');
+          await openNav(page, 'events'); // SEASON ▸ Events: the Missions screen with the club loop on (#1377)
         } else {
           await openNav(page, 'supporters');
         }
@@ -75,7 +123,8 @@ export async function runClubOfferCards(browser) {
             const button = sheet.querySelector(action);
             if (button.getBoundingClientRect().height < 44) problems.push('action is under 44px');
             const dock = document.querySelector('.nrl-dock');
-            if (dock && getComputedStyle(dock).visibility !== 'hidden' && button.getBoundingClientRect().bottom > dock.getBoundingClientRect().top + 1) problems.push('action overlaps the dock');
+            const hits = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+            if (dock && getComputedStyle(dock).visibility !== 'hidden' && hits(button.getBoundingClientRect(), dock.getBoundingClientRect())) problems.push('action overlaps the dock');
             const safeTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nrl-safe-t'));
             const safeBottom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nrl-safe-b'));
             if (sheet.querySelector('.nrl-screen-head').getBoundingClientRect().top < safeTop ||
@@ -85,6 +134,8 @@ export async function runClubOfferCards(browser) {
           problems.push(...[...fit, ...layout].map((p) => `${tag}: ${p}`));
           if ((size === 'normal' && width === 844) || (size === 'larger' && width === 667))
             await page.screenshot({ path: join(out, `${tag}.png`) });
+
+          await checkBusyFooter(page, screen, action, dialog, cancel, tag);
         }
         await sheet.locator(action).tap();
         await page.locator(dialog).waitFor();
