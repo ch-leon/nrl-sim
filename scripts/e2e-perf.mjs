@@ -22,6 +22,8 @@
 // (PerformanceObserver 'longtask', installed before the page loads) that started
 // inside it, or the click handler's own time if that is longer. A block is how long
 // the page could not paint or take a tap.
+// Advance diagnostics use the same actions and report the elapsed time, weeks,
+// stop, prompt checks, match worker reply and throttle, long tasks and Web Storage.
 //
 // A Worker's replies are held back so its wall time is ×throttle too (CDP throttling
 // never reaches a Worker; QA finding 11).
@@ -48,8 +50,9 @@ import { chromium } from 'playwright-core';
 import { bundleSize, reportBundle } from './bundle-size.mjs';
 import { ADVANCE_PROMPTS, clubFinalsWeek, passAdvancePrompts, reachClubFixture } from './e2e-calendar.mjs';
 import { weeksAdvanced } from './e2e-week-count.mjs';
+import { advanceProfileMarkdown, installAdvanceProfile } from './e2e-perf-advance.mjs';
 import { playbackSample } from './e2e-perf-playback.mjs';
-import { setMatchSpeed } from './e2e-webkit/common.mjs';
+import { openInbox, toGrounds } from './e2e-webkit/common.mjs';
 import { confirmStartingLeague, setupStep } from './e2e-webkit/newClub.mjs';
 
 const argv = process.argv.slice(2);
@@ -105,7 +108,7 @@ function stopServer() {
 }
 
 // ── Measurements ───────────────────────────────────────────────────────────────
-const result = { throttle: THROTTLE, size: `${W}x${H}`, dpr: DPR, timings: {}, errors: [], bundle: null };
+const result = { throttle: THROTTLE, size: `${W}x${H}`, dpr: DPR, timings: {}, advanceDiagnostics: [], errors: [], bundle: null };
 let page;
 // Return only the fields the driver checks. CDP's serialization of a whole
 // career was itself a renderer long task inside the measured advance window.
@@ -161,12 +164,19 @@ const pageNow = () => page.evaluate(() => [performance.timeOrigin, performance.n
 /**
  * The longest Long Task that started in [from, to] on the page's clock, in ms (0 if
  * none). Entries the observer has not delivered yet are taken first, so a task that
- * ended just before the read still counts.
+ * ended just before the read still counts. Reuse this read for any advance profile.
  */
-const longestTask = (from, to) => page.evaluate(([a, b]) => {
+const pageTiming = (from, to, advance) => page.evaluate(({ from, to, advance }) => {
   for (const e of window.__nrlLongObs?.takeRecords() ?? []) window.__nrlLongTasks.push([e.startTime, e.duration]);
-  return Math.round((window.__nrlLongTasks ?? []).reduce((m, [start, dur]) => (start >= a && start <= b ? Math.max(m, dur) : m), 0));
-}, [from, to]);
+  const tasks = window.__nrlLongTasks ?? [];
+  const longestMs = Math.round(tasks.reduce((m, [start, dur]) => (start >= from && start <= to ? Math.max(m, dur) : m), 0));
+  let profile = null;
+  if (advance) {
+    try { profile = window.__nrlAdvanceProfile?.read(window.__nrlLongObs ? tasks : undefined); }
+    catch { /* an unavailable profile must not discard the budget's longest block */ }
+  }
+  return { longestMs, profile };
+}, { from, to, advance });
 
 /** The longest click handler timed by clickTimed during the current moment. */
 let handlerMax = 0;
@@ -179,17 +189,21 @@ async function timed(name, fn) {
   const t0 = Date.now();
   handlerMax = 0;
   const p0 = await pageNow();
-  let notes, inPage;
+  let notes, inPage, advance;
   try {
     const r = await fn();
-    if (typeof r === 'number') inPage = r; else if (r && typeof r === 'object') { inPage = r.ms; notes = r.notes; } else notes = r;
+    if (typeof r === 'number') inPage = r;
+    else if (r && typeof r === 'object') ({ ms: inPage, notes, advance } = r);
+    else notes = r;
   } catch (err) { result.errors.push(`${name}: ${err.message.split('\n')[0]}`); notes = 'FAILED'; await diagnose(name); }
   const ms = inPage ?? Date.now() - t0;
   const p1 = await pageNow();
   // A navigation inside the moment starts a new page clock: count from its start.
   const from = p0 && p1 && p0[0] === p1[0] ? p0[1] : 0;
-  const blockMs = Math.max(handlerMax, p1 === null ? 0 : await longestTask(from, p1[1]).catch(() => 0));
+  const observed = p1 === null ? null : await pageTiming(from, p1[1], !!advance).catch(() => null);
+  const blockMs = Math.max(handlerMax, observed?.longestMs ?? 0);
   result.timings[name] = { ms, blockMs, ...(notes ? { notes } : {}) };
+  if (advance) result.advanceDiagnostics.push({ moment: name, elapsedMs: ms, weeks: advance.weeks, promptMs: advance.promptMs, profile: observed?.profile ?? null });
   log(`${String(ms).padStart(6)} ms  ${name}  [block ${blockMs} ms]${notes ? `  (${notes})` : ''}`);
   return ms;
 }
@@ -199,15 +213,16 @@ async function timed(name, fn) {
  * from inside the page and return how long its handlers ran, in ms: the cost of a
  * synchronous handler such as the week tick, without the driver's own overhead.
  */
-const clickTimed = async (selector, { nth = 0, text } = {}) => {
-  const ms = await page.evaluate(({ selector, nth, text }) => {
+const clickTimed = async (selector, { nth = 0, text, profileAdvance = false } = {}) => {
+  const ms = await page.evaluate(({ selector, nth, text, profileAdvance }) => {
     const all = [...document.querySelectorAll(selector)].filter((e) => !text || e.textContent?.trim() === text);
     const el = all[nth];
     if (!el) throw new Error(`no ${selector}${text ? ` "${text}"` : ''}`);
+    if (profileAdvance) window.__nrlAdvanceProfile?.start();
     const t0 = performance.now();
     el.click();
     return Math.round(performance.now() - t0);
-  }, { selector, nth, text });
+  }, { selector, nth, text, profileAdvance });
   handlerMax = Math.max(handlerMax, ms);
   return ms;
 };
@@ -224,7 +239,7 @@ let summaryDue = false;
  * Close every dialog-region modal that is not a decision card, and wait until its
  * backdrop is gone: before any tap on the decisions chip or the dock, and before each
  * timed advance, so a run starts from the bare grounds and the mid-run tap probe hits
- * the League tab. Never inside a timed moment. The notice is mode-specific: Card Week
+ * the SEASON tab. Never inside a timed moment. The notice is mode-specific: Card Week
  * owns a summary modal, while Standard League owns a Week Start receipt.
  */
 async function clearDialogs() {
@@ -287,29 +302,36 @@ async function clearDialogs() {
 /** Answer every waiting decision card (choice 0) so a multi-week advance can run. */
 async function answerCards() {
   await clearDialogs();
-  const s = await state();
-  if (!s?.pendingDecisions) return 0;
-  // 3a: the decisions chip's REVIEW on the bare grounds; with a sheet up, Office → News's one-row banner (#345).
-  // An advance stopped for a card may have opened it already.
-  const chip = page.locator('[data-decisions-chip]:not([hidden]) .nrl-decisions-review');
-  if (await page.locator('.nrl-event-card').count()) { /* the card is up */ } else if (await chip.count()) await chip.first().tap();
-  else {
-    await page.locator('.nrl-nav [data-nav-more]').tap();
-    await page.locator('.nrl-nav-sheet .nrl-btn[data-screen="news"]').tap();
-    await page.locator('[data-decisions-open]').tap();
+  const card = page.locator('[data-decisions] [data-event-id]').first();
+  if (!(await card.count()) && (await state())?.pendingDecisions) {
+    // The inbox button toggles. Opening it twice used to close News at week 12.
+    await openInbox(page);
+    const needs = page.locator('[data-news-needs]');
+    await needs.waitFor();
+    // Expired events can still be in the deck without an actionable choice.
+    if (await needs.getAttribute('data-news-needs-none') === null) {
+      await needs.locator('[data-decisions-open]').tap();
+      await card.waitFor({ timeout: 10000 });
+    }
   }
-  await page.waitForSelector('.nrl-event-card');
   let n = 0;
-  while (await page.locator('.nrl-event-card').count()) {
+  while (await card.count()) {
     if (n >= 50) throw new Error('Decision prompts did not clear after 50 choices');
-    await page.locator('.nrl-event-card >> nth=0 >> [data-event-choice="0"]').tap();
+    const id = await card.getAttribute('data-event-id');
+    await card.locator('[data-event-choice="0"]').tap();
+    // A choice can queue a follow-up immediately, leaving the count unchanged.
+    await page.waitForFunction(answered => {
+      const deck = window.__nrlState?.()?.eventDeck;
+      return deck && !deck.pending.some(ev => ev.id === answered);
+    }, id, { timeout: 10000 });
     n++;
-    await wait(100);
   }
-  await page.evaluate(() => { for (const b of document.querySelectorAll('.nrl-modal .nrl-btn')) if (/^(close|✕)$/i.test(b.textContent?.trim() ?? '')) { b.click(); break; } });
-  await wait(150);
-  // The weekly summary waited behind the cards: it opens now.
   await clearDialogs();
+  // Return to the bare grounds so a weekly receipt can appear before timing.
+  if (await page.locator('.nrl-screen-region[data-screen-key="news"]').count()) {
+    await toGrounds(page);
+    await clearDialogs();
+  }
   return n;
 }
 
@@ -317,16 +339,18 @@ async function answerCards() {
  * One multi-week advance (menu index 0 = ×4, 1 = to finals, 2 = to season end).
  * Since N10.2 the run yields a frame between weeks, so this times the click to the
  * end of the run (the dock drops data-advancing); the moment's block column is the
- * longest week. With `probe`, a tap on the League tab while the run is under way is
+ * longest week. With `probe`, a tap on the SEASON tab while the run is under way is
  * timed to its screen (the page answering mid-run) and the progress line read.
- * Returns { ms, weeks, tapMs?, label? }.
+ * Returns { ms, weeks, promptMs, tapMs?, label? }.
  */
 async function advance(index, { probe = false } = {}) {
   const before = await state();
   await clickTimed('.nrl-hud-menu-toggle');
   const t0 = Date.now();
-  await clickTimed('.nrl-hud-menu-item', { nth: index });
+  await clickTimed('.nrl-hud-menu-item', { nth: index, profileAdvance: true });
+  const promptStart = performance.now();
   await passAdvancePrompts(page, (prompt) => prompt.tap(), before);
+  const promptMs = Math.round(performance.now() - promptStart);
   let tapMs, label, probeMs = 0;
   // Read the progress line in the same breath as checking the run is still going.
   const running = probe ? await page.evaluate(() => (document.querySelector('.nrl-dock[data-advancing]') ? document.querySelector('.nrl-dock-advance-label')?.textContent?.trim() || 'running' : null)) : null;
@@ -335,7 +359,7 @@ async function advance(index, { probe = false } = {}) {
     label = running;
     // Timed inside the page, from the touch's own timestamp to its click handler:
     // the driver's tap() waits for two steady frames, and a frame now holds a week.
-    const box = await page.locator('.nrl-nav .nrl-btn[data-screen="fixtures"]').boundingBox();
+    const box = await page.locator('.nrl-nav .nrl-btn[data-screen="events"]').boundingBox();
     await page.evaluate(() => {
       window.__nrlTapDelay = undefined;
       document.addEventListener('click', (e) => { window.__nrlTapDelay = Math.round(performance.now() - e.timeStamp); }, { capture: true, once: true });
@@ -347,14 +371,18 @@ async function advance(index, { probe = false } = {}) {
     await page.screenshot({ path: join(OUT, 'advancing.png') });
     probeMs = Date.now() - p0; // the probe's own driver time is not the run's
   }
-  await page.waitForFunction(() => !document.querySelector('.nrl-dock[data-advancing]'), null, { timeout: 240000 });
+  await page.waitForFunction(() => {
+    if (document.querySelector('.nrl-dock[data-advancing]')) return false;
+    window.__nrlAdvanceProfile?.end();
+    return true;
+  }, null, { timeout: 240000 });
   const ms = Date.now() - t0 - probeMs;
-  // A sheet has no ✕ (Broadcast Quiet): CLUB in the dock closes the League sheet the probe opened.
-  if (probe) await page.evaluate(() => document.querySelector('.nrl-nav [data-nav-home]')?.click());
+  // A sheet has no ✕ (Broadcast Quiet): its lit tab again closes the SEASON sheet the probe opened (#1377).
+  if (probe) await page.evaluate(() => document.querySelector('.nrl-nav > .nrl-btn[aria-current="page"]')?.click());
   const after = await state();
   const weeks = weeksAdvanced(before, after);
   if (weeks > 0) summaryDue = true;
-  return { ms, weeks, ...(tapMs !== undefined ? { tapMs, label } : {}) };
+  return { ms, weeks, promptMs, ...(tapMs !== undefined ? { tapMs, label } : {}) };
 }
 
 async function run() {
@@ -362,33 +390,20 @@ async function run() {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR, hasTouch: true, isMobile: true });
   // CDP throttling slows the page but not a Worker (QA finding 11, #216). From N10.3 the
   // fast-forwarded match plays in one, so each Worker reply is held back (throttle − 1) ×
-  // the Worker's own time: its wall time is ×throttle like the page's.
-  await ctx.addInitScript((throttle) => {
-    const Base = window.Worker;
-    if (!Base || throttle <= 1) return;
-    window.Worker = class extends Base {
-      postMessage(...args) {
-        this.__nrlPosted = performance.now();
-        super.postMessage(...args);
-      }
-      set onmessage(fn) {
-        super.onmessage = fn && ((e) => {
-          const took = performance.now() - (this.__nrlPosted ?? performance.now());
-          setTimeout(() => fn.call(this, e), took * (throttle - 1));
-        });
-      }
-      get onmessage() { return super.onmessage; }
-    };
-  }, THROTTLE);
+  // the observed post-to-reply time.
+  await ctx.addInitScript(installAdvanceProfile, THROTTLE);
   // Every Long Task from the first script on, for the block column.
   await ctx.addInitScript(() => {
     new MutationObserver(() => {
       document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
-    }).observe(document, { childList: true, subtree: true });
+      document.querySelector('.biff[data-mode=intro] [data-hb-skip], .biff[data-mode=result] [data-hb-continue]')?.click();
+    }).observe(document, { childList: true, subtree: true, attributeFilter: ['data-mode'] });
     window.__nrlLongTasks = [];
     try {
-      window.__nrlLongObs = new PerformanceObserver((list) => { for (const e of list.getEntries()) window.__nrlLongTasks.push([e.startTime, e.duration]); });
-      window.__nrlLongObs.observe({ type: 'longtask', buffered: true });
+      if (!PerformanceObserver.supportedEntryTypes.includes('longtask')) return;
+      const observer = new PerformanceObserver((list) => { for (const e of list.getEntries()) window.__nrlLongTasks.push([e.startTime, e.duration]); });
+      observer.observe({ type: 'longtask', buffered: true });
+      window.__nrlLongObs = observer;
     } catch { /* no Long Tasks API: the handler times still count */ }
   });
   page = await ctx.newPage();
@@ -496,11 +511,17 @@ async function run() {
   result.fixture.weather = (await state()).weather ?? 'clear';
   log(`  (fixture ${at.fixture.id}, S${at.season} W${at.week}, ${at.opponent}, ${result.fixture.weather}, seed ${at.seed})`);
   await page.screenshot({ path: join(OUT, 'match.png') });
-  // Playback rate is independent of CPU throttling. Select and verify the requested
-  // match rate before measuring, then make a paused or clock-stalled window a failure.
-  await setMatchSpeed(page, 4);
-  const selectedSpeed = await page.locator('.nrl-mo-controls .nrl-mo-speed').getAttribute('data-speed');
-  if (selectedSpeed !== '4') throw new Error(`match speed reads ×${selectedSpeed} before frame measurement, expected ×4`);
+  // Start the sample at kick-off. Separate driver round trips between speed
+  // changes could spend five match seconds before timing began. In this fixture
+  // the clock stops at 00:35 for a try, leaving too little live play to verify ×4.
+  // Use the real speed control in one task, as for Advance above. The sampling
+  // loop still checks both runner and button, pauses and elapsed match time.
+  await page.evaluate(() => {
+    const control = document.querySelector('.nrl-mo-controls .nrl-mo-speed');
+    if (!control?.getClientRects().length || control.disabled) throw new Error('match speed control unavailable');
+    for (let i = 0; i < 4 && control.dataset.speed !== '4'; i++) control.click();
+    if (control.dataset.speed !== '4') throw new Error('match speed control did not reach ×4');
+  });
   // N15.3: longest frame gap and over-100 ms count during real ×4 playback. Before
   // skipping to full time from the point reached by the sample.
   await timed(MATCH_FRAME_MOMENT, async () => {
@@ -557,7 +578,7 @@ async function run() {
     await timed(`×4 advance #${i + 1}`, async () => {
       const a = await advance(0);
       msSum += a.ms; weekSum += a.weeks;
-      return { ms: a.ms, notes: `${a.weeks} week${a.weeks === 1 ? '' : 's'}` };
+      return { ms: a.ms, notes: `${a.weeks} week${a.weeks === 1 ? '' : 's'}`, advance: a };
     });
     await toastsGone();
   }
@@ -580,7 +601,7 @@ async function run() {
         probed = true;
         result.timings['tap mid-advance (touch to its handler)'] = { ms: a.tapMs, notes: `progress line read "${a.label}"` };
       }
-      return { ms: a.ms, notes: `${a.weeks} weeks, now week ${(await state()).week}` };
+      return { ms: a.ms, notes: `${a.weeks} weeks, now week ${(await state()).week}`, advance: a };
     });
     await toastsGone();
   }
@@ -592,7 +613,7 @@ async function run() {
     const name = `to season end (call ${guard})`;
     const ms = await timed(name, async () => {
       const a = await advance(2);
-      return { ms: a.ms, notes: `${a.weeks} weeks` };
+      return { ms: a.ms, notes: `${a.weeks} weeks`, advance: a };
     });
     const after = await state();
     if (choosingLeague(after)) rolloverCall = { ms, weeks: weeksAdvanced(before, after) };
@@ -684,7 +705,7 @@ if (budgetFile) {
 const missed = verdicts.filter((v) => !v.ok && !v.warn);
 const warned = verdicts.filter((v) => !v.ok && v.warn);
 const budgetName = BUDGET ? relative(process.cwd(), BUDGET) : null;
-const report = { throttle: THROTTLE, size: `${W}x${H}`, dpr: DPR, matchPlayback: result.matchPlayback, end: result.end, metrics, budget: budgetName, verdicts, ok: !result.errors.length && !missed.length, errors: result.errors };
+const report = { throttle: THROTTLE, size: `${W}x${H}`, dpr: DPR, matchPlayback: result.matchPlayback, end: result.end, metrics, advanceDiagnostics: result.advanceDiagnostics, budget: budgetName, verdicts, ok: !result.errors.length && !missed.length, errors: result.errors };
 writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2));
 
 // Markdown for the log and the job summary.
@@ -692,6 +713,7 @@ const rows = Object.entries(t).map(([k, v]) => `| ${k} | ${v.fps !== undefined ?
 const b = result.bundle;
 const md = [`| Moment (CPU ×${THROTTLE}, ${W}×${H} at ${DPR}×) | Time | Longest block | Notes |`, '|---|---|---|---|', ...rows];
 if (b) md.push(`| bundle (${b.files} js/css files) | ${b.rawKb} KB raw, ${b.gzKb} KB gzipped | | ${b.biggest.map((x) => `${x.file} ${x.kb} KB`).join(', ')} |`);
+md.push(...advanceProfileMarkdown(result.advanceDiagnostics));
 if (BUDGET) {
   md.push('', `| Budget (${budgetName}) | Value | Max | |`, '|---|---|---|---|');
   for (const v of verdicts) md.push(`| ${v.metric}${v.warn ? ' (warning)' : ''} | ${v.value ?? 'not reached'} | ${v.max} | ${v.ok ? 'ok' : v.warn ? '**over** (warning only)' : '**over**'} |`);
