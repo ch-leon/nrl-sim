@@ -7,10 +7,11 @@ import { cardSheetBonuses } from '../../src/systems/cardBonuses';
 import { gameplayDigest } from '../helpers/gameplayDigest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { preparePack, selectPack } from '../../src/content';
 import { advanceUntil } from '../../src/core/advance';
 import { runMatch } from '../../src/match/league/match';
+import { applyTuning } from '../../src/match/league/tuning';
 import { LiveSim } from '../../src/match/league/live';
 import * as matchEngine from '../../src/match/league/match';
 import { eventOpportunities } from '../../src/systems/eventOpportunities';
@@ -60,6 +61,7 @@ import { discoveredFreeAgents } from '../../src/systems/playerCareer';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { entrySnapshots } from '../data/leagueCareerFixtures';
 import { asCurrent, migratedClubLoop, withoutClubLoop } from '../helpers/clubLoop';
+import { cardWeekPickFile } from '../qa/saveCases';
 
 afterEach(() => {
   vi.restoreAllMocks(); vi.unstubAllGlobals(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); bus.clear(); setCareerNamespace(null); __setStorage(null);
@@ -1081,10 +1083,13 @@ describe('a League week with the card week on', () => {
 
   it('keeps granting picks in the finals and saves the queue at season end', async () => {
     // Chasing late (#651, revision 30) put seed 573's season out on a starter's injury; 574 plays through.
-    activeLeague(574);
+    // Flat chat (#1581, revision 40) moves rival flyers' matches and puts 574 out on one too, so it plays with specials off.
+    // Revision 46 (quick play-the-ball edge, #1630) puts 574 out on a starter's injury again; 575 plays through.
+    onTestFinished(applyTuning({ 'specials.on': 0 }));
+    activeLeague(575);
     const s = getState();
     setState({
-      cardWeek: startCardWeek(s, newCardWeek(574)).cardWeek!,
+      cardWeek: startCardWeek(s, newCardWeek(575)).cardWeek!,
       squad: s.squad.map(p => ({
         ...p, injuryRisk: 1, stats: { speed: 90, strength: 90, stamina: 90, handling: 90, kicking: 90, footyIQ: 90 },
         deal: { ...p.deal!, endSeason: 3 },
@@ -1137,9 +1142,23 @@ describe('a League week with the card week on', () => {
     // Chasing late (#651, revision 30) moved both (577 was c29b97aa…, 911 was f9175d50…), and
     // ball-watching (#1203, revision 32) moved them again (577 was 1fdf7f97…, 911 was f10ec101…).
     // Revision 33's short-kick chase and revised club decisions change both careers' fingerprints.
-    [577, 'e1a760fdbffaba2b0d17240c6b34b7b6087e4df5864cdfa8511d04e37ac292b5'],
-    [911, '85078dc77f857f8ae7748ecc4b7bb12c772cb52fb798b4230dcb2ca05d822887'],
+    // Revision 35 (#1460): a binned player no longer pushes his teammate in match 16
+    // of seed 577 (match seed 1895445406, 8–12 to 8–15). Seed 911 is unchanged.
+    // Revision 37 (#1262) changes the matches in both careers through projected runs and fullback positioning.
+    // Mini missions 6-8 (#1359-#1361) change seed 577's draws (mentor and curfew offers, delayed team talks).
+    // Conditioning (#1362) adds the fitness guru to seed 577's decision draws.
+    // Revision 41's bigger tank and line-break second wind change the matches in both careers
+    // (577 was 93600882…, 911 was 4b6dda15…).
+    // Revision 43 changes both again through goal-line defence (577 was 382663b6…, 911 was db611c69…).
+    // BIFF (#329) turns the occasional incident on for these careers.
+    // Revision 46 (quick play-the-ball edge, #1630) changes both again (577 was c4a79d42…, 911 was 00bc33a0…).
+    [577, '7938edb5627c2ac52a6edc04c54fe1f45e636dad5fe3fe7451b3115bf684d2ed'],
+    // With #1625's specials off, seed 911's goal-line fingerprint is a16137af… (3bc813f0… was measured with specials on).
+    [911, '8f8ef823a566030613e5cfb4b8a69232b036811bd2af83444b2b9124dd28f2c0'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
+    // The big one and Line him up (#1582, revision 43) move rival kickers' and hookers' matches; with
+    // specials off both careers hold their fingerprints, so the pin plays with specials off.
+    onTestFinished(applyTuning({ 'specials.on': 0 }));
     let fingerprint = '';
     const run = (hook: boolean): string[] => {
       clearTickHooks(); clearSeasonHooks(); bus.clear();
@@ -1447,7 +1466,7 @@ describe('League match offers', () => {
       expect(vsPlayer.scrumPlays).toEqual(['tap-rambo', 'long-ball']);
       expect(vsRival.scrumPlays).toEqual(vsPlayer.scrumPlays);
     }
-    expect(gameplayDigest(before)).toMatchInlineSnapshot(`"a7184eae4a0430cca87a61c9af84ae8b2c392d7efc666cac1052266359f69d26"`);
+    expect(gameplayDigest(before)).toMatchInlineSnapshot(`"8552f77055c37e76e21fb74989b85f99ca6f36fd69aa5c6a07cf937ed406d667"`);
     expect(sheets(dealt)).toEqual(before);
     expect(sheets(rerolled)).toEqual(before);
   });
@@ -1616,7 +1635,7 @@ describe('actual v37 save bytes', () => {
     const migrated = migrateState(raw as unknown as Record<string, unknown>);
     expect(migrated).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
     if (!migrated.ok) throw new Error(migrated.message);
-    const { version, cardWeek, staff, clubLoop, ...rest } = migrated.state;
+    const { version, cardWeek, staff, clubLoop, miniMissions: _track, ...rest } = migrated.state;
     const { version: _oldVersion, cardWeek: original, staff: oldStaff, ...originalRest } = raw;
     expect(clubLoop).toEqual(migratedClubLoop(raw));
     expect(version).toBe(SAVE_VERSION);
@@ -1824,16 +1843,18 @@ describe('weekly fatigue saves', () => {
 });
 
 describe('five-card pick saves', () => {
-  it('migrates the v40 half-used match pick with zero fatigue and honours its last keep once', () => {
-    const bytes = gunzipSync(readFileSync(new URL('../fixtures/saves/v40-card-week-half-pick.json.gz', import.meta.url))).toString();
+  it(`${cardWeekPickFile} migrates with zero fatigue and reloads after its last keep`, () => {
+    const bytes = gunzipSync(readFileSync(new URL(`../fixtures/saves/${cardWeekPickFile}`, import.meta.url))).toString();
     const storage = new Map([[slotKey(1), bytes]]);
     __setStorage({ getItem: key => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, value); },
       removeItem: key => { storage.delete(key); } });
     __unlockSaves(); setActiveSlot(1);
     const raw = JSON.parse(bytes) as GameState;
+    expect(raw.version).toBe(40);
     const loaded = loadCareer();
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
     expect(loaded.state).toEqual({ ...asCurrent(raw), cardWeek: { ...raw.cardWeek, weeklyFatigue: {} } });
+    expect(storage.get(slotKey(1))).toBe(bytes);
     const offer = raw.cardWeek!.offers.slice(-1)[0]!;
     expect(offer).toMatchObject({ kind: 'match', keptCardIds: ['assistantCoach'] });
     expect(offer.cards).toHaveLength(4);
@@ -1848,6 +1869,8 @@ describe('five-card pick saves', () => {
     expect(saved.state.cardWeek).toMatchObject({ grants: raw.cardWeek!.grants, starterLeft: 3, owed: 0 });
     expect(saved.state.cardWeek!.offers).toEqual(raw.cardWeek!.offers.slice(0, -1));
     expect(saved.state.cardWeek!.hand.map(h => h.cardId)).toEqual(['assistantCoach', first!.cardId]);
+    loadState(saved.state);
+    expect(chooseCard(0, offer.grant)).toEqual({ ok: false, reason: 'That pick is no longer waiting.' });
   });
 
   it('migrates v39 waiting picks, hand, levels, Decree and strikes without redrawing', () => {

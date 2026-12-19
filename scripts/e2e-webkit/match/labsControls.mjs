@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { reachLabsHintPossession } from '../../e2e-labs-hint.mjs';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, setupStep } from '../common.mjs';
 
 // Read-only failure evidence as well as the eligibility input. A displayed hint
 // holds playback, so controlsAvailable becomes false once the real hint opens.
@@ -39,11 +39,15 @@ export async function runLabsControls(browser) {
     await page.locator('[data-expansion-work]').tap();
     await page.locator('.nrl-tutorial-skip').tap();
     await page.clock.setSystemTime(Date.now());
+    // Replay the seed-1 Round 1 on the pre-rev-44 line (#1629): with the goal-line hold, every
+    // set of ours ends before the last tackle and the tray checks below never get one. The quick
+    // play-the-ball edge (rev 46, #1630) is held off too, so the replay stays that match.
+    await page.evaluate(() => window.__nrlTune({ 'live.holdGoalLine': 0, 'live.shortLineBust': 0, 'touch.autoGround': 1 }));
     await openNav(page, 'settings');
     await page.locator('.nrl-labs-open').tap();
     await page.locator('[data-experiment="match-controls"]').check();
     await page.locator('.nrl-modal .nrl-screen-x').tap();
-    if (await page.locator(SHEET_EXIT).count()) await page.locator(SHEET_EXIT).first().tap();
+    await toGrounds(page);
     await page.locator('.nrl-dock [data-hud="advance"]').tap();
     for (let i = 0; i < 2; i++) {
       const ask = page.locator('[data-confirm-advance], [data-ask-proceed]');
