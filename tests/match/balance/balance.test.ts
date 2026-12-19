@@ -242,6 +242,14 @@ describe('measuring and reporting', () => {
     // Wall-clock runtime is metadata; every deterministic result must restore exactly.
     expect(measureCell(cell(), 2, 3)).toEqual({ ...baseline, ms: expect.any(Number) });
   });
+  it('plays BIFF as a career matchday does (#329), unless the plan sets scuffle.on to 0', () => {
+    // Every high shot and big hit offers a fight, so a short stretch shows it.
+    const hot = { 'scuffle.high': 1, 'scuffle.bigHit': 1 };
+    const [on, off] = cellsOf(plan({ variants: [{ name: 'on', tuning: hot }, { name: 'off', tuning: { ...hot, 'scuffle.on': 0 } }] }))
+      .filter((c) => c.variant.name !== 'baseline').map((c) => measureCell(c, 4, 6));
+    expect(on!.counts.scuffles.mean).toBeGreaterThan(0);
+    expect(off!.counts.scuffles.mean).toBe(0);
+  });
   it('marks the §7 bands and flags only changes beyond luck', () => {
     expect(bandMark('tries', 7)).toBe('✓');
     expect(bandMark('tries', 3)).toBe('↓');
@@ -373,7 +381,8 @@ describe('measuring and reporting', () => {
     // The sprint second wind and bigger tank (engine revision 41) re-pin both: balanced was 12-22:153:8f886b01b340b157,
     // expansive 12-26:165:b110b86cc038b1b8. The historical replays roll the gas back with the running lines.
     // Revision 43 caps the line at goal. Previously balanced was 6-14:156:cc70104b5368f0a4, expansive 12-10:183:0392d651cfecb249.
-    { attack: 'balanced' as const, expected: '4-0:149:bdb332e04c9c2060', beforeLines: '0-10:153:a4efdb3ca7139c00', beforeScrums: '4-10:145:da79afca49c41633', beforeAdvantage: '4-10:146:b6c1457d86b5b895', clockOff: '13-10:155:57426901f7cbc31f', impactOff: '13-10:145:79abb32eab53a59a', standsOff: '13-10:145:79abb32eab53a59a' },
+    // Revision 46 (quick play-the-ball edge, #1630) re-pins balanced; was 4-0:149:bdb332e04c9c2060. Expansive holds.
+    { attack: 'balanced' as const, expected: '4-4:156:36cbfb1261ea78e8', beforeLines: '0-10:153:a4efdb3ca7139c00', beforeScrums: '4-10:145:da79afca49c41633', beforeAdvantage: '4-10:146:b6c1457d86b5b895', clockOff: '13-10:155:57426901f7cbc31f', impactOff: '13-10:145:79abb32eab53a59a', standsOff: '13-10:145:79abb32eab53a59a' },
     // Revision 33 changes the late short kick-off's chase. Expansive was 0-4:143:8b7e15d034df2eb7.
     { attack: 'expansive' as const, expected: '10-10:176:d3c060746859a7d2', beforeLines: '0-0:156:fab8cc4dfa3c7303', beforeScrums: '0-0:133:f6c0f4ed50ae2dbe', beforeAdvantage: '4-0:132:7601123495de3fb2', clockOff: '0-1:138:b982bd41ff05e4eb', impactOff: '0-1:138:b982bd41ff05e4eb', standsOff: '0-1:138:b982bd41ff05e4eb', beforeReturns: '0-6:147:52d52acd0272a5fe' },
   ])('pins an even $attack / Slide match (seed 1)', async ({ attack, expected, beforeLines, beforeScrums, beforeAdvantage, clockOff, impactOff, standsOff, beforeReturns }) => {
