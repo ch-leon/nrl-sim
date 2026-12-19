@@ -11,7 +11,7 @@ import { deckCards, deckVersion } from '../../src/data/rogueliteDeck';
 import { LOCAL_DERBY_RIVAL, ROGUELITE_SPONSOR_CARDS, type RogueliteSponsorId } from '../../src/data/rogueliteSponsors';
 import { runMatch } from '../../src/match/league/match';
 import { mkEvent } from '../../src/sim/events';
-import { cardHandView, cardOfferView, drawOffer, plantCard, playCard, playChosenCard, playPickCard, takeCard } from '../../src/systems/cardWeek';
+import { cardHandView, cardOfferView, drawOffer, pickBlocked, plantCard, playCard, playChosenCard, playPickCard, registerCardWeekSystem, takeCard } from '../../src/systems/cardWeek';
 import { classifyReason, financeNet } from '../../src/systems/economy';
 import { registerFixturesSystem } from '../../src/systems/fixtures';
 import { prepareLeagueCareer, type LeagueCareerOptions } from '../../src/systems/leagueCareerSetup';
@@ -313,4 +313,65 @@ it('keeps the same starters, progress, ledger and weekly news on watch, skip and
     return timeline;
   };
   expect(run(2, true)).toEqual(run(3, false));
+}, 30_000);
+
+
+it('signs after a played League match once the week has moved on, and saves, imports and rejects a skipped fixture', async () => {
+  const initial = await career();
+  loadState(initial);
+  registerFixturesSystem();
+  registerPlayerMatchSystem();
+  registerCardWeekSystem();
+  const own = ownLeague(initial)!.fixtures.filter(f => ownsFixture(initial, f)).sort((a, b) => a.slot! - b.slot!);
+  const playNext = () => {
+    let started: Parameters<typeof bus.emit<'match:started'>>[1] | undefined;
+    for (let guard = 0; guard < 12 && !started; guard++) {
+      const off = bus.on('match:started', match => { started = match; });
+      try { advanceWeek(); } finally { off(); }
+    }
+    if (!started) throw Error('Expected a match');
+    const week = getState().week;
+    bus.emit('match:finished', { fixture: started.fixture, result: runMatch(started.home, started.away, started.live) });
+    return week;
+  };
+  // Play through to the first League match and finish it.
+  let playedWeek = 0;
+  for (let guard = 0; guard < 6; guard++) {
+    playedWeek = playNext();
+    if (playedWeek === own[0]!.slot) break;
+  }
+  const after = getState();
+  expect(playedWeek).toBe(own[0]!.slot);
+  expect(ownLeague(after)!.fixtures.find(f => f.id === own[0]!.id)!.status).toBe('completed');
+  // The played match's pick is offered only after the week has moved on.
+  expect(after.week).toBe(playedWeek + 1);
+  expect(pickBlocked(after)).toBeNull();
+  expect(after.cardWeek!.offers.some(o => o.kind === 'match')).toBe(true);
+
+  const signed = sign(after, 'cleanSheet');
+  const window = signed.cardWeek!.sponsorDeal!.window!;
+  expect(window.acceptedWeek).toBe(playedWeek + 1);
+  expect(window.fixtureIds).toEqual(own.slice(1, 4).map(f => f.id));
+  expect(validDeckForWrite(signed)).toBe(true);
+  expect(saveIfChanged(signed)).toBe(true);
+  expect(importSave(JSON.stringify(signed)).ok).toBe(true);
+
+  // An edited save that skips a quoted fixture is still rejected.
+  const deal = signed.cardWeek!.sponsorDeal!;
+  const ids = window.fixtureIds;
+  for (const fixtureIds of [[ids[0]!, ids[2]!, own[4]!.id], [ids[1]!, ids[2]!, own[4]!.id], [own[0]!.id, ids[0]!, ids[1]!]]) {
+    const edited = { ...signed, cardWeek: { ...signed.cardWeek!, sponsorDeal: { ...deal, window: { ...window, fixtureIds } } } };
+    expect(validDeckForWrite(edited as GameState)).toBe(false);
+    expect(importSave(JSON.stringify(edited)).ok).toBe(false);
+  }
+
+  loadState(reload(signed));
+  for (const f of own.slice(1, 4)) {
+    if (!getState().cardWeek!.sponsorDeal) break;
+    advanceWeeks(f.slot! + 1 - getState().week);
+    const now = getState();
+    expect(ownLeague(now)!.fixtures.find(x => x.id === f.id)!.status).toBe('completed');
+    expect(validDeckForWrite(now)).toBe(true);
+    expect(importSave(JSON.stringify(now)).ok).toBe(true);
+  }
 }, 30_000);
