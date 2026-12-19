@@ -804,9 +804,8 @@ closer than 40 m from their line, the distance the rule waits for; the tray says
 **Play-the-ball (#1630, 2026-12-18, pending phone sign-off).** At ×1 the ruck
 plays in real time. That gives a normal play-the-ball about 1.52 seconds from
 tackle to release, up from 0.76 seconds. The other speeds are unchanged.
-In the ticket's 150-seed sample, line breaks followed 6.6% of quick rucks
-and 10.0% of normal ones. The quick call describes the carrier getting up
-without predicting a gap. Sim timing and contest odds stay the same.
+Sim timing stays the same. The quick play-the-ball's attacking edge (caught
+short, revision 45) is in §8.1; its call is "up quickly — the line is short".
 
 | Event | Pop-up | Extra |
 |---|---|---|
@@ -927,6 +926,23 @@ for one / two / three men. The defenders have **grip**: the first man 1.3 s, eac
   old fixed 10 sits at ~0.65 s, the average). **QUICK PTB!** at ≤ 0.35 s, a "slow
   play-the-ball" line at ≥ 1.2 s. The big hit still resolves at contact (no wrestle, the
   old 10 ticks down).
+- **Caught short** (#1630, Leon 18 Dec 2026: "give the attack a real edge after a quick
+  play-the-ball while defenders are still retreating"; revision 45, *awaiting Leon's
+  sign-off on the numbers*). After a quick play-the-ball, each defender still short of
+  the 10 m line as the ball is played is noted with how far short he was (0–1 of the
+  10 m). Until the next tackle, kick or restart, a tackle he makes adds
+  `live.shortLineBust` (0.6) × that share to the break chance: he is still on his heels.
+  No new dice. Normal and slow rucks are untouched (their men are a step short, if at all).
+  400 seeds, even 60 v 60, 60 m field, the play straight after the ruck:
+
+  | Ruck | Share | Middle defender back | Not yet 10 m back | Metres (off → on) | Line break (off → on) | Try (off → on) |
+  |---|---|---|---|---|---|---|
+  | Quick | 4% | 5.8 m | 74% | 6.19 → 7.93 m | 7.7% → 15.2% | 6.4% → 11.9% |
+  | Normal | 91% | 7.6 m | 68% | 5.16 → 5.17 m | 9.0% → 9.0% | 6.8% → 6.7% |
+  | Slow | 5% | 9.3 m | 42% | 5.18 → 5.05 m | 11.0% → 10.4% | 9.8% → 9.6% |
+
+  A match: 4.15 → 4.21 tries, 21.4 → 21.8 points, 7.3 → 7.4 line breaks. Slow rucks
+  already out-break normal ones by a little (a later, deeper ruck), before and after.
 - **Legs**: carrier 1.03% per second per man on him, each tackler 0.77% a second (the 9:00-half rates × 9/7).
 - Never longer than 3 s.
 
@@ -1175,6 +1191,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #1582 | Specials 3/6: The big one (Big Boot II or III: the last-tackle kick is his with his Big Boot doubled; a 40/20 call goes with it) and Line him up (Hitman II or III, the first defending special: from their next set to the end of the half his Hitman big-hit bonus on his own square tackles counts ×2 at II and at III (Hitman III ×2 on Leon's decision, 19 Dec 2026; it was 1.1), and it comes off on a big hit of his; it replaced Pick his pocket on Leon's decision, 18 Dec 2026, and The big one refuses calls inside 40 m). Tray's defending row, cards, verdicts, What won it, lab trait modes `boot2` / `boot3` / `hitman2` / `hitman3`. Engine revision 42 → 43. With calls inside 40 m refused and a called one dropped and handed back if the last play-the-ball is inside 40 m, the big one comes off on 63.0% of firings at II and 72.3% at III when coach-called; rule-timed from 40 m, 60%. Line him up comes off on 57.1% (Hitman II prop), 63.2% (II hooker), 64.7% (III prop) and 71.3% (III hooker; the Hitman III figures are the ×2 row of the published sweep), over the 60% top and accepted; it neither fires nor arms at the break, and one live run a side at a time. Tuning: Specials, The big one, Line him up | §5 Signature play |
 | #1583 | Specials 4/6: gear lends a trait. A gear item may carry `lend: { trait, level }`; while it is worn and worn in the wearer holds that trait at the gear's level, or one level above his own if higher, never above III. Applied in club code when the coach's sheet is built (`playerMatchSheet`, `kickoffRoster`), so the sheet carries the trait and no file under `src/match` imports gear. Kev's Last Pair (Rare) lends Big Boot II and comes from Kev's Specialist Session, a Stage 3a mission. A match with no lending gear worn is byte-for-byte the same sheet. No new dice, no new knob. Engine revision 41 → 42, because the coach's sheet now derives differently when lending gear is worn (#1582 may also bump from 41; whichever merges second takes the next number). No balance row yet (the passive Big Boot II is measured by the trait's own rows; the harness plan waits on #1582). The boots open The big one once #1582 merges | §3 Traits, §5 Signature play |
 | #1585 | Specials 6/6: the match report's "What won it" (a special that came off, the trait credited most often) and "What cost it" (a rival's special that came off). A tally off the sim's own events (`MatchResult.whatWon`, in memory only): no dice, no new knob, the recorded events unchanged | §5 Signature play |
+| #1630 | Caught short: after a quick play-the-ball, a defender still short of the 10 m line as the ball is played is easier to bust (`live.shortLineBust` 0.6 × how far short) until the next tackle. The play after a quick ruck: 6.2 → 7.9 m, 7.7% → 15.2% line breaks; 4.15 → 4.21 tries a match. Engine revision 44 → 45. Awaiting Leon's sign-off on the numbers. Tuning §3 | §8.1 |
 
 Then BAK-207 Phase 2 (full match, scoring, halves) and Phase 3 (balance).
 

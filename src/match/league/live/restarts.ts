@@ -30,7 +30,7 @@ export abstract class LiveRestarts extends LivePlay {
       if (this.tick < ph.t0 + ph.down) return;
       // Up, step over it and heel it back.
       this.lock(c, 'ptb', LIVE.ptbTicks);
-      if (ph.pace === 'quick') this.emit('quick-ptb', `${c.name} is up quickly to play the ball`, c);
+      if (ph.pace === 'quick') this.emit('quick-ptb', `${c.name} is up quickly — the line is short`, c);
       else if (ph.pace === 'slow') this.emit('slow-ptb', `Slow play-the-ball — the defence is set`, c);
       ph.stage = 'ptb';
       ph.t0 = this.tick;
@@ -62,6 +62,7 @@ export abstract class LiveRestarts extends LivePlay {
       this.ball = rollFlight(c.body.pos, dhSpot, this.tick, this.indexOf(dh), LIVE.rollTicks);
       this.markers = this.currentMarkers().map((m) => this.indexOf(m));
       this.ruckPlayedAt = this.tick;
+      this.noteShortLine(ph.pace === 'quick');
       c.busyUntil = this.tick + LIVE.busyAfterPtb;
       c.pose = 'idle';
       c.poseUntil = 0;
