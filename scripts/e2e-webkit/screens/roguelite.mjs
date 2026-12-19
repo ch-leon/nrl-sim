@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, openLeaguePanel, setupStep, toGrounds } from '../common.mjs';
 
 const PACK = '[data-opening-pack-card]';
 
@@ -105,7 +105,7 @@ export async function runRoguelite(browser) {
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
     await page.locator('.nrl-tutorial-skip').tap();
-    await page.locator('[data-screen="club"]').tap();
+    await toGrounds(page);
     await page.locator('[data-tray-in-play]').tap();
     await page.locator('[data-opening-card]').first().waitFor();
     assert.equal(await page.locator('[data-opening-card]').count(), 9);
@@ -143,9 +143,13 @@ export async function runRoguelite(browser) {
     const continueCareer = page.locator('[data-nrl-continue-1]');
     assert.equal(await continueCareer.count(), 1, await slot.textContent());
     await continueCareer.tap();
+    // #1378: the academy goal sits atop SEASON ▸ Ladder now (it was a grounds chip).
+    await openNav(page, 'ladder');
+    await openLeaguePanel(page, 'board'); // the academy goal sits in the board block, behind its chip (#1651)
     const tracker = page.locator('[data-academy-progress]');
     await tracker.waitFor();
     assert.match(await tracker.textContent(), /Qualified for finals.*2\/2 juniors at 6 starts/s);
+    await toGrounds(page);
     await page.locator('[data-hud="advance"]').tap();
     const award = page.locator('[data-academy-review]');
     await award.waitFor();
@@ -159,11 +163,14 @@ export async function runRoguelite(browser) {
     await setupStep(page);
     await page.locator('[data-nrl-roguelite]').check();
     assert.equal(await academy.isEnabled(), true);
+    await page.locator('[data-nrl-mick-preset="thin"]').tap();
+    assert.equal(await page.locator('[data-nrl-mick-preset="thin"]').getAttribute('aria-pressed'), 'true');
     await academy.tap();
     assert.equal(await academy.getAttribute('aria-pressed'), 'true');
     const silverCity = page.locator('[data-nrl-mick-preset]');
-    assert.equal(await silverCity.isDisabled(), true);
-    assert.equal(await silverCity.inputValue(), 'local');
+    assert.equal(await silverCity.count(), 3);
+    assert.equal(await page.locator('[data-nrl-mick-preset]:enabled').count(), 0);
+    assert.equal(await page.locator('[data-nrl-mick-preset="local"]').getAttribute('aria-pressed'), 'true');
     await page.locator('[data-nrl-start]').tap();
     await skipOpeningReveal(page);
     await page.locator(PACK).first().waitFor();

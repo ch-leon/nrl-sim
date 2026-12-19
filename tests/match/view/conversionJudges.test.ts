@@ -1,7 +1,10 @@
 // The conversions (seed and tick, good or not) were recorded on the 100m field.
+import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Runner, replayRange } from '../../../src/match/core/engine';
+import { copySnapshot } from '../../../src/match/core/snapshot';
 import { FIELD_LENGTH, IN_GOAL, MID_Y } from '../../../src/match/core/field';
 import { DEFAULT_AWAY, DEFAULT_HOME, labSheet } from '../../../src/match/lab/sheets';
 import { GOALS } from '../../../src/match/league/goals';
@@ -26,6 +29,7 @@ describe('touch judges at conversions', () => {
     { seed: 26, award: 5183, toward: -1, good: true },
     { seed: 18, award: 2116, toward: 1, good: false },
   ])('follows the real decision at end $toward, seed $seed, good $good', ({ seed, award, toward, good }) => {
+    replayBeforeRunningLines();
     const r = new Runner(factory, seed);
     r.seek(award - 1);
     const before = r.cur;
@@ -55,7 +59,7 @@ describe('touch judges at conversions', () => {
     const first = before.ball.flight!.startedTick;
     const from = first - 1;
     const last = award + CONVERSION_SIGNAL_TICKS;
-    const replay = replayRange(factory, seed, from, last);
+    const replay = replayRange(factory, seed, from, last, copySnapshot);
     expect(conversionJudges(replay[0]!)?.pose).toBe('ready');
     for (const s of replay.slice(1, award - from)) {
       expect(s.conversion?.decision).toBeUndefined();
@@ -92,6 +96,7 @@ describe('touch judges at conversions', () => {
     // Sound the final siren during seed 3's opening scoring play.
     { seed: 3, length: { halves: 1, halfMinutes: 0.4 }, whistle: 'full-time' },
   ] as const)('keeps the decision visible when the conversion ends in $whistle', ({ seed, length, whistle }) => {
+    replayBeforeRunningLines();
     const r = new Runner(s => new LiveSim(home, away, s, { length }), seed);
     r.skipUntil(s => s.events.some(e => e.kind === 'conversion') && s.phase?.kind === whistle, 4000);
     const at = r.cur;

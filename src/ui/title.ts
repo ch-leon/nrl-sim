@@ -12,6 +12,7 @@
 // (data-nrl-setup-step on the panel), so every field keeps its value going back
 // and forth, and Start reads them all.
 
+import { initReleaseNotes } from './whatsNew';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import {
   captureDeleteSlotTarget, capturePlayerSlot, deleteSlotForPlayer, downloadOriginalSave, exportRecoverySaves, getSlotSummaries, inspectSlots,
@@ -24,14 +25,23 @@ import {
   DEFAULT_DIFFICULTY, DEFAULT_PLAYER_COLORS, DIFFICULTIES, PLAYER_PRIMARY_COLORS,
   PLAYER_SECONDARY_COLORS, isValidColorPair, type Difficulty,
 } from '../config';
-import { kitFromColors } from '../art/match/kit';
+import { defaultKitDesign, kitFromDesign, type Kit } from '../art/match/kit';
+import { kitPreviewArt } from '../art/kitPreview';
+import { appearanceFor } from '../art/prototype/player';
+import { startTitleMusic, stopTitleMusic } from '../fx/titleMusic';
+import { CAPTAIN_ID, OPENING_CATALOGUE } from '../content/career/playerCatalogue';
+import { profileAppearanceKey } from '../data/playerAppearance';
+import { LINEUP_SLOTS } from '../systems/lineup';
 import { LOOKS, drawPlayerFrame } from '../art/match/players';
 import { encodeCanvas } from '../art/portrait';
 import { PLAYER_ID } from '../systems/fixtures';
 import { BRAND, type Brand } from '../brand';
 import { COLOR_TOKENS as C } from './tokens';
 import { fillParentLine, fillWordmark } from './wordmark';
-import { commercialEnabled } from '../commercial/flags';
+import { COMMERCIAL_AVAILABLE, commercialEnabled } from '../commercial/flags';
+import { claimedClub, needsDemo, readPrologue, type Prologue } from '../prologue/session';
+import { getEntitlementService } from '../commercial/entitlements';
+import { showPrologueEntry } from './prologue/entry';
 import { openLoginDialog, openPaywall } from './screens/paywall';
 import { HOVER_FILL, listenForPress, MOTION_CSS } from './dom';
 import { HINTS } from './tutorial';
@@ -48,6 +58,7 @@ import { careerNamespace } from '../core/storage/local';
 import { acquireSlotWriterSession, releaseSlotWriterSession, slotWriterLocksSupported, withSlotWriter } from '../core/storage/writerSession';
 
 export type TitleChoice = {
+  prologue?: Prologue;
   clubName?: string;
   coachName?: string;
   openAll?: boolean;
@@ -267,10 +278,18 @@ ${MOTION_CSS}
 .nrl-title-kit img { width: 112px; height: 120px; image-rendering: pixelated; }
 .nrl-title-kit-name { max-width: 100%; font-family: 'Oswald', 'Arial Narrow', sans-serif; font-size: 1rem; font-weight: 700; line-height: 1.15;
   letter-spacing: 0.06em; text-transform: uppercase; overflow-wrap: anywhere; }
+.nrl-title-panel-club[data-kit-pair] { grid-template-columns: clamp(8rem, 26vw, 15rem) minmax(0, 1fr); }
+.nrl-title-kit-pair { display: grid; width: 100%; max-width: clamp(152px, 68vh, 308px); grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 10px; overflow: hidden; }
+.nrl-title-kit-view { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.nrl-title-kit .nrl-title-kit-pair img { display: block; width: 100%; height: clamp(76px, 34vh, 154px); object-fit: cover; background: linear-gradient(#407950 86%, #326541 86%); }
+.nrl-title-kit-side { font-size: 0.625rem; color: ${C.text2}; }
 .nrl-title-kit-note { font-size: 0.6875rem; color: ${C.muted}; }
 /* The names and colours scroll on short phones. A drag past the list's end stays in the list (#609):
    chained to the screen, it slid BACK and the heading off the top. */
 .nrl-title-details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-content: start; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 3px; }
+@media (min-width: 810px) {
+  .nrl-title-panel-club[data-kit-pair] .nrl-title-details { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+}
 .nrl-title-names, .nrl-title-colours { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .nrl-title-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .nrl-title-swatches { --nrl-sw: 32px; display: flex; flex-wrap: wrap; gap: 10px; max-width: calc(var(--nrl-sw) * 4 + 30px); }
@@ -302,6 +321,7 @@ ${MOTION_CSS}
 .nrl-title-summary .nrl-title-btn { min-width: 44px; }
 .nrl-title-summary { display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 14px; border-radius: 14px; background: ${C.navy}; border: 1px solid ${C.line}; }
 .nrl-title-summary img { width: 48px; height: 52px; flex: 0 0 auto; image-rendering: pixelated; }
+.nrl-title-summary .nrl-title-summary-kit-trial { object-fit: contain; }
 .nrl-title-summary-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .nrl-title-summary-name { font-family: 'Oswald', 'Arial Narrow', sans-serif; font-size: 1.25rem; font-weight: 700; line-height: 1.15; letter-spacing: 0.03em;
   text-transform: uppercase; overflow-wrap: anywhere; }
@@ -320,6 +340,9 @@ ${MOTION_CSS}
 .nrl-title-dif-name { font-family: 'Archivo Black', 'Arial Black', sans-serif; font-size: 1.25rem; line-height: 1.1; letter-spacing: -0.01em; text-transform: uppercase; }
 .nrl-title-starting-clubs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
   align-items: center; padding: 12px; background: ${C.navy}; border-radius: 14px; }
+.nrl-title-presets { flex-wrap: wrap; }
+.nrl-title-presets .nrl-title-preset.nrl-title-dif { background: ${C.raised}; flex: 1 1 10rem; min-width: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; padding: 12px 14px; }
+.nrl-title-presets .nrl-title-preset[aria-pressed="true"], .nrl-title-presets .nrl-title-preset[aria-pressed="true"]:hover, .nrl-title-presets .nrl-title-preset[aria-pressed="true"]:active:not(:disabled) { background: ${C.text}; color: ${C.onAccent}; }
 .nrl-title-starting-clubs[hidden], .nrl-title-starting-clubs [hidden], .nrl-title-starting-clubs p:empty { display: none; }
 .nrl-title-starting-clubs > :not([data-starting-local], [data-starting-academy]) { grid-column: 1 / -1; }
 .nrl-title-starting-clubs .nrl-title-btn { white-space: normal; overflow-wrap: anywhere; padding-block: 6px; }
@@ -327,9 +350,7 @@ ${MOTION_CSS}
 .nrl-title-academy-goal p { flex: 1 1 20rem; }
 .nrl-title-starting-clubs [data-pin-academy] { flex: none; justify-self: start; }
 .nrl-title-starting-clubs [data-pin-academy][aria-pressed="true"] { color: ${C.pos}; }
-.nrl-title-starting-clubs p, .nrl-title-preset { margin: 0; font-size: .8125rem; line-height: 1.4; color: ${C.text2}; }
-.nrl-title-preset { display: grid; gap: 4px; }
-.nrl-title-preset select { max-width: 100%; min-height: 44px; font: inherit; }
+.nrl-title-starting-clubs p { margin: 0; font-size: .8125rem; line-height: 1.4; color: ${C.text2}; }
 .nrl-title-dif .nrl-title-difficulty-copy { font-size: 0.75rem; line-height: 1.4; color: ${C.text2}; }
 .nrl-title-tag { padding: 3px 7px; border-radius: 999px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 0.5625rem; line-height: 1.2;
   letter-spacing: 0.12em; text-transform: uppercase; color: ${C.pos}; background: ${POS_TINT}; border: 1px solid ${POS_RING}; }
@@ -359,6 +380,10 @@ ${MOTION_CSS}
   /* The jersey gives its column to the names and colours; it is on the Start step's card. */
   .nrl-title-panel-club { grid-template-columns: minmax(0, 1fr); }
   .nrl-title-kit { display: none; }
+  .nrl-title-panel-club[data-kit-pair] { grid-template-columns: minmax(7rem, 20vw) minmax(0, 1fr); gap: 8px; }
+  .nrl-title-panel-club[data-kit-pair] .nrl-title-kit { display: flex; padding: 4px; }
+  .nrl-title-kit-pair { max-width: 128px; }
+  .nrl-title-kit .nrl-title-kit-pair img { height: 64px; }
   .nrl-title-summary img { display: none; }
   /* Keep the difficulty cards in view on the 568×320 Start step at the usual text size. */
   .nrl-title-panel-start { gap: 4px; }
@@ -392,9 +417,11 @@ ${MOTION_CSS}
   .nrl-title-main-slots { flex-direction: column; align-items: stretch; gap: 16px; }
   .nrl-title-brand { flex: 0 0 auto; }
   .nrl-title-side { flex: 0 0 auto; }
-  .nrl-title-panel-club { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .nrl-title-panel-club, .nrl-title-panel-club[data-kit-pair] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .nrl-title-kit { flex-direction: row; }
   .nrl-title-kit img { width: 48px; height: 52px; }
+  .nrl-title-kit-pair { width: min(100%, 8rem); }
+  .nrl-title-kit .nrl-title-kit-pair img { height: 54px; }
   .nrl-title-details { grid-template-columns: minmax(0, 1fr); }
   .nrl-title-difs { flex-direction: column; }
   .nrl-title-modes, .nrl-title-starting-clubs { grid-template-columns: minmax(0, 1fr); }
@@ -448,9 +475,9 @@ export function titleHeading(brand: Brand = BRAND): HTMLElement[] {
 }
 
 /** The jersey a club in these colours runs out in, as an image URL ('' without a canvas). */
-function jerseyUrl(colors: [string, string]): string {
+function jerseyUrl(kit: Kit): string {
   try {
-    return encodeCanvas(drawPlayerFrame(kitFromColors(colors, PLAYER_ID), LOOKS[0]!, 'idle', 0));
+    return encodeCanvas(drawPlayerFrame(kit, LOOKS[0]!, 'idle', 0));
   } catch {
     return '';
   }
@@ -522,6 +549,8 @@ export function showPlaytestRetry(root: HTMLElement, busy: boolean): void {
  * then removes itself.
  */
 export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleChoice> {
+  initReleaseNotes();
+  startTitleMusic();
   return new Promise<TitleChoice>((resolve) => {
     listenForPress();
     const overlay = mk('div', 'nrl-title');
@@ -552,6 +581,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
     let settled = false;
     let slotScreenGeneration = 0;
     let opening = false;
+    let unsubscribe: (() => void) | undefined;
     const finish = async (slot: number, choice: TitleChoice): Promise<void> => {
       if (settled || opening) return;
       if (slotWriterLocksSupported()) {
@@ -571,9 +601,11 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         if (result !== 'acquired') return showWriterProblem(slot, result);
       }
       settled = true;
+      unsubscribe?.();
       slotScreenGeneration++;
       setActiveSlot(slot);
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      stopTitleMusic();
       resolve(choice);
     };
 
@@ -741,6 +773,30 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       return summaries.find((s) => s.status === 'empty')?.slot;
     };
 
+    // Play without holding a career slot. The coach chooses a destination only
+    // after the final. A return to the title always inspects the slots afresh.
+    const showPrologue = (slots: readonly SlotSummary[]): void => {
+      if (!COMMERCIAL_AVAILABLE) return;
+      const progress = readPrologue();
+      if (!progress.ok) return showSlots(progress.message);
+      const previous = progress.run;
+      const waiting = slots.some(s => s.prologueId);
+      const finished = previous && claimedClub(previous, slots);
+      const replay = !!finished || !!(previous?.replay && previous.answered) || (!previous && (waiting || !needsDemo()));
+      const generation = ++slotScreenGeneration;
+      const current = () => !settled && generation === slotScreenGeneration;
+      showPrologueEntry({
+        main, current,
+        leave: () => { if (current()) showSlots(); },
+        setup: run => {
+          if (!current()) return;
+          const free = getSlotSummaries().find(s => s.status === 'empty');
+          if (free) prepareSetup(free, undefined, run);
+          else showSlots('Choose a slot for your Local club. You’ll confirm before replacing a save.', 'info');
+        },
+      }, previous, replay);
+    };
+
     // A message for the player (a failed import or load, a repaired save): a toast over the title
     // (§6), danger unless it is good news, rather than a line under the slots.
     const showSlots = (notice?: string, kind: 'danger' | 'info' = 'danger', inspection = inspectTitle()): void => {
@@ -789,6 +845,9 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       foot.appendChild(settingsButton(undefined, () => showSlots()));
       // #364: the full game and "Already bought? Log in", with the commercial flag on only.
       if (commercialEnabled()) {
+        const demo = mkButton('Grand Final Week ▸', 'data-nrl-prologue-entry', 'nrl-title-btn-row');
+        demo.addEventListener('click', () => showPrologue(getSlotSummaries()));
+        brand.appendChild(demo);
         const buy = mk('div', 'nrl-title-buy');
         const full = mkButton('Get the full game', 'data-nrl-full-game');
         full.addEventListener('click', () => void openPaywall({ reason: 'title' }));
@@ -803,12 +862,19 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       if (notice) bus.emit('ui:notify', { text: notice, kind });
     };
 
-    const prepareSetup = (slot: SlotSummary, summaries?: readonly SlotSummary[]): void => {
-      withTitleSlot(slot.slot, () => undefined, () => showSetup(slot, summaries), 'Could not check the slot. Try again.');
+    const prepareSetup = (slot: SlotSummary, summaries?: readonly SlotSummary[], run?: Prologue): void => {
+      if (needsDemo() && !run) {
+        const slots = summaries ?? getSlotSummaries();
+        const progress = readPrologue();
+        if (!progress.ok) return showSlots(progress.message);
+        if (!progress.run?.accepted || claimedClub(progress.run, slots)) return showPrologue(slots);
+        run = progress.run;
+      }
+      withTitleSlot(slot.slot, () => undefined, () => showSetup(slot, summaries, run), 'Could not check the slot. Try again.');
     };
 
     // A new club for slot `s.slot`, in two steps. A slot that holds a season asks before Start replaces it.
-    const showSetup = (slot: SlotSummary, summaries: readonly SlotSummary[] = getSlotSummaries()): void => {
+    const showSetup = (slot: SlotSummary, summaries: readonly SlotSummary[] = getSlotSummaries(), run?: Prologue): void => {
       const generation = ++slotScreenGeneration;
       const currentSetup = (): boolean => !settled && generation === slotScreenGeneration;
       const s = summaries.find((x) => x.slot === slot.slot) ?? slot;
@@ -864,7 +930,30 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const kit = mk('figure', 'nrl-title-kit');
       const jersey = mk('img', 'nrl-title-jersey');
       jersey.setAttribute('alt', 'Your jersey');
-      kit.appendChild(jersey);
+      const previewArt = kitPreviewArt();
+      const captain = previewArt && OPENING_CATALOGUE.find((player) => player.id === CAPTAIN_ID);
+      // Use the opening captain in his natural slot to model the new kit.
+      const sample = captain && {
+        look: appearanceFor(profileAppearanceKey(captain.id), captain.position),
+        number: LINEUP_SLOTS.indexOf(captain.position) + 1,
+      };
+      const jerseyBack = mk('img', 'nrl-title-jersey');
+      if (sample) {
+        clubPanel.setAttribute('data-kit-pair', '');
+        const pair = mk('div', 'nrl-title-kit-pair');
+        for (const [view, image] of [['Front', jersey], ['Back', jerseyBack]] as const) {
+          const side = mk('div', 'nrl-title-kit-view');
+          image.setAttribute('alt', `Your jersey, ${view.toLowerCase()} view`);
+          side.appendChild(image);
+          const label = mk('span', 'nrl-title-kit-side', view);
+          label.setAttribute('aria-hidden', 'true');
+          side.appendChild(label);
+          pair.appendChild(side);
+        }
+        kit.appendChild(pair);
+      } else {
+        kit.appendChild(jersey);
+      }
       const kitName = mk('figcaption', 'nrl-title-kit-name');
       kit.appendChild(kitName);
       kit.appendChild(mk('span', 'nrl-title-kit-note', 'Colours are for looks only'));
@@ -907,6 +996,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
 
       const coachInput = mk('input', 'nrl-title-input');
       coachInput.type = 'text';
+      if (run) coachInput.value = run.coachName;
       coachInput.setAttribute('data-nrl-coachname', '');
       coachInput.setAttribute('aria-label', 'Your name');
       coachInput.setAttribute('placeholder', 'Coach');
@@ -958,7 +1048,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       // ── 2 Start: the club in a card, difficulty. A new club is a League career.
       const startPanel = panel(2, 'nrl-title-panel-start');
       const summary = mk('div', 'nrl-title-summary');
-      const summaryKit = mk('img', '');
+      const summaryKit = mk('img', sample ? 'nrl-title-summary-kit-trial' : '');
       summaryKit.setAttribute('alt', '');
       summary.appendChild(summaryKit);
       const summaryText = mk('div', 'nrl-title-summary-text');
@@ -999,6 +1089,8 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         `Open ${OPENING_PACK_SIZE} cards. Pick up to ${CARD_WEEK.PICKS.match.keep} per League match. Finish a season to save your pack in the library.`);
       management.checked = true;
       modes.append(managementRow, rogueliteRow);
+      // Grand Final Week (prologue) starts a Management club only.
+      modes.hidden = !!run;
       startPanel.appendChild(modes);
 
       const diffBox = mk('div', 'nrl-title-difs');
@@ -1041,7 +1133,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       veteranRow.appendChild(veteran);
       const veteranLabel = mk('span', '');
       veteranRow.appendChild(veteranLabel);
-      foot.appendChild(veteranRow);
+      if (!run) foot.appendChild(veteranRow);
       // Only the separate Card Week test and Silver City presets need Labs.
       const { input: cardWeek, row: cardWeekRow } = mode('card-week', 'Card week (test)',
         'Get starter picks and choose cards after League matches.');
@@ -1091,37 +1183,49 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         goal, pinStatus,
         mk('p', '', `Bring up to ${OPENING_LIBRARY_PICKS} cards from your library into a new run.`));
       startPanel.insertBefore(clubs, diffBox);
-      const silverCity = mk('label', 'nrl-title-preset', 'Local preset (Labs) ');
-      const mickPreset = mk('select', '');
-      mickPreset.setAttribute('data-nrl-mick-preset', '');
-      for (const [value, label] of [['local', 'Local · Standard squad'], ['thin', 'Silver City · Thin halves cover'], ['ready', 'Silver City · Ready reserve half']] as const) {
-        const option = mk('option', '', label);
-        option.value = value;
-        mickPreset.appendChild(option);
-      }
-      silverCity.appendChild(mickPreset);
+      const silverCity = mk('div', 'nrl-title-starting-clubs');
+      silverCity.setAttribute('role', 'group');
+      silverCity.setAttribute('aria-label', 'Local squad setup');
+      silverCity.appendChild(mk('strong', '', 'Local squad setup'));
+      const presets = mk('div', 'nrl-title-difs nrl-title-presets');
+      let mickPreset: 'local' | import('../data/mickDerby').MickPreset = 'local';
+      const presetButtons = ([
+        ['local', 'Local · Standard squad'],
+        ['thin', 'Silver City · Thin halves cover'],
+        ['ready', 'Silver City · Ready reserve half'],
+      ] as const).map(([id, label]) => {
+        const button = mkButton(label, 'data-nrl-mick-preset', 'nrl-title-dif nrl-title-preset');
+        button.setAttribute('data-nrl-mick-preset', id);
+        button.addEventListener('click', () => {
+          mickPreset = id;
+          refreshSilverCity();
+        });
+        presets.appendChild(button);
+        return [id, button] as const;
+      });
+      silverCity.appendChild(presets);
       silverCity.appendChild(mk('small', '', ' Silver City presets use the Silver City Miners, Silver City Oval, Normal difficulty and a fixed schedule. Your club name, ground and difficulty apply to Local.'));
-      silverCity.hidden = true;
+      startPanel.appendChild(silverCity);
       // Silver City is a Local preset, so it never pairs with the Academy Club.
       const refreshSilverCity = (): void => {
-        mickPreset.disabled = !roguelite.checked || startingClub === 'academy' || !experimentOn('card-week');
-        if (mickPreset.disabled) mickPreset.value = 'local';
+        const academy = startingClub === 'academy';
+        const locked = !roguelite.checked || academy || !experimentOn('card-week');
+        if (locked) mickPreset = 'local';
+        for (const [id, button] of presetButtons) {
+          button.disabled = locked;
+          button.setAttribute('aria-pressed', String(id === mickPreset));
+        }
       };
       localClub.addEventListener('click', refreshSilverCity);
       academyClub.addEventListener('click', refreshSilverCity);
-      mickPreset.addEventListener('change', () => {
-        if (mickPreset.value === 'thin' || mickPreset.value === 'ready') startingClub = 'local';
-        refreshClubs();
-        refreshSilverCity();
-      });
       const refreshVeteranLabel = (): void => {
         refreshClubs();
         refreshSilverCity();
         silverCity.hidden = !roguelite.checked;
-        start.textContent = roguelite.checked ? 'Open pack ▸' : 'Start season ▸';
+        if (!run) start.textContent = roguelite.checked ? 'Open pack ▸' : 'Start season ▸';
         veteranLabel.textContent = cardWeek.checked || roguelite.checked
-          ? "I've played before. Open Office tiles now. Four buildings start open. Add more with blueprints."
-          : "I've played before: open every building and Office tile now";
+          ? "I've played before: open Club tiles now. Four buildings start open. Unlock the rest with blueprints."
+          : "I've played before: open every building and Club tile now";
       };
       for (const input of [management, roguelite, cardWeek]) {
         input.addEventListener('change', () => {
@@ -1137,7 +1241,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         });
       }
       const refreshCardWeek = (): void => {
-        if (experimentOn('card-week')) {
+        if (!run && experimentOn('card-week')) {
           if (!cardWeekRow.parentNode) {
             modes.appendChild(cardWeekRow);
             clubs.appendChild(silverCity);
@@ -1188,8 +1292,13 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         });
         for (const [d, b] of diffButtons) b.setAttribute('aria-pressed', String(d === difficulty));
         blurb.textContent = DIFFICULTY_BLURB[difficulty];
-        const url = jerseyUrl([primary, secondary]);
+        const newKit = kitFromDesign(primary, defaultKitDesign([primary, secondary], PLAYER_ID));
+        const url = sample && previewArt ? previewArt(sample.look, newKit, sample.number, 'front') : jerseyUrl(newKit);
         if (url) { jersey.setAttribute('src', url); summaryKit.setAttribute('src', url); }
+        if (sample && previewArt) {
+          const back = previewArt(sample.look, newKit, sample.number, 'back');
+          if (back) jerseyBack.setAttribute('src', back);
+        }
         showNames();
       };
 
@@ -1255,9 +1364,9 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         const coach = cleanName(coachInput.value);
         const groundName = cleanName(ground.value, GROUND_MAX);
         const labs = experimentOn('card-week');
-        const preset = labs && startingClub === 'local' ? mickPreset.value : 'local';
+        const preset = labs && startingClub === 'local' ? mickPreset : 'local';
         void finish(s.slot, {
-          mode: 'new', careerMode: 'league', destination, seed, clubName: name,
+          mode: 'new', careerMode: 'league', destination, seed, ...(run ? { prologue: run } : {}), clubName: name,
           ...(coach.ok ? { coachName: coach.name } : {}), difficulty, colors: [primary, secondary],
           groundName: groundName.ok ? groundName.name : DEFAULT_GROUND_NAME,
           ...(veteran.checked ? { openAll: true } : {}),
@@ -1268,7 +1377,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
           } : {}),
         });
       };
-      const start = mkButton('Start season ▸', 'data-nrl-start', 'nrl-title-btn-go');
+      const start = mkButton(run ? 'See my grounds ▸' : 'Start season ▸', 'data-nrl-start', 'nrl-title-btn-go');
       start.addEventListener('click', () => {
         if (!currentSetup() || !namesOk()) return;
         const {raw, result} = capturePlayerSlot(s.slot);
@@ -1302,9 +1411,16 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const { summaries } = inspection;
       if (error) showSlots(error, 'danger', inspection);
       else if (retired) showSlots(CLASSIC_RETIRED_TEXT, 'info', inspection);
+      else if (commercialEnabled() && typeof location !== 'undefined' && location.hash === '#replay-prologue') {
+        history.replaceState(null, '', location.pathname + location.search);
+        showPrologue(summaries);
+      }
       else if (summaries.every(x => x.status === 'empty')) prepareSetup(summaries[0]!, summaries);
       else showSlots(undefined, 'danger', inspection);
     };
+    if (commercialEnabled()) unsubscribe = getEntitlementService().onChange(() => {
+      if (!settled && !needsDemo() && main.classList.contains('gf-entry')) showSlots();
+    });
     if (slotWriterLocksSupported()) void retireClassicSavesForPlayer(currentCareerMode).then(renderTitle, () => renderTitle(false));
     else renderTitle(retireClassicSaves());
 

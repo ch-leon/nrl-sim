@@ -1,6 +1,6 @@
 // #965: the club loop on an iPhone held sideways. A fresh Local career builds a Training
-// Paddock, plays two slots (a trial and a rest week, 4 Protein each), opens Drills from
-// Squad List’s Training control, and at Normal and then Large text checks that the costs and the before → after
+// Paddock, plays two slots (a trial and a rest week, 4 Protein each), opens TRAINING ▸ Drills
+// (#1377), and at Normal and then Large text checks that the costs and the before → after
 // gains read whole, that locked and unaffordable drills say why, and that selecting players
 // spends nothing. Then it runs a three-player Chase the Ute, reads the gains applied, reloads the
 // slot and finds the drill saved. Screenshots go to e2e-output/webkit/drills/ (the CI artifact).
@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep } from '../common.mjs';
+import { textSize } from '../text/textSize.mjs';
 import { withDrillDiagnostics } from './drillsDiagnostics.mjs';
 
 const SCREEN = '[data-drills-screen]';
@@ -19,40 +20,55 @@ const FACILITY_DRILLS = [
   ['iceBaths', 'physioCentre', 'ice-baths'],
 ];
 
-async function checkCanvasMoves(page, scene, selector) {
-  const firstFrame = await scene.locator('canvas').evaluate(node => node.toDataURL());
-  await page.waitForFunction(([selector, before]) => {
-    const canvas = document.querySelector(selector)?.querySelector('canvas');
-    return canvas && canvas.toDataURL() !== before;
-  }, [selector, firstFrame], { timeout: 1200 });
+async function readAnimationFrame(page, selector, before) {
+  const frame = await page.waitForFunction(([selector, before]) => {
+    const scene = document.querySelector(selector);
+    const canvas = scene?.querySelector('canvas');
+    const modal = scene?.closest('.nrl-drill-animation-modal');
+    if (!canvas || !modal) return;
+    // Measure and capture the canvas after the modal finishes fading and scaling in.
+    if (getComputedStyle(modal.parentElement).opacity !== '1' || getComputedStyle(modal).transform !== 'none') return;
+    const pixels = canvas.toDataURL();
+    if (pixels === before) return;
+    // Measure the labels during the same frame whose pixels we just read.
+    const stage = canvas.parentElement.getBoundingClientRect();
+    const scroll = scene.closest('.nrl-modal-scroll').getBoundingClientRect();
+    const actors = Array.from(scene.querySelectorAll('[data-drill-actor]'), label => {
+      const r = label.getBoundingClientRect();
+      return {
+        id: label.dataset.drillActor,
+        fits: r.bottom <= Math.min(stage.bottom, scroll.bottom) + 1
+          && r.left >= stage.left - 1 && r.right <= stage.right + 1,
+      };
+    });
+    return { pixels, actors };
+  }, [selector, before], { timeout: 1200 });
+  try {
+    return await frame.jsonValue();
+  } finally {
+    await frame.dispose();
+  }
 }
 
-async function checkAnimationCast(scene, picked) {
-  const labels = scene.locator('[data-drill-actor]');
-  const actors = await labels.evaluateAll(names => names.map(label => {
-    const r = label.getBoundingClientRect();
-    const stage = label.parentElement.getBoundingClientRect();
-    const scroll = label.closest('.nrl-modal-scroll').getBoundingClientRect();
-    return {
-      id: label.dataset.drillActor,
-      fits: r.bottom <= Math.min(stage.bottom, scroll.bottom) + 1
-        && r.left >= stage.left - 1 && r.right <= stage.right + 1,
-    };
-  }));
-  assert.deepEqual(actors.map(actor => actor.id).sort(), picked.sort());
+function checkAnimationCast({ actors }, picked) {
+  assert.deepEqual(actors.map(actor => actor.id).sort(), [...picked].sort());
   assert.ok(actors.every(actor => actor.fits), 'A player label is clipped in the animation');
 }
 
-/** Put a text size on the root the way Settings does, and in the save (largeTextTargets.mjs). */
-async function textSize(page, size) {
-  await page.evaluate((size) => {
-    window.__nrlState().settings.textSize = size;
-    const root = document.documentElement;
-    if (size === 'normal') { root.removeAttribute('data-text-size'); root.style.removeProperty('--nrl-text-scale'); return; }
-    root.setAttribute('data-text-size', size);
-    root.style.setProperty('--nrl-text-scale', size === 'large' ? '1.15' : '1.3');
-  }, size);
-  await page.waitForTimeout(200);
+// Record the trusted click before the Skip handler removes the dialog.
+function observeSkipClicks() {
+  window.__nrlDrillSkipClicks = [];
+  document.addEventListener('click', event => {
+    if (!event.isTrusted || !(event.target instanceof Element)) return;
+    const skip = event.target.closest('[data-drill-skip]');
+    if (skip) window.__nrlDrillSkipClicks.push(skip.closest('[data-drill-animation]').dataset.drillAnimation);
+  }, true);
+}
+
+async function tapSkip(page, scene, drill) {
+  await scene.locator('[data-drill-skip]').tap();
+  const clicks = await page.evaluate(() => window.__nrlDrillSkipClicks.splice(0));
+  assert.deepEqual(clicks, [drill], 'Skip did not receive a trusted click');
 }
 
 /** Every cost, name, reason and gain on the screen sits whole inside its row and its column, at a readable size. */
@@ -129,11 +145,15 @@ export async function runDrills(browser) {
     const tag = `${width}x${height}`;
     const rec = { tag, problems: [], notes: [] };
     results.push(rec);
-    const screenshot = (page, name) => page.waitForTimeout(300).then(() => page.screenshot({ path: join(out, `${tag}-${name}.png`) }));
+    const screenshot = async (page, name, { animated = false } = {}) => {
+      if (!animated) await page.waitForTimeout(300);
+      await page.screenshot({ path: join(out, `${tag}-${name}.png`) });
+    };
     await withDrillDiagnostics(browser, { width, height }, rec, screenshot, async ({ ctx, openPage, step, problem, shot }) => {
       step('install init scripts');
       await ctx.addInitScript(closeWeekSummary);
       await ctx.addInitScript(buildListView); // reads the List rows
+      await ctx.addInitScript(observeSkipClicks);
       const page = await openPage();
       step('create League career');
       await page.goto(BASE);
@@ -169,39 +189,55 @@ export async function runDrills(browser) {
       rec.scheduleSeed = seed;
       assert.ok(bank.electrolytes === 8 && bank.smarts === 0, `after two slots the bank is ${JSON.stringify(bank)}`);
       rec.notes.push('two slots paid 8 Protein');
-      // Squad ▸ ⋯ ▸ Drills, the bank on the way.
-      step('check bank in Squad menu');
-      await openNav(page, 'squad');
-      await page.locator('.nrl-screen-region [data-squad-more]').tap();
-      const entry = page.locator('.nrl-squad-more-tray [data-squad-drills]');
-      if ((await entry.locator('[data-currency="electrolytes"] .nrl-num').textContent()) !== '8') problem('Squad ⋯ does not show 8 Protein');
-      if (await entry.locator('[data-currency="snags"]').count()) problem('Squad ⋯ shows Snags');
-      await shot('squad-menu');
-      await page.locator('.nrl-screen-region [data-squad-more]').tap();
-      // Squad opens on the Pitch: Training is named there too, with Roles, and both stay reachable.
-      step('open Squad Pitch');
-      if (!(await page.locator('.nrl-lineup-field').count())) await page.locator('.nrl-screen-region [data-squad-view="pitch"]').tap();
-      for (const size of ['normal', 'large']) {
-        step(`check Squad Pitch Training at ${size} text`);
+      // TRAINING ▸ Drills (#1377; it was Squad ▸ ⋯ ▸ Drills), the bank in its header.
+      step('check bank on TRAINING');
+      await openNav(page, 'training');
+      await page.locator(SCREEN).waitFor();
+      const bankRow = page.locator(`${SCREEN} .nrl-drills-bank`);
+      if ((await bankRow.locator('[data-currency="electrolytes"] .nrl-num').textContent()) !== '8') problem('TRAINING ▸ Drills does not show 8 Protein');
+      if (await bankRow.locator('[data-currency="snags"]').count()) problem('TRAINING ▸ Drills shows Snags');
+      await shot('training-bank');
+      // The weekly focus leads TRAINING, free (it was Squad's Training dialog), and it and the
+      // Kit bag segment stay reachable at Large text.
+      // #1642: a League career spends points by hand, so the focus says so, counts the points
+      // waiting and links to Settings, whole and tappable up to Larger text, at 568×320 too.
+      const strip = `${SCREEN} [data-training-focus-strip]`;
+      const checkFocus = async (label) => {
+        // The Drills body scrolls, so bring each target into view before tapping it.
+        for (const target of [`${strip} [data-training-focus="balanced"]`, `${strip} [data-focus-settings]`]) {
+          await page.locator(target).scrollIntoViewIfNeeded();
+          problem(...(await reachProblems(page, SCREEN, [target, `${SCREEN} [data-dock-seg="kitbag"]`])).map(p => `${label} TRAINING: ${p}`));
+        }
+        const text = await page.locator(strip).textContent();
+        if (!/Weekly focus · free/.test(text)) problem(`${label}: TRAINING does not say the weekly focus is free`);
+        if (!/You spend stat points yourself/.test(text) || /Auto-spends/.test(text)) problem(`${label}: TRAINING does not say you spend points yourself`);
+        if (!/points? waiting/.test(await page.locator(`${strip} [data-focus-waiting]`).textContent())) problem(`${label}: TRAINING does not count the points waiting`);
+        const clipped = await page.locator(`${strip} [data-focus-note], ${strip} [data-focus-waiting], ${strip} [data-focus-settings]`)
+          .evaluateAll(els => els.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.dataset ? Object.keys(e.dataset)[0] : e.className));
+        if (clipped.length) problem(`${label}: TRAINING focus text clipped: ${clipped.join(', ')}`);
+      };
+      for (const size of ['normal', 'large', 'larger']) {
+        step(`check TRAINING focus at ${size} text`);
         await textSize(page, size);
-        problem(...(await reachProblems(page, '.nrl-screen-region .nrl-screen-head', ['[data-squad-training]', '[data-lineup-roles]', '[data-squad-more]'])).map(p => `${size} Pitch Training: ${p}`));
+        await checkFocus(size);
       }
-      step('open Squad List');
-      await textSize(page, 'normal');
-      await page.locator('.nrl-screen-region [data-squad-view="list"]').tap();
-      for (const size of ['normal', 'large']) {
-        step(`check Squad List Training at ${size} text`);
-        await textSize(page, size);
-        const training = '.nrl-screen-region [data-squad-training]';
-        problem(...(await reachProblems(page, '.nrl-screen-region .nrl-screen-head', [training])).map(p => `${size} Training: ${p}`));
-        await page.locator(training).tap();
-        const dialog = page.locator('[data-squad-training-dialog]');
-        const words = await dialog.textContent();
-        if (!/Weekly focus.*Free\./.test(words) || !/Drills: spend Protein or Electrolytes/.test(words))
-          problem(`${size}: Training does not distinguish weekly focus and drills`);
-        if (size === 'normal') await dialog.getByRole('button', { name: 'Close' }).tap();
-        else await dialog.locator('[data-training-drills]').tap();
+      await shot('training-focus-larger');
+      if (width === 844) {
+        step('check TRAINING focus at 568x320, larger text');
+        await page.setViewportSize({ width: 568, height: 320 });
+        await page.waitForTimeout(300);
+        await checkFocus('568x320 larger');
+        await page.screenshot({ path: join(out, '568x320-training-focus-larger.png') });
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(300);
       }
+      step('open Settings from the focus');
+      await page.locator(`${strip} [data-focus-settings]`).tap();
+      await page.locator('.nrl-settings-modal .nrl-points-toggle').waitFor();
+      if (!(await page.locator('.nrl-settings-modal .nrl-points-toggle input').isChecked())) problem('Settings ▸ Spend points myself is not on in a League career');
+      await page.locator('.nrl-settings-modal .nrl-screen-x').tap();
+      await page.locator('.nrl-settings-modal').waitFor({ state: 'detached' });
+      await page.locator(SCREEN).waitFor();
       step('open Drills at normal text');
       await textSize(page, 'normal');
       await page.locator(SCREEN).waitFor();
@@ -227,13 +263,18 @@ export async function runDrills(browser) {
       const chaseScene = page.locator(chase);
       await chaseScene.waitFor({ timeout: 3000 });
       step('Chase the Ute: check animation cast');
-      await checkAnimationCast(chaseScene, picked);
+      const firstChaseFrame = await readAnimationFrame(page, chase);
+      checkAnimationCast(firstChaseFrame, picked);
       step('Chase the Ute: check Skip reach');
       problem(...(await reachProblems(page, chase, ['[data-drill-skip]'])).map(p => 'Chase the Ute: ' + p));
-      await shot('chase-the-ute');
+      step('Chase the Ute: check canvas motion');
+      checkAnimationCast(await readAnimationFrame(page, chase, firstChaseFrame.pixels), picked);
+      await shot('chase-the-ute', { animated: true });
+      step('Chase the Ute: check animation stayed visible for screenshot');
+      assert.ok(await chaseScene.isVisible(), 'Chase the Ute finished during the screenshot');
       step('Chase the Ute: check applied gains');
       const applied = page.locator('[data-drills-applied]');
-      await applied.waitFor({ timeout: 3000 });
+      await applied.waitFor({ timeout: 4300 });
       const lines = await applied.locator('[data-drill-applied]').allTextContents();
       if (lines.length !== 3 || !lines.every((t) => /Speed \d+\.\d → \d+\.\d\s*\+\d\.\d+/.test(t))) problem(`the gains applied read ${JSON.stringify(lines)}`);
       problem(...(await reachProblems(page, '[data-drills-applied]', ['[data-drills-done]'])).map((p) => `applied: ${p}`));
@@ -257,9 +298,8 @@ export async function runDrills(browser) {
         Object.assign(s.clubLoop, { electrolytes: 36, smarts: 28 });
         s.facilities.push(...drills.map(([, defId], i) => ({ id: 'drill-test-' + defId, defId, level: 1, x: i * 3, y: 3 })));
       }, FACILITY_DRILLS);
-      await openNav(page, 'squad');
-      await page.locator('[data-squad-training]').tap();
-      await page.locator('[data-training-drills]').tap();
+      await openNav(page, 'training');
+      await page.locator(SCREEN).waitFor();
       step('Hot Potato: select drill and run solo');
       await page.locator('[data-drill="hotPotato"]').tap();
       async function runPickedDrill(count) {
@@ -270,15 +310,17 @@ export async function runDrills(browser) {
         return ids;
       }
       const solo = await runPickedDrill(1);
-      const hotPotato = page.locator('[data-drill-animation="hotPotato"]');
+      const hotPotatoSelector = '[data-drill-animation="hotPotato"]';
+      const hotPotato = page.locator(hotPotatoSelector);
       await hotPotato.waitFor();
       step('Hot Potato solo: check animation cast');
-      await checkAnimationCast(hotPotato, solo);
+      const firstSoloFrame = await readAnimationFrame(page, hotPotatoSelector);
+      checkAnimationCast(firstSoloFrame, solo);
       step('Hot Potato solo: check canvas motion');
-      await checkCanvasMoves(page, hotPotato, '[data-drill-animation="hotPotato"]');
-      await shot('solo-hot-potato');
+      checkAnimationCast(await readAnimationFrame(page, hotPotatoSelector, firstSoloFrame.pixels), solo);
+      await shot('solo-hot-potato', { animated: true });
       step('Hot Potato solo: Skip and check gains');
-      await hotPotato.locator('[data-drill-skip]').tap();
+      await tapSkip(page, hotPotato, 'hotPotato');
       await applied.waitFor();
       assert.equal(await applied.locator('[data-drill-applied]').count(), 1, 'Skip lost the solo Hot Potato gain');
       await page.locator('[data-drills-done]').tap();
@@ -287,10 +329,15 @@ export async function runDrills(browser) {
       const group = await runPickedDrill(3);
       await hotPotato.waitFor();
       step('Hot Potato group: check animation cast');
-      await checkAnimationCast(hotPotato, group);
-      await shot('group-hot-potato');
+      const firstGroupFrame = await readAnimationFrame(page, hotPotatoSelector);
+      checkAnimationCast(firstGroupFrame, group);
+      step('Hot Potato group: check canvas motion');
+      checkAnimationCast(await readAnimationFrame(page, hotPotatoSelector, firstGroupFrame.pixels), group);
+      await shot('group-hot-potato', { animated: true });
+      step('Hot Potato group: check animation stayed visible for screenshot');
+      assert.ok(await hotPotato.isVisible(), 'Hot Potato group finished during the screenshot');
       step('Hot Potato group: check applied gains');
-      await applied.waitFor({ timeout: 3000 });
+      await applied.waitFor({ timeout: 4300 });
       assert.equal(await applied.locator('[data-drill-applied]').count(), 3);
       await page.locator('[data-drills-done]').tap();
 
@@ -300,6 +347,8 @@ export async function runDrills(browser) {
       await applied.waitFor({ timeout: 1000 });
       assert.ok(!(await hotPotato.count()) && await applied.locator('[data-drill-applied]').count() === 2,
         'Reduced motion did not show the two Hot Potato gains immediately');
+      assert.ok(await applied.locator('[data-drill-still="hotPotato"]').isVisible(), 'Reduced motion lost the training still');
+      await shot('hot-potato-reduced');
       await page.locator('[data-drills-done]').tap();
       await page.emulateMedia({ reducedMotion: 'no-preference' });
 
@@ -325,17 +374,17 @@ export async function runDrills(browser) {
         const scene = page.locator(selector);
         await scene.waitFor({ timeout: 3000 });
         step(`${drill}: check animation cast`);
-        await checkAnimationCast(scene, picked);
+        const firstFrame = await readAnimationFrame(page, selector);
+        checkAnimationCast(firstFrame, picked);
         step(`${drill}: check Skip reach`);
         assert.deepEqual(await reachProblems(page, selector, ['[data-drill-skip]']), []);
         step(`${drill}: check canvas motion`);
-        await checkCanvasMoves(page, scene, selector);
+        const movedFrame = await readAnimationFrame(page, selector, firstFrame.pixels);
         step(`${drill}: recheck animation cast`);
-        await page.waitForTimeout(450);
-        await checkAnimationCast(scene, picked);
-        await shot(shotName);
+        checkAnimationCast(movedFrame, picked);
+        await shot(shotName, { animated: true });
         step(`${drill}: tap Skip`);
-        await scene.locator('[data-drill-skip]').tap();
+        await tapSkip(page, scene, drill);
         step(`${drill}: check applied gains`);
         await applied.waitFor();
         const trained = await applied.locator('[data-drill-applied]').evaluateAll(rows => rows.map(row => row.dataset.drillApplied));

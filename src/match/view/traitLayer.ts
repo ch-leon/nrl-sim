@@ -436,6 +436,7 @@ export class TraitLayer {
     toWorld: (fx: number, fy: number) => WorldPt,
     feet: (side: Side, slot: number) => WorldPt | null,
     speed = 1,
+    ground?: Phaser.GameObjects.Graphics,
   ): void {
     // Age in held time: at ×8 the mark stays up for two real seconds, not one.
     this.now += deltaMs / moveHold(speed);
@@ -449,7 +450,7 @@ export class TraitLayer {
         this.live.splice(i, 1);
         continue;
       }
-      this.draw(l.move, a, px, age / TRAIT_MOVE_MS, toWorld, feet);
+      this.draw(l.move, a, px, age / TRAIT_MOVE_MS, toWorld, feet, ground);
     }
   }
 
@@ -460,11 +461,12 @@ export class TraitLayer {
     t: number,
     toWorld: (fx: number, fy: number) => WorldPt,
     feet: (side: Side, slot: number) => WorldPt | null,
+    ground?: Phaser.GameObjects.Graphics,
   ): void {
     const origin = worldOf(move.x, move.y, toWorld);
     const at = move.ordinary ? origin : feet(move.side, move.slot) ?? origin;
     const fwd = facing(move, toWorld);
-    const g = this.g;
+    const g = move.kind === 'step' ? ground ?? this.g : this.g;
     const ink = move.ordinary ? ORDINARY_COLOR : MOVE_COLOR;
     if (move.kind === 'fend') {
       // Pin the contact to the place the palm met the actual defender.
@@ -585,11 +587,12 @@ export class TraitLayer {
         return;
       }
       case 'pluck': {
-        // A strip: the ball squirts out of the carrier's hands (the spark) and a line runs to the thief.
-        // A pick-off: the lane the pass came down, and the spark where he plucks it.
+        // ContestLayer draws the pick-off sparks behind the catcher.
+        if (move.ok) return;
+        // The ball squirts out of the carrier's hands, along a line to the thief.
         const thief = { x: chest.x, y: chest.y - 2 };
         const from = otherAt ? { x: otherAt.x, y: otherAt.y - 16 } : null;
-        const spot = move.ok || !from ? thief : from;
+        const spot = from ?? thief;
         if (from) {
           const len = Math.hypot(thief.x - from.x, thief.y - from.y);
           const lift = Math.min(18, 4 + len * 0.15);
@@ -611,7 +614,13 @@ export class TraitLayer {
       }
       case 'gamble': {
         // A lunge across the lane, and the die in the air: gold if it comes off, red if he is beaten.
-        const col = move.ok ? 0xffd24a : 0xff4a4a;
+        if (move.ok) {
+          // Leave the catch and the player's face clear while keeping the trait's die.
+          const spin = (1 - ease(t / 0.5)) * 7;
+          this.die(head.x, head.y - sz(20, 18) - ease(t / 0.4) * 5 * px, sz(12, 11), spin, 0xffd24a, a);
+          return;
+        }
+        const col = 0xff4a4a;
         const fwd = facing(move, toWorld);
         const r = sz(16, 14);
         const ang = Math.atan2(fwd.y, fwd.x);
@@ -619,7 +628,7 @@ export class TraitLayer {
         g.beginPath().arc(chest.x, chest.y, r, ang - 0.9, ang + 0.9, false).strokePath();
         g.lineStyle(3 * px, col, 0.95 * a);
         g.beginPath().arc(chest.x, chest.y, r, ang - 0.9, ang + 0.9, false).strokePath();
-        const spin = (1 - ease(t / 0.5)) * 7 + (move.ok ? 0 : 0.35);
+        const spin = (1 - ease(t / 0.5)) * 7 + 0.35;
         this.die(head.x, head.y - ease(t / 0.4) * 5 * px - 2, sz(12, 11), spin, col, a);
         return;
       }
