@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { personKey, personLook } from '../../src/art/grounds/people';
+import { CHAR_DIRS } from '../../src/art/grounds/figure';
+import { CHAR_H, CHAR_W, personFrameName, personFrameX, personKey, personLook, PERSON_FRAMES } from '../../src/art/grounds/people';
 import { lifePlayerLookKey } from '../../src/world/groundsLife';
 import { kitFromDesign, setKitDesign } from '../../src/art/match/kit';
 import { DEFAULT_PLAYER_COLORS, GRID_H, GRID_W } from '../../src/config';
@@ -94,10 +95,54 @@ afterEach(() => {
   setKitDesign('player', null);
   bus.clear();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
 describe('Grounds walk grid refresh', () => {
+  it('uploads complete player atlases before the first sprite and reuses them during motion', () => {
+    const frames = new Map<string, Map<string, number[]>>();
+    const uploads = new Map<object, Uint8ClampedArray>();
+    const create = vi.fn((key: string, canvas: HTMLCanvasElement) => {
+      expect(uploads.get(canvas)?.some((channel, i) => i % 4 === 3 && channel === 255)).toBe(true);
+      const registered = new Map<string, number[]>();
+      frames.set(key, registered);
+      return { add: (name: string, ...geometry: number[]) => registered.set(name, geometry) };
+    });
+    const remove = vi.fn((key: string) => frames.delete(key));
+    Object.assign(scene.textures, { create, remove, exists: (key: string) => !key.startsWith('life-player-') || frames.has(key) });
+    vi.stubGlobal('document', { createElement: () => {
+      const canvas = { getContext: () => ({
+        createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+        putImageData: (image: ImageData) => uploads.set(canvas, image.data),
+      }) };
+      return canvas;
+    } });
+    const addSprite = scene.add.sprite.bind(scene.add);
+    vi.spyOn(scene.add, 'sprite').mockImplementation((x, y, key, frame) => {
+      if (typeof key === 'string' && key.startsWith('life-player-')) {
+        const registered = frames.get(key);
+        expect(registered?.has(String(frame))).toBe(true);
+        for (const dir of CHAR_DIRS) {
+          for (const pose of PERSON_FRAMES) {
+            expect(registered?.get(personFrameName(dir, pose))).toEqual([0, personFrameX(dir, pose), 0, CHAR_W, CHAR_H]);
+          }
+        }
+      }
+      return addSprite(x, y, key, frame);
+    });
+
+    scene.create();
+    const keys = [...frames.keys()];
+    expect(keys.length).toBeGreaterThan(0);
+    expect(uploads.size).toBe(keys.length);
+    for (let time = 125; time <= 10_000; time += 125) view.life.update(125, time);
+    expect(create).toHaveBeenCalledTimes(keys.length);
+    scene.events.emit('shutdown');
+    for (const key of keys) expect(remove).toHaveBeenCalledWith(key);
+    expect(frames.size).toBe(0);
+  });
+
   it('keeps the cast through intermediate weeks and redraws the settled roster once', () => {
     const advancing = vi.spyOn(advance, 'advanceInProgress').mockReturnValue(false);
     scene.create();

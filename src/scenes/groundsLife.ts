@@ -231,8 +231,18 @@ export class GroundsLife {
     const key = personKey(look);
     const tm = this.h.scene.textures;
     if (!tm.exists(key)) {
-      toTexture(this.h.scene, key, personAtlas(look));
-      const tex = tm.get(key);
+      const atlas = personAtlas(look);
+      const canvas = document.createElement('canvas');
+      canvas.width = atlas.w;
+      canvas.height = atlas.h;
+      const context = canvas.getContext('2d')!;
+      const image = context.createImageData(atlas.w, atlas.h);
+      image.data.set(atlas.data);
+      context.putImageData(image, 0, 0);
+      // The strip never changes. Register it after painting so Phaser needs
+      // neither CanvasTexture's pixel readback nor a second WebGL upload.
+      const tex = tm.create(key, canvas)!;
+      tex.add('__BASE', 0, 0, 0, atlas.w, atlas.h);
       for (const dir of CHAR_DIRS) {
         for (const f of PERSON_FRAMES) tex.add(personFrameName(dir, f), 0, personFrameX(dir, f), 0, CHAR_W, CHAR_H);
       }

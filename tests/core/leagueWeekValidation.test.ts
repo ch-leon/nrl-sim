@@ -46,8 +46,9 @@ function rivalRound(state: GameState): RoundResult[] {
 const oneByOne = (state: GameState, results: readonly RoundResult[]): GameState =>
   results.reduce((s, r) => finaliseCalendarFixture(s, r.bridge, r.score), state);
 
+const bytes = new Map<string, string>();
 beforeEach(() => {
-  const bytes = new Map<string, string>();
+  bytes.clear();
   const storage = { getItem: (k: string) => bytes.get(k) ?? null, setItem: (k: string, v: string) => { bytes.set(k, v); }, removeItem: (k: string) => { bytes.delete(k); } };
   __setStorage(storage); __unlockSaves(); vi.stubGlobal('localStorage', storage); bus.clear();
   vi.stubGlobal('requestAnimationFrame', () => 1); vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -190,6 +191,11 @@ describe('browser League interval checkpoints', () => {
     callbacks[0]!();
     callbacks[0]!();
     expect(order).toEqual(['before', 'rivals', 'match']);
+    expect(callbacks).toHaveLength(2);
+    expect(time.weekHeld()).toBe(true);
+    expect(getState().week).toBe(week);
+    callbacks[1]!();
+    callbacks[1]!();
     expect(time.weekHeld()).toBe(false);
     expect(getState().week).toBe(week + 1);
   });
@@ -227,6 +233,8 @@ describe('browser League interval checkpoints', () => {
     }, { trials: true, fastForwardTask: true });
     time.registerTickHook('same-order', time.TICK_ORDER.match, () => order.push('same-order'), { trials: true });
     time.registerTickHook('after-match', time.TICK_ORDER.match + 1, () => order.push('after-match'), { trials: true });
+    const afterSaved = vi.fn(() => { order.push('saved'); });
+    bus.on('week:advanced', () => { order.push('advanced'); });
     const run = advanceUntil({ kind: 'weeks', weeks: 2 }, async () => {}, undefined, resume => callbacks.push(resume));
 
     callbacks[0]!();
@@ -240,10 +248,18 @@ describe('browser League interval checkpoints', () => {
     expect(playerSeed).toBe(rivalSeed);
     expect(time.weekHeld()).toBe(true);
     expect(getState().week).toBe(state.week);
-    playerRelease!();
+    playerRelease!(afterSaved);
+    expect(order).toEqual(['rivals', 'player', 'same-order', 'after-match']);
+    expect(callbacks).toHaveLength(3);
+    expect(time.weekHeld()).toBe(true);
+    expect(getState().week).toBe(state.week);
+    expect(saveIfChanged(getState())).toBe(false);
+    expect(afterSaved).not.toHaveBeenCalled();
+    callbacks[2]!();
+    callbacks[2]!();
 
     expect(await run).toEqual({ weeksPlayed: 1, stop: { kind: 'stopped', text: STOPPED_BY_YOU } });
-    expect(order).toEqual(['rivals', 'player', 'same-order', 'after-match']);
+    expect(order).toEqual(['rivals', 'player', 'same-order', 'after-match', 'saved', 'advanced']);
     expect(time.weekHeld()).toBe(false);
     expect(getState().week).toBe(state.week + 1);
   });
@@ -262,6 +278,80 @@ describe('browser League interval checkpoints', () => {
     expect(player).toHaveBeenCalledTimes(1);
     expect(time.weekHeld()).toBe(true);
     rivalRelease!();
+    expect(callbacks).toHaveLength(2);
+    expect(time.weekHeld()).toBe(true);
+    callbacks[1]!();
+    expect(time.weekHeld()).toBe(false);
+  });
+
+  it('settles in a separate task without adding a whole-save pass', async () => {
+    const runWeek = (schedule?: time.TickTaskScheduler): void => {
+      time.withFastForward(() => time.advanceWeek(schedule), { holds: true });
+    };
+    time.registerTickHook('match', time.TICK_ORDER.match, () => {
+      const state = getState();
+      const results = currentCalendarFixtures(state).map(fixtureBridge)
+        .map(bridge => ({ bridge, score: { homeScore: 10, awayScore: 4 } }));
+      setState(finaliseCalendarRound(state, results));
+    }, { trials: true });
+    time.registerTickHook('after-match', time.TICK_ORDER.match + 1, () => {
+      setState({ reputation: getState().reputation + 1 });
+    }, { trials: true });
+    const state = await activeLeague();
+    loadState(state);
+    const walks = vi.spyOn(saveValidation, 'validateInput');
+    runWeek();
+    const expected = getState();
+    const baseline = walks.mock.calls.length;
+    expect(expected.week).toBe(state.week + 1);
+
+    loadState(structuredClone(state));
+    walks.mockClear();
+    const callbacks: (() => void)[] = [];
+    runWeek(resume => callbacks.push(resume));
+    callbacks[0]!();
+    expect(callbacks).toHaveLength(2);
+    expect(getState().week).toBe(state.week);
+    callbacks[1]!();
+    expect(getState()).toEqual(expected);
+    expect(walks).toHaveBeenCalledTimes(baseline);
+  });
+
+  it('rejects a corrupted career during the Play Week settlement pause and keeps the checkpoint intact', async () => {
+    loadState(await activeLeague());
+    expect(saveIfChanged(getState())).toBe(true);
+    const saved = new Map(bytes);
+    const callbacks: (() => void)[] = [];
+    const blocked = vi.fn();
+    const advanced = vi.fn();
+    bus.on('week:blocked', blocked);
+    bus.on('week:advanced', advanced);
+    time.registerTickHook('match', time.TICK_ORDER.match, () => {}, { trials: true });
+    time.advanceWeek(resume => callbacks.push(resume));
+    callbacks[0]!();
+    setState({ money: NaN });
+    callbacks[1]!();
+    callbacks[1]!();
+    expect(blocked).toHaveBeenCalledTimes(1);
+    expect(advanced).not.toHaveBeenCalled();
+    expect(time.weekHeld()).toBe(false);
+    expect(bytes).toEqual(saved);
+  });
+
+  it('discards a pending settlement when another career is installed', async () => {
+    loadState(await activeLeague());
+    const callbacks: (() => void)[] = [];
+    const advanced = vi.fn();
+    bus.on('week:advanced', advanced);
+    time.registerTickHook('match', time.TICK_ORDER.match, () => {}, { trials: true });
+    time.withFastForward(() => time.advanceWeek(resume => callbacks.push(resume)), { holds: true });
+    callbacks[0]!();
+    expect(callbacks).toHaveLength(2);
+    const replacement = await activeLeague();
+    loadState(replacement);
+    callbacks[1]!();
+    expect(advanced).not.toHaveBeenCalled();
+    expect(getState()).toBe(replacement);
     expect(time.weekHeld()).toBe(false);
   });
 
