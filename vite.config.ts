@@ -75,6 +75,10 @@ export default defineConfig(({ command }) => ({
   // No source maps in any build (the APK must not ship them, #89); this is Vite's
   // default, set here so the native build can never regress it.
   build: {
+    // Keep the browser targets previously used by both web and native builds.
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+    // Retain the previous Rollup handling of Phaser's conditional requires.
+    commonjsOptions: { strictRequires: 'auto' },
     sourcemap: false,
     // The iOS app's Capacitor plugins (src/core/storage/capacitorFiles.ts and the
     // plugins' web fallbacks it pulls in) get a `capacitor-` name, so the PWA precache
