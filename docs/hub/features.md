@@ -71,6 +71,10 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Camp focus and Local squad setup.** Tap a training focus in Skills Camp or a squad preset in Roguelite setup. The current choice stays highlighted.
+
+- **Pick players by card.** Skills Camp shows eligible squad members with their portraits, positions, stars and fitness. Lineup → Roles uses the same cards for captain and goal-kicker, with Automatic still available for either role.
+
 - **Five tabs on the dock.** SQUAD (Players · Recruit), TRAINING (Drills · Kit bag, with the free weekly focus at the top), MATCHDAY (Lineup · Game plan · Plays), SEASON (Events · Fixtures · Ladder · History) and CLUB (Build first, then the money and the people). The grounds are home: tap the open tab again to go back. Guide, Settings and Save & quit are under ⚙, top right. Squad's ⋯ tray and the Plan and Plays dialogs are gone; Coach calls and the Playbook open from Game plan and Plays. Analytics: `tab_viewed` now names these five, `club` is the CLUB sheet and the grounds send none. [#1377](https://github.com/ch-leon/nrl-sim/issues/1377)
 
 - **Card Week recovery and boosters.** Weekly recovery and Ice baths each show the three most tired players per pitch lane and count anyone else who recovered. Booster text stays clear of the fitness dot and the captain and kicker badge on phones. Lineup announces the booster fixture once. [#1470](https://github.com/ch-leon/nrl-sim/issues/1470)

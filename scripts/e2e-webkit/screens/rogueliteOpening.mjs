@@ -62,7 +62,7 @@ export async function runRogueliteOpening(browser) {
     await page.goto(BASE);
     await setupStep(page);
     await page.locator('[data-nrl-roguelite]').check();
-    await page.locator('[data-nrl-mick-preset]').selectOption('ready');
+    await page.locator('[data-nrl-mick-preset="ready"]').click();
     await page.locator('[data-nrl-start]').tap();
     await opening.waitFor();
     const savedPack = await page.evaluate(() => window.__nrlState().roguelite.opening.pack.map(card => card.cardId));
