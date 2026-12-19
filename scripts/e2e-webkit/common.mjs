@@ -4,13 +4,14 @@ export { confirmStartingLeague, setupStep, setupStepNow, slotMenu } from './newC
 
 /**
  * The weekly summary card (#368) opens after each advance once the club is back.
- * Probes using this helper close that card and take the default kick at restarts.
+ * Probes using this helper close that card, take the default kick and auto-resolve BIFF.
  */
 export function closeWeekSummary() {
   new MutationObserver(() => {
     document.querySelector('[data-week-summary] [data-summary-close]')?.click();
     document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
-  }).observe(document, { childList: true, subtree: true });
+    document.querySelector('.biff[data-mode=intro] [data-hb-skip], .biff[data-mode=result] [data-hb-continue]')?.click();
+  }).observe(document, { childList: true, subtree: true, attributeFilter: ['data-mode'] });
 }
 
 /**
@@ -97,12 +98,17 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stopServer(); p
  * viewport, each button too, and the button must be what a tap at its centre hits.
  */
 export function reachProblems(page, box, buttons) {
-  return page.evaluate(([box, buttons]) => {
+  return page.evaluate(async ([box, buttons]) => {
     const W = window.innerWidth, H = window.innerHeight;
     const out = [];
     const inside = (r) => r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1;
     const b = document.querySelector(box);
     if (!b) return [`${box} not shown`];
+    // Where it settles: a sheet rises into place (nrl-sheet-up), and beside the rail (#1633) its
+    // foot is 4px from the screen's, so part-way up it is still under the edge.
+    // The rise is on the sheet's region, so wait for the box's and its ancestors'.
+    const rising = document.getAnimations().filter((a) => a.effect?.target?.contains?.(b));
+    await Promise.race([Promise.all(rising.map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 1000))]);
     const br = b.getBoundingClientRect();
     if (!inside(br)) out.push(`${box} outside the ${W}×${H} viewport (${Math.round(br.left)},${Math.round(br.top)}–${Math.round(br.right)},${Math.round(br.bottom)})`);
     for (const sel of buttons) {
@@ -115,6 +121,39 @@ export function reachProblems(page, box, buttons) {
     }
     return out;
   }, [box, buttons]);
+}
+
+/**
+ * The top-right corner (#1378): the ✉ inbox (a red pill "✉ n TO ANSWER" while a decision
+ * waits) beside ⚙. Both must be on screen, take a tap at their centre, keep their text whole,
+ * and overlap neither each other nor the resource strip. (Both are 32px chips whose ::after
+ * pads the tap to 44px, so their drawn size is not checked here.)
+ */
+export function topRightProblems(page) {
+  return page.evaluate(() => {
+    const W = window.innerWidth, H = window.innerHeight;
+    const out = [];
+    const shown = (e) => e && !e.hidden && e.getClientRects().length > 0;
+    const overlap = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+    const inbox = document.querySelector('[data-nav-inbox]');
+    const gear = document.querySelector('[data-nav-gear]');
+    const strip = document.querySelector('.nrl-resource-strip');
+    for (const [name, e] of [['the ✉ inbox', inbox], ['⚙', gear]]) {
+      if (!shown(e)) { out.push(`${name} not shown`); continue; }
+      const r = e.getBoundingClientRect();
+      if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) out.push(`${name} off the ${W}×${H} screen`);
+      const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+      if (!hit || !e.contains(hit)) out.push(`${name} covered (a tap hits ${hit?.className || hit?.tagName})`);
+      // The text's own box, not scrollWidth: the ::after that pads the tap overhangs the chip.
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      const t = range.getBoundingClientRect();
+      if (t.left < r.left - 0.5 || t.right > r.right + 0.5 || t.top < r.top - 0.5 || t.bottom > r.bottom + 0.5) out.push(`${name} clips its text "${e.textContent}" (${Math.round(t.width)}×${Math.round(t.height)} in ${Math.round(r.width)}×${Math.round(r.height)})`);
+    }
+    if (shown(inbox) && shown(gear) && overlap(inbox.getBoundingClientRect(), gear.getBoundingClientRect())) out.push('the ✉ inbox overlaps ⚙');
+    if (shown(inbox) && shown(strip) && overlap(inbox.getBoundingClientRect(), strip.getBoundingClientRect())) out.push('the ✉ inbox overlaps the resource strip');
+    return out;
+  });
 }
 
 /** Multiply the used font size of every element under `root` by `k` (Safari's boost, reconstructed). */
@@ -168,6 +207,9 @@ export async function toGrounds(page, press = (loc) => loc.tap()) {
       continue;
     }
     if (!(await page.locator('.nrl-screen-region').count())) return;
+    // The ✉ inbox is a toggle too (#1378).
+    const inbox = page.locator('[data-nav-inbox][aria-current="page"]');
+    if (await inbox.count()) { await press(inbox.first()); continue; }
     const lit = page.locator('.nrl-nav > .nrl-btn[aria-current="page"]');
     if (await lit.count()) await press(lit.first());
     else await page.keyboard.press('Escape');
@@ -213,8 +255,38 @@ const SQUAD_SHEET = '.nrl-screen-region[data-screen-key="squad"]';
  * is open closes it (the dock is a toggle), so an open sheet is left as it is.
  * 'club' is the grounds; 'office' is CLUB's tiles.
  */
+/**
+ * The ✉ inbox beside ⚙ (#1378): News, with Needs you on top. Its own button, not a tab or a
+ * CLUB tile; a red pill "✉ n TO ANSWER" while a decision waits.
+ */
+export async function openInbox(page) {
+  if (await page.locator('.nrl-screen-region[data-screen-key="news"]').count()) return;
+  await page.locator('[data-nav-inbox]').tap();
+  await page.locator('.nrl-screen-region[data-screen-key="news"]').waitFor();
+}
+
+/**
+ * Open one of the blocks under the League sheet's strip (#1651): 'board' (The board wants),
+ * 'about' (the league and its career path) or 'extras' (the season's cups, camps and challenges).
+ * Left open if it already is: a second tap would close it.
+ */
+export async function openLeaguePanel(page, id) {
+  const chip = page.locator(`[data-league-chip="${id}"]`);
+  await chip.waitFor();
+  if (await chip.getAttribute('aria-expanded') !== 'true') await chip.click();
+  await page.locator(`[data-league-panel="${id}"]:not([hidden])`).waitFor();
+}
+
+/** The decisions popup from the inbox's Needs you (#1378; it was the grounds' decisions card). */
+export async function openDecisionsFromInbox(page) {
+  await openInbox(page);
+  await page.locator('[data-news-needs] [data-decisions-open]').tap();
+  await page.locator('[data-decisions]').waitFor();
+}
+
 export async function openNav(page, id) {
   if (id === 'club') { await toGrounds(page); return; }
+  if (id === 'news') { await openInbox(page); return; }
   if (id === 'office') {
     if (!(await page.locator('.nrl-nav-sheet:not([hidden])').count())) await page.locator('.nrl-nav [data-nav-more]').tap();
     return;

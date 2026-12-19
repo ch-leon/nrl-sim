@@ -42,6 +42,7 @@ import { BENCH } from './bench';
 import { GROUND_PICKUP_TICKS, INTERCEPT_TICKS, INTERCHANGE_EXIT_TICKS, QUICK_TAP_PICTURE_TICKS, REACT_SNAP_TICKS, type GroundPickupSnap, type PlayerSnap, type Snapshot } from '../core/snapshot';
 import type { Vec } from '../core/vec';
 import { clockText } from './rules';
+import { isSpecialsHold } from './calls';
 import { goalStrikeTick } from './goals';
 import { LIVE } from './live/knobs';
 import { LivePositioning } from './live/positioning';
@@ -98,7 +99,11 @@ export class LiveSim extends LivePositioning implements MatchSim {
     // Coach calls due this tick (#73).
     while (this.callRead < this.callList.length && this.callList[this.callRead]!.tick <= this.tick) {
       const c = this.callList[this.callRead++]!;
-      if (c.tick === this.tick && c.call !== 'scrum-delegate') this.call(c.side, c.call, c.play, c.restartLane);
+      // A specials marker is a state from its tick on (read however late); a call is made on its own tick.
+      if (isSpecialsHold(c.call)) this.holdSpecials(c.side, c.call);
+      else if (c.tick !== this.tick || c.call === 'scrum-delegate') continue;
+      else if (c.call === 'special') this.callSpecial(c.side, c.special, c.slot);
+      else this.call(c.side, c.call, c.play, c.restartLane);
     }
     // Plan changes due this tick (N11); a new plan comes in as the restart is set.
     while (this.planRead < this.planList.length && this.planList[this.planRead]!.tick <= this.tick) {
@@ -225,8 +230,13 @@ export class LiveSim extends LivePositioning implements MatchSim {
   // ── Snapshot ──────────────────────────────────────────────────────────────
   snapshot(): Snapshot {
     const b = this.ball; const ph = this.phase;
+    const sold = this.soldDummy();
     const live = ph.kind === 'play' || ph.kind === 'tackle' || ph.kind === 'ruck';
     const scorer = ph.kind === 'try' ? this.players[ph.scorer] : undefined;
+    // The kick-off flag can outlive its flight. Only the kick that opened
+    // this play inherits the restart direction after the pending kick clears.
+    const restartKicker = ph.kind === 'play' && this.kickoffUp && b.kind === 'flight'
+      && b.via === 'kick' && b.t0 === this.phaseSince ? this.players[this.lastKicker] : undefined;
     const players: PlayerSnap[] = this.players.map((p) => {
       const pending = this.pendingKick && this.players[this.pendingKick.kicker] === p ? this.pendingKick : null;
       const goal = this.pendingGoal && this.players[this.pendingGoal.kicker] === p ? this.pendingGoal : null;
@@ -236,8 +246,14 @@ export class LiveSim extends LivePositioning implements MatchSim {
         strikeTick: pending?.at ?? goal?.at ?? (b.kind === 'flight' && b.via === 'kick' ? b.t0 : startedTick + LIVE.kickContactTicks),
         kind: pending?.kind === 'grubber' || (!pending && b.kind === 'flight' && b.bounces > 0) ? 'grubber'
           : goal || this.goalUp || ph.kind === 'conversion' ? 'drop' : 'punt',
+        ...(pending?.kickoff || restartKicker === p ? { restartDir: this.dirOf(p.side) } : {}),
       } : undefined;
       const step = p.visualStep;
+      const miss = p.visualMiss;
+      // The last few frames return to the moving player. Never cover a new assignment.
+      const showingMiss = live && miss && this.tick - miss.tick < 24 && this.onField(p)
+        && p.subFor === null && !(b.kind === 'held' && this.players[b.by] === p)
+        && (this.locked(p) ? p.pose === 'tackled' && p.slide?.t0 === miss.tick : p.pose === 'run' || p.pose === 'idle');
       const stepping = live && step && this.tick < step.untilTick && this.onField(p) && (step.role === 'carrier'
         ? ph.kind === 'play' && b.kind === 'held' && this.players[b.by] === p && p.catchTick <= step.startedTick && !this.locked(p)
         : p.pose === 'tackled' && p.slide?.t0 === step.startedTick && p.lockUntil === step.untilTick);
@@ -259,7 +275,10 @@ export class LiveSim extends LivePositioning implements MatchSim {
         who: p.key,
         poseUntil: p.poseUntil,
         caughtTick: p.catchTick,
+        ...(sold?.defender === p ? { dummyBite: { startedTick: sold.snap.startedTick, towardY: sold.snap.towardY } } : {}),
         ...(stepping ? { step: { ...step } } : {}),
+        ...(showingMiss ? { miss } : {}),
+        ...(live && p.pose === 'down' && this.locked(p) && p.slide?.fall ? { fall: p.slide.fall } : {}),
         ...(kick ? { kick } : {}),
         // A shot at goal (#669): from his spot to the end of the conversion, for the routine and the tee.
         ...(ph.kind === 'conversion' && ph.readyAt > 0 && this.players[ph.kicker] === p

@@ -1,10 +1,16 @@
 import Phaser from 'phaser';
+import { setHonoursCaptainRenderer } from '../../../ui/honoursArt';
+import { honoursCaptainRenderer } from './honoursCaptain';
+import { setKitPreviewArt } from '../../../art/kitPreview';
+import { kitPreviewRenderer } from './kitPreview';
 import type { MatchArt } from '../../../scenes/MatchScene';
 import { getState } from '../../../core/state';
 import { LiveView } from '../../../match/view/liveView';
 import { el } from '../../../ui/dom';
 import { DEFAULTS } from './tiles';
 import { watchRoll } from './heel';
+import { setDrillRenderer } from '../../../ui/screens/drillActor';
+import { drillRenderer } from './drill';
 import { TrialView, type Choice } from './view';
 
 /** The opt-in developer lab owns this choice. It never enters a Flag, match seed or save. */
@@ -22,6 +28,8 @@ export function artTrial(value: Choice) {
   for (const [id, label] of [['cache', 'Reuse frames'], ['warm', 'Warm strides'], ['direct', 'Draw direct']]) {
     cache.append(el('option', { text: label, attrs: { value: id } }));
   }
+  const heads = el('option', { text: 'Reuse frames and heads', attrs: { value: 'heads' } });
+  cache.append(heads);
   const summary = el('span');
   const controls = el('div', { class: 'nrl-lab-row nrl-lab-more' }, 'Player art', picker, cache, summary);
   const createView: MatchArt['createView'] = (scene, sheets) => {
@@ -36,13 +44,16 @@ export function artTrial(value: Choice) {
     picker.disabled = false;
     const select = () => {
       cache.disabled = choice() === 'game';
-      view.drawing.select(choice(), { ...DEFAULTS, direct: cache.value === 'direct', warm: cache.value === 'warm' });
+      heads.disabled = choice() !== 88;
+      if (heads.disabled && cache.value === 'heads') cache.value = 'cache';
+      view.drawing.select(choice(), { ...DEFAULTS, direct: cache.value === 'direct',
+        warm: cache.value === 'warm', reuseHeads: cache.value === 'heads' });
     };
     picker.addEventListener('change', select);
     cache.addEventListener('change', select);
     select();
     const status = () => {
-      const state = view.drawing.report().reason;
+      const state = view.drawing.renderReason;
       const label = state === 'trial' ? 'Trial art' : state === 'game' ? ''
         : state === 'unavailable' ? 'Game · art unavailable' : 'Game · shared scene';
       if (summary.textContent !== label) summary.textContent = label;
@@ -60,12 +71,20 @@ export function artTrial(value: Choice) {
 
 /** A scheduled game has the normal HUD and no lab controls. */
 export function clubArt(size: 44 | 88): MatchArt {
+  setHonoursCaptainRenderer(honoursCaptainRenderer(size));
+  setKitPreviewArt(kitPreviewRenderer(size));
+  setDrillRenderer(drillRenderer(size), size === 88 ? 2 : 1);
+  return fixtureArt(size, true);
+}
+
+/** A standalone final has team sheets but no installed career to read. */
+export function fixtureArt(size: 44 | 88, career: boolean): MatchArt {
   return {
     onStep: watchRoll,
     createView(scene, sheets) {
       try {
-        const view = new TrialView(scene, sheets, getState());
-        view.drawing.select(size);
+        const view = new TrialView(scene, sheets, career ? getState() : undefined);
+        view.drawing.select(size, { ...DEFAULTS, reuseHeads: true });
         return view;
       } catch {
         console.warn('Player art unavailable. Using the game figures.');

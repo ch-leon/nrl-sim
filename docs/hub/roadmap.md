@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-13
+Last updated: 2026-12-18
 
 Status checked against GitHub on 7 Nov 2026. Merged tooling is not the same as a
 live gameplay change; work still open below has not shipped.
@@ -12,7 +12,7 @@ live gameplay change; work still open below has not shipped.
 
 - **[Grand Final Week](../specs/demo-prologue.md)** is the launch demo behind the commercial switch. The test build covers the Reapers week, live final, first Local decisions and one-off unlock. The Open Cup can bring the Reapers back as early as Week 7. [Check the pacing and controls on a phone](https://github.com/ch-leon/nrl-sim/issues/1328) before launch. [Build order and acceptance](https://github.com/ch-leon/nrl-sim/issues/1321)
 
-- **Chibi player art and animation (opt-in test).** [Compare the two drawings](../plans/2026-12-chibi-art-and-animation.md#try-a-scheduled-league-match) in the match lab or coach a scheduled [League fixture](https://github.com/ch-leon/nrl-sim/issues/1515). Next, check how well the ball, team colours and numbers read on a [physical phone](https://github.com/ch-leon/nrl-sim/issues/1412). The [skill and gear icons](https://github.com/ch-leon/nrl-sim/issues/1427) also appear on player and Kit bag screens. The standard match keeps its current art. [Tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393)
+- **Chibi player art and animation.** The [88 × 84 artwork](../plans/2026-12-chibi-art-and-animation.md) and matching portraits are the approved default. Playtest one fresh club through a league fixture. Check [match entry and week advances](https://github.com/ch-leon/nrl-sim/issues/1626) on a slower phone. Use Play Week, Skip and Back to Club, then check SEASON ▸ Events, open the inbox with larger text and reload the settled week. Test Stop separately in the multi-week QA build. Check that the badge clears the resource strip and Undo still responds while notices arrive. Check player recognition, frame pacing at ×1 and ×2, dark kits in rain and the ball through contact. Check the ball at the top of a contested catch, a prop shrugging off a smaller player, the runner tearing free after a wrestle and the try banner on a short landscape screen. Watch a defender chasing a sidestep. Check how often the [six new highlights](../plans/2026-12-chibi-art-and-animation.md#exceptional-match-moments) appear alongside the boot, glass and crater effects over a full game. Leave additional moves and variations for a later pass. Track phone findings and deferred polish in [#1393](https://github.com/ch-leon/nrl-sim/issues/1393).
 
 - **Club loop (current design direction; Stage 1 built).** The 1 December design session set out four stages for the League career:
 
@@ -225,7 +225,6 @@ Open backlog checked on 7 Nov 2026; these are not newly scheduled:
 
 - Similar kits are hard to tell apart ([issue #340](https://github.com/ch-leon/nrl-sim/issues/340))
 - iOS and Android apps ([issue #335](https://github.com/ch-leon/nrl-sim/issues/335))
-- On-field scuffles are playable in Labs. Check the controls, penalty frequency and scoring on a phone before switching them on for ordinary careers. [#329](https://github.com/ch-leon/nrl-sim/issues/329)
 - Judiciary and a club lawyer ([issue #328](https://github.com/ch-leon/nrl-sim/issues/328))
 - Set plays, later phases: the live tray and pop-ups, rival plays and the balance pass ([issue #326](https://github.com/ch-leon/nrl-sim/issues/326); phases 1 and 2 merged)
 - League progression and seasonal competition choice ([issue #323](https://github.com/ch-leon/nrl-sim/issues/323); expanded approved design in Now)
@@ -279,6 +278,16 @@ cash) and player progression [#535](https://github.com/ch-leon/nrl-sim/issues/53
 rather than duplicating their mechanisms or save policy. The
 [original concept](../plans/2026-11-career-competitions.md) is retained as history
 and points to the current spec.
+
+**Specials (Leon, 16 Dec 2026; direction agreed, numbers are starting points).** The coach calls a
+player's own move from the COACH tray, once a half, when his trait is Rare or Gold or
+his gear lends it. His card comes up with a line from Mick, and the match report says
+what won it. Gear reaches the match by lending a trait. The [spec](../specs/specials.md)
+builds on Posts charge ([#663](https://github.com/ch-leon/nrl-sim/issues/663)) and has
+six slices, filed as [#1580](https://github.com/ch-leon/nrl-sim/issues/1580) to [#1585](https://github.com/ch-leon/nrl-sim/issues/1585). Agreed: rivals get Gold traits and specials, an uncalled special is called
+by the player himself with his card shown, and strong is the aim, so Stage 4's limit on
+gear in a match is withdrawn. Tier names, the first four specials and where the Gold
+boots come from are still proposals. Nothing is built.
 
 **Recruitment talks (Leon's idea, 31 Oct 2026, not decided). Open.** Longer talks
 for stars and key re-signings, and a Scout staff role. Open: how talks work, who

@@ -7,6 +7,7 @@ import { drawHead, HEAD_OPTIONS, JAWS, PROFILE_JAWS, type HeadLook, type Head, t
 import { drawText, textWidth } from '../match/font';
 import type { Position } from '../../core/state';
 import { PROFILE_APPEARANCE_V1 } from '../../data/playerAppearance';
+import { mouthForPlayer, type Mouth } from '../playerExpression';
 import { makeRng } from '../../utils/rng';
 export { HEAD_OPTIONS, type Head, type Facing } from './head';
 
@@ -21,6 +22,9 @@ export interface ArmPose {
   hand: readonly [number, number];
 }
 export interface Appearance extends HeadLook {
+  /** A drawing detail only. The original renderer ignores it. */
+  restingMouth?: Mouth;
+  capPanel?: 'plain' | 'crown' | 'ear';
   build: Build;
   tape: boolean;
   boots: number;
@@ -119,7 +123,7 @@ function profileHead(id: string): HeadLook {
  * match and on every screen.
  * Only build and height depend on position.
  */
-export function appearanceFor(id: string, position?: Position): Appearance {
+export function appearanceFor(id: string, position?: Position): Appearance & { restingMouth: Mouth } {
   const legacy = LOOKS[lookForPlayer(id)]!;
   const h = hashString(`${id}/body-v1`);
   const facialHair = hashString(`${id}/facial-hair-v1`) % 8;
@@ -132,6 +136,9 @@ export function appearanceFor(id: string, position?: Position): Appearance {
   };
   return {
     ...head,
+    restingMouth: mouthForPlayer(id),
+    // Independent of kit, position and the original profile recipe.
+    ...(head.headwear?.kind === 'cap' && { capPanel: (['plain', 'crown', 'ear'] as const)[hashString(id + '/cap-v1') % 3] }),
     build: builds[h % 3 % builds.length]!,
     tape: (h >>> 4) % 2 === 0,
     boots: [0xe6be57, 0xf3eee0, 0xd66a50, 0x293449][(h >>> 6) % 4]!,
@@ -162,9 +169,19 @@ interface CastEntry { id?: string; appearanceKey?: string; name: string; positio
 /** A small rugby ball with a dark edge and white central panel. */
 export function ballPixels(): PixelBuffer {
   const b = new PixelBuffer(9, 7);
-  b.sprite(['...ooo...', '.owwwwwo.', 'owWwwwWwo', 'owWwwwWwo', '.owwwwwo.', '...ooo...'],
-    { o: OUTLINE, w: 0xe7dfc7, W: 0xffffff });
-  b.fillRect(3, 2, 3, 1, 0xa39475);
+  // Match the carried oval's green ends at flight scale. Keep row six clear
+  // so the rotation centre and ground contact stay on the existing anchors.
+  b.sprite([
+    '...ooo...',
+    '.ogWWWgo.',
+    'ogWwlwWGo',
+    'odWwwwWgo',
+    '.odsssdo.',
+    '...ooo...',
+  ], {
+    o: OUTLINE, w: 0xe7dfc7, W: 0xffffff, l: 0xa39475, s: 0x879592,
+    g: 0x309960, G: 0x80ce6b, d: 0x187357,
+  });
   return b;
 }
 

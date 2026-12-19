@@ -34,27 +34,20 @@ import { createNav, TAB_HOLDS } from './ui/nav';
 import { button, closeModal, closeScreen, dialogOpen } from './ui/dom';
 import { showAssignmentRecovery } from './ui/assignmentRecovery';
 import { initToasts } from './ui/toasts';
-import { getCurrentFixture, initLeague, registerFixturesSystem } from './systems/fixtures';
-import { registerUnlockSystem } from './systems/unlocks';
+import { noticeSettled } from './systems/noticeSubjects';
+import { getCurrentFixture, initLeague } from './systems/fixtures';
+import { registerGameSystems } from './systems/registerGameSystems';
 import { uiScreenLockReason } from './labs/screenOverride';
-import { playersWithSpendablePoints, registerTrainingSystem } from './systems/training';
-import { registerEconomySystem, registerFinanceSystem } from './systems/economy';
-import { registerFreeAgencySystem } from './systems/freeagency';
-import { playerMatchPending, registerPlayerMatchSystem } from './systems/matchday';
-import { registerAgingSystem } from './systems/aging';
-import { registerMoraleSystem } from './systems/morale';
-import { registerYouthSystem } from './systems/youth';
-import { registerStatsSystem } from './systems/stats';
-import { registerBoardSystem } from './systems/board';
-import { plantPending, registerEventsSystem } from './systems/events';
-import { pickBlocked, plantCard, registerCardWeekSystem } from './systems/cardWeek';
+import { playersWithSpendablePoints } from './systems/training';
+import { playerMatchPending } from './systems/matchday';
+import { plantPending } from './systems/events';
+import { pickBlocked, plantCard } from './systems/cardWeek';
 import { initCardWeekPick, openCardPick } from './ui/cardWeek';
 import { createCardWeekTray } from './ui/cardTray';
 import { openCardHand } from './ui/screens/cardHand';
-import { registerRivalsSystem } from './systems/rivals';
 import { contractsEndingSoon, endingSoonLabel } from './systems/contracts';
 import { initBoardUi, openStaffScreen, STAFF_SCREEN_TITLE } from './ui/screens/board';
-import { BOARD, FEATURES } from './config';
+import { FEATURES } from './config';
 import { fmtMoney } from './ui/hud';
 import { initMatchReport } from './ui/screens/matchReport';
 import { setMatchSettingsOpener } from './ui/screens/matchOverlay';
@@ -78,8 +71,11 @@ import { initMinorPremiershipCelebration } from './ui/seasonCelebration';
 import { financeSummary, initFinanceLedger, openFinanceScreen } from './ui/screens/finance';
 import { runwayWeeks } from './systems/runway';
 import { openContractsScreen } from './ui/screens/contracts';
-import { initNewsInbox, newsInbox, openInboxScreen } from './ui/inbox';
-import { advanceUntilAsked, askBeforeAdvance, decisionChipItems, openDecisions, pendingDecisionCount } from './ui/decisions';
+import { initNewsInbox, openInboxScreen } from './ui/inbox';
+import { seasonDotLabel } from './ui/seasonStatus';
+import { staffTileStatus } from './ui/boardGoals';
+import { trackedMiniMissionView } from './ui/miniMission';
+import { advanceUntilAsked, askBeforeAdvance, pendingDecisionCount, playWeekDue } from './ui/decisions';
 import { initAudio, initAudioUi } from './fx/audio';
 import { textSizeSync } from './ui/textSize';
 import { captureInstallPrompt, initPwa } from './fx/pwa';
@@ -101,8 +97,8 @@ import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlayte
 import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
 import { devBootTarget, e2eHooksOn } from './labs/flags';
-import { loadPlayerArt } from './labs/playerArt';
-import { startAnalytics, track } from './analytics';
+import { loadPlayerArt, loadPortraitArt } from './labs/playerArt';
+import { reportHandledFailure, startAnalytics, startErrorReporting, track } from './analytics';
 import { dockTab } from './analytics/events';
 import { initGameAnalytics } from './analytics/gameEvents';
 import { bootNativeMirror } from './core/storage/native';
@@ -151,8 +147,11 @@ async function boot(): Promise<void> {
     bootArtLab();
     return;
   }
-  const requestedArt = loadPlayerArt(location.search, devTool === 'lab');
-  const playerArt = requestedArt && await requestedArt;
+  // Start both artwork chunks together before the title draws its first player.
+  const [playerArt] = await Promise.all([
+    loadPlayerArt(location.search, devTool === 'lab'),
+    devTool === 'lab' ? undefined : loadPortraitArt(location.search),
+  ]);
   // BAK-207: `/#lab` opens the live match sim lab instead of the club game.
   // Its own chunk (#400): a player's first load never fetches it.
   if (devTool === 'lab') {
@@ -178,7 +177,7 @@ async function boot(): Promise<void> {
     },
   });
   installBack();
-  const holdClubNotices = initToasts(uiRoot, { advancing: advanceInProgress });
+  const holdClubNotices = initToasts(uiRoot, { advancing: advanceInProgress, settled: (about) => noticeSettled(getState(), about) });
   initUndo(); // a match starting ends the 5-second Undo (#370)
   initSeasonEndFeedback({onChooseLeague});
   initMinorPremiershipCelebration();
@@ -213,9 +212,14 @@ async function boot(): Promise<void> {
     // as empty and is overwritten by the new League career): build a League career.
     if (!hasSave(1) || (classicSlots().includes(1) && !slotHasLeagueData(1))) playtest.fresh = true;
   }
-  let choice: TitleChoice = playtest
-    ? (playtest.fresh ? { mode: 'new', careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw) } : { mode: 'continue' })
-    : await showTitleFlow(uiRoot);
+  const firstTitle = playtest ? null : showTitleFlow(uiRoot);
+  // #1663: the title is up, so errors and handled failures from here (the title and slot
+  // screens too) reach Error Tracking without waiting for a career, behind the same guard
+  // as analytics. Curated events still wait for startAnalytics() below.
+  void startErrorReporting();
+  let choice: TitleChoice = firstTitle
+    ? await firstTitle
+    : (playtest?.fresh ? { mode: 'new', careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw) } : { mode: 'continue' });
   const playtestOpening = playtest?.fresh ? choice : undefined;
   // Rejection is not an empty career: stay at recovery instead of installing defaults.
   let loaded = loadCareer();
@@ -283,8 +287,9 @@ async function boot(): Promise<void> {
   }
   if (playtest) announcePlaytest();
   // #450: anonymous analytics, from here on (never before the title is done). Off without
-  // a token and in dev, tests, the lab and Labs; the SDK comes in its own chunk once the
-  // page is idle, and any failure leaves the game as it was (src/analytics/index.ts).
+  // a token and in dev, tests, the lab and Labs (the guard is read again here); the SDK
+  // comes in its own chunk once the page is idle (usually already, from the title), and
+  // any failure leaves the game as it was (src/analytics/index.ts).
   void startAnalytics();
   initGameAnalytics(getState(), freshGame);
   if (getState().prologue) followReunionNews();
@@ -310,23 +315,7 @@ async function boot(): Promise<void> {
   window.removeEventListener('pageshow', restoreTitle);
   enableAutosave();
 
-  // Week-tick pipeline (ARCHITECTURE §5): training/injuries → economy →
-  // matches (player + rivals) → ladder → free agents → autosave.
-  registerTrainingSystem();
-  registerEconomySystem();
-  registerFinanceSystem(); // the club's books by season (#172)
-  registerFixturesSystem();
-  registerPlayerMatchSystem();
-  registerFreeAgencySystem();
-  registerMoraleSystem();
-  registerAgingSystem();
-  registerYouthSystem();
-  registerStatsSystem();
-  registerBoardSystem();
-  registerEventsSystem();
-  registerCardWeekSystem();
-  registerRivalsSystem();
-  registerUnlockSystem();
+  registerGameSystems();
   initMatchReport({ onReason: (screen) => nav.open(screen) }); // "Why did I lose?" (#368)
   initBoardUi();
   // The next fixture's match art, painted in a Worker during the week and uploaded in idle slices (N10.5).
@@ -400,12 +389,9 @@ async function boot(): Promise<void> {
       commitUndo();
       advanceUntilAsked(t, (target, acknowledged, risk) => advanceUntil(target, undefined, acknowledged, scheduleTickTask, risk));
     } } : {}),
-    onNextMatch: () => nav.open('fixtures'),
     onMoney: () => nav.open('finance'),
-    onBoard: () => nav.open('staff'), // the objective at risk (#368)
-    onDecisions: () => void openDecisions(),
-    decisions: decisionChipItems,
-    onEvents: () => openEvents(),
+    // A decision this week would default turns PLAY WEEK red (#1378, club-dock.md rule 2).
+    decisionDue: playWeekDue,
     runwayWeeks,
   });
   // #368: the weekly summary, from the club as it stands now; its Play Week is the dock's.
@@ -514,22 +500,14 @@ async function boot(): Promise<void> {
   nav.registerScreen('staff', STAFF_SCREEN_TITLE, () => openStaffScreen(), {
     more: true,
     locked: () => uiScreenLockReason(getState(), 'staff'),
-    status: () => {
-      const p = getState().boardPatience;
-      return { text: `Board patience ${p}/${BOARD.MAX_PATIENCE}`, attn: p <= 2 };
-    },
+    // The worst board goal ("Top 4 · at risk"), from the goals block (#1379, club-dock.md rule 3).
+    status: () => staffTileStatus(getState()),
   });
   nav.registerScreen('contracts', 'Contracts', () => openContractsScreen(), { more: true }); // also from Finance's VIEW ▸
   // Kit designer (#79), behind the cosmetic-kits flag.
   if (FEATURES.cosmeticKits) nav.registerScreen('kit', 'Kit & colours', () => openKitDesigner(), { more: true, status: () => ({ text: 'Home / away' }) });
-  // News stays a tile until the ✉ inbox (#1378).
-  nav.registerScreen('news', 'News', () => openInboxScreen(), {
-    more: true,
-    status: () => {
-      const n = newsInbox.unreadCount + pendingDecisionCount(getState());
-      return n > 0 ? { text: `${n} unread`, attn: true } : { text: 'All read' };
-    },
-  });
+  // The ✉ inbox beside ⚙ (#1378): News, with the decisions waiting on top. No tile.
+  nav.registerScreen('news', 'News', () => openInboxScreen(), { inbox: true });
   // Every coach call and what unlocks it (the Coach's Office): MATCHDAY ▸ Game plan's Coach calls ▸.
   nav.registerScreen('calls', COACH_CALLS_TITLE, () => openCoachCallsScreen(), { hidden: true });
   // Set plays (#326): your attack coach's plays to buy, MATCHDAY ▸ Plays' Playbook ▸.
@@ -565,11 +543,8 @@ async function boot(): Promise<void> {
     save(getState());
     reloadApp();
   }, { gear: true });
-  // News badge: unread messages plus event cards waiting for a choice (#75).
-  const refreshNewsBadge = (): void => nav.setBadge('news', newsInbox.unreadCount + pendingDecisionCount(getState()));
-  newsInbox.onChange(refreshNewsBadge);
-  bus.on('state:changed', refreshNewsBadge);
-  refreshNewsBadge();
+  // The ✉ pill: the decisions waiting (#1378). Unread news alone shows no badge.
+  const refreshNewsBadge = (): void => nav.setBadge('news', pendingDecisionCount(getState()));
   bus.on('ui:openScreen', ({ id }) => nav.open(id));
 
   // Squad's number counts players ready to spend points. The red dot flags expiring contracts (#369).
@@ -579,8 +554,30 @@ async function boot(): Promise<void> {
     nav.setBadge('squad', playersWithSpendablePoints(state).length);
     nav.setDot('squad', n > 0, endingSoonLabel(n));
   };
-  bus.on('state:changed', refreshSquadBadges);
-  refreshSquadBadges();
+  // SEASON's dot (#1378): an event or mission on offer, a mini mission on the go, or finals on.
+  const refreshSeasonDot = (): void => {
+    const state = getState();
+    const label = seasonDotLabel(state, !!trackedMiniMissionView(state));
+    nav.setDot('events', label !== null, label ?? undefined);
+  };
+  // As with the HUD, read the latest snapshot once per painted frame during
+  // fast-forward. The final synchronous notification also cancels a pending draw.
+  let badgeFrame: number | undefined;
+  const refreshBadges = (): void => {
+    badgeFrame = undefined;
+    refreshNewsBadge();
+    refreshSquadBadges();
+    refreshSeasonDot();
+  };
+  bus.on('state:changed', () => {
+    if (advanceInProgress()) {
+      badgeFrame ??= requestAnimationFrame(refreshBadges);
+    } else {
+      if (badgeFrame !== undefined) cancelAnimationFrame(badgeFrame);
+      refreshBadges();
+    }
+  });
+  refreshBadges();
 
   setTutorialScreens((id) => nav.open(id)); // each step opens its own screen (#337)
   if (!getState().competitions?.leagueCareer) startTutorial();
@@ -660,4 +657,12 @@ async function boot(): Promise<void> {
   }
 }
 
-void boot();
+void boot().catch((err: unknown) => {
+  // #1663: the game did not start. A fixed code only, behind the analytics guard; the
+  // rejection still goes on as before (the unhandled-error report, the console).
+  try {
+    void startErrorReporting();
+    reportHandledFailure('startup', 'failed');
+  } catch { /* Reporting never adds a second failure. */ }
+  throw err;
+});

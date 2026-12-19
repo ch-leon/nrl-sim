@@ -5,6 +5,7 @@
 // off; a coach (or Hard's AI coach) can call one live, and the judge pays it
 // like a shift.
 // The lab's named seeds/ticks (seed 3 tick 688, seed 2 tick 2519) were recorded on the 100m field.
+import '../../helpers/beforeGoldStars';
 import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
 import { replayBeforeRunningLines } from '../../helpers/runningLines';
@@ -12,7 +13,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { LIVE, LiveSim, type LiveOptions } from '../../../src/match/league/live';
 import { runMatch } from '../../../src/match/league/match';
 import { sideSheet } from '../../../src/match/balance/measure';
-import { cellsOf, checkPlan, type Plan } from '../../../src/match/balance/plan';
+import { checkPlan, type Plan } from '../../../src/match/balance/plan';
+import { cellsOf } from '../../../src/match/balance/sweep';
 import { measureCell } from '../../../src/match/balance/measure';
 import { CALLS, CallJudge, callResultText, type CallInput } from '../../../src/match/league/calls';
 import { PLAYS } from '../../../src/match/league/plays';

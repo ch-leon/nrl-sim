@@ -205,7 +205,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'advantage-over:tackle-zero': ['Tackle zero. Full set for {team}.', '{team} start on tackle zero.', 'Tackle zero for {team}.'],
   'penalty:recalled': ['No advantage. Back for the penalty.', 'We’ll come back for the offside.', '{other} go back to the penalty mark.'],
   'penalty:offside': ['Penalty to {other} — offside.', 'Offside! {player} gives away a penalty.', 'The ref pings {team} for offside.'],
-  scuffle: ['Handbags! They’ve got hold of each other.', 'The jumpers are stretching here!', 'The ref’s got a pair to sort out.'],
+  scuffle: ['Biff! They’ve got hold of each other.', 'The jumpers are stretching here!', 'The ref’s got a pair to sort out.'],
   'scuffle-win': ['{player} gets the better of it!', 'The {team} bench is on its feet!', '{team} get a boost from {player}.'],
   'scuffle-draw': ['Nothing in that one. The ref steps in.', 'The ref pulls them apart. Honours even.', 'Call it a draw. The ref’s had enough.'],
   'penalty:scuffle': ['Penalty! {player} started it.', 'Penalty to {other} for the scuffle.', 'The ref picks out {player} for starting it.'],
@@ -243,6 +243,66 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'coach-call:play': ['{team} coach calls {play}.', 'From the {team} box: {play}.', 'A play from the box: {play}.'],
   'set-play': ['{player} calls {play}.', '{team} go to {play}.', 'Here comes {play}.'],
   'play-breaks-down': ['It breaks down: {player} tucks it.', 'Nobody there: {play} breaks down.', '{play} goes wrong for {team}.'],
+  // Specials (specials.md): the coach sends for his man's own move, and it pays off. Posts charge by default; Flat chat its own.
+  'coach-call:special': [
+    `{team} coach wants the ${POSTS_CHARGE_PLAY.name}.`,
+    `From the {team} box: ${POSTS_CHARGE_PLAY.name}.`,
+    'The {team} box sends for the big fella.',
+  ],
+  'coach-call:special:flat-chat': [
+    'From the {team} box: Flat chat.',
+    '{team} box: find the quick fella.',
+    'The {team} box says: find the flyer.',
+  ],
+  'coach-call:special:big-one': [
+    'From the {team} box: The big one.',
+    '{team} box: give the boot the last.',
+    'The {team} box wants it kicked long and high.',
+  ],
+  'coach-call:special:line-him-up': [
+    'From the {team} box: Line him up.',
+    '{team} box: pick a man and wait.',
+    'The {team} box wants a big hit.',
+  ],
+  // A paid-off special names no move (the call-paid event carries only the call); the moment before it did.
+  'call-paid:special': [
+    'That\'s what the box wanted.',
+    '{team} called it, and it came off.',
+    'The special pays off for {team}.',
+  ],
+  // Flat chat fired (its card), and came off: his line break, a long carry or his try.
+  'special:flat-chat': [
+    '{player} goes flat chat!',
+    'Fresh legs for {player}. Flat chat!',
+    '{player} has found another gear.',
+  ],
+  'special-success:flat-chat': [
+    '{player}\'s Flat chat comes off!',
+    'Flat chat, and {player} is gone!',
+    'Nobody is catching {player} today.',
+  ],
+  // The big one fired (its card), and came off: touch deep, a long gain, a drop-out or the ball won back.
+  'special:big-one': [
+    '{player} lines up the big one!',
+    'Last tackle, and it\'s {player}\'s kick.',
+    '{player} wants this one.',
+  ],
+  'special-success:big-one': [
+    '{player}\'s big one comes off!',
+    'What a kick from {player}!',
+    '{player} has turned the paddock around.',
+  ],
+  // Line him up fired (its card), and came off: a big hit of his.
+  'special:line-him-up': [
+    '{player} lines them up!',
+    '{player} has picked his man.',
+    '{player} is lining up the big hit.',
+  ],
+  'special-success:line-him-up': [
+    '{player} lines him up!',
+    'Squared up and dropped by {player}!',
+    '{player} lines him up and puts him down!',
+  ],
   'signature-play': [
     `{player} calls ${POSTS_CHARGE_PLAY.name}!`,
     `${POSTS_CHARGE_PLAY.name} from {player}!`,
@@ -305,7 +365,8 @@ const ENDS_KICK: ReadonlySet<string> = new Set([
 /** Lines that matter: a try, a sin bin, a clean break, a penalty, a kick that wins it, the whistles. The strip holds one a moment before any other line replaces it. */
 const IMPORTANT_KEYS: ReadonlySet<string> = new Set([
   'scrum-win:steal',
-  'signature-play', 'signature-success',
+  'signature-play', 'signature-success', 'special:flat-chat', 'special-success:flat-chat',
+  'special:big-one', 'special-success:big-one', 'special:line-him-up', 'special-success:line-him-up',
   'try', 'try:bonus', 'line-break', 'fresh-impact:carry', 'fresh-impact:tackle', '40-20', 'field-goal:good', 'held-up', 'goal-line-stand', 'dead-ball:forced', 'tackle:ankle-tap', 'tackle:try-saver', 'penalty', 'penalty:offside', 'penalty:high', 'penalty:recalled',
   'scuffle', 'scuffle-win', 'scuffle-draw', 'penalty:scuffle', 'sin-bin:scuffle',
   'sin-bin', 'sin-bin:high', 'sin-bin:professional', 'sin-bin:repeat', 'sin-bin:offside', 'chase',
@@ -425,9 +486,17 @@ export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record
       return `penalty-choice:${d === 'goal' || d === 'touch' ? d : 'tap'}`;
     case 'coach-call':
       if (d?.startsWith('set-play:')) return 'coach-call:play';
+      if (d?.startsWith('special:')) return LINES[`coach-call:${d}`] ? `coach-call:${d}` : 'coach-call:special';
       return isCoachCall(d) && callIsPenalty(d) ? `${e.kind}:penalty` : e.kind;
     case 'call-paid':
+      if (d === 'special') return 'call-paid:special';
       return isCoachCall(d) && callIsPenalty(d) ? `${e.kind}:penalty` : e.kind;
+    case 'special':
+    case 'special-success': {
+      // `flat-chat` or `flat-chat:coach`: the special's own lines.
+      const id = d?.split(':')[0];
+      return id && LINES[`${e.kind}:${id}`] ? `${e.kind}:${id}` : e.kind;
+    }
     case 'try':
       return d === 'bonus' ? 'try:bonus' : 'try';
     case 'conversion':

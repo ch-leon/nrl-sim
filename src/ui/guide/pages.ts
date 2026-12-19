@@ -149,7 +149,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Career path',
-        text: 'From the grounds, tap Career path to open Season ▸ Fixtures. The path shows your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional. After a Series win, the path links to your first win in History.',
+        text: 'Season ▸ Fixtures shows your career path beside the ladder: your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional. Once the regular season ends, your finals sit at the top of the fixtures. After a Series win, the path links to your first win in History.',
         link: 'ladder',
       },
       {
@@ -169,7 +169,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         heading: 'Advancing further',
         bullets: [
           'Play Week starts the club fixture when one is scheduled. Once the match is on screen, you can Skip to full time.',
-          `A long advance stops early when something needs you: nobody fit to play (sign someone or the round is forfeited), an injury, a contract about to run out, a decision card in News, or money: the week the balance goes into the red, and the week the balance passes the ${fmtMoney(ECON.FORCED_SALE_FLOOR)} floor (not every week in the red). A negative balance does not sell a player.`,
+          `A long advance stops early when something needs you: nobody fit to play (sign someone or the round is forfeited), an injury, a contract about to run out, a decision card in the inbox, or money: the week the balance goes into the red, and the week the balance passes the ${fmtMoney(ECON.FORCED_SALE_FLOOR)} floor (not every week in the red). A negative balance does not sell a player.`,
         ],
       },
       {
@@ -329,12 +329,12 @@ export const CLUB_PAGES: readonly GuidePage[] = [
     screen: 'news',
     sections: [
       {
-        text: 'Every few weeks a decision turns up: a fan day, a sponsor’s offer, a player unsettled at a rival, a story about one of yours. A chip on the grounds names it, News shows it at the top and Play Week wears a red count; Review opens the card. Each choice says what surely happens and, on its own line, any risk.',
+        text: 'Every few weeks a decision turns up: a fan day, a sponsor’s offer, a player unsettled at a rival, a story about one of yours. The ✉ top right turns red and counts them, and the inbox lists them under Needs you; Review opens the card. While one has weeks left, Play Week wears a small red count. When this week would take its default, Play Week turns red and reads Answer 1 first: a tap opens the card, and you can still take the default and advance. Each choice says what surely happens and, on its own line, any risk.',
       },
       {
         bullets: [
           'Most cards give you two weeks to answer. A storm decision closes at kickoff, and a sponsor call gives you a shorter window. The season-end trip is due before you play the first week of the new season.',
-          'Play Week never takes a default without asking: with a card waiting it lists what is pending, and you answer now or take the defaults and go.',
+          'Play Week never takes a default without asking: when a card would fall due it opens it first, and with one that has weeks left it asks whether to answer now or later.',
           'Money from a choice goes through the ledger like everything else, and the outcome is posted to News. Some choices leave a temporary effect for a few weeks.',
           `A risky choice shows the odds and what can happen. A Welfare Manager halves the risk. A ban shows as BAN on the squad and the player misses the stated number of fixture weeks. After the season the boys ask for a trip to ${activePack().events.trip.destination}, and you can hold a local send-off instead.`,
           'A new card stops a multi-week advance and opens; once it is answered, Keep advancing carries on to the same end.',
@@ -367,7 +367,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         heading: 'Supporters and the board',
         bullets: [
           `A new club has ${supportersText(REP_BASELINE)} supporters, and home crowds follow the count. Supporters move with the finish: the top four gain (${signedSupporters(4)} for first, down to ${signedSupporters(1)}), the bottom four lose (${signedSupporters(-1)} to ${signedSupporters(-4)}), each finals win adds ${fmtSupporters(supporterDelta(REP_FINALS_WIN))} and a lost grand final ${fmtSupporters(supporterDelta(REP_GRAND_FINAL_LOSS))}. The count then settles ${percent(REP_DECAY)} of the way back toward ${supportersText(REP_BASELINE)}, so a club has to keep earning them.`,
-          `The board sets objectives each season (a ladder finish, beating a rival, or building) and keeps 5 points of patience: a missed objective costs one, a clean sweep earns one back, and zero means the sack. Reaching the grand final, or winning the premiership, meets the ladder finish from any place on the table, and a premiership season is never a sacking. Cash is not an objective. A building goal asks only for facilities the cash can pay for when the goals are set, at the cheapest build price, and it is left off when the cash cannot buy one. Each one met pays ${fmtMoney(BOARD.GRANT_PER_MET)} and ${supporterChangeText(BOARD.REP_PER_MET)}. Easy pays ${percent(DIFFICULTY.easy.prize)} of the grant and Hard ${percent(DIFFICULTY.hard.prize)}.`,
+          `The board sets objectives each season (a ladder finish, beating a rival, or building) and keeps 5 points of patience: a missed objective costs one, a clean sweep earns one back, and zero means the sack. Reaching the grand final, or winning the premiership, meets the ladder finish from any place on the table, and a premiership season is never a sacking. Cash is not an objective. A building goal asks only for facilities the cash can pay for when the goals are set, at the cheapest build price, and it is left off when the cash cannot buy one. Each one met pays ${fmtMoney(BOARD.GRANT_PER_MET)} and ${supporterChangeText(BOARD.REP_PER_MET)}. Easy pays ${percent(DIFFICULTY.easy.prize)} of the grant and Hard ${percent(DIFFICULTY.hard.prize)}. "The board wants", at the top of Season ▸ Ladder and on Staff & Board, shows how each objective stands: tap one for where you are.`,
         ],
       },
       {
@@ -431,8 +431,8 @@ export const CLUB_LOOP_GUIDE = {
   scouts: `Send the scouts (Recruit, beside Sort) for new names mid-season. It needs a Scout Office and costs ${REFRESH_PRICE_STEP} Electrolytes the first time in a season and ${REFRESH_PRICE_STEP} more each time after; the count starts again each season. They bring ${REFRESH_NEW_FACES.join(' / ')} new faces by Scout Office level, as good as the usual list, and the list is rebuilt with them first. The confirm shows the price, the Electrolytes left and how many; who they are, you see once they’re back.`,
   /** The squad page's Missions (#999): what a mission is and where they live. */
   get missions(): GuideSection {
-    const r = MISSIONS.roundabout, b = MISSIONS.bushBus, l = MISSIONS.longLunch, t = MISSIONS.showAndTell;
-    const SCARF = gearDef('nansScarf');
+    const r = MISSIONS.roundabout, b = MISSIONS.bushBus, l = MISSIONS.longLunch, t = MISSIONS.showAndTell, k = MISSIONS.kevSession;
+    const SCARF = gearDef('nansScarf'), BOOTS = gearDef('kevsLastPair');
     const tellSupporters = t.reward.kind === 'supporters' ? t.reward.amount : 0;
     const lunchNames = LUNCH_SPONSOR_IDS.map(id => SPONSORS[id].name.replace(/'/g, '’')).join(', ');
     const lunchSteps = l.reward.kind === 'sponsorProgress' ? l.reward.steps : 0;
@@ -445,6 +445,7 @@ export const CLUB_LOOP_GUIDE = {
         `${t.name}: the week after an outreach day, the local primary asks for a first-grader. One of your best nine goes for ${t.weeks} week for ${t.cost.snags ?? 0} Snags and brings back ${tellSupporters} supporters, with any milestone they reach. It needs a Canteen. With no minimum squad he can go even if it leaves you short, and you play a man down.`,
         'The confirm shows every match he misses, the week he’s back for, the price and the Electrolytes (or, for a lunch or Show and Tell, the Snags) left. One job is out at a time. Call him home any time between matches: he’s back for the next one with nothing, and what you paid stays spent.',
         `The first ${t.name} back while the kit bag hasn’t got ${SCARF.name.replace(/'/g, '’')} brings it home too: ${SCARF.effect} One scarf a club; called home, he brings none.`,
+        `${k.name.replace(/'/g, '’')} turns up now and then until you have the boots it hands out. One of your best nine goes for ${k.weeks} week for ${k.cost.snags ?? 0} Snags and comes home with ${BOOTS.name.replace(/'/g, '’')}. ${BOOTS.effect} Put them on a player in the Kit bag and, a week later, his team sheet carries that trait for the match. Take them off and the next sheet doesn’t.`,
       ],
     };
   },

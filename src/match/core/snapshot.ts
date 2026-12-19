@@ -66,6 +66,30 @@ export type StepSnap = {
   reachY: number;
 });
 
+/** Presentation facts captured before a won duel stops the defender's body. */
+export interface MissSnap {
+  move: 'step' | 'fend';
+  tick: number;
+  x: number; y: number;
+  approachX: number; approachY: number;
+  runX: number; runY: number;
+  carrier: ContactPlayer;
+  speed: number;
+  special: boolean;
+  consecutive: boolean;
+}
+
+/** Presentation anchor for a tackler going down after a shoulder bump or a wrestle. */
+export interface FallSnap {
+  tick: number;
+  x: number; y: number;
+  runX: number; runY: number;
+  carrier: ContactPlayer;
+  wrestle: boolean;
+  index: number;
+  behind: boolean;
+}
+
 export interface PlayerSnap {
   side: Side;
   slot: number;
@@ -87,7 +111,15 @@ export interface PlayerSnap {
   caughtTick?: number;
   /** Presentation facts only; deadlines and outcomes still belong to the sim. */
   step?: StepSnap;
-  kick?: { startedTick: number; strikeTick: number; untilTick: number; kind: 'punt' | 'grubber' | 'drop' };
+  /** Only the defender drawn out of the line by a successful dummy. */
+  dummyBite?: Pick<DummyPassSnap, 'startedTick' | 'towardY'>;
+  miss?: MissSnap;
+  fall?: FallSnap;
+  kick?: {
+    startedTick: number; strikeTick: number; untilTick: number; kind: 'punt' | 'grubber' | 'drop';
+    /** On kick-offs and goal-line drop-outs the approach heading can still point back at the mark. */
+    restartDir?: 1 | -1;
+  };
   /**
    * A shot at goal (#669), on the kicker from the tick he is on his spot (`readyTick`) to the end of the
    * conversion: the tick the boot meets the ball (the kick's `startedTick` and `strikeTick`) and the way
@@ -315,4 +347,21 @@ export interface WrestleSnap {
   slot: number;
   fight: number;
   men: number;
+}
+
+/**
+ * A copy of `s` that the sim cannot change afterwards: the players, the ball and
+ * its holder, the events, the clock, the score and the wrestle are copied a level
+ * deep. A replay keeps these after its sim is gone (`replayRange` in engine.ts).
+ */
+export function copySnapshot(s: Snapshot): Snapshot {
+  return {
+    ...s,
+    players: s.players.map((p) => ({ ...p })),
+    ball: { ...s.ball, holder: s.ball.holder ? { ...s.ball.holder } : null },
+    events: s.events.map((e) => ({ ...e })),
+    ...(s.clock ? { clock: { ...s.clock } } : {}),
+    ...(s.score ? { score: { ...s.score } } : {}),
+    ...(s.wrestle ? { wrestle: { ...s.wrestle } } : {}),
+  };
 }

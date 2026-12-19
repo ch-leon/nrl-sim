@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   IPHONE_UA, OUT_ROOT, advanceOnce, closeWeekSummary, leaveFullTimeForClub,
-  log, openNav, playSkippedWeek, skipFromPill, startServer,
+  log, openNav, openLeaguePanel, playSkippedWeek, skipFromPill, startServer,
 } from '../common.mjs';
 
 const RUN = 'nrl-sim-grand-final-week';
@@ -54,7 +54,7 @@ export async function runGrandFinalWeek(browser) {
         const r = button.getBoundingClientRect();
         const x = r.left + r.width / 2;
         const y = r.top + r.height / 2;
-        const prologue = button.closest('.gf-entry, .gf-stop, .gf-local, .gf-reunion, .hb-ring');
+        const prologue = button.closest('.gf-entry, .gf-stop, .gf-local, .gf-reunion, .biff');
         const minimum = prologue ? 44 : 35;
         if (r.left < -1 || r.right > innerWidth + 1 || r.width < minimum || r.height < minimum) {
           return 'bounds ' + JSON.stringify(r);
@@ -161,8 +161,13 @@ export async function runGrandFinalWeek(browser) {
         const clock = await page.locator('.nrl-mo-clock').first().textContent();
         if (path === 'normal') {
           await tap('[data-hb-start]');
-          await tap('[data-hb-swing]');
-          await tap('[data-hb-brace]');
+          await visible('.biff[data-mode=fight]');
+          await tap('[data-biff-punch]');
+          await page.waitForFunction(() => {
+            const bar = document.querySelector('.biff .player .legs i');
+            return bar && bar.style.transform.startsWith('scaleX(0.');
+          });
+          await tap('[data-biff-block]');
         } else {
           await page.waitForTimeout(1200);
           await tap('[data-hb-skip]');
@@ -188,8 +193,10 @@ export async function runGrandFinalWeek(browser) {
       const result = (await run()).result;
       assert.ok(result);
       evidence.result = result;
-      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [8, 9]);
-      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [20, 6]);
+      // Revision 44 (goal-line hold, #1629): fast wins and skip loses, so both the trophy and the
+      // loss board stay covered. Fast was 34–18 and skip 0–39 (0–33 before #1634's late-lead tighten).
+      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [15, 10]);
+      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [8, 10]);
       if (result.won) {
         assert.ok(await page.locator('.gf-cup').evaluate(cup => {
           const copy = document.querySelector('.gf-poster-copy');
@@ -287,6 +294,7 @@ export async function runGrandFinalWeek(browser) {
         for (let i = 2; i < 6; i++) await playSkippedWeek(page);
         assert.equal((await club()).week, 6);
         await openNav(page, 'fixtures');
+        await openLeaguePanel(page, 'extras');
         await tap('[data-open-cup-details]');
         await tap('[data-open-cup-action="enter"]');
         await page.locator('.nrl-cup-dialog button').filter({ hasText: 'Close' }).tap();

@@ -1,3 +1,5 @@
+import { drawMiss, MISS_WIDTH, MISS_HEIGHT } from './missEffects';
+import type { MissFrame } from './miss';
 import type Phaser from 'phaser';
 import { PixelBuffer } from '../../../art/pixel';
 import { CONTACT_H, CONTACT_W } from '../../../art/prototype/contact';
@@ -7,10 +9,14 @@ import { HEIGHT, WIDTH } from '../../../art/prototype/player';
 import type { PitchPicture } from './pose';
 import { MatchArtRegistry } from '../../../scenes/matchArt';
 import { readFrame, storeFrame, type StoredFrame } from './codec';
-import { drawFrame, frameKey, type Size, type Uniform } from './frame';
+import { drawFrame, frameKey, type HeadStore, type Size, type Uniform } from './frame';
 import { Primer } from './prime';
 import { inFront, overlap, reveal, soften, type Sight, type Surface } from './sight';
 import { FrameStore } from './store';
+import { paintBench } from '../../../art/match/bench';
+import { drawSeated } from './seated';
+import type { BenchFrame, OfficialFrame } from '../../../scenes/matchOfficials';
+import { drawOfficial } from './officials';
 
 interface Tile {
   key: string;
@@ -24,6 +30,7 @@ interface Tile {
 export interface TrialOptions {
   direct: boolean;
   warm: boolean;
+  reuseHeads?: boolean;
   items: number;
   bytes: number;
 }
@@ -35,6 +42,7 @@ export class Tiles {
   private readonly registry: MatchArtRegistry;
   private readonly slots = new Map<string, Tile>();
   readonly frames: FrameStore<StoredFrame>;
+  private readonly heads?: HeadStore;
   private readonly primer?: Primer;
   private uploaded = 0;
   private painted = 0;
@@ -50,7 +58,13 @@ export class Tiles {
 
   constructor(private readonly scene: Phaser.Scene, readonly size: Size, private readonly options: TrialOptions) {
     this.registry = new MatchArtRegistry(scene);
-    this.frames = new FrameStore(options.items, options.bytes);
+    // Heads borrow from the frame allowance, including when the lab sets a tiny cache.
+    const reuse = size === 88 && options.reuseHeads && !options.direct;
+    const headBytes = 60 * 64 * 4;
+    const items = reuse ? Math.min(48, Math.floor(options.items / 4), Math.floor(options.bytes / (8 * headBytes))) : 0;
+    const bytes = items * headBytes;
+    if (items) this.heads = new FrameStore(items, bytes);
+    this.frames = new FrameStore(options.items - items, options.bytes - bytes);
     if (options.warm && !options.direct) this.primer = new Primer(this.frames);
   }
 
@@ -58,7 +72,7 @@ export class Tiles {
     if (this.closed) throw new Error('The match art has been released');
     let tile = this.slots.get(slot);
     if (!tile) {
-      const key = this.registry.texture('lab-chibi-' + slot, new PixelBuffer(width, height));
+      const key = this.registry.canvas('lab-chibi-' + slot, width, height);
       if (!this.scene.textures.exists(key)) throw new Error('No canvas available for the trial');
       const canvas = this.scene.textures.get(key) as Phaser.Textures.CanvasTexture;
       const image = canvas.getContext().createImageData(width, height);
@@ -73,7 +87,15 @@ export class Tiles {
     const key = frameKey(person, p, half, this.size);
     if (tile.last === key) return tile.key;
     this.primer?.request({ person, picture: p, half, epoch: this.frames.epoch, size: this.size });
-    return this.submit(tile, key, () => drawFrame(person, p, half, this.size));
+    return this.submit(tile, key, () => drawFrame(person, p, half, this.size, this.heads));
+  }
+
+  // Only simultaneous misses need separate wide canvases, regardless of who missed.
+  miss(index: number, person: Uniform, m: MissFrame) {
+    const tile = this.tile('miss-' + index, MISS_WIDTH, MISS_HEIGHT);
+    const key = JSON.stringify(['miss', person.id, m.reaction, m.highlight, m.frame, m.back, m.fend, m.back && m.left]);
+    if (tile.last === key) return tile.key;
+    return this.submit(tile, key, () => drawMiss(person, m));
   }
 
   pair(layout: ContactLayout, wearer: Wearer, facing: 'front' | 'back') {
@@ -83,6 +105,35 @@ export class Tiles {
       wearer(pose.carrier.player).id, ...pose.defenders.map(d => wearer(d.player).id)]);
     if (tile.last === key) return tile.key;
     return this.submit(tile, key, () => drawPair(pose, wearer, facing, layout.left, this.size));
+  }
+
+  /** Empty seats and changes of occupant share one canvas per side. */
+  bench(frame: BenchFrame, cast: ReadonlyMap<string, Uniform>) {
+    const scale = this.size / WIDTH;
+    const slot = 'bench-' + frame.side;
+    const tile = this.tile(slot, frame.width * scale, frame.height * scale);
+    const key = JSON.stringify([slot, this.size, frame.who]);
+    if (tile.last === key) return tile.key;
+    return this.submit(tile, key, () => {
+      const people = frame.seats.map((_, i) => {
+        const who = frame.who[i];
+        if (!who) return null;
+        const person = cast.get(who);
+        if (!person) throw new Error('Missing seated player');
+        return drawSeated(person, this.size);
+      });
+      return paintBench(frame.seats, people, frame.kit, scale).buf;
+    });
+  }
+
+  /** One tile per official. Their looks and kit are fixed for this fixture. */
+  official(frame: OfficialFrame) {
+    const slot = frame.role === 'referee' ? 'referee' : 'judge-' + frame.index;
+    const tile = this.tile(slot, this.size, HEIGHT * this.size / WIDTH);
+    const pose = frame.role === 'referee' ? [frame.signal, frame.frame, frame.stride, frame.arm] : [frame.pose, frame.jog];
+    const key = JSON.stringify([slot, this.size, frame.facing, ...pose]);
+    if (tile.last === key) return tile.key;
+    return this.submit(tile, key, () => drawOfficial(frame, this.size));
   }
 
   private submit(tile: Tile, key: string, paint: () => PixelBuffer) {
@@ -157,6 +208,7 @@ export class Tiles {
     return {
       masked: this.masked, restored: this.restored, scratchBytes: this.scratch?.data.byteLength ?? 0,
       textures, textureBytes, stagingBytes: textureBytes, peakKey: this.peakKey,
+      heads: this.heads?.stats(),
       worker: this.primer?.report(), cache: this.frames.stats(), uploaded: this.uploaded, painted: this.painted,
       decoded: this.decoded, indexed: this.indexed, paintMs: this.paintMs, uploadMs: this.uploadMs,
     };
@@ -168,6 +220,7 @@ export class Tiles {
     this.slots.clear();
     this.primer?.close();
     this.frames.close();
+    this.heads?.close();
     // Like MatchScene, wait for Phaser to finish destroying game objects on shutdown.
     if (shutdown) setTimeout(() => this.registry.destroy(), 0);
     else this.registry.destroy();

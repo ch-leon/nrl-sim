@@ -148,7 +148,7 @@ export const TAP_COUNT = Math.max(...STEPS.map((s) => s.tap));
  */
 export const HINTS: Readonly<Record<string, string>> = {
   lineup: 'Pick your nine on the Pitch and open Roles to appoint your captain or goal-kicker.',
-  news: 'Check News for results and warnings, with decisions on the grounds and a red count on Play Week.',
+  news: 'Your inbox: decisions on top (one due this week turns Play Week red), then results and warnings.',
   finance: "See where every dollar comes and goes here, and find the board's season goals in Staff & Board.",
   contracts: 'Keep an eye on expiry dates so you can re-sign a bloke before he walks or sell him for a fee.',
 };
@@ -952,7 +952,7 @@ body.nrl-match-active .nrl-tutorial, .nrl-tutorial[hidden] { display: none; }
   .nrl-tutorial-bubble, .nrl-tutorial-centered {
     top: auto;
     bottom: calc(var(--nrl-nav-h, 4.5rem) + 12px);
-    left: calc(12px + var(--nrl-safe-l, 0px));
+    left: calc(12px + var(--nrl-safe-l, 0px) + var(--nrl-rail-w, 0px)); /* right of the rail (#1633) */
     right: auto;
     transform: none;
     /* 300px with border-box is ~265px of copy: every step fits unscrolled at
@@ -970,7 +970,7 @@ body.nrl-match-active .nrl-tutorial, .nrl-tutorial[hidden] { display: none; }
     flex-direction: row;
     align-items: center;
     gap: 0.6rem;
-    left: calc(0.75rem + var(--nrl-safe-l, 0px));
+    left: calc(0.75rem + var(--nrl-safe-l, 0px) + var(--nrl-rail-w, 0px));
     right: calc(0.75rem + var(--nrl-safe-r, 0px));
     bottom: calc(var(--nrl-nav-h, 3.5rem) + 4px);
     max-width: 640px;

@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, NO_INSETS, recruitListView, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openLeaguePanel, NO_INSETS, recruitListView, setupStep, topRightProblems } from '../common.mjs';
 
 /**
  * The play-test's large-text and tap-target fixes (Wave 4 prompt 12, #399), at 568×320
@@ -17,7 +17,9 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
  *   - #422: every pitch and bench tile on Lineup is tapped over a 44px band (a tap 21px
  *     above, below and either side of its middle still lands on it), with no page scroll;
  *   - #418: the decisions chip's Review is tapped over the chip's 44px height, and the
- *     chip is clear of the board chip and the dock.
+ *     chip is clear of the board chip and the dock;
+ *   - #1379: "The board wants" atop SEASON ▸ Ladder: 44px goal rows, words whole, the
+ *     detail opening and closing in place.
  * The text size goes on the root the way Settings puts it there (textSize.ts
  * applyTextSize), and in the save, before the first tap: the onboarding has no Settings.
  */
@@ -375,22 +377,66 @@ export async function runLargeTextTargets(browser) {
         }
         return out;
       });
-      // #418: the decisions chip on the grounds.
-      await step('decisions-chip', async (rec) => {
+      // #1379: "The board wants" atop SEASON ▸ Ladder, in the narrow ladder column: each goal a 44px
+      // row whose words stay whole, its detail opening in place on a tap and closing on a second.
+      await step('board-wants', async (rec) => {
+        await home();
+        await openNav(page, 'ladder');
+        await openLeaguePanel(page, 'board'); // behind the strip's Board chip (#1651)
+        const block = '[data-board-wants="ladder"]';
+        await page.waitForSelector(`${block} .nrl-board-goal-row`);
+        await page.waitForTimeout(250);
+        const out = await targetProblems(page, `${block} .nrl-board-goal-row`, safe);
+        const fit = () => page.evaluate((sel) => {
+          const box = document.querySelector(sel);
+          const br = box.getBoundingClientRect();
+          const bad = [];
+          if (box.scrollWidth > box.clientWidth + 1) bad.push(`the block scrolls sideways (${box.scrollWidth} > ${box.clientWidth})`);
+          for (const e of box.querySelectorAll('.nrl-board-goal-name, .nrl-board-goal-detail, .nrl-board-status, .nrl-board-goal-more:not([hidden]), .nrl-board-wants-title, .nrl-board-patience, .nrl-board-strikes')) {
+            const r = e.getBoundingClientRect();
+            if (!r.width) continue;
+            if (e.scrollWidth > e.clientWidth + 1) bad.push(`"${e.textContent.trim().slice(0, 20)}" is cut off`);
+            if (r.right > br.right + 1 || r.left < br.left - 1) bad.push(`"${e.textContent.trim().slice(0, 20)}" runs past the block`);
+          }
+          for (const row of box.querySelectorAll('.nrl-board-goal-row')) {
+            const r = row.getBoundingClientRect();
+            if (r.height < 43.5) bad.push(`a goal row is ${Math.round(r.height)}px tall`);
+          }
+          return { bad, size: `${Math.round(br.width)}×${Math.round(br.height)}` };
+        }, block);
+        const closed = await fit();
+        out.push(...closed.bad);
+        const row = page.locator(`${block} .nrl-board-goal-row`).first();
+        await row.tap();
+        if ((await row.getAttribute('aria-expanded')) !== 'true') out.push('a tap did not open the goal\'s detail');
+        const more = page.locator(`${block} .nrl-board-goal-more`).first();
+        if (!(await more.isVisible())) out.push('the goal\'s detail is not shown after a tap');
+        const opened = await fit();
+        out.push(...opened.bad.map((p) => `open: ${p}`));
+        await page.screenshot({ path: join(OUT, `board-wants-${size}.png`) });
+        await row.tap();
+        if (await more.isVisible()) out.push('a second tap did not close the goal\'s detail');
+        rec.notes.push(`block ${closed.size} closed, ${opened.size} open; ${await page.locator(`${block} .nrl-board-goal`).count()} goals`);
+        return out;
+      });
+      // #418, #1378: with a card due, the grounds have no chip; the ✉ is the red pill beside ⚙ and
+      // PLAY WEEK reads ANSWER 1 FIRST. Both take a tap and keep their words whole at large text.
+      await step('decisions-due', async (rec) => {
         await home();
         if (!(await page.evaluate(() => window.__nrlShowCard?.('baliTrip')))) throw new Error('card hook failed');
-        await page.waitForSelector('[data-decisions-chip]:not([hidden]) .nrl-decisions-review');
+        const red = '.nrl-dock [data-hud="advance"][data-answer-first]';
+        await page.waitForSelector(red);
+        await page.waitForSelector('[data-nav-inbox][data-inbox-pending]');
         await page.waitForTimeout(250);
-        const out = await targetProblems(page, '[data-decisions-chip] .nrl-decisions-review', safe);
-        out.push(...await page.evaluate(() => {
-          const a = document.querySelector('[data-decisions-chip]').getBoundingClientRect();
-          return ['.nrl-board-chip:not([hidden])', '.nrl-dock'].filter((s) => {
-            const b = document.querySelector(s)?.getBoundingClientRect();
-            return b && b.width > 0 && !(b.bottom <= a.top || b.top >= a.bottom || b.right <= a.left || b.left >= a.right);
-          }).map((s) => `the chip overlaps ${s}`);
-        }));
-        const box = await page.locator('[data-decisions-chip] .nrl-decisions-review').boundingBox();
-        rec.notes.push(`Review ${Math.round(box.width)}×${Math.round(box.height)}, tapped over the chip's 44px`);
+        const out = await topRightProblems(page);
+        out.push(...await targetProblems(page, '[data-nav-inbox]', safe, false)); // a 32px chip padded to 44 by ::after, like ⚙
+        out.push(...await targetProblems(page, red, safe));
+        const label = await page.locator(`${red} .nrl-dock-advance-label`).evaluate((e) => ({ text: e.textContent.trim(), clipped: e.scrollWidth > e.clientWidth + 1 }));
+        if (label.clipped) out.push(`"${label.text}" is cut off`);
+        if (await page.locator('.nrl-hub-chips, [data-decisions-chip]').count()) out.push('a chip is mounted on the grounds');
+        const pill = await page.locator('[data-nav-inbox]').boundingBox();
+        rec.notes.push(`pill "${(await page.locator('[data-nav-inbox]').textContent()).trim()}" ${Math.round(pill.width)}×${Math.round(pill.height)}; PLAY WEEK "${label.text}"`);
+        await page.screenshot({ path: join(OUT, 'decisions-due.png') });
         return out;
       });
       await ctx.close();

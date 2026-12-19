@@ -103,6 +103,14 @@ const WORDS: Readonly<Record<string, { word: string; tone: PopupTone; big?: bool
   // that breaks down over the man who tucks it. Neither is a big moment: a play's line break or try is.
   'set-play': { word: 'PLAY!', tone: 'attack' },
   'signature-play': { word: `${POSTS_CHARGE_PLAY.short.toUpperCase()}!`, tone: 'attack' },
+  // Flat chat (specials.md): over the man as his tank fills, whoever called it.
+  'special:flat-chat': { word: 'FLAT CHAT!', tone: 'attack' },
+  'special:flat-chat:coach': { word: 'FLAT CHAT!', tone: 'attack' },
+  // The big one and Line him up (specials.md): over the man as it fires.
+  'special:big-one': { word: 'THE BIG ONE!', tone: 'attack' },
+  'special:big-one:coach': { word: 'THE BIG ONE!', tone: 'attack' },
+  'special:line-him-up': { word: 'LINE HIM UP!', tone: 'defence' },
+  'special:line-him-up:coach': { word: 'LINE HIM UP!', tone: 'defence' },
   'play-breaks-down': { word: 'BROKE DOWN', tone: 'neutral' },
   // Chasing late (#651): over the half of the side that has to chase it.
   chase: { word: 'CHASING!', tone: 'attack' },

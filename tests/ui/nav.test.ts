@@ -97,7 +97,7 @@ describe('hidden entries (Lineup, Recruit: Squad segments)', () => {
 });
 
 // #369: Squad's red dot when a contract ends within 4 weeks: no number, a label, never in More.
-import { badgeView, moreBadgeCount } from '../../src/ui/nav';
+import { badgeView, inboxView, moreBadgeCount } from '../../src/ui/nav';
 
 describe('the dot (#369)', () => {
   it('shows a dot with no number, read out by its label', () => {
@@ -430,6 +430,100 @@ describe('the ⚙ menu and open() for CLUB and the grounds (#1377)', () => {
   });
 });
 
+describe('the ✉ inbox beside ⚙ (#1378)', () => {
+  beforeEach(() => { stubDocument(); bus.clear(); });
+  afterEach(() => { closeScreen(); vi.unstubAllGlobals(); });
+  it('reads a plain ✉, or the red pill "✉ n TO ANSWER" while decisions wait', () => {
+    expect(inboxView(0)).toEqual({ text: '✉', label: 'Inbox', pending: false });
+    expect(inboxView(1)).toEqual({ text: '✉ 1 TO ANSWER', label: 'Inbox, 1 decision to answer', pending: true });
+    expect(inboxView(2)).toMatchObject({ text: '✉ 2 TO ANSWER', label: 'Inbox, 2 decisions to answer' });
+  });
+
+  it('measures the initial width once and publishes later border-box widths in an animation frame', () => {
+    let reportWidth = (_width: number): void => {};
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    const frames: FrameRequestCallback[] = [];
+    const cancelFrame = vi.fn();
+    vi.stubGlobal('ResizeObserver', class {
+      observe = observe;
+      disconnect = disconnect;
+      constructor(callback: (entries: Pick<ResizeObserverEntry, 'borderBoxSize'>[]) => void) {
+        reportWidth = (width) => callback([{ borderBoxSize: [{ inlineSize: width, blockSize: 32 }] }]);
+      }
+    });
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
+    vi.stubGlobal('cancelAnimationFrame', cancelFrame);
+    const nav = createNav();
+    const inbox = document.querySelector('[data-nav-inbox]')!;
+    expect(observe).toHaveBeenCalledWith(inbox, { box: 'border-box' });
+    const readWidth = vi.fn(() => 40);
+    Object.defineProperty(inbox, 'offsetWidth', { get: readWidth });
+    const publish = vi.spyOn(document.documentElement.style, 'setProperty');
+    nav.registerScreen('news', 'News', () => {}, { inbox: true });
+    expect(publish).toHaveBeenLastCalledWith('--nrl-inbox-w', '48px');
+    nav.setBadge('news', 2);
+    expect(readWidth).toHaveBeenCalledTimes(1);
+    reportWidth(132);
+    expect(publish).toHaveBeenCalledTimes(1);
+    frames.shift()!(0);
+    expect(publish).toHaveBeenLastCalledWith('--nrl-inbox-w', '140px');
+    expect(readWidth).toHaveBeenCalledTimes(1);
+    reportWidth(144);
+    nav.destroy();
+    expect(disconnect).toHaveBeenCalledOnce();
+    expect(cancelFrame).toHaveBeenCalledWith(1);
+  });
+
+  it('measures a changed badge when ResizeObserver is unavailable', () => {
+    vi.stubGlobal('ResizeObserver', undefined);
+    const nav = createNav();
+    const inbox = document.querySelector('[data-nav-inbox]')!;
+    Object.defineProperty(inbox, 'offsetWidth', {
+      get: () => inbox.hasAttribute('data-inbox-pending') ? 128 : 40,
+    });
+    const publish = vi.spyOn(document.documentElement.style, 'setProperty');
+    nav.registerScreen('news', 'News', () => {}, { inbox: true });
+    expect(publish).toHaveBeenLastCalledWith('--nrl-inbox-w', '48px');
+    nav.setBadge('news', 1);
+    expect(publish).toHaveBeenLastCalledWith('--nrl-inbox-w', '136px');
+    nav.setBadge('news', 0);
+    expect(publish).toHaveBeenLastCalledWith('--nrl-inbox-w', '48px');
+    nav.destroy();
+  });
+
+  it('is no tab and no tile; its count is the pill; a tap opens it and a second closes it', () => {
+    const nav = createNav();
+    nav.registerScreen('news', 'News', () => openScreen(el('div'), undefined, 'news'), { inbox: true });
+    nav.registerScreen('help', 'Guide', () => {}, { gear: true });
+    nav.registerScreen('finance', 'Finance', () => {}, { more: true });
+    const body = document.body as unknown as StubNode;
+    const inbox = body.querySelector('[data-nav-inbox]')!;
+    // Beside ⚙, top right; not among the tabs or CLUB's tiles.
+    expect(inbox.parentNode).toBe(body.querySelector('[data-nav-gear]')!.parentNode);
+    expect(inbox.hidden).toBe(false);
+    expect(body.querySelectorAll('.nrl-office-name').map((n) => n.textContent)).toEqual(['Finance']);
+    expect(body.querySelectorAll('[data-screen="news"]')).toEqual([]);
+    expect(inbox.textContent).toBe('✉');
+    expect(inbox.hasAttribute('data-inbox-pending')).toBe(false);
+    nav.setBadge('news', 1);
+    expect(inbox.textContent).toBe('✉ 1 TO ANSWER');
+    expect(inbox.hasAttribute('data-inbox-pending')).toBe(true);
+    expect(inbox.getAttribute('aria-label')).toBe('Inbox, 1 decision to answer');
+    nav.setBadge('news', 0);
+    expect(inbox.textContent).toBe('✉');
+    inbox.click();
+    expect(activeScreen()).not.toBeNull();
+    expect(inbox.getAttribute('aria-current')).toBe('page');
+    inbox.click();
+    expect(activeScreen()).toBeNull();
+    // open('news') and ui:openScreen keep working for the key.
+    nav.open('news');
+    expect(activeScreen()).not.toBeNull();
+    nav.destroy();
+  });
+});
+
 describe('Office locks (#482)', () => {
   beforeEach(() => { stubDocument(); bus.clear(); });
   afterEach(() => vi.unstubAllGlobals());
@@ -461,10 +555,10 @@ describe('Office locks (#482)', () => {
   });
   it('leaves a tile without a lock callback unchanged', () => {
     const nav = createNav(); const open = vi.fn();
-    nav.registerScreen('news', 'News', open, { more: true });
+    nav.registerScreen('contracts', 'Contracts', open, { more: true });
     const body = document.body as unknown as StubNode;
     body.querySelector('[data-nav-more]')!.click();
-    const tile = body.querySelector('[data-screen="news"]')!;
+    const tile = body.querySelector('[data-screen="contracts"]')!;
     expect(tile.hasAttribute('aria-disabled')).toBe(false);
     tile.click(); expect(open).toHaveBeenCalledOnce();
     nav.destroy();

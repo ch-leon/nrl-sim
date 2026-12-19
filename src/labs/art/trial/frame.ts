@@ -3,8 +3,12 @@ import { resolveKits } from '../../../art/match/kitClash';
 import { castLooks } from '../../../art/prototype/player';
 import type { Side } from '../../../match/core/snapshot';
 import type { TeamSheet } from '../../../sim/events';
-import { drawCarry, reflected } from '../chibi/carry';
+import { drawCarry, reflected, type CarryPose } from '../chibi/carry';
 import { chibiLook, type ChibiLook, type Subject } from '../chibi/identity';
+import { head } from '../chibi/head';
+import { palette, type PixelBuffer } from '../chibi/ink';
+import type { FrameStore } from './store';
+import { isCheer } from './finish';
 import { tee } from './moments';
 import { centreOffset, matchPose, type PitchPicture } from './pose';
 
@@ -39,7 +43,9 @@ export function matchCast(sheets: Record<Side, TeamSheet>, club?: ClubCast) {
       if (people.has(who)) throw new Error('Ambiguous player on a team sheet');
       const player = entry.id && squad?.find(p => p.id === entry.id);
       const look = player ? chibiLook({ ...entry, position: player.position }, cast) : cast(who);
-      people.set(who, uniform(side, who, kits[side], look));
+      const position = player ? player.position : entry.position;
+      const runner = position === 'hooker' || position === 'halfback' ? { ...look, runningRole: position } : look;
+      people.set(who, uniform(side, who, kits[side], runner));
     }
     return people;
   };
@@ -50,18 +56,36 @@ export function matchCast(sheets: Record<Side, TeamSheet>, club?: ClubCast) {
 export function frameKey(person: Uniform, p: PitchPicture, half: number, size: Size) {
   return person.id + JSON.stringify([size, p.who, p.action, p.frame, p.strideFrame, p.facing, p.left,
     p.possession, p.movement, p.tired, p.lookUp, p.teeFlip, half, p.turn, p.release?.x, p.release?.y,
-    p.blink, p.breathe, p.jump, p.stop, p.jink, p.followThrough, p.runUp, p.scoreAge, p.scoreEntry, p.sole?.[0], p.sole?.[1]]);
+    p.blink, p.breathe, p.jump, p.stop, p.jink, p.lowEscape, p.followThrough, p.restartKick, p.kickLanding, p.runUp, p.scoreAge, p.scoreEntry, p.reducedDive, p.showBall, p.sole?.[0], p.sole?.[1]]);
 }
 
 export function hand(person: Uniform, p: PitchPicture, half: number) {
   return centreOffset(matchPose(person.look, p, half), p.left !== !!p.turn);
 }
 
+export type HeadStore = FrameStore<{ pixels: PixelBuffer; bytes: number }>;
+
+/** Contact uses its own braced drawing. Fatigue is painted after mounting the head. */
+function actorHead(store: HeadStore, person: Uniform, p: PitchPicture, pose: CarryPose) {
+  const key = person.id + '/' + p.facing + (p.blink ? '/blink' : '') + '/' + (pose.mouth ?? '') + '/' + (pose.hairSway ?? 0);
+  const hit = store.get(key);
+  if (hit) return hit.pixels;
+  const pixels = head(person.look, palette(person.look, person.kit), p.facing, pose.hairSway, !!p.blink, false, pose.mouth);
+  store.put(store.epoch, key, { pixels, bytes: pixels.data.byteLength });
+  return pixels;
+}
+
 /** Phaser mirrors the actor. Undo the study viewer's mirror after lettering so the number reads correctly. */
-export function drawFrame(person: Uniform, p: PitchPicture, half: number, size: Size) {
+export function drawFrame(person: Uniform, p: PitchPicture, half: number, size: Size, heads?: HeadStore) {
   const mirrorPrint = p.facing === 'back' && p.left;
+  const pose = matchPose(person.look, p, half);
+  // Keep the card expression between reactions, including on a direct seek.
+  if (isCheer(p.action) || p.action === 'chestBump') pose.mouth = 'smile';
+  else if (p.action === 'handsOnHead' || p.action === 'call') pose.mouth = 'parted';
+  else if (p.action === 'armsFolded' || p.action === 'handsOnHips') pose.mouth = 'closed';
   const { pixels } = drawCarry(person.look, {
-    pose: matchPose(person.look, p, half), kit: person.kit, resolution: size,
+    ...(heads && size === 88 ? { face: actorHead(heads, person, p, pose) } : {}),
+    pose, kit: person.kit, resolution: size,
     facing: p.facing, left: mirrorPrint, reverseLegs: !!p.turn, blink: !!p.blink,
     possession: p.possession && p.action !== 'goalRoutine' && p.action !== 'teeKick' && p.action !== 'highReach',
   });

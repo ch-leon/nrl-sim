@@ -7,10 +7,11 @@ import { cardSheetBonuses } from '../../src/systems/cardBonuses';
 import { gameplayDigest } from '../helpers/gameplayDigest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { preparePack, selectPack } from '../../src/content';
 import { advanceUntil } from '../../src/core/advance';
 import { runMatch } from '../../src/match/league/match';
+import { applyTuning } from '../../src/match/league/tuning';
 import { LiveSim } from '../../src/match/league/live';
 import * as matchEngine from '../../src/match/league/match';
 import { eventOpportunities } from '../../src/systems/eventOpportunities';
@@ -1082,6 +1083,8 @@ describe('a League week with the card week on', () => {
 
   it('keeps granting picks in the finals and saves the queue at season end', async () => {
     // Chasing late (#651, revision 30) put seed 573's season out on a starter's injury; 574 plays through.
+    // Flat chat (#1581, revision 40) moves rival flyers' matches and puts 574 out on one too, so it plays with specials off.
+    onTestFinished(applyTuning({ 'specials.on': 0 }));
     activeLeague(574);
     const s = getState();
     setState({
@@ -1143,9 +1146,17 @@ describe('a League week with the card week on', () => {
     // Revision 37 (#1262) changes the matches in both careers through projected runs and fullback positioning.
     // Mini missions 6-8 (#1359-#1361) change seed 577's draws (mentor and curfew offers, delayed team talks).
     // Conditioning (#1362) adds the fitness guru to seed 577's decision draws.
-    [577, '93600882e281799f36cd00e2d999574ed8c119b4525f1e866f6a5495c44650c7'],
-    [911, '4b6dda15f4cf5f2e2e64ca46bf30981e5666742d1a22c8321f24fcbbf6ae6d94'],
+    // Revision 41's bigger tank and line-break second wind change the matches in both careers
+    // (577 was 93600882…, 911 was 4b6dda15…).
+    // Revision 43 changes both again through goal-line defence (577 was 382663b6…, 911 was db611c69…).
+    // BIFF (#329) turns the occasional incident on for these careers.
+    [577, 'c4a79d42537ba5cd71272e0cc3204934d9ed2133f77483dd3ec4a55d21e41eb9'],
+    // With #1625's specials off, seed 911's goal-line fingerprint is a16137af… (3bc813f0… was measured with specials on).
+    [911, '00bc33a0ea0c776c1bef3c3366ddd3b8f1ff52cdf5ab064bf4fa01f456030403'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
+    // The big one and Line him up (#1582, revision 43) move rival kickers' and hookers' matches; with
+    // specials off both careers hold their fingerprints, so the pin plays with specials off.
+    onTestFinished(applyTuning({ 'specials.on': 0 }));
     let fingerprint = '';
     const run = (hook: boolean): string[] => {
       clearTickHooks(); clearSeasonHooks(); bus.clear();
@@ -1453,7 +1464,7 @@ describe('League match offers', () => {
       expect(vsPlayer.scrumPlays).toEqual(['tap-rambo', 'long-ball']);
       expect(vsRival.scrumPlays).toEqual(vsPlayer.scrumPlays);
     }
-    expect(gameplayDigest(before)).toMatchInlineSnapshot(`"a7184eae4a0430cca87a61c9af84ae8b2c392d7efc666cac1052266359f69d26"`);
+    expect(gameplayDigest(before)).toMatchInlineSnapshot(`"8552f77055c37e76e21fb74989b85f99ca6f36fd69aa5c6a07cf937ed406d667"`);
     expect(sheets(dealt)).toEqual(before);
     expect(sheets(rerolled)).toEqual(before);
   });

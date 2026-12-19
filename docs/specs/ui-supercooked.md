@@ -223,7 +223,7 @@ Each row: mockup → current source → what changes. Anything not listed keeps 
   - **Moment banners** (TRY, penalty goal, field goal, sin bin) sit under the chip.
   - **Coach** sits at bottom left. **Pause, Speed and Skip** sit together at bottom right, with Plan beside them when available. The pitch stays visible between the controls.
   - The **speed button** starts at 1× each fresh match and cycles through 2×, 4× and 8× before returning to 1×. A parked match resumes at its selected speed.
-- **`41-match-coach-calls`**: tray above the bar. Header: ball and tackle, "1 call this set · match keeps playing". Big 2-column tiles of **only the calls legal now** (name + one-line effect), set plays from the Playbook as tiles with a SET PLAY tag and the IQ check. Footer: "Next: … from tackle n" (`coachCallsText`).
+- **`41-match-coach-calls`**: tray above the bar. Header: ball and tackle, "One call a set · match paused". Big 2-column tiles of **only the calls legal now** (name + one-line effect), set plays from the Playbook as tiles with a SET PLAY tag and the IQ check. Footer: "Next: … from tackle n" (`coachCallsText`).
 - **`42-match-half-time`**: bottom sheet. Score and a one-line read first, the opponent's tendency on the right, then Attack / Defence / Bench as three segmented rows (white selected), a line explaining the picked option, the plays line, and **Start 2nd half ▸**. The same sheet is the pre-match plan sheet (§6).
 - **`43-match-full-time`**: centred card. Result tag, big score, one line, three effect pills (ladder move, gate, injuries), player of the match with portrait and stars, Report (outline) and **Back to club ▸**.
 - **`44-match-report`**: both teams with tries and goals, a one-line story, the plan change, **Back to club ▸**; right column five stats with split bars (home white, away green) and **All stats ▸** for the rest.
@@ -235,7 +235,7 @@ Each row: mockup → current source → what changes. Anything not listed keeps 
 
 ### Club (Phase 3)
 
-- **`20-club-home`** → `screens/clubHome.ts`: grounds clear; one decisions card top-left (count badge in accent, the top item, Review). The dock's money is labelled **CASH**.
+- **`20-club-home`** → `screens/clubHome.ts`: grounds clear, with no card on them (#1378). Decisions are the ✉ inbox top right (a red "✉ n TO ANSWER" pill while one waits) and, when one falls due, PLAY WEEK in red ("ANSWER n FIRST ▸"). The dock's money is labelled **CASH**.
 - **`21-building-popup`** → `screens/build.ts` (facility popup): name + ✕, level as three bars, **Now / Next level** boxes side by side (the effect values), upkeep line "on the salary cap", **Upgrade to Ln · $X**, then Move and Demolish.
 - **`22-build`** → `screens/build.ts`: All / Training / Club; tiles show name, price (accent), one plain line of what it does, footprint and upkeep on the cap. Built: "BUILT · Ln · tap it on the grounds". One-only already built: amber "ONE ONLY · ALREADY BUILT".
 - **`23-league`** → `screens/fixtures.ts` and the ladder: ladder with last-5 form as lettered dots (W green, L amber), your row highlighted, dashed accent line under the finals cut; right column **next opponent card** (home/away, their stars, ladder spot, record, last meeting), then your run of fixtures.
@@ -249,7 +249,7 @@ Each row: mockup → current source → what changes. Anything not listed keeps 
 
 - **`50-office`** → `nav.ts` Office sheet: all real tiles (Finance, Contracts, Staff & Board, Coach calls, Playbook, News, History, Kit & colours, Guide, Settings, Save & quit) in 4 columns; a tile that wants you gets an accent dot and accent status line.
 - **`51-finance`** → `screens/finance.ts`: left: Salary cap tile (used / cap, bar, next season), Next home gate, Contracts (accent when any are due, View ▸). Right: This week / Season P&L / Ledger. This week = cash in lines and Net, plus the note that wages, upkeep and staff come off the cap, not cash.
-- **`52-staff-board`** → `screens/board.ts`: patience as five pips; each objective a card with one status chip; staff rows with wage and Hire (outline) / Release (destructive); the attack coach as four choice buttons with wages, locked ones saying why.
+- **`52-staff-board`** → `screens/board.ts`: "The board wants" (`boardGoals.ts`, #1379, also atop SEASON ▸ Ladder): each objective a row with one status chip and its detail on a tap, then patience as five pips; staff rows with wage and Hire (outline) / Release (destructive); the attack coach as four choice buttons with wages, locked ones saying why.
 - **`53-news`** → `inbox.ts`: filter (All/Info/Good/Alert); the decisions banner on top with **Review** as the primary; feed grouped by week; dot colour = kind; coach lines with the Coach tag in italics; contract rows keep their Contracts button.
 - **`54-history`** → `screens/history.ts`: summary line, Seasons / Records; each season a card row (best finish highlighted green), Review and Books buttons.
 - **`55-kit`** → `screens/kit.ts`: big home and away previews left; club name + Rename, home pattern and trim, away jersey and trim on the right; Club default and **Save kit**.

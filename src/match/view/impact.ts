@@ -7,8 +7,8 @@
 //   1  A try, a diving save, a clean line break, a 40/20: about ×0.35 for 900 ms, eased in and
 //      out, and the close-up.
 //   2  A big hit, a bust, a strip, an intercept, a held-up: a ~90 ms freeze on the contact
-//      tick, a shake the same size on screen at any zoom, a dust puff there (the
-//      contest layer draws it).
+//      tick, a shake the same size on screen at any zoom, and a mark from the contest layer: dust
+//      on contact or open sparks on a catch.
 //   3  Every other big pop-up: the pop-up alone.
 import type { SimEvent } from '../core/snapshot';
 import type { Popup } from './popups';
@@ -59,13 +59,17 @@ export function shakeIntensity(px: number, cameraWidth: number, zoom: number): n
   return px / (Math.max(cameraWidth, 1) * z * z);
 }
 
-/** Prefers-reduced-motion, read the same way as src/fx/atmosphere.ts. */
-export function reducedMotion(): boolean {
+/** Keep the live query for renderers that need to follow changes during a fixture. */
+export function reducedMotionQuery(): MediaQueryList | undefined {
   try {
-    return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    return typeof window === 'undefined' ? undefined : window.matchMedia?.('(prefers-reduced-motion: reduce)');
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+export function reducedMotion(): boolean {
+  return !!reducedMotionQuery()?.matches;
 }
 
 /** What an impact moves: the runner's clock and the main camera, read as they are now (the zoom changes with the close-up). */

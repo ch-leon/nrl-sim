@@ -42,7 +42,8 @@ async function checkCards(page, inset) {
     const sheetBox = sheet.getBoundingClientRect();
     const dock = document.querySelector('.nrl-nav').getBoundingClientRect();
     return {
-      left: sheetBox.left, right: innerWidth - sheetBox.right, dockGap: dock.top - sheetBox.bottom,
+      // Clear of the dock: above it, or right of it when it stands as the rail (#1633).
+      left: sheetBox.left, right: innerWidth - sheetBox.right, dockGap: Math.max(dock.top - sheetBox.bottom, sheetBox.left - dock.right),
       horizontalOverflow: document.documentElement.scrollWidth > innerWidth || browser.scrollWidth > browser.clientWidth,
       clipped: cards.filter(card => {
         const body = card.querySelector('.nrl-cardpart-body');
@@ -119,6 +120,57 @@ async function checkWeekRecovery(context, reduced) {
   assert.ok(recovery && recovery.value < 72, 'week start animates the reduced value on the Squad card');
   assert.equal(recovery.frames.some(frame => 'width' in frame), !reduced);
   assert.equal(recovery.frames.some(frame => 'opacity' in frame), reduced);
+}
+
+// #1413. Compare the same saved squad without revealing the names in review images.
+export async function compareSquadPortraits(browser, out) {
+  const context = await browser.newContext({
+    viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true,
+    deviceScaleFactor: 2, userAgent: IPHONE_UA, reducedMotion: 'reduce',
+  });
+  await context.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
+  const page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  try {
+    await startClub(page);
+    const capture = async (mode, width) => {
+      const shot = async (label, selector) => {
+        const images = page.locator(selector);
+        await images.first().waitFor();
+        const art = await images.evaluateAll(async nodes => {
+          await document.fonts.ready;
+          await Promise.all(nodes.map(node => node.decode()));
+          return nodes.map(node => ({ src: node.currentSrc, width: node.naturalWidth }));
+        });
+        assert.ok(art.every(image => image.width === width), mode + ' ' + label);
+        await page.screenshot({
+          path: join(out, 'portraits-' + mode + '-' + label + '.png'), animations: 'disabled',
+          style: '.nrl-row-name, .nrl-cardpart-title, .nrl-player-name { visibility: hidden !important }',
+        });
+        return art.map(image => image.src);
+      };
+      await openNav(page, 'squad');
+      const rows = await shot('list', '.nrl-squad-list .nrl-squad-face');
+      await page.locator(view('cards')).tap();
+      const cards = await shot('cards', '.nrl-squad-card-grid .nrl-cardpart-portrait');
+      assert.equal(cards.length, rows.length);
+      assert.ok(cards.every((src, i) => src === rows[i]), 'same faces in squad order');
+      await page.locator(view('list')).tap();
+      await page.locator('.nrl-squad-list .nrl-squad-face').first().tap();
+      const detail = await shot('detail', '.nrl-player-portrait');
+      assert.ok(detail[0] === rows[0], 'first row opens the same portrait');
+      return page.evaluate(() => window.__nrlState().squad.map(p => p.id));
+    };
+    const current = await capture('chibi', 84);
+    await page.locator('.nrl-player-modal .nrl-back').tap();
+    await toGrounds(page);
+    await page.goto(BASE + '&portraitTrial=game');
+    await page.locator('[data-nrl-continue-1]').tap();
+    await page.locator(dockSquad).waitFor();
+    assert.deepEqual(await capture('original', 48), current);
+  } finally {
+    await context.close();
+  }
 }
 
 export async function runSquadCards(browser) {
@@ -204,6 +256,13 @@ export async function runSquadCards(browser) {
     } finally {
       await cardWeek.close();
     }
+  }
+  try {
+    await compareSquadPortraits(browser, out);
+    console.log('ok Squad portraits at 568×320');
+  } catch (error) {
+    failures++;
+    console.log('FAIL Squad portraits — ' + error.message);
   }
   return failures;
 }

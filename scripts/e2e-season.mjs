@@ -178,6 +178,12 @@ const matchSpeed = async (speed) => {
   if ((await b.getAttribute('data-speed')) !== String(speed)) throw new Error(`the speed button reads ×${await b.getAttribute('data-speed')}, not ×${speed}`);
 };
 const navTo = async (id) => {
+  if (id === 'news') {
+    // #1378: the ✉ inbox beside ⚙, not a CLUB tile.
+    if (!(await sheetOpen(id))) await press(page.locator('[data-nav-inbox]').first());
+    await page.waitForSelector('.nrl-screen-region[data-screen-key="news"]');
+    return;
+  }
   if (await sheetOpen(id)) {
     if (id === 'squad') await squadList();
     return;
@@ -482,19 +488,13 @@ async function answerCards(rec) {
   const s = await save();
   const pending = s?.eventDeck?.pending ?? [];
   if (!pending.length) return 0;
-  // 3a: the decisions chip on the bare grounds, its REVIEW opening the cards one at a time.
-  // (News lists them on one row too, #345, and is the way in with a sheet up.)
+  // #1378: the ✉ inbox beside ⚙ opens News with Needs you on top; its Review opens the
+  // cards one at a time.
   await closeAny();
-  if (await page.locator('.nrl-screen-region').count()) await goHome();
-  // The Week Start payout and receipt hide the grounds' decision chip together.
-  // Let that sequence finish before trying to use the chip.
+  // Let the Week Start payout and receipt finish before reaching for the inbox.
   await page.locator('body.nrl-week-start-focus').waitFor({ state: 'detached', timeout: 20000 });
-  const chip = page.locator('[data-decisions-chip]:not([hidden]) .nrl-decisions-review:visible');
-  if (await chip.count()) await press(chip.first(), { timeout: 25000 });
-  else {
-    await navTo('news');
-    await tap('[data-decisions-open]');
-  }
+  await navTo('news');
+  await tap('[data-news-needs] [data-decisions-open]');
   await page.waitForSelector('.nrl-event-card');
   let n = 0;
   while (await page.locator('.nrl-event-card').count()) {
@@ -542,9 +542,10 @@ async function play() {
   await ctx.addInitScript(() => {
     new MutationObserver(() => {
       document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
+      document.querySelector('.biff[data-mode=intro] [data-hb-skip], .biff[data-mode=result] [data-hb-continue]')?.click();
       if (sessionStorage.getItem('nrlE2eCloseSummary') !== '1') return;
       document.querySelector('[data-week-summary] [data-summary-close]')?.click();
-    }).observe(document, { childList: true, subtree: true });
+    }).observe(document, { childList: true, subtree: true, attributeFilter: ['data-mode'] });
   });
   page = await ctx.newPage();
   page.setDefaultTimeout(10000);
@@ -1113,10 +1114,8 @@ async function play() {
     if (!halfTimeDone && (await halfTimeCard().count())) await playHalfTime(rec);
     if (await page.locator('.nrl-mo-final').count()) return 'no set call before full time';
     if (!(await page.locator('.nrl-mo-bar [data-coach]').count())) return 'no COACH button on the match screen';
-    // At ×8 the calls on offer switch with possession every second or so and are never still
-    // long enough for a locator click: call at ×1, opening the tray and tapping its first row
-    // inside the page, then go back to ×8. The half-time sheet can come up between the check
-    // above and this tap (it covers the bar): play it, then set the speed.
+    // Look for a set call at ×1. Half-time can cover the bar between the check
+    // above and this tap, so continue the match before setting the speed.
     try {
       await matchSpeed(1).catch(async (e) => {
         if (halfTimeDone || !(await halfTimeCard().count())) throw e;
@@ -1145,7 +1144,11 @@ async function play() {
         // A locked tile can be tapped for its unlock hint, not to make a call.
         const b = [...document.querySelectorAll('.nrl-mo-calls:not([hidden]) [data-call]:not([data-locked]):not(:disabled)')]
           .find((el) => !/^(kickoff-short|kickoff-long|take-two|tap-go|fresh-legs)$/.test(el.getAttribute('data-call') ?? ''));
-        if (!b) return null;
+        if (!b) {
+          // Close the tray so the next attempt sees a later tick.
+          if (document.querySelector('.nrl-mo-calls:not([hidden])')) coach.click();
+          return null;
+        }
         b.click();
         const badge = document.querySelector('.nrl-mo-coach-badge');
         return { call: b.getAttribute('data-call'), made: badge?.getAttribute('data-state') === 'made', badge: badge?.textContent?.trim() ?? '', lit: b.hasAttribute('data-called') };
@@ -1153,7 +1156,7 @@ async function play() {
     });
     if (finished) return 'no set call before full time';
     const trayClosed = call && await page.waitForSelector('.nrl-mo-calls[hidden]', { state: 'attached', timeout: 3000 }).then(() => true, () => false);
-    // Leave the tray shut: open, it hides every speed but the one playing.
+    // Release the tray hold even if no call landed.
     await page.evaluate(() => {
       const coach = document.querySelector('.nrl-mo-bar [data-coach]');
       if (coach?.getAttribute('aria-expanded') === 'true') coach.click();

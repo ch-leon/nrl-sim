@@ -55,7 +55,7 @@ Leon's choices on 2 December 2026. The reasons are in the section named.
 | 4 | Gear that speeds player growth | None in the first set (Growth) |
 | 5 | Swapping | Free between matches, and a new item takes a week to wear in (Wearing gear) |
 | 6 | When a player leaves or retires | His gear goes back in the kit bag (Wearing gear) |
-| 7 | Gear that changes a match | Not in Stage 4. Later, one item at a time, through the match lab (Reaching the match) |
+| 7 | Gear that changes a match | Not in Stage 4. Later, one item at a time, through the match lab (Reaching the match). **Withdrawn 16 December 2026:** gear reaches the match by lending a trait, with no kit-bag budget ([Specials](specials.md), D2) |
 | 8 | When to build | #1006 to #1012 can be built before Stage 3 lands, from rewards already in the game (Where gear comes from) |
 
 ## One gear concept
@@ -272,6 +272,18 @@ code that already owns that rule; none is in `src/match`.
 
 ## Reaching the match
 
+**16 December 2026. Leon withdrew decision 7.** [Specials](specials.md) is the way in:
+an item lends its wearer a trait, so the match reads the trait and still reads no gear.
+The kit-bag budget below ("less than one level of a coach call") no longer applies;
+strong gear is wanted and is toned down only if a match stops being a contest. What is
+below still describes Stage 4 as built, and "one item at a time, through the lab"
+still holds.
+
+**Built 18 December 2026 (#1583).** The first lent trait is Kev's Last Pair (Big Boot II, from
+Kev's Specialist Session, a Stage 3a mission). The two match effects #945 sketched for it were
+not built. Details: [Specials](specials.md), Gear lends a trait. What follows is Stage 4 as it was
+before: it is still true of the nine items it lists.
+
 Stage 4 adds no match rule, no match input and no dice (decision 7). The team sheet
 for a given squad is the same with gear on or off, and nothing under `src/match`
 reads gear. #1008 tests both and compares seeded match results on those sheets.
@@ -297,7 +309,7 @@ people will want. Not in Stage 4, and only this way:
 - Rivals have no gear, so every match item is pure advantage to the coach. Agree a
   budget for the whole kit bag before the first one ships. Starting point: a full
   kit bag moves win rate by less than one level of a coach call does.
-- First candidate: Kev's Last Pair, earned from a Kev's specialist session mission.
+- First candidate: Kev's Last Pair, earned from a Kev's specialist session mission. Built in #1583 as a lent trait (see above), not as #945's two effects.
 
 ## Save section
 

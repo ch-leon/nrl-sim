@@ -94,10 +94,9 @@ these boundaries; neither is a prerequisite or implemented by this contract.
   and page-lifecycle helpers. `src/commercial/entitlements.ts` accesses browser
   storage and exposes a dev-only window hook. Do not describe all core/commercial
   modules as DOM-free or all persistence as already routed through one adapter.
-- `src/world/placement.ts` mixes pure placement validation, money/state operations,
-  a scene registry and Phaser `PlacementController` glue. `src/systems/undo.ts`
-  imports its placement helpers, so that dependency is not fully separated.
-  Keep rules in the existing operations rather than copying them into screens.
+- `src/world/placement.ts` owns the placement controls, scene registry and player
+  build command. It and `src/systems/undo.ts` use the site validation and demolition
+  operations in `src/world/facilityOperations.ts`. Undo owns the open offer.
 - `src/match/view/livePlayback.ts` currently drives `LiveSim`, records events and
   publishes completion as well as drawing (§6.1). These are real orchestration
   responsibilities in a view module; drawing itself is never result authority.
@@ -110,6 +109,53 @@ Deferred overlay decomposition
 [#527](https://github.com/ch-leon/nrl-sim/issues/527) and the later Preact decision
 [#528](https://github.com/ch-leon/nrl-sim/issues/528) must preserve these contracts;
 this document does not start their implementation.
+
+### 1.3 The sport boundary
+
+Other sports will be forks of this repository
+([decision](project/records/decision-log/other-sports-are-forks-rugby-league-imports-are-pinned.md),
+[#1586](https://github.com/ch-leon/nrl-sim/issues/1586)). The sport is
+`src/match/`: the rugby league rules in `league/`, and the view, lab, balance and
+preview code built on them. The club shell is everything in `src/` outside
+`src/match/`. The shell may import `src/match/core/` freely.
+
+Ten files in `src/match/` are shared: a second sport uses them unchanged
+([#1595](https://github.com/ch-leon/nrl-sim/issues/1595) to
+[#1598](https://github.com/ch-leon/nrl-sim/issues/1598),
+[#1609](https://github.com/ch-leon/nrl-sim/issues/1609)).
+
+- In `core/`: `engine.ts` (`Runner`, `replayTo` and `replayRange`, generic over the
+  snapshot type), `flag.ts`, `vec.ts`, `body.ts`, `ball.ts` and `knobs.ts` (the knob
+  registry).
+- `lab/runControl.ts`: `RunControl` drives a `Runner` for any snapshot type and
+  reads and writes the seed, tick and Flag code.
+- In `balance/`: `sweep.ts`, `stats.ts` and `run.ts` (plan expansion, statistics and
+  the run loop, which takes the sport's plan check, measure, report and knob list).
+
+`tests/qa/sportNeutral.test.ts` lists them and fails if one imports anything but
+another of them or a Node built-in. Importing nothing from the sport is not the same
+as holding nothing of it: Flag codes start `nrl1`, and `ball.ts` has kick and grubber
+flights beside the general ones. The rest of `core/` is rugby league: `snapshot.ts`
+(the snapshot's types, which the engine's type parameter defaults to) and `field.ts`
+(a field with in-goals).
+
+The shell's existing imports of `src/match/league/` are pinned, one line per file
+and module, in `tests/qa/sportBoundary.pinned.json`, and
+`tests/qa/sportBoundary.test.ts` fails on any new one. Do not add one: take what
+you need as data (a parameter, `GameState`, the content pack) or put the code under
+`src/match/`. If there is no other way, add the line to the pinned file and say why
+in the PR. When an import goes, delete its line; the list only shrinks. Tests,
+`scripts/` and `balance/` are exempt.
+
+The pinned file lists every direct import of `league/`, so it is where a fork for
+another sport starts. It is not the whole list. The test guards `league/` only: the
+shell's imports of `src/match/view/`, `lab/`, `balance/`, `preview.ts` and
+`fieldSettings.ts` are not pinned, and a re-export through them is not caught
+(`src/match/view/counterRead.ts` passes on the league's counter matrix). A fork
+replaces those folders too, apart from the shared files above. It also changes what
+no import shows: positions and stats typed in `src/core/state.ts`, the content pack
+(`src/content/`), the match art in `src/art/match/`, the save keys in
+`src/core/storageKeys.ts` and the app id in `capacitor.config.ts`.
 
 ## 2. Directory layout
 
@@ -138,9 +184,11 @@ src/
                            #   freeagency, contracts, aging, youth, morale, board, staff,
                            #   events, cardWeek (#846), suspension, undo, liveMatchRecord, …
   match/                   # the match sim (BAK-207), §6
-    core/                  # sport-neutral: fixed-step engine, bodies, ball, field, snapshots
+    core/                  # fixed-step engine (generic over the snapshot), bodies, ball, Flag codes,
+                           #   field and snapshots (rugby league),
+                           #   knobs.ts (the knob registry: path, check, apply, restore, list)
     league/                # rugby league (Nines): rules, roles, tactics, traits, fatigue,
-                           #   sheets.ts, match.ts (runMatch), tuning.ts (knobs by name)
+                           #   sheets.ts, match.ts (runMatch), tuning.ts (the league's knob tables)
       live.ts              # entry: LiveSim, the per-tick step over the modules below
       live/                # LiveSim's layers, each extending the one before:
         types.ts           #   player, phase and option types, shared text
@@ -155,8 +203,10 @@ src/
         contact.ts         #   passing, the tackle contest, the wrestle, scoring
         positioning.ts     #   attack options, defensive targets, movement, legs
     view/                  # LivePlayback and the drawn layers (§6), commentary, replay
-    lab/                   # /#lab dev page: teams/seed, play/pause/step/scrub, Flag
-    balance/               # balance harness: plans, measures, reports (balance/README.md)
+    lab/                   # /#lab dev page: teams/seed, play/pause/step/scrub, Flag;
+                           #   runControl.ts is the sport-neutral part (Runner, seed, tick, Flag code)
+    balance/               # balance harness: plans, measures, reports (balance/README.md);
+                           #   sweep.ts, stats.ts and run.ts are sport-neutral (plan expansion, statistics, run loop)
   sim/                     # MatchEvent / MatchResult types, weather
   scenes/                  # BootScene, GroundsScene, MatchScene (+ art and life helpers)
   world/                   # iso math, camera, A* paths, placement, build feedback, readability
@@ -175,7 +225,7 @@ scripts/
   e2e-webkit.mjs           # WebKit layout/portrait checks; GROUPS maps sections to CI shards
   e2e-webkit/              # the sections, by shard: match/, text/, screens/, portrait/
                            #   (common.mjs: sizes, server, logging)
-  balance.ts               # the balance harness runner (npm run balance)
+  balance.ts               # the balance harness's rugby league entry (npm run balance)
 tests/                     # Vitest specs mirroring src/; tests/qa/ (corpus, soak);
                            #   tests/fixtures/saves/ (the save corpus, §4)
 docs/specs/                # per-ticket technical specs
@@ -598,9 +648,10 @@ simulation inputs; cosmetic presentation choices must not consume its RNG.
   `facility-<defId>-<level>` for levels 1–3, and decor. Boot paints only the placed
   facilities; any other is painted on first show (`ensureFacilityTexture`) or in idle
   slices (`paintFacilitiesWhenIdle`).
-- Building (`src/world/placement.ts`, `buildFeedback.ts`, `ghostPreview.ts`, `buildFx.ts`):
-  rules and money for build, move and demolish live in `placement.ts`; the rest is
-  presentation (tinted ghost, scaffolding, pop-in), skipped under `prefers-reduced-motion`.
+- Building uses `src/world/placement.ts` for build, move and upgrade commands.
+  `src/world/facilityOperations.ts` handles footprint checks, demolition and refunds.
+  `buildFeedback.ts`, `ghostPreview.ts` and `buildFx.ts` handle the tinted ghost,
+  scaffolding and pop-in. The animations respect `prefers-reduced-motion`.
 - Grounds life (`src/world/groundsLife.ts` plans, `src/scenes/groundsLife.ts` draws):
   a capped, seeded cast of players, staff and fans walking the grounds. Presentation only.
 - Kits (`src/art/match/kit.ts`, `kitClash.ts`): `GameState.kit` registers with

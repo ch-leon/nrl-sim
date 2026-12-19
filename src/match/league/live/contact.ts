@@ -62,6 +62,21 @@ export abstract class LiveContact extends LivePenalties {
     }
     event.contact = this.visualContact ?? info;
   }
+  /** Keep the release point on this defender's existing slide. Another contact
+   * can start before he gets up, and the carrier can already be past him. */
+  private beatenDefender(c: Player, d: Player, to: Vec, wrestleIndex?: number) {
+    this.lock(d, 'down', 16, to);
+    d.cooldownUntil = this.tick + LIVE.beatenCooldown;
+    const { pos, heading } = c.body;
+    const separation = sub(d.body.pos, pos);
+    const along = dot(heading, separation);
+    d.slide!.fall = {
+      tick: this.tick, x: pos.x, y: pos.y, runX: heading.x, runY: heading.y,
+      carrier: { side: c.side, slot: c.slot, who: c.key },
+      wrestle: wrestleIndex !== undefined, index: wrestleIndex ?? 0,
+      behind: along < 0,
+    };
+  }
   // ── Actions ───────────────────────────────────────────────────────────────
   /**
    * A pass to `to`. `read` (#326, a set play's scripted pass only) scales the
@@ -287,6 +302,8 @@ export abstract class LiveContact extends LivePenalties {
     if (botched && botched.outcome !== 'ok' && botched.step === 1 && botched.men[0] === this.indexOf(c)) this.breakDown(c);
     const sit = this.situation(c, t, committed);
     const tr = contestTraits(c.traits, t.traits, sit, this.toLine(c) <= FINISHER_M);
+    // Line him up (specials.md): his Hitman big-hit bonus counts `hit` × on his own square tackles, to the end of the half.
+    tr.mods.bigHit = (tr.mods.bigHit ?? 0) + this.lineHimUpBonus(t, sit.angle === 'square');
     // The game plans weigh in: how much the attack wants the offload, how the line tackles.
     const plan = this.atkPlan(c);
     const dplan = this.defPlan();
@@ -313,6 +330,9 @@ export abstract class LiveContact extends LivePenalties {
       if (sp.bonus.fend) tr.mods.fend = (tr.mods.fend ?? 0) + sp.bonus.fend;
       if (sp.bonus.offload) tr.mods.offload = (tr.mods.offload ?? 0) + sp.bonus.offload;
     }
+    // Flat chat (specials.md): his first contact in the set busts more often, on this same roll.
+    const flatLift = this.flatChatLift(c);
+    if (flatLift > 0) tr.mods.broken = (tr.mods.broken ?? 0) + flatLift;
     this.startImpactCarry(c);
     const freshCarrier = c.impact !== null && c.impact.carryAt === c.catchTick && !c.impact.carryContested;
     if (freshCarrier) c.impact!.carryContested = true;
@@ -347,16 +367,16 @@ export abstract class LiveContact extends LivePenalties {
         if (tr.credit.broken?.id === 'finisher') this.tagFinish('break-tackle',c,t);
         this.tagDuel(c, t);
         this.tagContact(c, [t]);
-        this.lock(t, 'down', 16, add(t.body.pos, scale(back, -1.2)));
-        t.cooldownUntil = this.tick + LIVE.beatenCooldown;
+        this.beatenDefender(c, t, add(t.body.pos, scale(back, -1.2)));
         this.burst(c);
         return;
       case 'fend':
-        this.rememberSignature(c);
+        this.rememberSignature(c, 'fend');
         this.emit('fend', `${c.name} palms off ${t.name}`, c, credit);
         if (tr.credit.fend?.id === 'finisher') this.tagFinish('fend',c,t);
         this.tagDuel(c, t);
         this.tagContact(c, [t]);
+        this.recordMiss('fend', c, t);
         c.pose = 'fend';
         c.poseUntil = this.tick + 6;
         this.lock(t, 'tackled', 14, add(t.body.pos, scale(back, -1.5)));
@@ -414,6 +434,8 @@ export abstract class LiveContact extends LivePenalties {
       this.react(c, 'error');
       this.tagContact(c, [t]);
       this.events[this.events.length - 1]!.detail = 'contact';
+      // A big hit that knocks the ball loose is still his big hit (Line him up comes off on it).
+      if (outcome === 'big-hit') this.lineHimUpHit(t);
       this.lock(c, 'tackled', LIVE.contactTicks);
       this.lock(t, 'tackle', LIVE.contactTicks);
       this.lastTouch = c.side;
@@ -435,6 +457,8 @@ export abstract class LiveContact extends LivePenalties {
       this.emit('touch', `${t.name} bundles ${c.name} into touch`, t);
       this.tagContact(c, [t]);
       this.events[this.events.length - 1]!.detail = 'bundled';
+      // A big hit that bundles him into touch is still his big hit (Line him up comes off on it).
+      if (outcome === 'big-hit') this.lineHimUpHit(t);
       this.lock(c, 'tackled', LIVE.contactTicks);
       this.lock(t, 'tackle', LIVE.contactTicks);
       this.lastTouch = c.side;
@@ -445,6 +469,7 @@ export abstract class LiveContact extends LivePenalties {
     if (outcome === 'big-hit') {
       // Smashed backwards at contact: no wrestle, he is down.
       this.emit('big-hit', `${t.name} smashes ${c.name} backwards!`, t, credit);
+      this.lineHimUpHit(t);
       this.tagContact(c, [t]);
       if (this.scuffles && this.offerScuffle(t, c, 'big-hit')) return;
       const drive = scale(back, LIVE.driveBack);
@@ -589,10 +614,7 @@ export abstract class LiveContact extends LivePenalties {
       if (men.length === 1) this.tagDuel(c, men[0]!);
       this.tagContact(c, men, ph.t0);
       this.events[this.events.length - 1]!.detail = 'wrestle';
-      for (const d of men) {
-        this.lock(d, 'down', 16, add(d.body.pos, { x: -this.dir * 0.8, y: 0 }));
-        d.cooldownUntil = this.tick + LIVE.beatenCooldown;
-      }
+      men.forEach((d, i) => this.beatenDefender(c, d, add(d.body.pos, { x: -this.dir * 0.8, y: 0 }), i));
       c.lockUntil = this.tick;
       c.pose = 'run';
       c.poseUntil = 0;
@@ -724,7 +746,7 @@ export abstract class LiveContact extends LivePenalties {
     this.concededRun[other(scorer.side)]++;
     this.concededRun[scorer.side] = 0;
     this.points[scorer.side] += bonus ? NINES.bonusTryPoints : NINES.tryPoints;
-    this.rememberSignature(scorer);
+    this.rememberSignature(scorer, 'try');
     this.emit('try', bonus ? `TRY! ${scorer.name} goes round under the posts — five points for ${this.names[scorer.side]}` : `TRY! ${scorer.name} dives over for ${this.names[scorer.side]}`, scorer);
     if (bonus) this.events[this.events.length - 1]!.detail = 'bonus';
     // Dive and slide, then up to celebrate on the spot — he stays put until the restart.

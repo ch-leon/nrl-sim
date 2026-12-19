@@ -60,6 +60,7 @@ Live separation uses on-field players in their existing order, with locked playe
 | `live.contactTicks` / `live.downTicks` / `live.ptbTicks` / `live.rollTicks` / `live.dhHoldTicks` | `live/knobs.ts` | 9 / 10 / 11 / 4 / 6 | Tackle → down → play-the-ball → heel → dummy-half pause. Sum ≈ 2 s per ruck. `live.contactTicks` / `live.downTicks` now apply to a big hit only; a held tackle is the wrestle and its length sets "down" (§11). |
 | `live.dhDecisionLeadTicks` | `live/restarts.ts` `stepRuck` | 4 ticks (200 ms) | Ordinary dummy-half receiver/dart choice is committed this many ticks before the existing release (clamped to the hold). Leaves the first two pickup ticks; adds no delay. 0 retains the legacy release-time choice and RNG order. Manual inputs and sheets with set plays retain their existing decision path; admitted later controls/calls or an invalid recipient cancel the commitment without a fresh receiver roll. Moves RNG timing and can change match results (#672); recovery engine revision 5. |
 | `live.onsideM` | `live/knobs.ts` | 10 | The defensive line stands 10 m off the ruck. |
+| `live.holdGoalLine` | `live/knobs.ts` | 1 | Cap the line and winger cover at their own try line on a play-the-ball and the ensuing rush. The fullback still sweeps behind. Set to 0 to replay pre-revision-44 matches (#1629; it shipped as revision 44 after #1625 took 43). |
 | `live.markerReleaseTicks` | `live/knobs.ts` | 14 | Markers hold at the ruck this long after the heel (× defence preset `markerHold`). Dropped marker tackles from ~50% to ~25%. |
 | `live.markerStandM` / `live.markerGapM` | `live/knobs.ts` | 1.8 / 1.8 m | First marker stands this far toward the defending goal line from the mark; second stands this much farther behind him. Both stay on the mark's lateral coordinate. Each default gap is one body diameter, avoiding separation pushing a settled ruck sideways. See BAK-208 §5.2 and `tests/match/league/markers.test.ts`. |
 | `live.busyAfterPtb` | `live/knobs.ts` | 24 | The tackled man isn't a pass option this long. |
@@ -105,7 +106,7 @@ Tests: `tests/match/league/live.test.ts` (contest block).
 | Knob | File | Value | Effect |
 |---|---|---|---|
 | `PASS_SPEED` | `src/match/core/ball.ts` | 16 m/s | Flat pass speed. |
-| `pickReceiver` window | `src/match/league/tactics.ts` | depth 0.3–8 m, lateral 2–`MAX_LAT_M` 12 | Score −\|lat − 6\|·(1 − width) − 0.7·depth + prefer. |
+| `pickReceiver` window | `src/match/league/tactics.ts` | depth `RECEIVER_MIN_DEPTH_M` 0.3 (also Flat chat's pass to him)–8 m, lateral 2–`MAX_LAT_M` 12 | Score −\|lat − 6\|·(1 − width) − 0.7·depth + prefer. |
 | Pass vs carry (`live.passBase`) | `live/play.ts` `stepPlay` | 30% + Skill/300 (+ Playmaker, + preset) | When engaged, once per possession. |
 | `live.dummyChance` | `live/knobs.ts`, `live/play.ts` | 0.18 | Fraction of eligible carries with a real receiver selected that fake a pass. 0 restores the previous carry, including the RNG stream. With it off, the event stream matches the previous engine (revision 21). |
 | `live.dummyWidthM` | `live/knobs.ts`, `live/play.ts` | 3 m | Minimum across-field separation for the intended receiver, who must also be on the far side of the defender. |
@@ -399,11 +400,13 @@ All in `src/match/league/fatigue.ts`; the tank lives on each player in `live/typ
 |---|---|---|
 | `gas.cruise` | 0.94 | Pace when not sprinting. **The main lever on tries**: 0.88 gave 3.9 a match between even sides, 0.94 gives 5.0–5.5, 1.0 restores pre-F2 (7.2). |
 | `gas.blown` / `gas.recoverAt` | 0.75 / 25% | Pace with the tank empty, until a quarter is back. |
-| `gas.tankBase` / `gas.tankPerStamina` | 0.5 + Stamina/18 s | Seconds of sprint: 2.2 / 3.3 / 4.9 at Stamina 30 / 50 / 80. |
+| `gas.tankBase` / `gas.tankPerStamina` | 1.5 + Stamina/18 s | Seconds of sprint: 3.2 / 4.3 / 5.9 at Stamina 30 / 50 / 80. Base raised 0.5 → 1.5 with the line-break second wind (Leon, 18 Dec 2026; 60 matches: tries 4.22 → 4.50 a match). |
 | `gas.refillBase` / `gas.refillPerStamina` / `gas.standRefill` | 12 − Stamina/25 s, ×1.5 standing | Empty to full while cruising (× 0.5 + 0.5 × legs). |
 | `gas.jetsTank` | 0.4 × level mult | Jets: a bigger tank (I ×1.4, II ×1.64, III ×1.88). |
+| `specials.flatChat.drain` | 0.5 | Flat chat (#1581, [Specials](#specials-1580-specialsmd)): for the rest of the set his sprint drains the tank at this × the usual rate, so a full tank lasts twice as long. Each player's `sprintDrain` is 1 otherwise; `stepGas` is given `tankS / sprintDrain`, and the bomb chase's sprint budget (`live/kicks.ts`) reads the same. |
 | `gas.sprintRunCost` / `gas.cruiseRunCost` | ×1.5 / ×0.9 | Legs cost per metre × `fatigue.runCost`. ×0.9 keeps F's drain (39% at full time, F had 40%). |
 | `gas.breakBurst` | 1 (off) | Sprint × this right after a break. Measured: no effect on tries. |
+| `gas.breakRefill` | 1 (on) | Second wind: >0 fills the carrier's tank (`refillTank`, up to his legs, a blown tank cleared) the moment he breaks the line (`live/calls.ts` `watchLineBreak`); 0 = off. With `gas.tankBase` 1.5, 60 matches (Leon, 18 Dec 2026): breaks run down dry 25% → 8%, tries 4.22 → 4.50 a match (+7%). |
 | `live.sprintLaneM` / `live.sprintLaneW` | 15 / 3 m | The carrier goes when nobody is this far ahead in his lane. At 6 m he sprinted off every play-the-ball and ran dry on a third of carries. |
 | `live.sprintCloseM` | 8 m | A committed defender sprints the last stretch (all of them when the line is broken). |
 | `live.supportSprintM` | 10 m | Support within this of the carrier sprints when he does. |
@@ -1096,21 +1099,29 @@ side that runs out), `tests/core/save.test.ts` (v10 → v11).
 
 ## 22. Sin bins and professional fouls (#71; BAK-206 B7)
 
-### Handbags (#329)
+### BIFF (#329)
 
-The Labs switch snapshots the rule at kick-off. It defaults off. In the match
-lab, use `#lab?seed=54&knobs=scuffle.on:1,scuffle.bigHit:1,scuffle.high:1,scuffle.ruck:1`
-to reach it quickly. A scripted match can request one eligible incident without
-enabling any random ones. The ordinary game never draws from the scuffle stream.
+**Approved 19 December 2026.** Leon chose the ten-second BIFF phone prototype
+to replace Handbags and removed the Labs opt-in. New watched, fast-forwarded
+and rival fixtures take the occasional rule. A saved fixture retains its
+original rule and recorded verdict. The Grand Final prologue keeps its single
+scripted incident. To play a natural encounter in the match lab, open
+`#lab?seed=7` and press Play. Stampton and Fullbrook square up at tick 201.
 
 - `scuffle.high` 0.14, `bigHit` 0.03 and `ruck` 0.003 for a multi-defender
   wrestle. Multiply the base by 1 plus 0.55 per Hothead, 0.25 for a Hitman
   tackler and 0.25 within six points. Cap at one incident per match. Neither
   side can already be at its bin limit. No advantage, siren or golden point.
-- On the phone, drag, hold Brace or tap Swing. The rival winds up for 520 ms
-  before a swing every 1.2 s. A swing lands after 130 ms and takes 670 ms to
-  reset. The whistle comes at two clean exchanges or six seconds. Ties stand.
-  Skip uses an independent draw keyed by seed and tick. A 14% draw comes first,
+- The coach controls the player on the left. The fighters keep their match
+  looks and strips. Lean builds use the quick-hands style, stocky builds hit
+  harder and athletic builds use the all-rounder. Tap Punch to jab, hold for
+  340 ms and release for a heavy, lean back to dodge, or swipe down to tug
+  a jumper and break a guard. A well-timed block opens a counter. Repeated
+  punches invite a parry. Stamina recovers at rest.
+- The whistle goes at zero balance or after ten seconds on the fight clock.
+  More balance wins and equal balance draws. The match clock remains stopped
+  until the coach returns to play. Skipping uses the match seed, incident
+  tick, Strength and remaining legs. A 14% draw comes first,
   then a 50% chance plus 0.004 per point of Strength difference and 0.14 per
   full bar of legs difference, clamped to 10–90%.
 - The referee bins both players for the usual term. A high shot keeps its
@@ -1513,7 +1524,7 @@ that two tries conceded in a row open the plan even when the side is still ahead
 | `breaks.downBy` | `breaks.ts` | 8 | Points behind at half-time: one step more open. |
 | `breaks.concededRun` | `breaks.ts` | 2 | Tries conceded in a row, at a break: one step more open. Beats the late-lead tighten. |
 | `breaks.upBy` | `breaks.ts` | 12 | Points ahead at a break: one step tighter. |
-| `breaks.tightenFromMinute` | `breaks.ts` | 12 | A lead only tightens from this minute. A Nines match is 2 × 7:00, so this is the last two minutes. Was 15 (the last three of 18:00); 15 × 7/9 ≈ 11.7, rounded. |
+| `breaks.tightenFromShare` | `breaks.ts` | 0.85 | A lead only tightens once this share of regulation time is played: 4:15 of a 2 × 2:30 match. A share, so it holds when the halves change. Was `tightenFromMinute` 12 (the last two minutes of 2 × 7:00, 0.86), which never fired after halves went to 2:30 on 13 Nov 2026 (a33f879e). |
 
 Attack, tight to open: Grind → Balanced → Expansive → All-out. Defence: Compressed → Slide → Rush. Already at the end of the line, the step does nothing and the plan stays.
 
@@ -1966,6 +1977,95 @@ takes the set's play. The ordinary short pass and catch still resolve live.
 | `postsCharge.maxFromPostsM` | 10 m | Maximum sideways distance from the posts for both ruck and receiver. |
 | `postsCharge.broken` | +0.06 | Bust probability points on the first contact after a successful script, using the normal set-play fit scaling. |
 | `postsCharge.wrestleFight` | +0.18 | Multiplier added to the initial fight if that first contact turns into a wrestle. |
+
+### Specials (#1580, [specials.md](specials.md))
+
+`match/league/specials.ts` (`SPECIALS`, group `specials`). Slice 1 has one
+special, Posts charge: its geometry and edges are still the `postsCharge` knobs
+above. These knobs decide who times it. On the coach's own side in a watched
+match the special waits for his call from the tray; the rule launches it for a
+rival, in a skipped stretch, with calls switched off, and for a man the coach
+never called in the last quarter of a half. Nothing here rolls a die.
+
+| Knob | Default | Meaning |
+|---|---|---|
+| `specials.on` | 1 | 0 turns specials off: the coach gets no Specials row and Posts charge runs exactly as before (one launch a side a half, by rule). |
+| `specials.perHalf` | 1 | Launches each man has a half. A coach call that lapses before it runs is not spent. |
+| `specials.sheetMax` | 3 | Most specials a team sheet takes into a match: highest trait level first, then catalogue order, then sheet order. The Lineup's list uses `SHEET_SPECIALS_MAX` in `src/data/specials.ts`, which a test keeps equal to this. |
+| `specials.selfCallLast` | 0.25 | The share of a half, from its end, in which a man the coach has not called calls it himself by rule. Golden point always counts as late. |
+| `specials.ai.on` | 1 | 0 stops the rule calling specials for a side whose coach is not holding them (rivals, skipped play), so only a coach's call runs one. |
+
+#### Flat chat (#1581)
+
+The Jets special, on Jets II or III, from any shirt. Callable with the ball on
+tackles 1 to 4 (in nines, anything but the last) while he is on, fit, not in a
+tackle, not busy and not in the ruck (the man playing the ball or the dummy-half).
+A coach's call waits for the next play-the-ball where he is ready, and fires there
+before the dummy-half moves it: his tank fills to his legs at once and a blown tank
+clears (`refillTank`, `gas.ts`). It takes the set's play. On that play the dummy-half's
+pass goes to him, wherever he stands, as a called Grubber finds the kicker (`find`;
+no dart roll). His contacts for the rest of the set bust more often, on each contest's
+own roll, by tier (Leon, 17 Dec 2026): Jets II on the first, Jets III on every one
+(`rare` / `gold`). Jets' own bigger tank (`gas.jetsTank`) also grows with the level. No
+new dice. A pass to him that he can no longer take at the release (busy, down, or level
+with the ball) becomes the dummy-half's carry, as a called kick's does: never a second draw.
+
+| Knob | Default | Meaning |
+|---|---|---|
+| `specials.flatChat.drain` | 0.5 | His sprint drains the tank at this × the usual rate until the set ends (a new set, half-time or full time). 0.5 is double sprint time. Also in §10a. |
+| `specials.flatChat.edge` | 2 | The next play (until the next tackle) adds this to every receiver's pick on his side of the passer, by his live `y` against the passer's, as Shift's `calls.shift.sidePrefer` (2) does. The play also takes Shift's widening (`calls.shift.width`, `.cutOut`, `.edges`) when no coach's play call is in force. |
+| `specials.flatChat.carryM` | 20 m | Came off: this many metres on one carry of his, measured from where he caught it. His line break or his try also count. A break or long carry is settled when that carry ends ("Flat chat: gone, 42 m", his best carry's metres); anything else is settled at the end of the set as "no room". |
+| `specials.flatChat.find` | 1 | 1: on his Flat chat's play the dummy-half's pass goes to him (`flatChatTarget`, `live/setPlays.ts`; `chooseRuck`, `live/restarts.ts`) while he is free and behind the ball, with no dart roll, as a called Grubber or 40/20 finds the kicker. 0: only his edge (`edge`), as first built. Added after the first version came off on 2% of calls; with it alone, 6%. |
+| `specials.flatChat.rare.broken` | 0.8 | Jets II (Rare): added to the bust odds (`mods.broken`, `resolveContest`) on each of his first `rare.contacts` contacts in the set while Flat chat runs, as a set play's last man gets `bonus.broken` (`flatChatLift`, `live/contact.ts`). The contest's own roll; no new dice. The same lift as Gold, so the tiers differ only in reach. 27% came off and 63.5% won (called) at these values. |
+| `specials.flatChat.rare.contacts` | 1 | Jets II: how many of his contacts in the set get `rare.broken`. 1 is his first only (Leon, 17 Dec 2026). The first-contact sweep: `broken` 0.15 / 0.3 / 0.5 / 1.0 came off on 12 / 16 / 21 / 29%. |
+| `specials.flatChat.gold.broken` | 0.8 | Jets III (Gold): as `rare.broken`, on his first `gold.contacts` contacts. The lowest value that put the every-contact sweep in 40 to 60% (41.8% on the Jets II row it was swept on). |
+| `specials.flatChat.gold.contacts` | 9 | Jets III: 9 is more than a set holds, so every contact. 42% came off and 78.2% won (called). |
+| `specials.flatChat.openM` | 12 m | The rule (`pickAutoSpecial`) calls it at a play-the-ball when nobody is goal-side of him within this many metres, or his side has the overlap on his side of the ruck (`overlapSide` from the dummy-half). |
+
+#### The big one (#1582)
+
+The Big Boot special, on Big Boot II or III, from any shirt. Callable with the ball
+from tackle 4 (`calls.lastFrom` tackles made, as 40/20) until the kick is struck,
+while he is on, fit and the ball has not gone past him. A coach's call waits for the
+last play-the-ball and fires there (or at once if it is already the last play and he
+has the ball). The last-tackle kick is his: the dummy-half's pass finds him with no
+rotation or dart roll, as a called Grubber or 40/20 finds the kicker (`bigOneKicker`,
+`chooseRuck`), and the last-play choice is always a kick for him (`callLastPlay` keeps
+its roll). His Big Boot counts `boot` times for that kick (`bootMult(traits, times)`,
+`planKick`), and the 40/20 reach reads the same doubled boot (`lastKickBoot`,
+`fortyTwentyReach`). It does not take the set's coach call, so a 40/20 call goes with
+it. No new dice: a pass to him he can no longer take becomes the dummy-half's kick.
+
+| Knob | Default | Meaning |
+|---|---|---|
+| `specials.bigOne.rare.boot` | 2 | Big Boot II (Rare): his Big Boot trait multiplier on the big one's kick is × this (II 1.6 → 3.2 on the kick weight's Big Boot term). Also widens a 40/20 call's reach. Coach-called against a flat side, with Leon's 18 Dec 2026 rules (calls inside 40 m refused, and a called one dropped and handed back if the last play-the-ball is inside 40 m): 63.0% of firings came off, 16.5% of calls, 51.2% won (50.2% with specials off). Before those rules: 36% of firings, 21% of calls, 53.2% won. |
+| `specials.bigOne.gold.boot` | 2 | Big Boot III (Gold): as `rare.boot` (III 2.2 → 4.4). The tiers differ through the trait level. With the same 18 Dec 2026 rules, coach-called: 72.3% of firings, 18.8% of calls, 50.7% won (51.5% off). Before those rules: 38% of firings, 23% of calls, 57.8% won. Raising it barely moves the rate: most misses are short attacking kicks (#1582). |
+| `specials.bigOne.touchInsideM` | 20 m | Came off: the kick finds touch with its touch point inside the defending 20 (their 20 m line). A 40/20, a regather (his side keeps it), and a drop-out won also count. |
+| `specials.bigOne.gainM` | 45 m | Came off: the kick's settled ball (caught, dead or grounded) is this many metres downfield of where he struck it. Out on the full or short of this: "their ball". |
+| `specials.bigOne.ruleFromM` | 40 m | The rule (`pickAutoSpecial`) calls it on the last tackle only this far from their line or further, so the rule does not spend it on a short kick a grubber or bomb would take. Since Leon's decision of 18 Dec 2026 the coach can't call it closer in than this either (the tray says "from 40 m out"), and since 9:49pm AEST the same day a called one that reaches the last play-the-ball inside 40 m is dropped and handed back, unspent. Coach-called with both: 63.0% of firings at II, 72.3% at III (with the refusal only: 42.7% and 47.6%). |
+
+#### Line him up (#1582)
+
+The Hitman special, on Hitman II or III, from any shirt; the first defending special.
+It replaced Pick his pocket (Pickpocket) on Leon's decision, 18 Dec 2026. Callable while
+defending (or before their set, at a turnover or a kick), never with the ball. A call
+arms it; it fires at the start of their next set (at once if their set is at tackle 0)
+and runs to the end of the half, or until he goes off. It does not take a coach call.
+One live run a side at a time (a design choice, kept): while it runs, another Hitman's
+call waits; once it has come off it is cleared, so another Hitman on the sheet may be
+called or fired by the rule. Nothing fires or arms at the break, by either path
+(`endHalf`, then the same tick's `expireCalls`).
+While it runs and has not come off, on a square tackle where he is the tackler, his
+Hitman big-hit bonus (`traits.hitman` 0.12 × his level's `LEVEL_MULT`) is added again
+× (`hit` − 1) (`lineHimUpBonus`, `live/contact.ts`). The contest's own roll; no new dice.
+Came off: a big hit of his, including one that knocks the ball loose or bundles the
+carrier into touch; the lift stops then. Otherwise the verdict settles at the break
+(half-time, full time, golden point) as "no big hit".
+
+| Knob | Default | Meaning |
+|---|---|---|
+| `specials.lineHimUp.rare.hit` | 2 | Hitman II (Rare): his Hitman big-hit bonus on his own square tackles × this, to the end of the half (Leon, 18 Dec 2026). Against a flat side it comes off on 57.1% of firings for a Hitman II prop and 63.2% for a Hitman II hooker, coach-called or rule-timed. |
+| `specials.lineHimUp.gold.hit` | 2 | Hitman III (Gold): as `rare.hit`. Leon, 19 Dec 2026: Gold lifts as much as Rare (it was 1.1); it runs over the 60% top, and that is accepted. Against a flat side it comes off on 64.7% of firings for a Hitman III prop and 71.3% for a Hitman III hooker, coach-called or rule-timed (the ×2 row of the sweep in run 20261218-124204-specials). Swept 1 / 1.1 / 1.25 / 1.5 / 2: prop 49.1 / 51.4 / 54.1 / 57.6 / 64.7%, hooker 57.7 / 59.7 / 61.0 / 64.7 / 71.3% (specials.md). |
 
 
 ## Defensive retreat correction (#625, draft)
