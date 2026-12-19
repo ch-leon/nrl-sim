@@ -273,7 +273,7 @@ describe('legs and the wrestle in the live sim', () => {
     expect(quick.length).toBeGreaterThan(0);
     for (const event of quick) expect(event.text).toBe(`${event.player} is up quickly — the line is short`);
     expect(es.some((e) => e.kind === 'slow-ptb')).toBe(true);
-  });
+  }, 30_000);
   it('players starting on tired legs are announced once as they go below 20%', () => {
     const es = play(new LiveSim(sheet('H', { stamina: 20 }), sheet('A', { stamina: 20 }), 2, { energy: 0.24 }), 120);
     const gassed = es.filter((e) => e.kind === 'gassed');

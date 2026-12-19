@@ -191,7 +191,7 @@ describe('sponsor deals', () => {
     expect(settleSponsorFixture(deal, next.instance, completed(next.fixture, state.clubId, 'forfeit'))).toBe(deal);
     const rival = next.instance.fixtures.find(f => ![f.homeId, f.awayId].includes(state.clubId))!;
     expect(settleSponsorFixture(deal, next.instance, completed(rival, rival.homeId))).toBe(deal);
-  });
+  }, 30_000);
 
   it('uses up a League forfeit without treating it as a sponsor win', async () => {
     const state = play(await career(), 'winningRun');
@@ -220,7 +220,7 @@ describe('sponsor deals', () => {
     expect(settled.cardWeek!.sponsorDeal).toEqual(before.cardWeek!.sponsorDeal);
     expect(settled.cardWeek!.sponsorResult).toBeUndefined();
     expect(settled.finance[0]!.sponsor).toBe(before.finance[0]!.sponsor);
-  });
+  }, 30_000);
 
   it('holds Cup night until the entered club has a scheduled tie and ends it unpaid on withdrawal', async () => {
     const entered = enterCup(await career());

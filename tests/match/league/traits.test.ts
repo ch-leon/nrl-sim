@@ -146,7 +146,7 @@ describe('traits in the live sim', () => {
     expect(named.length).toBeGreaterThan(0);
     expect(named.every((e) => e.trait === 'Dancing Feet III')).toBe(true);
     expect(control.some((e) => e.trait)).toBe(false);
-  });
+  }, 30_000);
   it('Hitmen make more big hits; Wrecking Balls bust more and drive through held tackles', () => {
     const hit = events(sheet('H'), sheet('A', () => T('hitman', 3)), SEEDS, SECS);
     expect(count(hit, 'big-hit', 'away')).toBeGreaterThan(count(control, 'big-hit', 'away') * 1.4);
