@@ -2,7 +2,7 @@ import { showOpeningLibrary, skipOpeningReveal } from './rogueliteOpening.mjs';
 // Production contest commands, saved clash playback and the club's real weekly clock.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, leaveFullTimeForClub, openNav, skipFromPill, setupStep, confirmStartingLeague, slotMenu, log } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, leaveFullTimeForClub, openNav, openLeaguePanel, skipFromPill, setupStep, confirmStartingLeague, slotMenu, log } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const SIDECAR = 'nrl-live-match-1';
@@ -35,6 +35,7 @@ async function open(page, edition = 'showground') {
   // (a tap on League then waits out the 30s). Use it as it is.
   if (await page.locator('[data-challenge-start]').waitFor({ timeout: 1500 }).then(() => true, () => false)) return;
   await openNav(page, 'fixtures');
+  await openLeaguePanel(page, 'extras');
   const opener = page.locator(`[data-challenge-open="${edition}"]`);
   await opener.evaluate(el => el.scrollIntoView({block:'center'}));
   await opener.click();
@@ -197,7 +198,7 @@ async function startMickPreset(page, preset) {
   await page.goto(BASE);
   await setupStep(page);
   await page.locator('[data-nrl-roguelite]').check();
-  await page.locator('[data-nrl-mick-preset]').selectOption(preset);
+  await page.locator(`[data-nrl-mick-preset="${preset}"]`).click();
   await page.locator('[data-nrl-start]').tap();
   await skipOpeningReveal(page);
   await showOpeningLibrary(page);
@@ -471,8 +472,7 @@ export async function runIndividualChallenges(browser) {
         const kept = await state(page);
         assert(kept.roguelite.mick.decision === 'keep' && kept.lineup.starters.includes(half.id), 'Keep was lost on reload');
         assert(!record(kept), 'Keep created a Showground booking');
-        await openNav(page, 'club');
-        await page.locator('[data-open-events]').tap();
+        await openNav(page, 'events'); // SEASON ▸ Events (#1378: the grounds' Events card is gone)
         const listing = page.locator('[data-opportunity="showground"]');
         assert(/closed/i.test(await listing.innerText()), 'The ordinary Events screen reopened the camp offer');
         await page.keyboard.press('Escape');

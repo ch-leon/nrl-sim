@@ -1,5 +1,5 @@
 // tests/ui/screens/missions.test.ts — the Missions screen (#999) on the stand-in DOM, on
-// a saved week-6 League career: Squad ▸ ⋯ ▸ Missions (and none in a Card Week career);
+// a saved week-6 League career: Season ▸ Events (#1377; none in a Card Week career);
 // the offers with their terms, or why one can't be taken; the send flow (offer, player,
 // the ask, confirm) reaching confirmMission with the previewed values, Cancel spending
 // nothing, `changed`, `held` and `storage`; him away after a confirm and after a reload;
@@ -8,6 +8,8 @@
 // the week he is back for; and the Scout Office's and the Guide's lines.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as time from '../../../src/core/time';
+import * as advance from '../../../src/core/advance';
 import { bus, type Events } from '../../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../../src/core/save';
 import { getState, loadState, newCardWeek, setState, type GameState, type MissionReceipt } from '../../../src/core/state';
@@ -23,6 +25,7 @@ import { SQUAD_CSS } from '../../../src/ui/screens/squad';
 import { clubReservations } from '../../../src/systems/playerAvailability';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { openEvents } from '../../../src/ui/eventOpportunities';
+import { seasonDotLabel } from '../../../src/ui/seasonStatus';
 import { CLUB_PAGES, guidePageForCareer } from '../../../src/ui/guide/pages';
 import { createHud } from '../../../src/ui/hud';
 import { initNewsInbox, NewsInbox, openInboxScreen } from '../../../src/ui/inbox';
@@ -31,6 +34,7 @@ import { reservationText, tripLabel, tripLine, tripShort } from '../../../src/ui
 import { facilityBlurb, openBuildScreen, openFacilityPopup } from '../../../src/ui/screens/build';
 import { missionEventRows, missionsView, openMissionsScreen, receiptText, rewardText } from '../../../src/ui/screens/missions';
 import { openPlayerPage, playerPageModel } from '../../../src/ui/screens/player';
+import { openLineupScreen } from '../../../src/ui/screens/lineup';
 import { openSquadScreen } from '../../../src/ui/screens/squad';
 import { StubNode, stubDocument } from '../stubDom';
 
@@ -107,33 +111,188 @@ afterEach(() => {
   clearTickHooks();
   bus.clear();
   __setStorage(null);
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-describe('Squad ▸ ⋯ ▸ Missions', () => {
-  it('sits beside Drills, opens the screen, and ◂ Squad goes back', () => {
+describe('Season ▸ Events: the Missions (#1377)', () => {
+  it('SEASON ▸ Events is the Missions screen with the events on top; the missions key opens it on its own', () => {
     install();
-    openSquadScreen('list');
-    q('[data-squad-more]')!.click();
-    const item = q('[data-squad-missions]')!;
-    expect(item.words()).toMatch(/Missions/);
-    expect(item.words()).toMatch(/2 on offer/);
-    item.click();
-    expect(screen()).not.toBeNull();
+    const events = openEvents() as unknown as StubNode;
+    expect(events).toBe(screen());
+    expect(events.attrs['data-events-screen']).toBe('');
+    expect(events.querySelector('[data-back]')).toBeNull();
+    expect(events.querySelector('[data-dock-seg="events"]')!.attrs['aria-pressed']).toBe('true');
+    expect(events.querySelector('[data-events-list]')).not.toBeNull();
+    expect(events.querySelector('[data-missions-events]')).toBeNull(); // the camp and contests are the events above
+    expect(body().querySelectorAll('[data-mission-offer]').map(c => c.attrs['data-mission-offer'])).toEqual(['roundabout', 'bushBus']);
+    closeScreen();
+    // The shortcut (nav.open('missions')): the plain screen, its own key, ◂ Back where it was given.
+    open();
+    expect(screen()!.attrs['data-events-screen']).toBeUndefined();
     screen()!.querySelector('[data-back]')!.click();
     expect(screen()).toBeNull();
   });
 
-  it('a Card Week career has no Missions entry anywhere: not in ⋯, no screen, no Events rows', () => {
+  it('a Card Week career has no Missions anywhere: no screen, no offers on Events, no Events rows', () => {
     install();
     setState({ cardWeek: newCardWeek(5) });
-    openSquadScreen('list');
-    q('[data-squad-more]')!.click();
-    expect(q('[data-squad-missions]')).toBeNull();
-    expect(q('[data-squad-drills]')).toBeNull();
     expect(openMissionsScreen()).toBeNull();
     expect(screen()).toBeNull();
+    const events = openEvents() as unknown as StubNode;
+    expect(events.attrs['data-events-screen']).toBe('');
+    expect(screen()).toBeNull();
+    expect(q('[data-mission-offer]')).toBeNull();
     expect(missionEventRows(getState())).toEqual([]);
+  });
+});
+
+describe('mission refreshes during an advance', () => {
+  function advancingFrames(multiWeek = true) {
+    let advancing = multiWeek;
+    vi.spyOn(advance, 'advanceInProgress').mockImplementation(() => advancing);
+    const frames = new Map<number, FrameRequestCallback>();
+    let frameId = 0;
+    vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => {
+      frames.set(++frameId, draw);
+      return frameId;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+    return {
+      frames,
+      draw: () => {
+        const pending = [...frames.values()];
+        frames.clear();
+        pending.forEach(draw => draw(0));
+      },
+      end: () => {
+        advancing = false;
+        bus.emit('state:changed', getState());
+      },
+    };
+  }
+
+  it('paints the latest frame once, restores offer focus and flushes the final balance synchronously', () => {
+    install();
+    const run = advancingFrames();
+    const top = vi.fn(() => []);
+    openMissionsScreen(undefined, undefined, { key: 'events', label: 'Events', lead: () => [], top });
+    const original = offerCard('bushBus');
+    select('bushBus');
+    Object.defineProperty(document, 'activeElement', { value: original });
+    const focus = vi.spyOn(StubNode.prototype, 'focus');
+    setState({ clubLoop: { ...getState().clubLoop, smarts: 9 } });
+    setState({ clubLoop: { ...getState().clubLoop, smarts: 15 } });
+    bus.emit('league:fixtures-settled', { before: getState(), after: getState() });
+    expect(top).toHaveBeenCalledTimes(1);
+    expect(run.frames.size).toBe(1);
+    run.draw();
+    expect(top).toHaveBeenCalledTimes(2);
+    expect(offerCard('bushBus').querySelector('[data-mission-why]')!.textContent).toBe('Need 1 more Electrolytes.');
+    expect(focus.mock.contexts).toEqual([offerCard('bushBus')]);
+    expect(q('[data-mission-send="bushBus"]')!.disabled).toBe(true);
+    setState({ clubLoop: { ...getState().clubLoop, smarts: 20 } });
+    run.end();
+    expect(run.frames.size).toBe(0);
+    expect(top).toHaveBeenCalledTimes(3);
+    expect(q('[data-mission-send="bushBus"]')!.disabled).toBe(false);
+    bus.emit('league:fixtures-settled', { before: getState(), after: getState() });
+    expect(top).toHaveBeenCalledTimes(3);
+  });
+
+  it('paints published Play Week results immediately and drops the queued intermediate frame', () => {
+    install();
+    const run = advancingFrames(false);
+    const before = getState();
+    const interval = vi.spyOn(time, 'leagueIntervalStart').mockReturnValue(before);
+    const top = vi.fn(() => []);
+    openMissionsScreen(undefined, undefined, { key: 'events', label: 'Events', lead: () => [], top });
+    setState({ clubLoop: { ...before.clubLoop, smarts: 9 } });
+    setState({ clubLoop: { ...getState().clubLoop, smarts: 15 } });
+    expect(top).toHaveBeenCalledTimes(1);
+    expect(run.frames.size).toBe(1);
+    interval.mockReturnValue(undefined);
+    bus.emit('league:fixtures-settled', { before, after: getState() });
+    expect(top).toHaveBeenCalledTimes(2);
+    expect(run.frames.size).toBe(0);
+    expect(offerCard('bushBus').querySelector('[data-mission-why]')!.textContent).toBe('Need 1 more Electrolytes.');
+  });
+
+  it('discards a pending paint and a late settlement notification on navigation', async () => {
+    install();
+    const run = advancingFrames();
+    const top = vi.fn(() => []);
+    openMissionsScreen(undefined, undefined, { key: 'events', label: 'Events', lead: () => [], top });
+    const competitions = getState().competitions!;
+    setState({ week: 7, competitions: { ...competitions,
+      calendar: { ...competitions.calendar!, elapsedIntervals: count() + 1 },
+    } });
+    const late = [...run.frames.values()][0]!;
+    bus.emit('week:advanced', { week: 7, season: getState().season });
+    open();
+    expect(run.frames.size).toBe(0);
+    late(0);
+    await Promise.resolve();
+    expect(top).toHaveBeenCalledTimes(1);
+    expect(run.frames.size).toBe(0);
+    expect(offerCard('roundabout').querySelector('[data-term-by]')!.words()).toContain('2 weeks left');
+  });
+
+  it('refreshes a stale Send action before opening a replacement offer with the same name', () => {
+    install();
+    advancingFrames();
+    open();
+    const send = select('roundabout');
+    const state = getState();
+    const missions = state.clubLoop.missions;
+    setState({
+      week: 7,
+      competitions: { ...state.competitions!, calendar: { ...state.competitions!.calendar!, elapsedIntervals: count() + 1 } },
+      clubLoop: { ...state.clubLoop, missions: { ...missions,
+        offers: [{ ...missions.offers[0]!, offeredAt: count() + 1, lapsesAfter: count() + 4 }],
+      } },
+    });
+    send.click();
+    expect(q('[data-mission-pick]')).toBeNull();
+    expect(offerCard('roundabout').querySelector('[data-term-by]')!.words()).toContain('4 weeks left');
+    send.click();
+    expect(q('[data-mission-pick]')).not.toBeNull();
+  });
+
+  it('refreshes a stale Call home action when the player away has changed', () => {
+    install();
+    open();
+    send('roundabout');
+    const player = ace();
+    pick(player.id);
+    confirm()!.querySelector('[data-mission-confirm]')!.click();
+    advancingFrames();
+    const before = q('[data-mission-call-home]')!;
+    const { clubLoop } = getState();
+    const replacement = reserve();
+    setState({ clubLoop: { ...clubLoop, missions: { ...clubLoop.missions,
+      out: { ...clubLoop.missions.out!, playerId: replacement.id, playerName: replacement.name },
+    } } });
+    before.click();
+    expect(q('[data-mission-call-dialog]')).toBeNull();
+    expect(q('[data-mission-away]')!.getAttribute('data-mission-away')).toBe(replacement.id);
+    q('[data-mission-call-home]')!.click();
+    expect(q('[data-mission-call-dialog]')!.words()).toContain(replacement.name);
+  });
+
+  it('responds to a hold change on settlement even when the game state is the same', () => {
+    install();
+    open();
+    const state = getState();
+    const original = offerCard('roundabout');
+    bus.emit('state:changed', state);
+    expect(offerCard('roundabout')).toBe(original);
+    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bus.emit('league:fixtures-settled', { before: state, after: state });
+    expect(q('[data-mission-send="roundabout"]')!.disabled).toBe(true);
+    bytes.delete(liveMatchKey(1));
+    bus.emit('league:fixtures-settled', { before: state, after: state });
+    expect(q('[data-mission-send="roundabout"]')!.disabled).toBe(false);
   });
 });
 
@@ -492,7 +651,7 @@ describe('who is away, elsewhere', () => {
     // The player page.
     expect(playerPageModel(goer, { kind: 'squad' }, s).assignment).toBe(`Open the New Roundabout · Away now · Back Week ${back}`);
     // The Lineup: his card says where he is and when he is back.
-    openSquadScreen('pitch');
+    openLineupScreen(); // MATCHDAY ▸ Lineup (#1377; was Squad's pitch)
     const card = body().all().find(n => n.attrs['data-player-open'] === goer.id && (n.attrs['aria-label'] ?? '').includes('away at'));
     expect(card?.attrs['aria-label']).toContain(`away at Open the New Roundabout, back Week ${back}`);
   });
@@ -505,34 +664,25 @@ describe('who is away, elsewhere', () => {
     expect(tripLabel({ id: 'x', title: "Big Mick's Break the Line" })).toBe('Contest');
   });
 
-  it('the Club Events card shows mission deadlines and View all opens the matching offer first', () => {
+  it('SEASON\'s dot says missions are on offer, and SEASON ▸ Events lists them first (#1378)', () => {
     install({ smarts: 0 });
-    const hud = createHud({ onEvents: openEvents });
-    const alert = q('[data-home-events]')!;
-    expect(alert.hidden).toBe(false);
-    expect(alert.words()).toContain('Open the New Roundabout · Take it by Week 8');
-    expect(alert.words()).toContain('Two Weeks on the Bush Bus · Take it by Week 8');
-    alert.click();
-    expect(q('[data-events-list]')!.children[0]?.attrs['data-mission-event']).toBe('offer:roundabout');
-    const rows = body().querySelectorAll('[data-mission-event]');
-    expect(rows.map(r => r.attrs['data-mission-event'])).toEqual(['offer:roundabout', 'offer:bushBus']);
-    expect(rows[0]!.words()).toContain('On offer · take it by Week 8 · 3 weeks left');
-    expect(rows[1]!.words()).toContain('Need 16 more Electrolytes.');
-    const openBus = rows[1]!.querySelector('[data-open-missions]')!;
-    expect(openBus.textContent).toBe('Open mission');
-    openBus.click();
-    expect(q('[data-mission-offer]')).toBe(offerCard('bushBus'));
-    expect(q('[data-term-by]')!.words()).toContain('Week 8');
-    q('[data-back]')!.click();
-    expect(q('[data-events-list]')).not.toBeNull();
-    q('[data-mission-event="offer:roundabout"]')!.querySelector('[data-open-missions]')!.click();
+    const hud = createHud();
+    // Nothing on the grounds; the dot on SEASON names the offers.
+    expect(q('[data-home-events]')).toBeNull();
+    expect(seasonDotLabel(getState())).toContain('2 missions on offer');
+    openEvents();
+    expect(q('[data-events-screen]')).toBe(screen());
+    expect(body().querySelectorAll('[data-mission-offer]').map(c => c.attrs['data-mission-offer'])).toEqual(['roundabout', 'bushBus']);
+    expect(offerCard('roundabout').querySelector('[data-term-by]')!.words()).toContain('Week 8 · 3 weeks left');
+    offerCard('bushBus').click();
+    expect(q('[data-missions-status]')!.textContent).toBe('Need 16 more Electrolytes.');
     // Send him, and the Events list names him and his week back.
     send('roundabout');
     pick(ace().id);
     confirm()!.querySelector('[data-mission-confirm]')!.click();
     closeScreen();
     expect(missionEventRows(getState())[0]).toEqual({ key: 'away:roundabout', name: 'Open the New Roundabout', detail: `${ace().name} is away · back Week ${getState().week + 1}` });
-    expect(alert.words()).not.toContain('Open the New Roundabout');
+    expect(seasonDotLabel(getState())).toContain('1 mission on offer');
     hud.destroy();
   });
 });
@@ -558,7 +708,7 @@ describe('what the Scout Office and the Guide say about missions', () => {
     install();
     const page = (id: string, s: GameState) => guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, s);
     const missions = page('squad', getState()).sections.find(s => s.heading === 'Missions')!;
-    expect(missions.bullets!.join(' ')).toMatch(/Squad ▸ ⋯ ▸ Missions/);
+    expect(missions.bullets!.join(' ')).toMatch(/Season ▸ Events/);
     expect(missions.bullets!.join(' ')).toMatch(/best nine/);
     expect(missions.bullets!.join(' ')).toMatch(/Open the New Roundabout: 1 week, free, back with \$3,000/);
     expect(missions.bullets!.join(' ')).toMatch(/Two Weeks on the Bush Bus: 2 weeks for 16 Electrolytes, needs a Scout Office/);
@@ -753,6 +903,9 @@ describe('Show and Tell (#1001)', () => {
     open();
     const [earned, calledHome, older] = body().querySelectorAll('[data-mission-receipt]');
     expect(earned!.textContent).toContain("and Nan's Scarf");
+    expect(earned!.querySelector('[data-gear-icon="nansScarf"]')?.attrs['aria-hidden']).toBe('true');
+    expect(calledHome!.querySelector('[data-gear-icon]')).toBeNull();
+    expect(older!.querySelector('[data-gear-icon]')).toBeNull();
     expect(calledHome!.querySelector('.nrl-btn')).toBeNull();
     expect(older!.querySelector('.nrl-btn')).toBeNull();
     const action = earned!.querySelector('.nrl-btn')!;

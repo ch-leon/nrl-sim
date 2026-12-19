@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, skipFromPill, squadMenu, setMatchSpeed, setupStep } from '../common.mjs';
+import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, skipFromPill, setMatchSpeed, setupStep } from '../common.mjs';
 
 /**
  * The phone play-test's guards (Wave 4 prompt 09, #399), at 667×375 (the narrowest
@@ -38,27 +38,32 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     report.steps.push(rec);
     log(`${rec.ok ? 'ok ' : 'FAIL'} playtest ${W}x${H} ${rec.file}${rec.notes.length ? ` — ${rec.notes.join('; ')}` : ''}`);
   };
-  /** Settings' Text size, as tapped: OFFICE, the Settings tile, the size, then the popup's ✕. */
+  /** Settings' Text size, as tapped: ⚙, Settings, the size, then the popup's ✕. */
   const textSize = async (size) => {
-    if (await page.locator('.nrl-screen-region').count()) await page.locator(SHEET_EXIT).tap();
+    await toGrounds(page);
     await openNav(page, 'settings');
     await page.locator(`.nrl-settings-seg [data-seg="${size}"]`).tap();
     await page.locator('.nrl-modal .nrl-screen-x').first().tap();
   };
 
+  let labSheets;
   if (W === 844) {
     const lab = new URL(BASE);
     lab.search = '';
-    lab.hash = 'lab?seed=2&home=rival-reapers&away=rival-wolves';
+    lab.hash = 'lab?seed=4&home=rival-reapers&away=rival-wolves&knobs=runningLines.on:0,live.fullbackEarlyPull:0.6,gas.tankBase:0.5,gas.breakRefill:0,live.holdGoalLine:0,live.shortLineBust:0';
     await page.goto(lab.href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
+    labSheets = await page.evaluate(() => {
+      const { home, away } = window.__lab.game.scene.getScene('Lab');
+      return { home, away };
+    });
     await page.locator('.nrl-lab-collapse').click();
     for (const contested of [false, true]) {
       await step(contested ? 'contested-high-take' : 'planted-high-take', () => page.evaluate(contested => {
         const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
         ctrl.pause();
         game.loop.sleep();
-        // Seed 2, revision 33 on 60m: planted kickoff at tick 120; contested jumper at 6186.
+        // Seed 4, revision 34 on 60m, with the lines, gas and goal-line knobs of the Lab URL replaying that run: contested jumper at tick 4420 after a planted take.
         // A third fielder can collect on their feet, so require the winner to be a planted jumper.
         r.skipUntil(s => {
           const cue = s.highCatch ?? s.bombContest;
@@ -143,12 +148,11 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     await textSize(size);
     await openNav(page, 'lineup');
     await step(`plan-sheet-${size}`, async () => {
-      await squadMenu(page, '[data-plan]');
+      await openNav(page, 'plan'); // MATCHDAY ▸ Game plan (#1377): a pick is kept as it is tapped
       await page.locator('.nrl-lineup-tac [data-tactic="grind"]').tap();
-      return tightProblems('.nrl-lineup-plan');
+      return tightProblems('[data-plan-screen]');
     });
-    await page.locator('.nrl-lineup-plan [data-plan-done]').tap();
-    await page.locator(SHEET_EXIT).tap();
+    await toGrounds(page);
     await openNav(page, 'help');
     for (const id of ['tactics', 'nines']) {
       await step(`guide-${id}-${size}`, async () => {
@@ -158,7 +162,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
         return [...(/grind/i.test(text) ? ['retired name in guide'] : []), ...(text.includes('Tight') ? [] : ['Tight missing from guide'])];
       });
     }
-    await page.locator(SHEET_EXIT).tap();
+    await toGrounds(page);
     await openNav(page, 'fixtures');
     await step(`fixtures-tight-${size}`, async () => {
       await page.locator('[data-next-row]').tap();
@@ -171,7 +175,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
       return text.includes('Tight') && !/grind/i.test(text) ? [] : ['rival style did not display Tight'];
     });
     await page.locator('.nrl-modal .nrl-screen-x').first().tap();
-    await page.locator(SHEET_EXIT).tap();
+    await toGrounds(page);
   }
   for (const size of ['large', 'larger']) {
     await step(`ladder-${size}`, async (rec) => {
@@ -192,12 +196,10 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   for (const m of [1, 2]) {
     await textSize(m === 1 ? 'normal' : 'large');
     // Start Balanced so selecting Tight at half-time records a real change.
-    await openNav(page, 'lineup');
-    await squadMenu(page, '[data-plan]');
+    await openNav(page, 'plan');
     await page.locator('.nrl-lineup-tac [data-tactic="balanced"]').tap();
-    await page.locator('.nrl-lineup-plan [data-plan-done]').tap();
     await step(`half-time-match-${m}`, async (rec) => {
-      if (await page.locator('.nrl-screen-region').count()) await page.locator(SHEET_EXIT).tap();
+      await toGrounds(page);
       // Local's first weeks are a trial, two rests, then another trial. Skip the rests.
       await advanceToMatch(page);
       await setMatchSpeed(page, 8);
@@ -230,6 +232,13 @@ export async function runPlaytest(browser, W = 667, H = 375) {
       await page.locator('.nrl-report-change, .nrl-report-change-one').filter({ hasText: 'Tight' }).last().scrollIntoViewIfNeeded();
       const reportText = await page.locator('.nrl-report').textContent();
       if (/grind/i.test(reportText) || !reportText.includes('Tight')) throw new Error('report did not display the plan change as Tight');
+      // What won it (#1585): there only when a special came off or a trait was credited. When it is, no row runs past the scroll's edge.
+      const wonRows = await page.locator('.nrl-won-row').evaluateAll((rows) => {
+        const box = document.querySelector('.nrl-rp-scroll')?.getBoundingClientRect();
+        return rows.filter((r) => { const b = r.getBoundingClientRect(); return !box || b.right > box.right + 1 || b.left < box.left - 1 || r.scrollWidth > r.clientWidth + 1; }).length;
+      });
+      if (wonRows) throw new Error(`match ${m}: ${wonRows} What won it row(s) overflow the report at ${W}x${H}`);
+      rec.notes.push(`What won it: ${await page.locator('.nrl-won-row').count()} row(s)`);
       await page.screenshot({ path: join(OUT, `full-time-match-${m}.png`) });
       await page.locator('[data-back-to-club]:visible').first().tap();
       await page.waitForSelector('body:not(.nrl-match-active) .nrl-dock');
@@ -237,15 +246,82 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     });
   }
 
+  // Play the Lab sides through the real Match scene without a career fixture.
+  // Catch each call on the smallest phone, before a following play can replace it.
+  if (labSheets) {
+    // The reload after the Lab dropped its knobs: replay these runs on the pre-lines tuning (and pre-rev-41 gas,
+    // pre-rev-44 goal line, pre-rev-46 short line) again.
+    await page.evaluate(() => window.__nrlTune({
+      'runningLines.on': 0, 'live.fullbackEarlyPull': 0.6, 'gas.tankBase': 0.5, 'gas.breakRefill': 0,
+      'live.holdGoalLine': 0, 'live.shortLineBust': 0,
+    }));
+    await page.setViewportSize({ width: 568, height: 320 });
+    await page.evaluate(() => {
+      document.documentElement.setAttribute('data-text-size', 'larger');
+      document.documentElement.style.setProperty('--nrl-text-scale', '1.3');
+    });
+    for (const [name, seed, resumeAt, selector, words] of [
+      ['ankle-tap', 1, 2707, '.nrl-mo-replay', 'Replay ankle tap'],
+      ['held-up', 18, 4892, '.nrl-mo-replay', 'On the last! Handover.'],
+      ['stand', 2, 6645, '.nrl-mo-banner', 'GOAL-LINE STAND'],
+      ['line-held', 2, 6852, '.nrl-mo-banner', 'LINE HELD'],
+      ['40-20', 6, 4899, '.nrl-mo-replay', 'Replay 40/20'],
+      ['chasing-three', 6, 6460, '.nrl-mo-stakes', 'Try for the lead'],
+    ]) {
+      await step(`568x320-${name}`, async () => {
+        await page.evaluate(({ sheets, seed, resumeAt }) => {
+          const { scene } = window.__nrlGame;
+          scene.stop('Grounds');
+          scene.stop('Match');
+          scene.start('Match', { ...sheets, live: { seed, resumeAt, weather: 'clear', calls: [], coachSide: 'home', playbackSpeed: 1 } });
+        }, { sheets: labSheets, seed, resumeAt });
+        await page.waitForFunction(({ selector, words }) => {
+          const label = document.querySelector(selector);
+          if (!label?.offsetWidth || !label.textContent.includes(words)) return false;
+          const playback = window.__nrlGame.scene.getScene('Match').playback;
+          // Catch the wrap after the two bodies have come together.
+          const contact = playback.controlPicture.contact;
+          if (contact?.outcome === 'held-up' && playback.tick - contact.resolvedTick < 4) return false;
+          playback.hold();
+          return true;
+        }, { selector, words }, { timeout: 30000 });
+        const problems = await page.locator(selector).evaluate(async el => {
+          await Promise.all(el.getAnimations().map(a => a.finished));
+          const notes = [];
+          const box = el.getBoundingClientRect(), score = document.querySelector('.nrl-mo-scoreboard').getBoundingClientRect();
+          if (box.left < 0 || box.right > innerWidth || box.bottom > innerHeight || box.top < score.bottom && box.left < score.right) notes.push('covered score or left viewport');
+          for (const node of [el, ...el.querySelectorAll('span')]) {
+            if (node.scrollWidth > node.clientWidth + 1) notes.push('cut short: ' + node.textContent);
+          }
+          return notes;
+        });
+        if (name === '40-20' && !await page.locator('.nrl-mo-replay-line').isVisible()) problems.push('missing replay caption');
+        if (name === 'ankle-tap' || name === 'held-up') {
+          await page.screenshot({ path: join(OUT, `568x320-${name}-offer.png`) });
+          const tick = () => page.evaluate(() => window.__nrlGame.scene.getScene('Match').playback.tick);
+          const held = await tick();
+          await page.locator(selector).tap();
+          const tag = page.locator('.nrl-mo-replay-tag');
+          await tag.waitFor({ timeout: 30000 });
+          await page.screenshot({ path: join(OUT, `568x320-${name}-replay.png`) });
+          await tag.waitFor({ state: 'detached', timeout: 60000 });
+          if (await tick() !== held) problems.push('live play advanced under the replay');
+        }
+        return problems;
+      });
+    }
+    await page.setViewportSize({ width: W, height: H });
+  }
+
   if (W === 844) await step('grubber-pickup', async () => {
     const lab = new URL(BASE);
     lab.search = '';
-    lab.hash = 'lab?seed=6&home=rival-reapers&away=rival-wolves';
+    lab.hash = 'lab?seed=3&home=rival-reapers&away=rival-wolves&knobs=runningLines.on:0,live.fullbackEarlyPull:0.6,gas.tankBase:0.5,gas.breakRefill:0,live.holdGoalLine:0,live.shortLineBust:0';
     await page.goto(lab.href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
     return page.evaluate(() => {
       const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
-      ctrl.reseed(6); // Grubber gathered on the last bounce: tick 1721 on 80m, tick 5545 on the 60m default (seed 2 has none on either).
+      ctrl.reseed(3); // Final bounce gathered at tick 2738 on the 60m field (revision 34).
       r.skipUntil(s => r.prev.ball.flight?.grubber && s.groundPickup?.tick === s.tick, 8000);
       const pickup = r.cur.groundPickup;
       if (!pickup || pickup.tick !== r.tick) return ['no grubber gathered on its final bounce'];

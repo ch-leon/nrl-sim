@@ -6,18 +6,22 @@
 // fixture, seed, the calls and plan changes made and the tick — lets
 // that match carry on where it was, with the calls already made, instead of
 // starting over (no reloading for a better result). Card week also saves both
-// kick-off sheets. The record is written on each call
+// kick-off sheets. League rebuilds any pending lessons from the week-start save,
+// replaying proof up to the saved tick silently. A sidecar cannot award credit.
+// The record is written on each call
 // and plan change, when the page hides, every LIVE_MATCH_SAVE_SECONDS of match
 // time, and on Save & exit, so a compatible kill that never fires pagehide loses at most
 // that much. Kept next to the save slot and cleared at full time.
 import type { Fixture, GameState } from '../core/state';
+import { isScuffleRecord, type ScuffleRecord } from '../match/league/scuffle';
 import { type ControlInput, isControlInput } from '../match/league/controls';
 import { getActiveSlot } from '../core/save';
 import { browserStorage, careerNamespace, inCareerNamespace, type StorageLike } from '../core/storage/local';
 import { canWriteSlot } from '../core/storage/writerSession';
 import { liveMatchKey } from '../core/storageKeys';
 import { TICK_S } from '../match/core/engine';
-import { callIsKickoff, isCoachCall } from '../match/league/calls';
+import { callIsKickoff, isCoachCall, isSpecialsHold } from '../match/league/calls';
+import { isSpecialId } from '../data/specials';
 import { isRestartLane } from '../match/league/kickoff';
 import { POSITIONS } from '../data/player';
 import { validAppearanceKey } from '../data/playerAppearance';
@@ -59,6 +63,7 @@ export interface LiveMatchRecord {
   /** Plan changes at the breaks (N11); absent in a record from before them. */
   plans?: PlanInput[];
   controls?: ControlInput[];
+  scuffles?: ScuffleRecord;
   tick: number;
   /** The watched speed may have changed since the career saved at the start of the week. */
   playbackSpeed?: NonNullable<GameState['settings']['playbackSpeed']>;
@@ -95,8 +100,12 @@ const tick = (x: unknown): x is number => Number.isSafeInteger(x) && (x as numbe
 const timed = (x: unknown): x is Record<string, unknown> => object(x) && tick(x.tick) && (x.side === 'home' || x.side === 'away');
 
 function isCall(x: unknown): boolean {
-  if (timed(x) && x.call === 'scrum-delegate') return x.play === undefined && x.restartLane === undefined;
+  if (timed(x) && (x.call === 'scrum-delegate' || isSpecialsHold(x.call))) {
+    return x.play === undefined && x.restartLane === undefined && x.special === undefined && x.slot === undefined;
+  }
+  const slot = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < ON_FIELD;
   return timed(x) && isCoachCall(x.call)
+    && (x.call === 'special' ? isSpecialId(x.special) && slot(x.slot) : x.special === undefined && x.slot === undefined)
     && (x.restartLane === undefined || callIsKickoff(x.call) && isRestartLane(x.restartLane)
       && (x.call !== 'kickoff-short' || x.restartLane !== 'middle'))
     && (x.play === undefined || typeof x.play === 'string' && Object.prototype.hasOwnProperty.call(PLAYS_BY_ID, x.play))
@@ -125,7 +134,7 @@ function isRosterEntry(x: unknown): boolean {
 }
 
 function isSavedSheet(x: unknown, clubId: string): boolean {
-  return object(x) && x.clubId === clubId && text(x.name)
+  return object(x) && x.mission === undefined && x.clubId === clubId && text(x.name)
     && ['attack', 'defense', 'kicking', 'fitness'].every(k => numberIn(x[k], 1, 100))
     && Array.isArray(x.colors) && x.colors.length === 2 && x.colors.every(text)
     && Array.isArray(x.roster) && x.roster.length > 0 && x.roster.length <= ON_FIELD && x.roster.every(isRosterEntry)
@@ -154,6 +163,8 @@ export function isLiveMatchRecord(x: unknown): x is LiveMatchRecord {
     && (r.halfMinutes === undefined || Number.isFinite(r.halfMinutes) && r.halfMinutes > 0)
     && Array.isArray(r.calls) && r.calls.every(isCall)
     && (r.plans === undefined || Array.isArray(r.plans) && r.plans.every(isPlan))
+    && (r.scuffles === undefined || isScuffleRecord(r.scuffles)
+      && (!r.scuffles.decision || r.scuffles.decision.tick <= r.tick))
     && (r.controls === undefined || Array.isArray(r.controls) && r.controls.every(isControlInput))
     && (r.sheets === undefined || object(r.sheets)
       && isSavedSheet(r.sheets.home, r.homeId) && isSavedSheet(r.sheets.away, r.awayId));
