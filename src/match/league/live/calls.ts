@@ -136,7 +136,9 @@ export abstract class LiveCalls extends LiveBase {
    */
   private fortyTwentyReach(side: Side): number {
     const wind = this.wind !== 0 && WEATHER.windPuntOn > 0 ? puntCarry(this.wind, this.dirOf(side)) : this.wx.kickDistance;
-    return lineM(FORTY_TWENTY_INTO_M) + TOUCH.touchRollM + CALLS.fortyTwenty.reachM * bootMult(this.kicker(side).traits).dist * wind;
+    // The big one (specials.md) makes the kick his, with his Big Boot doubled: it reaches from deeper.
+    const boot = this.lastKickBoot(side);
+    return lineM(FORTY_TWENTY_INTO_M) + TOUCH.touchRollM + CALLS.fortyTwenty.reachM * bootMult(boot.traits, boot.times).dist * wind;
   }
 
   /**
@@ -205,6 +207,7 @@ export abstract class LiveCalls extends LiveBase {
       const next = rule({
         score: { home: this.points.home, away: this.points.away },
         minute: Math.floor(this.matchSeconds / 60),
+        elapsed: this.matchSeconds / (this.length.halves * this.length.halfMinutes * 60),
         plan: this.planFor(side),
         side,
         at,
@@ -403,7 +406,8 @@ export abstract class LiveCalls extends LiveBase {
     const tackled = this.tackles !== this.callTackles;
     this.countSet(newSet);
     this.announcePaid(this.judge.observe([...this.events], this.ballPos().x, !newSet && this.tackles > this.callTackles, newSet));
-    this.expirePlays(newSet);
+    // At the break (endHalf has already run its own expirePlays), nothing may fire or arm (#1582).
+    this.expirePlays(newSet, atBreak);
     if (newSet) {
       for (const st of [this.callState.home, this.callState.away]) {
         st.attack = st.defence = null;
