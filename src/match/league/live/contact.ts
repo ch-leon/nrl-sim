@@ -5,7 +5,7 @@ import { PASS_SPEED, passFlight } from '../../core/ball';
 import type { BallFlightSnap, ContactSnap, Side } from '../../core/snapshot';
 import { add, clamp, dist, dot, norm, scale, sub, type Vec } from '../../core/vec';
 import { speedOf } from '../../core/body';
-import { BASE, RACE, compressedContact, edgeRace, interceptChance, resolveContest, type ContestMods } from '../contest';
+import { BASE, RACE, compressedContact, defence, footwork, edgeRace, interceptChance, resolveContest, type ContestMods } from '../contest';
 import { FULLBACK, PLAYERS, PROP, ROLES } from '../roles';
 import { CORNER_COVER, cornerCoverChance } from '../cornerCover';
 import { MAX_LAT_M, pickReceiver } from '../tactics';
@@ -49,12 +49,33 @@ export abstract class LiveContact extends LivePenalties {
       }) };
   }
 
-  private tagContact(carrier: Player, defenders: readonly Player[], startedTick = this.tick): void {
+  protected tagContact(carrier: Player, defenders: readonly Player[], startedTick = this.tick): void {
     const event = this.events[this.events.length - 1]!;
     const info = this.contactInfo(carrier, defenders, startedTick);
-    const supported = ['tackle', 'big-hit', 'break-tackle', 'strip'].includes(event.kind);
-    this.visualContact = supported ? { ...info, outcome: event.kind as NonNullable<ContactSnap['outcome']>, resolvedTick: this.tick } : null;
+    const kind = event.kind;
+    if (kind === 'held-up') {
+      // The restart is awarded now. The bodies still have their normal down time on the line.
+      this.visualContact = { ...info, outcome: kind, resolvedTick: this.tick, releaseTick: this.tick + LIVE.downTicks };
+    } else {
+      this.visualContact = kind === 'tackle' || kind === 'big-hit' || kind === 'break-tackle' || kind === 'strip'
+        ? { ...info, outcome: kind, resolvedTick: this.tick } : null;
+    }
     event.contact = this.visualContact ?? info;
+  }
+  /** Keep the release point on this defender's existing slide. Another contact
+   * can start before he gets up, and the carrier can already be past him. */
+  private beatenDefender(c: Player, d: Player, to: Vec, wrestleIndex?: number) {
+    this.lock(d, 'down', 16, to);
+    d.cooldownUntil = this.tick + LIVE.beatenCooldown;
+    const { pos, heading } = c.body;
+    const separation = sub(d.body.pos, pos);
+    const along = dot(heading, separation);
+    d.slide!.fall = {
+      tick: this.tick, x: pos.x, y: pos.y, runX: heading.x, runY: heading.y,
+      carrier: { side: c.side, slot: c.slot, who: c.key },
+      wrestle: wrestleIndex !== undefined, index: wrestleIndex ?? 0,
+      behind: along < 0,
+    };
   }
   // ── Actions ───────────────────────────────────────────────────────────────
   /**
@@ -211,7 +232,7 @@ export abstract class LiveContact extends LivePenalties {
       || c.body.vel.x * this.dir <= 0) return null;
     const markersHeld = this.markersHeld(c);
     const eligible = (d: Player) => !this.locked(d) && d.subFor === null
-      && this.tick >= d.cooldownUntil && this.retreatLine(d) === null && !(markersHeld && this.markers.includes(this.indexOf(d)));
+      && !this.lapsed(d) && this.tick >= d.cooldownUntil && this.retreatLine(d) === null && !(markersHeld && this.markers.includes(this.indexOf(d)));
     const fullback = this.at(other(c.side), FULLBACK);
     if (!this.onField(fullback) || !eligible(fullback)) return null;
     const otherCover = defenders.some((d) => d !== fullback && eligible(d)
@@ -226,9 +247,12 @@ export abstract class LiveContact extends LivePenalties {
     // A regular front-on tackle keeps its ordinary contest.
     if (this.toLine(c) > CORNER_COVER.fromM || distance > CORNER_COVER.reachM
       || dot(reach, c.body.heading) < -distance * CORNER_COVER.frontCos) return false;
-    const saves = this.rng.next() < cornerCoverChance(distance, speedOf(t.body), speedOf(c.body));
+    const chance = cornerCoverChance(distance, speedOf(t.body), speedOf(c.body), defence(t.stats) - footwork(c.stats));
+    const roll = this.rng.next();
+    // A glancing touch can still stop him if he has room to stumble before the line.
+    const tap = roll >= chance && roll < chance + CORNER_COVER.tapWindow && this.toLine(c) > CORNER_COVER.stumbleM;
     this.tire(t, FATIGUE.contactCost.tackler);
-    if (!saves) {
+    if (roll >= chance && !tap) {
       this.emit('cover-miss', `${t.name} dives at ${c.name}'s legs and misses`, t);
       const toward = norm(reach);
       t.body.heading = toward;
@@ -237,13 +261,14 @@ export abstract class LiveContact extends LivePenalties {
       return true;
     }
     this.tire(c, FATIGUE.contactCost.carrier);
-    this.emit('tackle', `Try-saver! ${t.name} dives low to stop ${c.name} short`, t);
+    this.emit('tackle', tap ? `Ankle tap! ${t.name} clips ${c.name}’s heels — down short` : `Try-saver! ${t.name} dives low to stop ${c.name} short`, t);
     this.visualContact = { ...this.contactInfo(c, [t]), technique: 'ankle', outcome: 'tackle', resolvedTick: this.tick };
     const event = this.events[this.events.length - 1]!;
-    event.detail = 'try-saver';
+    event.detail = tap ? 'ankle-tap' : 'try-saver';
     event.contact = this.visualContact;
-    this.lock(c, 'tackled', LIVE.contactTicks);
-    this.lock(t, 'tackle', LIVE.contactTicks);
+    const stumble = tap ? { x: c.body.pos.x + this.dir * CORNER_COVER.stumbleM, y: c.body.pos.y } : undefined;
+    this.lock(c, 'tackled', LIVE.contactTicks, stumble);
+    this.lock(t, tap ? 'dive' : 'tackle', LIVE.contactTicks);
     this.phase = { kind: 'tackle', t0: this.tick, carrier: this.indexOf(c), tackler: this.indexOf(t), big: false, wrestle: null, wreck: 0 };
     return true;
   }
@@ -277,6 +302,8 @@ export abstract class LiveContact extends LivePenalties {
     if (botched && botched.outcome !== 'ok' && botched.step === 1 && botched.men[0] === this.indexOf(c)) this.breakDown(c);
     const sit = this.situation(c, t, committed);
     const tr = contestTraits(c.traits, t.traits, sit, this.toLine(c) <= FINISHER_M);
+    // Line him up (specials.md): his Hitman big-hit bonus counts `hit` × on his own square tackles, to the end of the half.
+    tr.mods.bigHit = (tr.mods.bigHit ?? 0) + this.lineHimUpBonus(t, sit.angle === 'square');
     // The game plans weigh in: how much the attack wants the offload, how the line tackles.
     const plan = this.atkPlan(c);
     const dplan = this.defPlan();
@@ -303,11 +330,18 @@ export abstract class LiveContact extends LivePenalties {
       if (sp.bonus.fend) tr.mods.fend = (tr.mods.fend ?? 0) + sp.bonus.fend;
       if (sp.bonus.offload) tr.mods.offload = (tr.mods.offload ?? 0) + sp.bonus.offload;
     }
+    // Flat chat (specials.md): his first contact in the set busts more often, on this same roll.
+    const flatLift = this.flatChatLift(c);
+    if (flatLift > 0) tr.mods.broken = (tr.mods.broken ?? 0) + flatLift;
     this.startImpactCarry(c);
     const freshCarrier = c.impact !== null && c.impact.carryAt === c.catchTick && !c.impact.carryContested;
     if (freshCarrier) c.impact!.carryContested = true;
     const freshTackler = this.spendImpactTackle(t, c);
     if (freshCarrier !== freshTackler) tr.mods.edge = (tr.mods.edge ?? 0) + (freshCarrier ? 1 : -1) * BENCH.impact.contestEdge;
+    if (this.scuffles) tr.mods.broken = (tr.mods.broken ?? 0) + this.scuffleLift(c.side);
+    // Caught short (#1630): a man still getting back as the ball was played tackles on his heels.
+    const short = this.shortOf(t);
+    if (short > 0) tr.mods.broken = (tr.mods.broken ?? 0) + LIVE.shortLineBust * short;
     const outcome = resolveContest(c.stats, t.stats, this.rng.next(), sit, tr.mods);
     const credit = announce(tr.credit[outcome]);
     // Contact costs both men legs, whatever happens.
@@ -333,17 +367,19 @@ export abstract class LiveContact extends LivePenalties {
       case 'broken':
         this.rememberSignature(c);
         this.emit('break-tackle', `${c.name} busts through ${t.name}`, c, credit);
+        if (tr.credit.broken?.id === 'finisher') this.tagFinish('break-tackle',c,t);
         this.tagDuel(c, t);
         this.tagContact(c, [t]);
-        this.lock(t, 'down', 16, add(t.body.pos, scale(back, -1.2)));
-        t.cooldownUntil = this.tick + LIVE.beatenCooldown;
+        this.beatenDefender(c, t, add(t.body.pos, scale(back, -1.2)));
         this.burst(c);
         return;
       case 'fend':
-        this.rememberSignature(c);
+        this.rememberSignature(c, 'fend');
         this.emit('fend', `${c.name} palms off ${t.name}`, c, credit);
+        if (tr.credit.fend?.id === 'finisher') this.tagFinish('fend',c,t);
         this.tagDuel(c, t);
         this.tagContact(c, [t]);
+        this.recordMiss('fend', c, t);
         c.pose = 'fend';
         c.poseUntil = this.tick + 6;
         this.lock(t, 'tackled', 14, add(t.body.pos, scale(back, -1.5)));
@@ -369,6 +405,11 @@ export abstract class LiveContact extends LivePenalties {
           c.busyUntil = this.tick + LIVE.contactTicks + LIVE.downTicks + 10;
           const flight = this.ball;
           if (flight.kind === 'flight') {
+            const receiverId = this.players[r]!.id;
+            if (this.observing === c.side && tr.credit.offload?.id === 'offloadKing' && c.id && receiverId
+              && flight.receiver === r && flight.via === 'pass' && !this.events.some(e => e.detail === 'forward-pass' || e.recalled)) {
+              this.lessonPass = {ball:flight, actorId:c.id, receiverId, side:c.side};
+            }
             event.contact = this.visualContact = { ...this.contactInfo(c, [t]),
               outcome: 'offload', resolvedTick: this.tick, releaseTick: c.poseUntil,
               offload: { to: { ...flight.to }, arrivesTick: flight.t0 + flight.ticks } };
@@ -385,6 +426,7 @@ export abstract class LiveContact extends LivePenalties {
     if (this.rng.next() < PENALTY.highShot + PENALTY.highShotHothead * hot) {
       this.lock(c, 'tackled', LIVE.contactTicks + LIVE.downTicks);
       this.lock(t, 'tackle', LIVE.contactTicks);
+      if (this.scuffles && this.offerScuffle(t, c, 'high')) return;
       this.penalize(c.body.pos, `${t.name} — high shot`, t, 'high', hot > 0 ? announce(t.traits.find((x) => x.id === 'hothead')) : undefined);
       return;
     }
@@ -395,6 +437,8 @@ export abstract class LiveContact extends LivePenalties {
       this.react(c, 'error');
       this.tagContact(c, [t]);
       this.events[this.events.length - 1]!.detail = 'contact';
+      // A big hit that knocks the ball loose is still his big hit (Line him up comes off on it).
+      if (outcome === 'big-hit') this.lineHimUpHit(t);
       this.lock(c, 'tackled', LIVE.contactTicks);
       this.lock(t, 'tackle', LIVE.contactTicks);
       this.lastTouch = c.side;
@@ -416,6 +460,8 @@ export abstract class LiveContact extends LivePenalties {
       this.emit('touch', `${t.name} bundles ${c.name} into touch`, t);
       this.tagContact(c, [t]);
       this.events[this.events.length - 1]!.detail = 'bundled';
+      // A big hit that bundles him into touch is still his big hit (Line him up comes off on it).
+      if (outcome === 'big-hit') this.lineHimUpHit(t);
       this.lock(c, 'tackled', LIVE.contactTicks);
       this.lock(t, 'tackle', LIVE.contactTicks);
       this.lastTouch = c.side;
@@ -426,7 +472,9 @@ export abstract class LiveContact extends LivePenalties {
     if (outcome === 'big-hit') {
       // Smashed backwards at contact: no wrestle, he is down.
       this.emit('big-hit', `${t.name} smashes ${c.name} backwards!`, t, credit);
+      this.lineHimUpHit(t);
       this.tagContact(c, [t]);
+      if (this.scuffles && this.offerScuffle(t, c, 'big-hit')) return;
       const drive = scale(back, LIVE.driveBack);
       this.lock(c, 'tackled', LIVE.contactTicks, add(c.body.pos, drive));
       this.lock(t, 'tackle', LIVE.contactTicks, add(t.body.pos, drive));
@@ -439,6 +487,7 @@ export abstract class LiveContact extends LivePenalties {
     const fight = fightOf({ ...c.stats, stamina: c.stamina }, c.energy, this.rng.next()) * (1 + WRESTLE.wreckFight * wreck) * chargeFight;
     const grip = gripOf(t.stats, t.energy, true) * (freshTackler ? 1 + BENCH.impact.grip : 1);
     const wrestle: WrestleState = { men: [this.indexOf(t)], fight, fight0: fight, grip, t0: this.tick, metres: 0, speedDiff: sit.speedDiff };
+    if (t.side === this.observing && sit.defenders >= 2 && traitBoost(t.traits,'brickWall')) wrestle.brickWall = true;
     this.visualContact = this.contactInfo(c, [t]);
     this.hold(c, 'tackled');
     this.hold(t, 'tackle');
@@ -568,10 +617,7 @@ export abstract class LiveContact extends LivePenalties {
       if (men.length === 1) this.tagDuel(c, men[0]!);
       this.tagContact(c, men, ph.t0);
       this.events[this.events.length - 1]!.detail = 'wrestle';
-      for (const d of men) {
-        this.lock(d, 'down', 16, add(d.body.pos, { x: -this.dir * 0.8, y: 0 }));
-        d.cooldownUntil = this.tick + LIVE.beatenCooldown;
-      }
+      men.forEach((d, i) => this.beatenDefender(c, d, add(d.body.pos, { x: -this.dir * 0.8, y: 0 }), i));
       c.lockUntil = this.tick;
       c.pose = 'run';
       c.poseUntil = 0;
@@ -585,11 +631,21 @@ export abstract class LiveContact extends LivePenalties {
       return false;
     }
     const t = this.players[ph.tackler]!;
+    if (this.scuffles && men.length > 1 && this.offerScuffle(t, c, 'ruck')) return false;
     const help = men.length > 1 ? ` (${men.length} men)` : '';
     const after = w.metres >= 1 ? ` after ${w.metres.toFixed(1)} m` : '';
     this.emit('tackle', ph.wreck > 0 ? `${t.name} hangs on as ${c.name} drives through the tackle${after}` : `${t.name} wraps up ${c.name}${after}${help}`, t, ph.wreck > 0 ? announce(c.traits.find((x) => x.id === 'wreckingBall')) : undefined);
+    if (w.brickWall) this.creditWall(t,men);
     this.tagContact(c, men, ph.t0);
     return true;
+  }
+
+  private creditWall(actor: Player, men: readonly Player[]) {
+    if (actor.side !== this.observing || !actor.id) return;
+    const help = men.find(p => p.id && p.id !== actor.id);
+    if (help?.id) this.events[this.events.length-1]!.missionPlay = {
+      skill:'brickWall',kind:'team-tackle',actorId:actor.id,teammateId:help.id,teammate:help.name,
+    };
   }
 
   /**
@@ -611,8 +667,9 @@ export abstract class LiveContact extends LivePenalties {
    * speed over his top speed. False, with no roll, when nobody is.
    */
   protected heldUpAtLine(h: Player): boolean {
+    const held = this.markersHeld(h);
     const men = this.side(other(h.side))
-      .filter((d) => !this.locked(d) && this.retreatLine(d) === null && this.tick >= d.cooldownUntil && !this.lapsed(d) && dist(d.body.pos, h.body.pos) <= HELD_UP.reachM)
+      .filter((d) => !(held && this.markers.includes(this.indexOf(d))) && !this.locked(d) && this.retreatLine(d) === null && this.tick >= d.cooldownUntil && !this.lapsed(d) && dist(d.body.pos, h.body.pos) <= HELD_UP.reachM)
       .sort((a, b) => dist(a.body.pos, h.body.pos) - dist(b.body.pos, h.body.pos))
       .slice(0, WRESTLE.maxMen);
     if (men.length === 0) return false;
@@ -643,6 +700,7 @@ export abstract class LiveContact extends LivePenalties {
     const who = men.length > 1 ? `${men.slice(0, -1).map((d) => d.name).join(', ')} and ${men[men.length - 1]!.name}` : t.name;
     const credit = men.length >= 2 && wall > 0 ? announce(men[walls.indexOf(wall)]!.traits.find((x) => x.id === 'brickWall')) : undefined;
     this.emit('held-up', `Held up! ${who} ${men.length > 1 ? 'keep' : 'keeps'} ${c.name} off the ground`, t, credit);
+    if (credit) this.creditWall(men[walls.indexOf(wall)]!,men);
     if (men.length === 1) this.tagDuel(t, c);
     this.endGoalLineStand('held-up');
     this.tagContact(c, men, startedTick);
@@ -691,7 +749,7 @@ export abstract class LiveContact extends LivePenalties {
     this.concededRun[other(scorer.side)]++;
     this.concededRun[scorer.side] = 0;
     this.points[scorer.side] += bonus ? NINES.bonusTryPoints : NINES.tryPoints;
-    this.rememberSignature(scorer);
+    this.rememberSignature(scorer, 'try');
     this.emit('try', bonus ? `TRY! ${scorer.name} goes round under the posts — five points for ${this.names[scorer.side]}` : `TRY! ${scorer.name} dives over for ${this.names[scorer.side]}`, scorer);
     if (bonus) this.events[this.events.length - 1]!.detail = 'bonus';
     // Dive and slide, then up to celebrate on the spot — he stays put until the restart.
@@ -708,7 +766,7 @@ export abstract class LiveContact extends LivePenalties {
 
   // ── Who goes where ────────────────────────────────────────────────────────
   /** Markers stay square until the ball is clear of the ruck or the dummy-half darts. */
-  private markersHeld(carrier: Player, hold = this.defPlan().markerHold): boolean {
+  protected markersHeld(carrier: Player, hold = this.defPlan().markerHold): boolean {
     return this.tick < this.ruckPlayedAt + LIVE.markerReleaseTicks * hold && carrier !== this.dummyHalf(carrier.side);
   }
 
