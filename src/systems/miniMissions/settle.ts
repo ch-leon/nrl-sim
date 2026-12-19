@@ -184,8 +184,10 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
       if (!fact) {
         const played = regularMiniMissionGames(s).find(f => f.slot === s.week && f.status === 'completed'
           && f.result && f.result.decider !== 'forfeit');
-        fact = { unit, slot, proof:'pause', reason:'No team sheet was kept for the game.',
-          key:played ? miniMissionFixtureKey(t.runKey,played.competitionId,played.id) : miniMissionTickKey(t.runKey,t.season,slot) };
+        if (played) {
+          fact = { unit, slot, proof:'pause', reason:'No team sheet was kept for the game.',
+            key:miniMissionFixtureKey(t.runKey,played.competitionId,played.id) };
+        }
       }
     }
   } else if (facts.tick?.key === miniMissionTickKey(t.runKey, t.season, slot) && facts.tick.slot === slot) {
