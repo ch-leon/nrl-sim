@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Run it out of in-goal.** A defender who catches a kick or wins the race to a grubber can run it back. The chase has to tackle the ball carrier in-goal to force a goal-line drop-out.
+
 - **BIFF!** A high tackle, a big hit or a messy ruck can stop play once a match. Control your own player for up to ten seconds. Swipe down to pull their jumper, tap Punch for a jab, hold for a heavy or block late to counter. Both players go to the bin. The winning side gets a lift for its next set. Skipped fights settle automatically. [#329](https://github.com/ch-leon/nrl-sim/issues/329)
 - **Goal-line defence.** When the ball is played inside the last 10 m, the defensive line now sets up on its own try line. The fullback can still cover a kick in the in-goal. [#1629](https://github.com/ch-leon/nrl-sim/issues/1629)
 - **Toasts say a thing once.** A toast whose news has already shown, or is already waiting, doesn't pop again (a lapsed mission offer, an event's outcome, a decision), and one about something already settled goes unseen: "Decision needed" once the card is answered or has taken its default, "will sit out a week" once the ban is served. A fresh offer that lapses is still its own toast. The inbox keeps every line as before. [#1645](https://github.com/ch-leon/nrl-sim/issues/1645)
