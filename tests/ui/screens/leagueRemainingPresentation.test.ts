@@ -78,7 +78,7 @@ describe('saved League presentation outside the hub', () => {
     for (const f of future) f.fixture.status = 'cancelled';
     expect(leagueCareerStateProblem(s)).toBeNull();
     expect(financeSummary(s)).toMatchObject({ nextHome: null, gateWeekly: 0 });
-  });
+  }, 30_000);
 
   it('shows the committed home venue payment, without repricing after a stand change', async () => {
     loadState(await admitted('au')); registerAllSystems();

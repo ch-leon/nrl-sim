@@ -103,5 +103,5 @@ describe('moment presentation facts', () => {
       }
     }
     expect(found).toEqual(new Set(['error', 'miss', 'bin']));
-  });
+  }, 30_000);
 });

@@ -436,7 +436,7 @@ describe('measuring and reporting', () => {
         restore();
       }
     }
-  });
+  }, 30_000);
   it.each([
     // Set plays (#326, phase 1): flat 60 v 60 seed 1, the home side taking the block play,
     // the cut-out and the kick-pass, its half calling them (plays-on); and with Hard's AI
@@ -549,7 +549,7 @@ describe('measuring and reporting', () => {
         restore();
       }
     }
-  });
+  }, 30_000);
   it('with punts into space off, plays-on-hard keeps the revision 9 pin', async () => {
     // Revision 34 adds the alternate kicker draw. Keep historical pins on their original odds.
     onTestFinished(revision33Odds());

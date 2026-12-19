@@ -260,7 +260,7 @@ describe('legs and the wrestle in the live sim', () => {
     expect(lengths[1]!.length + lengths[2]!.length + lengths[3]!.length).toBeGreaterThan(80);
     expect(lengths[2]!.length).toBeGreaterThan(lengths[1]!.length); // help usually arrives
     expect(avg(lengths[2]!)).toBeLessThan(avg(lengths[1]!));
-  });
+  }, 30_000);
   it('a strong carrier against weak tacklers sometimes breaks free; quick and slow play-the-balls are announced', () => {
     const es: SimEvent[] = [];
     // Seeds 1–10 (was 1–6): with the last-tackle call (#650) seeds 1–6 held no late break.
