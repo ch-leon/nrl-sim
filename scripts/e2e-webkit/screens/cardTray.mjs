@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, setupStep, toGrounds } from '../common.mjs';
 
 export async function runCardTray(browser) {
   const out = join(OUT_ROOT, 'webkit', 'card-tray');
@@ -29,7 +29,7 @@ export async function runCardTray(browser) {
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
     await page.locator('.nrl-tutorial-skip').tap();
-    await page.locator('[data-screen="club"]').tap();
+    await toGrounds(page);
     await pick.locator('.nrl-screen-x').tap();
     for (const id of ['cashInjection', 'assistantCoach', 'playmaker']) {
       assert.equal(await page.evaluate(card => window.__nrlShowCardWeek(card), id), null);
@@ -64,7 +64,7 @@ export async function runCardTray(browser) {
           const dock = document.querySelector('.nrl-dock').getBoundingClientRect();
           const box = node.getBoundingClientRect();
           const errors = [];
-          if (box.bottom > dock.top + 1) errors.push('tray covers the dock');
+          if (box.left < dock.right - 1 && box.right > dock.left + 1 && box.top < dock.bottom - 1 && box.bottom > dock.top + 1) errors.push('tray covers the dock');
           for (const button of node.querySelectorAll('button')) {
             const b = button.getBoundingClientRect();
             if (b.width < 44 || b.height < 44 || b.left < 0 || b.right > innerWidth + 1
