@@ -1,3 +1,4 @@
+import { changesRow } from '../ui/whatsNew';
 import { clubLoopOn } from '../systems/clubLoop';
 // src/fx/audio.ts — WebAudio-synthesised SFX and the match crowd. See BAK-200 (WU-13)
 // and ARCHITECTURE §4 (settings) / §5 (event bus). No binary assets: every sound
@@ -9,8 +10,10 @@ import { clubLoopOn } from '../systems/clubLoop';
 //    a minimal fake context into the AudioEngine constructor.
 //  - The pure math (volume clamp, master gain, sfx preset tables, crowd levels) is
 //    exported as free functions and unit-tested without any audio at all.
-//  - There is no background music: the old chiptune loops were removed on 7 Dec
-//    2026 (#977). A replacement is still undecided.
+//  - There is no background music under play or on the club screens (the old
+//    chiptune loops went on 7 Dec 2026). Leon's anthem plays only at the big
+//    moments (#977): the walk-out, a full-time win and a premiership (MUSIC_CUES,
+//    files in public/audio/music), and the title song (titleMusic.ts).
 //  - The context starts suspended; initAudio() registers a one-time, self-removing
 //    pointer/key listener that resume()s it on the first user gesture.
 
@@ -18,6 +21,7 @@ import { openAllUnlocks } from '../systems/unlocks';
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
 import { commentaryMode, devSettingsEntryVisible } from '../labs/flags';
 import { unlockPhoneVoice } from './voiceCommentary';
+import { musicAllowed, writeSoundPrefs } from './titleMusic';
 import { bus } from '../core/events';
 import type { MatchEvent } from '../sim/events';
 import { applyMomentumEvent, decayMomentum } from '../sim/weather';
@@ -315,6 +319,42 @@ export function stingForResult(own: number, theirs: number): SfxName {
   return own > theirs ? 'stingWin' : own < theirs ? 'stingLoss' : 'stingDraw';
 }
 
+// ── Music cues (#977) ──────────────────────────────────────────────────────
+//
+// Cuts of Leon's anthem (scripts/music-cuts.sh), played only at the big moments:
+// never under the play itself, where the crowd and the commentary are the sound.
+// The title song is separate (titleMusic.ts): it comes before the engine exists.
+
+export type MusicCue = 'walkout' | 'win' | 'premiership';
+
+export interface MusicCueSpec {
+  /** File under public/audio/music/. */
+  file: string;
+  /** Level on the music bus, under the master volume. */
+  gain: number;
+  /** A higher rank cuts a lower one off; a lower one never interrupts a higher. */
+  rank: number;
+}
+
+export const MUSIC_CUES: Readonly<Record<MusicCue, MusicCueSpec>> = {
+  // The teams run out: 15 s of the hook riff over the kick-off, fading into the crowd.
+  walkout: { file: 'walkout.m4a', gain: 0.5, rank: 1 },
+  // A win at full time: the song's last bar and final hit, in place of the synth sting.
+  win: { file: 'win.m4a', gain: 0.65, rank: 2 },
+  // A Grand Final won: the vocal final chorus to the end.
+  premiership: { file: 'premiership.m4a', gain: 0.7, rank: 3 },
+};
+
+/** The music bus's level while a commentary clip speaks (the crowd drops to 0.25). */
+export const MUSIC_DUCK = 0.4;
+/** Seconds a cut music cue fades over. */
+export const MUSIC_FADE = 0.6;
+
+/** Does this match:started get the walk-out? The coached club's fresh kick-off only: not a resumed match or the prologue's reunion. */
+export function walkoutFor(coaching: boolean, start: { live?: { resumeAt?: number }; reunion?: unknown }): boolean {
+  return coaching && !start.live?.resumeAt && !start.reunion;
+}
+
 /**
  * A repeatable pitch multiplier in about 0.93..1.07 from a counter: the same sequence on every run, and never
  * the sim's RNG (a drawn sound must not move a match).
@@ -392,12 +432,31 @@ function resolveAudioCtor(): AudioCtor | null {
   return w.AudioContext ?? w.webkitAudioContext ?? null;
 }
 
+// WebKit can finish starting a new context *after* close() resolved. Listen only
+// on the discarded context and close it once more if that late start arrives.
+async function closeFailedContext(ctx: AudioContext, watchStartup = true): Promise<void> {
+  try {
+    const starting = watchStartup && ctx.state === 'suspended';
+    await ctx.close();
+    if (!starting) return;
+    const afterStart = (): void => {
+      if (ctx.state !== 'running') return;
+      ctx.removeEventListener('statechange', afterStart);
+      void closeFailedContext(ctx, false);
+    };
+    ctx.addEventListener('statechange', afterStart);
+    afterStart();
+  } catch {
+    // A refused audio device can also refuse cleanup. The game stays silent.
+  }
+}
+
 const SFX_GAP = 0.05; // the same SFX again within this many seconds is dropped (one burst, one sound)
 
 // ── AudioEngine ────────────────────────────────────────────────────────────
 
 export class AudioEngine {
-  private ctx: AudioContext | null;
+  private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
   private crowdBus: GainNode | null = null;
@@ -417,27 +476,41 @@ export class AudioEngine {
   private sfxStarted = new Map<SfxName, number>();
   /** True while a match the player coaches is on (match:started names the player's club): a try for anyone else is a try against. */
   private coaching = false;
+  /** The music cues' own gain under the master, ducked under commentary like the crowd. */
+  private musicBus: GainNode | null = null;
+  /** The cue sounding now, or pending its file or its delay. */
+  private music: { cue: MusicCue; token: number; src?: AudioBufferSourceNode; gain?: GainNode } | null = null;
+  private musicToken = 0;
+  private musicBuffers = new Map<MusicCue, Promise<AudioBuffer | null>>();
 
   /** `ctx` injectable for tests. If omitted, one is created when available. */
-  constructor(ctx?: AudioContext) {
-    if (ctx) {
-      this.ctx = ctx;
-    } else {
-      const Ctor = resolveAudioCtor();
-      this.ctx = Ctor ? new Ctor() : null;
+  constructor(ctx?: AudioContext, private readonly preview?: { volume: number; muted: boolean }) {
+    try {
+      const Ctor = ctx ? null : resolveAudioCtor();
+      if (Ctor) ctx = new Ctor();
+    } catch {
+      return; // A browser may expose AudioContext even when it cannot open one.
     }
-    if (this.ctx) {
-      this.master = this.ctx.createGain();
-      this.master.gain.value = masterGainFor(getState().settings);
+    if (!ctx) return;
+
+    const gain = masterGainFor(this.preview ?? getState().settings);
+    try {
+      this.master = ctx.createGain();
+      this.master.gain.value = gain;
       // A limiter after the master (#636): the crowd, a tackle and a cheer can sum past full scale, which clips.
-      this.limiter = this.ctx.createDynamicsCompressor();
+      this.limiter = ctx.createDynamicsCompressor();
       this.limiter.threshold.value = -10;
       this.limiter.knee.value = 8;
       this.limiter.ratio.value = 12;
       this.limiter.attack.value = 0.003;
       this.limiter.release.value = 0.25;
       this.master.connect(this.limiter);
-      this.limiter.connect(this.ctx.destination);
+      this.limiter.connect(ctx.destination);
+      this.ctx = ctx;
+    } catch {
+      this.master = null;
+      this.limiter = null;
+      void closeFailedContext(ctx);
     }
   }
 
@@ -495,21 +568,98 @@ export class AudioEngine {
   /** Re-read settings and push master gain (also used after external changes). */
   applyMasterGain(): void {
     if (!this.ctx || !this.master) return;
-    const target = masterGainFor(getState().settings);
+    const target = masterGainFor(this.preview ?? getState().settings);
     this.master.gain.setValueAtTime(target, this.ctx.currentTime);
+    if (!this.preview) writeSoundPrefs(getState().settings);
   }
 
   get commentaryVolume(): number {
-    return masterGainFor(getState().settings);
+    return masterGainFor(this.preview ?? getState().settings);
   }
 
-  async loadCommentaryClip(url: string, signal: AbortSignal): Promise<AudioBuffer | null> {
+  async loadCommentaryClip(url: string, signal?: AbortSignal): Promise<AudioBuffer | null> {
     if (!this.ctx) return null;
     try {
-      const response = await fetch(url, { signal });
+      const response = await fetch(url, signal ? { signal } : undefined);
       return response.ok ? await this.ctx.decodeAudioData(await response.arrayBuffer()) : null;
     } catch {
-      return null; // Missing media and interrupted loads leave the ticker on its own.
+      return null; // Missing media and interrupted loads leave the ticker (or the music cue) out.
+    }
+  }
+
+  // ── Music cues (#977) ───────────────────────────────────────────────────
+
+  /** Fetch and decode a cue once; a failed load is forgotten so the next match tries again. */
+  loadMusic(cue: MusicCue): Promise<AudioBuffer | null> {
+    let p = this.musicBuffers.get(cue);
+    if (!p) {
+      p = this.loadCommentaryClip(`${import.meta.env.BASE_URL}audio/music/${MUSIC_CUES[cue].file}`);
+      this.musicBuffers.set(cue, p);
+      void p.then((b) => {
+        if (!b && this.musicBuffers.get(cue) === p) this.musicBuffers.delete(cue);
+      });
+    }
+    return p;
+  }
+
+  /** The cue sounding or pending now, or null. */
+  get musicCue(): MusicCue | null {
+    return this.music?.cue ?? null;
+  }
+
+  /**
+   * Play a music cue after `delay` seconds. A lower-ranked cue never cuts a higher one off; an
+   * equal or higher one fades it out. Resolves false when nothing played (muted, asleep, no file,
+   * or cut off before it started), so the caller can fall back to a synth sting.
+   */
+  async playMusic(cue: MusicCue, delay = 0): Promise<boolean> {
+    if (!this.ctx || !this.master || !this.running || !musicAllowed()) return false;
+    if ((this.preview ?? getState().settings).muted) return false;
+    if (this.music && MUSIC_CUES[this.music.cue].rank > MUSIC_CUES[cue].rank) return false;
+    this.stopMusic();
+    const token = ++this.musicToken;
+    this.music = { cue, token };
+    const startAt = this.ctx.currentTime + delay;
+    const buffer = await this.loadMusic(cue);
+    if (this.music?.token !== token) return false;
+    if (!buffer || !this.ctx || !this.master || !this.running) {
+      this.music = null;
+      return false;
+    }
+    if (!this.musicBus) {
+      this.musicBus = this.ctx.createGain();
+      this.musicBus.gain.value = this.commentaryDucking ? MUSIC_DUCK : 1;
+      this.musicBus.connect(this.master);
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    const gain = this.ctx.createGain();
+    gain.gain.value = MUSIC_CUES[cue].gain;
+    src.connect(gain);
+    gain.connect(this.musicBus);
+    src.onended = () => {
+      gain.disconnect();
+      if (this.music?.token === token) this.music = null;
+    };
+    src.start(Math.max(startAt, this.ctx.currentTime));
+    this.music = { cue, token, src, gain };
+    return true;
+  }
+
+  /** Fade the music cue out (or forget a pending one). */
+  stopMusic(fade = MUSIC_FADE): void {
+    const m = this.music;
+    this.music = null;
+    if (!m?.src || !m.gain || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const g = m.gain.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(0, now + fade);
+    try {
+      m.src.stop(now + fade + 0.05);
+    } catch {
+      /* already stopped */
     }
   }
 
@@ -530,9 +680,14 @@ export class AudioEngine {
   /** Leave the match's crowd swells and fades running underneath the gain change. */
   duckCrowdForCommentary(on: boolean): void {
     this.commentaryDucking = on;
-    if (!this.ctx || !this.crowdBus) return;
-    const gain = this.crowdBus.gain;
+    if (!this.ctx) return;
     const now = this.ctx.currentTime;
+    if (this.musicBus) {
+      this.musicBus.gain.cancelScheduledValues(now);
+      this.musicBus.gain.setTargetAtTime(on ? MUSIC_DUCK : 1, now, on ? 0.04 : 0.16);
+    }
+    if (!this.crowdBus) return;
+    const gain = this.crowdBus.gain;
     gain.cancelScheduledValues(now);
     gain.setTargetAtTime(on ? 0.25 : 1, now, on ? 0.04 : 0.16);
   }
@@ -541,7 +696,7 @@ export class AudioEngine {
   playSfx(name: SfxName, opts: { gain?: number; delay?: number; vary?: boolean } = {}): void {
     if (!this.ctx || !this.master) return;
     if (this.ctx.state !== 'running') return;
-    if (getState().settings.muted) return;
+    if ((this.preview ?? getState().settings).muted) return;
     const now = this.ctx.currentTime;
     // A skipped match lands the rest of its events in one go (N10.4): hundreds of the same few
     // sounds at one moment, each a fresh noise buffer, cost Skip ~200 ms of main thread at ×4
@@ -694,8 +849,20 @@ export class AudioEngine {
     this.ballX = null;
     this.crowdBase = CROWD_BASE;
     this.stopCrowd(2.5);
+    if (this.music?.cue === 'walkout') this.stopMusic(); // a match skipped straight away
     if (own === null) return;
-    this.playSfx(stingForResult(own, theirs), { delay: 1.4 });
+    const sting = stingForResult(own, theirs);
+    if (sting !== 'stingWin' || !this.ctx) {
+      this.playSfx(sting, { delay: 1.4 });
+      return;
+    }
+    // A win gets the anthem's last bar; the synth sting stands in if the file can't play,
+    // unless a premiership has the music by then.
+    const due = this.ctx.currentTime + 1.4;
+    void this.playMusic('win', 1.4).then((played) => {
+      if (played || this.music || !this.ctx) return;
+      this.playSfx(sting, { delay: Math.max(0, due - this.ctx.currentTime) });
+    });
   }
 
   private later(fn: () => void, ms: number): void {
@@ -731,6 +898,10 @@ export class AudioEngine {
     this.unsubs.push(bus.on('match:event', (ev) => this.onMatchEvent(ev)));
     this.unsubs.push(bus.on('match:penalty', () => this.onPenalty()));
     this.unsubs.push(bus.on('match:clean-break', () => this.onCleanBreak()));
+    this.unsubs.push(bus.on('match:try-saved', ({ teamId }) => {
+      const swell = this.cheersFor(teamId) ? CROWD_SWELL['clean-break'] : CROWD_SWELL['big-hit'];
+      this.setCrowdBase(crowdLevel(this.ballX, this.momentum), swell);
+    }));
     this.unsubs.push(bus.on('match:goal-line-stand', ({ x }) => this.onGoalLineStand(x)));
     this.unsubs.push(bus.on('match:call-paid', () => this.playSfx('callPaid')));
     this.unsubs.push(bus.on('match:play-called', () => this.playSfx('playCalled')));
@@ -740,7 +911,8 @@ export class AudioEngine {
     }));
     this.unsubs.push(bus.on('ui:notify', () => this.playSfx('click')));
     this.unsubs.push(
-      bus.on('match:started', ({ home, away }) => {
+      bus.on('match:started', (start) => {
+        const { home, away } = start;
         // The coached club is GameState.clubId; its sheet (and so its events' teamId) carries that id.
         const mine = getState().clubId;
         this.coaching = home?.clubId === mine || away?.clubId === mine;
@@ -749,13 +921,19 @@ export class AudioEngine {
         this.ballX = null;
         this.crowdStandUntil = 0;
         this.startCrowd();
+        if (walkoutFor(this.coaching, start) && musicAllowed()) {
+          void this.playMusic('walkout');
+          void this.loadMusic('win'); // ready for full time
+        }
       }),
     );
     this.unsubs.push(bus.on('match:finished', ({ fixture, result }) => this.onFinished(fixture, result)));
+    this.unsubs.push(bus.on('match:premiership', () => void this.playMusic('premiership', 1.4)));
     this.unsubs.push(
       bus.on('match:parked', () => {
         this.coaching = false;
         this.stopCrowd();
+        this.stopMusic();
       }),
     );
   }
@@ -896,6 +1074,7 @@ export function initAudio(): AudioEngine {
   if (engine) return engine;
   engine = new AudioEngine();
   engine.subscribeBus();
+  writeSoundPrefs(getState().settings); // the next title screen follows this career's mute and volume
 
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     const eng = engine;
@@ -923,8 +1102,8 @@ export function _resetAudioForTest(): void {
 }
 
 /**
- * Build the Settings dialog (#349 E1) and return its opener, for Office's
- * Settings tile and the match's pause sheet: sound, the
+ * Build the Settings dialog (#349 E1) and return its opener, for the ⚙ menu's
+ * Settings item and the match's pause sheet: sound, the
  * match settings (coach calls, rival matches on the engine, #350 X3: they were
  * on Fixtures), the tutorial's Replay, saves and the PWA Install. Every switch is
  * read from getState().settings when the dialog opens; sound flows through the
@@ -1085,9 +1264,9 @@ export function initAudioUi(): () => void {
     openAllRow.hidden = !available;
     openAllRow.style.display = available ? '' : 'none';
     if (!available) return;
-    openAllRow.append(button(cardWeek ? 'Open Office tiles now' : 'Open everything now', () => {
+    openAllRow.append(button(cardWeek ? 'Open Club tiles now' : 'Open everything now', () => {
       openAllRow.replaceChildren(
-        el('span', { text: cardWeek ? 'Open every Office tile now? Locked facilities still need blueprints.' : 'Open every facility and Office tile now?' }),
+        el('span', { text: cardWeek ? 'Open every Club tile now? Locked facilities still need blueprints.' : 'Open every facility and Club tile now?' }),
         button('Confirm', () => { openAllUnlocks(); syncUnlocks(); }),
         button('Cancel', syncUnlocks),
       );
@@ -1113,7 +1292,7 @@ export function initAudioUi(): () => void {
         label('Your save', 'nrl-settings-save-label'),
         el('div', { class: 'nrl-audio-row nrl-audio-btnrow nrl-settings-pair' }, exportBtn, replayBtn),
         importRow,
-        installRow, openAllRow, privacyLink()),
+        installRow, openAllRow, changesRow(), privacyLink()),
     ),
     // #398: text only, so it costs the popup no row; under the right column, as in the mockup.
     el('p', { class: 'nrl-settings-disclaimer', text: BRAND.disclaimer }),
@@ -1203,7 +1382,7 @@ export function openTitleSettings(onRemove?: () => void, onArchiveDelete?: () =>
   ensureAudioStyles();
   const content = el('div', { class: 'nrl-audio-settings' },
     el('div', { class: 'nrl-audio-title nrl-settings-head' }, el('h2', { text: 'Settings' })),
-    el('p', { class: 'nrl-settings-text', text: 'Career options are in Office Settings once a career is open.' }));
+    el('p', { class: 'nrl-settings-text', text: 'Career options are in ⚙ ▸ Settings once a career is open.' }));
   if (devSettingsEntryVisible()) content.append(developerSettingsButton(onRemove));
   if (canInstall()) {
     const install = button('Install app', () => {
@@ -1215,11 +1394,11 @@ export function openTitleSettings(onRemove?: () => void, onArchiveDelete?: () =>
   }
   const retiredSaves = el('section', { class: 'nrl-retired-saves' });
   renderRetiredSaves(retiredSaves, onArchiveDelete);
-  content.append(retiredSaves, privacyLink());
+  content.append(changesRow(), retiredSaves, privacyLink());
   openModal(content, { ...SETTINGS_MODAL, ...(onRemove ? { onRemove } : {}) });
 }
 
-/** Office's Settings tile: "Sound on", "Muted". */
+/** A Settings status line: "Sound on", "Muted". */
 export function soundStatus(settings: Pick<GameState['settings'], 'muted' | 'volume'>): string {
   return settings.muted || clampVolume(settings.volume) === 0 ? 'Muted' : 'Sound on';
 }

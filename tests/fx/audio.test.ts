@@ -13,16 +13,19 @@ import {
   CROWD_OUT,
   SFX_PRESETS,
   AudioEngine,
+  initAudio,
+  _resetAudioForTest,
   installAudioUnlock,
   UNLOCK_EVENTS,
+  MUSIC_CUES,
+  MUSIC_DUCK,
+  walkoutFor,
 } from '../../src/fx/audio';
 import { createNewGame, getState } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 
-// DOM entry points (initAudioUi, the gesture listener in initAudio) are not
-// covered here: vitest runs in the node environment with no window/document (see
-// vite.config.ts). The engine is exercised with an injected fake AudioContext,
-// and the pure preset and crowd math is tested directly.
+// Vitest runs in Node. Tests inject fake audio contexts and event targets where
+// needed, and the pure preset and crowd math is tested directly.
 
 describe('clampVolume', () => {
   it('clamps to [0,1] and maps NaN to 0', () => {
@@ -302,12 +305,27 @@ describe('AudioEngine (fake context)', () => {
     expect(fake.oscillators).toBe(4);
   });
 
-  it('is silent when muted even if running', async () => {
+  it('plays a lab whistle from the preview mixer without touching career settings', async () => {
+    engine.setMuted(true);
+    const ctx = new FakeAudioContext();
+    const preview = new AudioEngine(ctx as unknown as AudioContext, { volume: .45, muted: false });
+    await preview.resume();
+    preview.playSfx('whistle');
+    expect(ctx.oscillators).toBeGreaterThan(0);
+    expect(getState().settings.muted).toBe(true);
+    preview.dispose();
+  });
+
+  it('mutes and restores SFX while the context is running', async () => {
     await engine.resume();
     engine.setMuted(true);
     engine.playSfx('click');
     expect(fake.oscillators).toBe(0);
     expect(getState().settings.muted).toBe(true);
+    engine.setMuted(false);
+    engine.playSfx('click');
+    expect(fake.oscillators).toBe(1);
+    expect(getState().settings.muted).toBe(false);
   });
 
   it('keeps commentary behind the master mute and ducks the crowd on a separate gain', async () => {
@@ -435,7 +453,23 @@ describe('AudioEngine (fake context)', () => {
     expect(Math.max(...ramps.mock.calls.map((c) => c[0] as number))).toBeGreaterThan(half);
   });
 
-  it('holds the crowd lift through routine play after the third set, then returns to the bed', async () => {
+  it('roars louder for the coached side saving a try than the opposition', async () => {
+    await engine.resume();
+    engine.subscribeBus();
+    const home = { clubId: getState().clubId }, away = { clubId: 'rival' };
+    bus.emit('match:started', { home, away } as never);
+    const gain = engine.crowdGain! as unknown as FakeParam;
+    const peak = (side: 'home' | 'away', teamId: string) => {
+      gain.linearRampToValueAtTime.mockClear();
+      bus.emit('match:try-saved', { side, teamId });
+      return Math.max(...gain.linearRampToValueAtTime.mock.calls.map(c => c[0] as number));
+    };
+    const theirs = peak('away', away.clubId);
+    expect(theirs).toBeGreaterThan(engine.crowdTarget * CROWD_OUT);
+    expect(peak('home', home.clubId)).toBeGreaterThan(theirs);
+  });
+
+  it('holds the crowd lift through routine play after a repeat set, then returns to the bed', async () => {
     await engine.resume();
     engine.subscribeBus();
     const tackle = { t: 1, kind: 'tackle', teamId: 'r1', x: 8 } as const;
@@ -465,13 +499,20 @@ describe('AudioEngine (fake context)', () => {
     expect(sfx).toHaveBeenCalledWith('stingLoss', expect.objectContaining({ delay: expect.any(Number) }));
   });
 
-  it('a win plays the win sting', async () => {
-    await engine.resume();
-    engine.subscribeBus();
-    const sfx = vi.spyOn(engine, 'playSfx');
-    bus.emit('match:started', { fixture: { round: 1, homeId: 'r1', awayId: 'player' }, home: { clubId: 'r1' }, away: { clubId: 'player' } } as never);
-    bus.emit('match:finished', { fixture: { round: 1, homeId: 'r1', awayId: 'player' }, result: { homeScore: 6, awayScore: 30 } } as never);
-    expect(sfx).toHaveBeenCalledWith('stingWin', expect.anything());
+  it('a win away from home is a win: the anthem, or the win sting when it cannot play', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
+    try {
+      await engine.resume();
+      engine.subscribeBus();
+      const sfx = vi.spyOn(engine, 'playSfx');
+      const music = vi.spyOn(engine, 'playMusic');
+      bus.emit('match:started', { fixture: { round: 1, homeId: 'r1', awayId: 'player' }, home: { clubId: 'r1' }, away: { clubId: 'player' } } as never);
+      bus.emit('match:finished', { fixture: { round: 1, homeId: 'r1', awayId: 'player' }, result: { homeScore: 6, awayScore: 30 } } as never);
+      expect(music).toHaveBeenCalledWith('win', 1.4);
+      await vi.waitFor(() => expect(sfx).toHaveBeenCalledWith('stingWin', expect.anything()));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('a penalty whistles; mute and a suspended context silence the whole match', async () => {
@@ -492,38 +533,144 @@ describe('AudioEngine (fake context)', () => {
     expect(fake.oscillators).toBe(before);
   });
 
-  it('plays no background music: menus, a match and full time make no tune of their own (#977)', async () => {
-    vi.useFakeTimers();
-    try {
+  describe('the anthem at the big moments (#977)', () => {
+    const decoded = { duration: 5 } as unknown as AudioBuffer;
+    let fetched: string[];
+    let sources: { buffer: unknown; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }[];
+    /** The music's buffer sources (the crowd bed is one too). */
+    const music = () => sources.filter((s) => s.buffer === decoded);
+    const fixture = { round: 1, homeId: 'player', awayId: 'r1' };
+    const kickOff = (extra: object = {}): void => {
+      bus.emit('match:started', { fixture, home: { clubId: getState().clubId }, away: { clubId: 'r1' }, live: {}, ...extra } as never);
+    };
+    const settle = async (): Promise<void> => {
+      for (let i = 0; i < 5; i += 1) await Promise.resolve();
+    };
+
+    beforeEach(async () => {
+      fetched = [];
+      sources = [];
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+        fetched.push(url);
+        return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) };
+      }));
+      (fake as unknown as { decodeAudioData: () => Promise<AudioBuffer> }).decodeAudioData = async () => decoded;
+      const make = fake.createBufferSource.bind(fake);
+      vi.spyOn(fake, 'createBufferSource').mockImplementation(() => {
+        const src = make();
+        sources.push(src);
+        return src;
+      });
       await engine.resume();
       engine.subscribeBus();
-      // Move the audio clock with the timers, so any scheduler would have notes falling due.
-      const wait = (ms: number): void => {
-        for (let t = 0; t < ms; t += 25) {
-          fake.currentTime += 0.025;
-          vi.advanceTimersByTime(25);
-        }
-      };
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('stays quiet on the club screens and under play: no tune of its own', async () => {
       bus.emit('ui:openScreen', { id: 'office' } as never);
       bus.emit('week:advanced', {} as never);
-      wait(10_000);
+      await settle();
+      expect(fetched).toEqual([]);
       expect(fake.oscillators).toBe(0);
-      bus.emit('match:started', { fixture: { round: 1, homeId: 'player', awayId: 'r1' }, home: { clubId: 'player' }, away: { clubId: 'r1' } } as never);
-      wait(10_000);
-      expect(fake.oscillators).toBe(0); // the crowd is noise, not a tune
+      expect(engine.musicCue).toBeNull();
+    });
+
+    it('plays the walk-out at the coached kick-off, and gets the win cue ready', async () => {
+      kickOff();
+      expect(engine.musicCue).toBe('walkout');
+      await settle();
+      expect(fetched.some((u) => u.endsWith('audio/music/walkout.m4a'))).toBe(true);
+      expect(fetched.some((u) => u.endsWith('audio/music/win.m4a'))).toBe(true);
+      expect(music()).toHaveLength(1);
+      expect(music()[0]!.start).toHaveBeenCalled();
+    });
+
+    it('no walk-out for a resumed match, the prologue reunion, or a match the player does not coach', async () => {
+      kickOff({ live: { resumeAt: 120 } });
+      kickOff({ reunion: {} });
+      bus.emit('match:started', { fixture, home: { clubId: 'r2' }, away: { clubId: 'r1' }, live: {} } as never);
+      await settle();
+      expect(engine.musicCue).toBeNull();
+      expect(music()).toHaveLength(0);
+    });
+
+    it('a win at full time cuts the walk-out and plays the anthem in place of the synth sting', async () => {
+      kickOff();
+      await settle();
+      const walkout = music()[0]!;
       const sfx = vi.spyOn(engine, 'playSfx');
-      bus.emit('match:finished', { fixture: { round: 1, homeId: 'player', awayId: 'r1' }, result: { homeScore: 30, awayScore: 6 } } as never);
-      const afterSting = fake.oscillators;
-      expect(afterSting).toBe(SFX_PRESETS.stingWin.tones.length);
-      expect(sfx).toHaveBeenCalledTimes(1);
-      wait(10_000);
-      bus.emit('ui:openScreen', { id: 'office' } as never);
-      wait(10_000);
-      expect(fake.oscillators).toBe(afterSting);
-      expect('playMusic' in engine).toBe(false);
-    } finally {
-      vi.useRealTimers();
-    }
+      bus.emit('match:finished', { fixture, result: { homeScore: 30, awayScore: 6 } } as never);
+      expect(walkout.stop).toHaveBeenCalled();
+      await settle();
+      expect(engine.musicCue).toBe('win');
+      expect(music()).toHaveLength(2);
+      expect(music()[1]!.start).toHaveBeenCalledWith(1.4);
+      expect(sfx).not.toHaveBeenCalledWith('stingWin', expect.anything());
+    });
+
+    it('a loss or a draw keeps its synth sting', async () => {
+      const sfx = vi.spyOn(engine, 'playSfx');
+      bus.emit('match:finished', { fixture, result: { homeScore: 6, awayScore: 30 } } as never);
+      await settle();
+      expect(sfx).toHaveBeenCalledWith('stingLoss', { delay: 1.4 });
+      expect(engine.musicCue).toBeNull();
+    });
+
+    it('falls back to the synth sting when the win file will not load', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
+      const sfx = vi.spyOn(engine, 'playSfx');
+      bus.emit('match:finished', { fixture, result: { homeScore: 30, awayScore: 6 } } as never);
+      await settle();
+      expect(sfx).toHaveBeenCalledWith('stingWin', expect.objectContaining({ delay: expect.any(Number) }));
+    });
+
+    it('a premiership outranks the win: whichever arrives first, the final chorus plays', async () => {
+      bus.emit('match:premiership', { fixture } as never);
+      bus.emit('match:finished', { fixture, result: { homeScore: 30, awayScore: 6 } } as never);
+      await settle();
+      expect(engine.musicCue).toBe('premiership');
+      expect(fetched.filter((u) => u.endsWith('premiership.m4a'))).toHaveLength(1);
+      expect(music()).toHaveLength(1);
+
+      bus.emit('match:finished', { fixture, result: { homeScore: 30, awayScore: 6 } } as never);
+      await settle();
+      bus.emit('match:premiership', { fixture } as never);
+      await settle();
+      expect(engine.musicCue).toBe('premiership');
+    });
+
+    it('plays nothing while muted, and ducks under commentary with the crowd', async () => {
+      engine.setMuted(true);
+      kickOff();
+      await settle();
+      expect(music()).toHaveLength(0);
+      engine.setMuted(false);
+      const gains = vi.spyOn(fake, 'createGain');
+      expect(await engine.playMusic('walkout')).toBe(true);
+      const musicBus = gains.mock.results[0]!.value;
+      engine.duckCrowdForCommentary(true);
+      expect(musicBus.gain.setTargetAtTime).toHaveBeenLastCalledWith(MUSIC_DUCK, 0, 0.04);
+    });
+
+    it('a parked match stops the music', async () => {
+      kickOff();
+      await settle();
+      bus.emit('match:parked', {} as never);
+      expect(music()[0]!.stop).toHaveBeenCalled();
+      expect(engine.musicCue).toBeNull();
+    });
+  });
+
+  it('walkoutFor: only the coached club\'s fresh kick-off', () => {
+    expect(walkoutFor(true, { live: {} })).toBe(true);
+    expect(walkoutFor(false, { live: {} })).toBe(false);
+    expect(walkoutFor(true, { live: { resumeAt: 40 } })).toBe(false);
+    expect(walkoutFor(true, { live: {}, reunion: {} })).toBe(false);
+    expect(MUSIC_CUES.premiership.rank).toBeGreaterThan(MUSIC_CUES.win.rank);
+    expect(MUSIC_CUES.win.rank).toBeGreaterThan(MUSIC_CUES.walkout.rank);
   });
 
   it('dispose closes the context and unsubscribes handlers', async () => {
@@ -657,5 +804,88 @@ describe('AudioEngine (no context available)', () => {
     expect(() => engine.setVolume(0.5)).not.toThrow();
     expect(() => engine.setMuted(true)).not.toThrow();
     expect(() => engine.dispose()).not.toThrow();
+  });
+});
+
+describe('initAudio when Web Audio setup is unavailable', () => {
+  let win: FakeTarget;
+
+  beforeEach(() => {
+    createNewGame('Test FC', 7);
+    win = new FakeTarget();
+    vi.stubGlobal('document', new FakeTarget());
+  });
+
+  afterEach(() => {
+    _resetAudioForTest();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['refused', class {
+      constructor() {
+        throw new DOMException('Audio is unavailable', 'NotSupportedError');
+      }
+    }],
+  ])('keeps settings usable when the browser constructor is %s', (_, AudioContext) => {
+    vi.stubGlobal('window', Object.assign(win, { AudioContext }));
+
+    const engine = initAudio();
+
+    expect(engine.available).toBe(false);
+    expect(win.count('pointerdown')).toBe(0);
+    expect(win.count('click')).toBe(1); // phone commentary still gets the gesture
+    engine.setVolume(0.5);
+    engine.setMuted(true);
+    expect(getState().settings).toMatchObject({ volume: 0.5, muted: true });
+  });
+
+  it('closes a failed context again if WebKit finishes starting it after close resolved', async () => {
+    const ctx = new FakeAudioContext();
+    vi.spyOn(ctx, 'createGain').mockImplementation(() => { throw new Error('No output'); });
+    const close = vi.spyOn(ctx, 'close');
+    const engine = new AudioEngine(ctx as unknown as AudioContext);
+
+    await flush();
+    expect(ctx.state).toBe('closed');
+    ctx.setState('closed');
+    expect(close).toHaveBeenCalledOnce();
+    ctx.setState('running');
+    await flush();
+    expect(ctx.state).toBe('closed');
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(engine.available).toBe(false);
+
+    // The handler for a late start removes itself before closing.
+    ctx.setState('running');
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['resolves', async () => {}],
+    ['rejects', async () => { throw new DOMException('Cannot close audio', 'InvalidStateError'); }],
+    ['throws', () => { throw new DOMException('Cannot close audio', 'InvalidStateError'); }],
+  ])('falls back after a graph failure even if close %s', async (_, closeContext) => {
+    const close = vi.fn(closeContext);
+    class RefusesGraph extends FakeAudioContext {
+      override close = close;
+
+      override createDynamicsCompressor() {
+        const limiter = super.createDynamicsCompressor();
+        limiter.connect.mockImplementation(() => {
+          throw new DOMException('Cannot connect audio graph', 'InvalidStateError');
+        });
+        return limiter;
+      }
+    }
+    vi.stubGlobal('window', Object.assign(win, { AudioContext: RefusesGraph }));
+
+    const engine = initAudio();
+
+    expect(engine.available).toBe(false);
+    expect(engine.running).toBe(false);
+    expect(close).toHaveBeenCalledOnce();
+    await flush(); // let Vitest observe any unhandled rejection from close()
   });
 });

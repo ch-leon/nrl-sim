@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, NO_INSETS, recruitListView, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openLeaguePanel, NO_INSETS, recruitListView, setupStep, topRightProblems } from '../common.mjs';
 
 /**
  * The play-test's large-text and tap-target fixes (Wave 4 prompt 12, #399), at 568×320
@@ -17,7 +17,9 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
  *   - #422: every pitch and bench tile on Lineup is tapped over a 44px band (a tap 21px
  *     above, below and either side of its middle still lands on it), with no page scroll;
  *   - #418: the decisions chip's Review is tapped over the chip's 44px height, and the
- *     chip is clear of the board chip and the dock.
+ *     chip is clear of the board chip and the dock;
+ *   - #1379: "The board wants" atop SEASON ▸ Ladder: 44px goal rows, words whole, the
+ *     detail opening and closing in place.
  * The text size goes on the root the way Settings puts it there (textSize.ts
  * applyTextSize), and in the save, before the first tap: the onboarding has no Settings.
  */
@@ -93,7 +95,7 @@ export async function runLargeTextTargets(browser) {
       };
       const home = async () => {
         await page.keyboard.press('Escape');
-        if (await page.locator('.nrl-screen-region').count()) await page.locator(SHEET_EXIT).tap();
+        await toGrounds(page);
         await page.waitForTimeout(150);
       };
       /** Close every toast on show: an info toast closes on a tap, an Undo on its ✕. */
@@ -151,6 +153,7 @@ export async function runLargeTextTargets(browser) {
       // #412: Build here, then the step-2 bubble comes up with the build's Undo toast.
       await step('onboarding-build-undo', async (rec) => {
         await page.waitForTimeout(700); // the tutorial's anchor poll (500 ms) settles the bubble
+        await page.locator('#nrl-nav-sheet:not([hidden]) .nrl-btn[data-screen="build"]').tap(); // tap 1 opens CLUB's tiles (#1377)
         await page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]').tap();
         await page.locator('[data-screen-key="build"] [data-place-facility="trainingPaddock"]').tap(); // Build opens in Cards (#1115)
         await page.waitForSelector('.nrl-placebar:not([hidden])');
@@ -225,26 +228,41 @@ export async function runLargeTextTargets(browser) {
       // #415, #420: the player page at this size.
       await step('player-page', async (rec) => {
         await home();
-        if (W === 568 && size === 'larger') {
-          // A valid maximum-length, wide-letter name plus the shirt number must
-          // leave a readable Record panel. This is a deliberate layout stress case.
+        const crowdedDeal = W === 844 && size === 'larger';
+        const shortRecord = W === 568 && size === 'larger';
+        if (shortRecord) {
+          // The Record panel must still fit a readable line below the wide name and shirt number.
           await openNav(page, 'lineup');
           await page.locator('.nrl-lineup-field .nrl-pcard[data-spot="s4"]').tap();
-          await page.locator('[data-rename-open]').tap();
-          await page.locator('[data-player-rename]').fill('WWWWWWWWWWWWWWWWWWWWWWWW');
-          await page.locator('[data-player-rename]').press('Enter');
           rec.notes.push('24-character wide-name selected five-eighth');
         } else {
           await openNav(page, 'squad');
           await page.waitForTimeout(300);
+          let rows = page.locator('.nrl-grid-body > .nrl-row');
+          if (crowdedDeal) {
+            // #1459: after the real signing, use a reserve whose current deal blocks Renew but
+            // leaves Release available. Both the role and renewal explanations must fit.
+            rows = rows.filter({ has: page.locator('.nrl-squad-inside', { hasText: /^Bench$/ }) });
+            await page.evaluate((id) => {
+              const state = window.__nrlState();
+              const player = state.squad.find((candidate) => candidate.id === id);
+              player.deal = { salary: 13_300, startSeason: state.season, endSeason: state.season + 2 };
+              state.money = 100_000;
+            }, await rows.first().getAttribute('data-player-open'));
+          }
           // On his name (a trait chip in the middle of a narrow row has its own tip). A tap during a
           // re-render (a toast, the week's news) can miss the row: once more if so.
           for (let i = 0; i < 2 && !(await page.locator('[data-player-page]').count()); i++) {
-            await page.locator('.nrl-grid-body > .nrl-row .nrl-row-name').first().tap();
+            await rows.first().locator('.nrl-row-name').tap();
             await page.waitForSelector('[data-player-page]', { state: 'attached', timeout: 3000 }).catch(() => {});
           }
         }
         await page.waitForSelector('[data-player-page]', { state: 'attached' });
+        if (shortRecord || crowdedDeal) {
+          await page.locator('[data-rename-open]').tap();
+          await page.locator('[data-player-rename]').fill('WWWWWWWWWWWWWWWWWWWWWWWW');
+          await page.locator('[data-player-rename]').press('Enter');
+        }
         await page.waitForTimeout(250);
         // SuperCOOKED 35–37: each tab in turn; their lines are read on each (the Record tab last, for Potential).
         const cut = () => page.evaluate(() => {
@@ -261,7 +279,7 @@ export async function runLargeTextTargets(browser) {
           tabbed.push(...(await cut()).map((p) => `${tab}: ${p}`));
           // A tall panel's bounds alone do not prove its text is visible: it may
           // be clipped by the sheet, or a fixed header/footer may cover it.
-          tabbed.push(...(await page.evaluate(() => {
+          tabbed.push(...(await page.evaluate((wholeLine) => {
             const panel = document.querySelector('.nrl-player-panel');
             const text = panel.querySelector('.nrl-stat-value, .nrl-player-trait .nrl-cardpart-effect, .nrl-player-deal, .nrl-player-line');
             if (!text) return ['no tab text to read'];
@@ -272,9 +290,10 @@ export async function runLargeTextTargets(browser) {
             const top = Math.max(r.top, p.top, sheet.top, 0);
             const bottom = Math.min(r.bottom, p.bottom, sheet.bottom, innerHeight);
             if (bottom - top < Math.min(r.height, 24) - 1) return [`tab text has only ${Math.round(Math.max(0, bottom - top))}px visible`];
+            if (wholeLine && bottom - top < r.height - 1) return [`contract text is clipped (${Math.round(bottom - top)}/${Math.round(r.height)}px visible)`];
             const hit = document.elementFromPoint((r.left + r.right) / 2, (top + bottom) / 2);
             return !hit || !text.contains(hit) ? ['tab text is covered after scrolling'] : [];
-          })).map((p) => `${tab}: ${p}`));
+          }, crowdedDeal && tab === 'deal')).map((p) => `${tab}: ${p}`));
         }
         const out = await page.evaluate(() => {
           const out = [];
@@ -302,6 +321,16 @@ export async function runLargeTextTargets(browser) {
         out.push(...tabbed);
         await page.locator('[data-player-tab="deal"]').tap();
         await page.waitForTimeout(150);
+        if (crowdedDeal) {
+          const selector = '[data-player-page] .nrl-player-why .nrl-attn';
+          const reasons = await page.locator(selector).allTextContents();
+          if (reasons.length !== 2 || !reasons.some((reason) => reason.startsWith('Roles: starters only')) ||
+              !reasons.some((reason) => reason.startsWith('Renew: A renewal can be queued in season '))) {
+            out.push(`expected the reserve and renewal explanations, got ${JSON.stringify(reasons)}`);
+          }
+          out.push(...await targetProblems(page, selector, safe, false));
+          if (!(await page.locator('[data-player-action="release"]').isEnabled())) out.push('Release should be available');
+        }
         out.push(...await targetProblems(page, '[data-player-page] :is(.nrl-back, [data-player-tab], [data-player-action])', safe, false));
         // #420: renew him (to a full-length deal); the greyed Renew then carries no price.
         const renew = page.locator('[data-player-action="renew"]');
@@ -348,22 +377,66 @@ export async function runLargeTextTargets(browser) {
         }
         return out;
       });
-      // #418: the decisions chip on the grounds.
-      await step('decisions-chip', async (rec) => {
+      // #1379: "The board wants" atop SEASON ▸ Ladder, in the narrow ladder column: each goal a 44px
+      // row whose words stay whole, its detail opening in place on a tap and closing on a second.
+      await step('board-wants', async (rec) => {
+        await home();
+        await openNav(page, 'ladder');
+        await openLeaguePanel(page, 'board'); // behind the strip's Board chip (#1651)
+        const block = '[data-board-wants="ladder"]';
+        await page.waitForSelector(`${block} .nrl-board-goal-row`);
+        await page.waitForTimeout(250);
+        const out = await targetProblems(page, `${block} .nrl-board-goal-row`, safe);
+        const fit = () => page.evaluate((sel) => {
+          const box = document.querySelector(sel);
+          const br = box.getBoundingClientRect();
+          const bad = [];
+          if (box.scrollWidth > box.clientWidth + 1) bad.push(`the block scrolls sideways (${box.scrollWidth} > ${box.clientWidth})`);
+          for (const e of box.querySelectorAll('.nrl-board-goal-name, .nrl-board-goal-detail, .nrl-board-status, .nrl-board-goal-more:not([hidden]), .nrl-board-wants-title, .nrl-board-patience, .nrl-board-strikes')) {
+            const r = e.getBoundingClientRect();
+            if (!r.width) continue;
+            if (e.scrollWidth > e.clientWidth + 1) bad.push(`"${e.textContent.trim().slice(0, 20)}" is cut off`);
+            if (r.right > br.right + 1 || r.left < br.left - 1) bad.push(`"${e.textContent.trim().slice(0, 20)}" runs past the block`);
+          }
+          for (const row of box.querySelectorAll('.nrl-board-goal-row')) {
+            const r = row.getBoundingClientRect();
+            if (r.height < 43.5) bad.push(`a goal row is ${Math.round(r.height)}px tall`);
+          }
+          return { bad, size: `${Math.round(br.width)}×${Math.round(br.height)}` };
+        }, block);
+        const closed = await fit();
+        out.push(...closed.bad);
+        const row = page.locator(`${block} .nrl-board-goal-row`).first();
+        await row.tap();
+        if ((await row.getAttribute('aria-expanded')) !== 'true') out.push('a tap did not open the goal\'s detail');
+        const more = page.locator(`${block} .nrl-board-goal-more`).first();
+        if (!(await more.isVisible())) out.push('the goal\'s detail is not shown after a tap');
+        const opened = await fit();
+        out.push(...opened.bad.map((p) => `open: ${p}`));
+        await page.screenshot({ path: join(OUT, `board-wants-${size}.png`) });
+        await row.tap();
+        if (await more.isVisible()) out.push('a second tap did not close the goal\'s detail');
+        rec.notes.push(`block ${closed.size} closed, ${opened.size} open; ${await page.locator(`${block} .nrl-board-goal`).count()} goals`);
+        return out;
+      });
+      // #418, #1378: with a card due, the grounds have no chip; the ✉ is the red pill beside ⚙ and
+      // PLAY WEEK reads ANSWER 1 FIRST. Both take a tap and keep their words whole at large text.
+      await step('decisions-due', async (rec) => {
         await home();
         if (!(await page.evaluate(() => window.__nrlShowCard?.('baliTrip')))) throw new Error('card hook failed');
-        await page.waitForSelector('[data-decisions-chip]:not([hidden]) .nrl-decisions-review');
+        const red = '.nrl-dock [data-hud="advance"][data-answer-first]';
+        await page.waitForSelector(red);
+        await page.waitForSelector('[data-nav-inbox][data-inbox-pending]');
         await page.waitForTimeout(250);
-        const out = await targetProblems(page, '[data-decisions-chip] .nrl-decisions-review', safe);
-        out.push(...await page.evaluate(() => {
-          const a = document.querySelector('[data-decisions-chip]').getBoundingClientRect();
-          return ['.nrl-board-chip:not([hidden])', '.nrl-dock'].filter((s) => {
-            const b = document.querySelector(s)?.getBoundingClientRect();
-            return b && b.width > 0 && !(b.bottom <= a.top || b.top >= a.bottom || b.right <= a.left || b.left >= a.right);
-          }).map((s) => `the chip overlaps ${s}`);
-        }));
-        const box = await page.locator('[data-decisions-chip] .nrl-decisions-review').boundingBox();
-        rec.notes.push(`Review ${Math.round(box.width)}×${Math.round(box.height)}, tapped over the chip's 44px`);
+        const out = await topRightProblems(page);
+        out.push(...await targetProblems(page, '[data-nav-inbox]', safe, false)); // a 32px chip padded to 44 by ::after, like ⚙
+        out.push(...await targetProblems(page, red, safe));
+        const label = await page.locator(`${red} .nrl-dock-advance-label`).evaluate((e) => ({ text: e.textContent.trim(), clipped: e.scrollWidth > e.clientWidth + 1 }));
+        if (label.clipped) out.push(`"${label.text}" is cut off`);
+        if (await page.locator('.nrl-hub-chips, [data-decisions-chip]').count()) out.push('a chip is mounted on the grounds');
+        const pill = await page.locator('[data-nav-inbox]').boundingBox();
+        rec.notes.push(`pill "${(await page.locator('[data-nav-inbox]').textContent()).trim()}" ${Math.round(pill.width)}×${Math.round(pill.height)}; PLAY WEEK "${label.text}"`);
+        await page.screenshot({ path: join(OUT, 'decisions-due.png') });
         return out;
       });
       await ctx.close();
