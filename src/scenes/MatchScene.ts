@@ -33,7 +33,7 @@ import { getState, type Fixture } from '../core/state';
 import { setMatchBack } from '../ui/back';
 import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, scrumChoiceTray, showMatchSheet, showPlanCard, showRestartKickCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayButton, type TrayPlay } from '../ui/screens/matchOverlay';
 import { SpecialCards, cardFactsFor, sheetPortrait, specialCardView } from '../match/view/specialCard';
-import type { SpecialId } from '../data/specials';
+import { SPECIALS_BY_ID, type SpecialId } from '../data/specials';
 import { PLAYS_BY_ID, type PlayId } from '../data/plays';
 import { setFullTimeExit } from '../ui/screens/matchReport';
 import { shortName } from '../match/view/commentary';
@@ -1381,7 +1381,7 @@ export class MatchScene extends Phaser.Scene {
     title.className = 'nrl-mo-tray-title';
     const note = document.createElement('span');
     note.className = 'nrl-mo-tray-note';
-    note.textContent = 'One call a set · match keeps playing';
+    note.textContent = 'One call a set · match paused';
     // 41: a dot, whose ball (the title the checks read) and the tackle, kept apart so a new tackle never rebuilds the tiles.
     const tackle = document.createElement('span');
     tackle.className = 'nrl-mo-tray-tackle';
@@ -1491,7 +1491,7 @@ export class MatchScene extends Phaser.Scene {
     if (focused && !this.sheet && !this.finished) this.coachBtn?.focus({ preventScroll: true });
   }
 
-  /** Open or close the tray. The match does not pause for it. */
+  /** Keep the match paused through the call confirmation until the tray shuts. */
   protected toggleTray(open = !this.trayOpen()): void {
     if (!this.callsEl || !this.coachBtn) return;
     if (open && this.playback?.scrumDecision) {
@@ -1506,7 +1506,6 @@ export class MatchScene extends Phaser.Scene {
     this.callsEl.removeAttribute('data-changed');
     this.coachBtn.setAttribute('aria-expanded', String(open));
     this.overlay?.setTrayOpen?.(open);
-    // The match plays at ×1 at most while a call is chosen (#639).
     if (this.playback instanceof LivePlayback) this.playback.setCallsOpen(open);
     this.trayKey = '';
     this.trayPlaysKeyNow = '';
@@ -1673,10 +1672,9 @@ export class MatchScene extends Phaser.Scene {
     this.refreshCallChips();
   }
 
-  /** His side's specials as tray tiles (specials.md): attack specials while his side has the ball. */
+  /** His side's specials as tray tiles (specials.md): attack specials while his side has the ball, defending ones (Line him up) while it hasn't. */
   private specialButtons(pb: LivePlayback, side: 'home' | 'away', attacking: boolean): TrayButton[] {
-    if (!attacking) return [];
-    return pb.specialsOf(side).map((t) => ({
+    return pb.specialsOf(side).filter((t) => (SPECIALS_BY_ID[t.id].way === 'attack') === attacking).map((t) => ({
       call: 'special' as const,
       why: t.pending ? 'called' : t.why,
       special: { id: t.id, slot: t.slot, name: t.name, portrait: this.portraitOf(side, t.key), level: t.level, pending: t.pending },

@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   IPHONE_UA, OUT_ROOT, advanceOnce, closeWeekSummary, leaveFullTimeForClub,
-  log, openNav, playSkippedWeek, skipFromPill, startServer,
+  log, openNav, openLeaguePanel, playSkippedWeek, skipFromPill, startServer,
 } from '../common.mjs';
 
 const RUN = 'nrl-sim-grand-final-week';
@@ -193,9 +193,10 @@ export async function runGrandFinalWeek(browser) {
       const result = (await run()).result;
       assert.ok(result);
       evidence.result = result;
-      // Revision 41: fast wins and skip loses, so both the trophy and the loss board stay covered.
-      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [34, 18]);
-      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [0, 33]);
+      // Revision 44 (goal-line hold, #1629): fast wins and skip loses, so both the trophy and the
+      // loss board stay covered. Fast was 34–18 and skip 0–39 (0–33 before #1634's late-lead tighten).
+      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [15, 10]);
+      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [8, 10]);
       if (result.won) {
         assert.ok(await page.locator('.gf-cup').evaluate(cup => {
           const copy = document.querySelector('.gf-poster-copy');
@@ -293,6 +294,7 @@ export async function runGrandFinalWeek(browser) {
         for (let i = 2; i < 6; i++) await playSkippedWeek(page);
         assert.equal((await club()).week, 6);
         await openNav(page, 'fixtures');
+        await openLeaguePanel(page, 'extras');
         await tap('[data-open-cup-details]');
         await tap('[data-open-cup-action="enter"]');
         await page.locator('.nrl-cup-dialog button').filter({ hasText: 'Close' }).tap();

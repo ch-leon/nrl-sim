@@ -69,7 +69,8 @@ import { contractsEndingSoon } from '../../src/systems/contracts';
 // lapse.on to 0 and stay.
 // BIFF (#329) changes match results and later season draws. Keep all pre-BIFF
 // reference seasons on the original rules by suppressing those incidents.
-const MAIN_SEED_AFTER_SEASON = 2582792872;
+// Goal-line defence (#1629, revision 44) moves it again with BIFF on.
+const MAIN_SEED_AFTER_SEASON = 1950957202;
 const BEFORE_BIFF = 3782523015;
 const NO_BIFF = { 'scuffle.high': 0, 'scuffle.bigHit': 0, 'scuffle.ruck': 0 };
 // Golden point in league rounds (revision 29) moves the scrum-off and corner-off seasons

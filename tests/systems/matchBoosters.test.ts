@@ -531,7 +531,7 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   const legacyCareer = { ...career, settings: legacySettings };
   // Revision 37 combines the on-field separation fix with projected runs and early fullback cover.
   // Revision 41's bigger tank and line-break second wind change both careers and their opening matches.
-  // BIFF (#329) adds the incident log for both seeds. Only 911 has an opening fight (0–4 becomes 0–8).
+  // Revision 43 changes both again through goal-line defence.
   expect({ career: gameplayDigest(legacyCareer), match: gameplayDigest({ home: plain.home, away: plain.away, live: plain.live, result }) }).toMatchSnapshot('no cards');
 
   clearMatch();
