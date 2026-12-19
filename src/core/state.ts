@@ -10,7 +10,9 @@ import type { CompetitionCareerState } from '../data/competition';
 import type { CompetitionRewardRecord } from '../data/competitionRewards';
 import type { CareerCompletion } from '../systems/careerScore';
 import { bus } from './events';
-import { CAREER_SCORE_SAVE_VERSION } from './saveVersions';
+import { getState, hasCareer, peekState, putState } from './stateStore';
+import { ECONOMY_SINKS_SAVE_VERSION } from './saveVersions';
+import type { MiniMissionsState } from '../data/miniMissions';
 import type { MissionId, MissionOfferReason } from '../data/missions';
 import type { GearId, GearSource } from '../data/gear';
 import type { SupporterMilestoneId } from '../data/supporters';
@@ -48,7 +50,7 @@ export interface PlayerStats {
 /** Event-derived individual tallies (GitHub #46). */
 export interface StatTally { games: number; tries: number; tackles: number; lineBreaks: number; sinBins?: number }
 
-/** Only the four shown stats have ceilings. Written once at creation/load. */
+/** Only the four shown stats have ceilings. Fixed at creation/load except for hidden talent (#1358). */
 export type PlayerCeilings = Readonly<Partial<PlayerStats>>;
 
 export interface Player {
@@ -59,6 +61,7 @@ export interface Player {
   name: string;
   age: number; // 17-36
   position: Position;
+  learnedProp?: import('../data/miniMissions').LearnedProp;
   stats: PlayerStats;
   readonly ceilings: PlayerCeilings;
   /** XP towards the next level. Absent only on pre-progression format-24 players. */
@@ -112,9 +115,11 @@ export interface MissionOut {
 
 /** What a returned mission brought. The Long Lunch (#1002) brings steps of a sponsor's
  *  bar: the steps it filled, which can be fewer than it promised. Show and Tell (#1001)
- *  brings supporters: those it added, fewer than promised only at the 3,300 top. */
+ *  brings supporters: those it added, fewer than promised only at the 3,300 top. Kev's
+ *  Specialist Session (#1583) brings a kit-bag item, named here. */
 export type MissionReward = { kind: 'cash'; amount: number } | { kind: 'recruit'; playerId: string; playerName: string }
-  | { kind: 'sponsorProgress'; sponsorId: SponsorId; steps: number } | { kind: 'supporters'; amount: number };
+  | { kind: 'sponsorProgress'; sponsorId: SponsorId; steps: number } | { kind: 'supporters'; amount: number }
+  | { kind: 'gear'; gearId: GearId };
 
 /** A receipt for a mission that has ended. A mission called home brings nothing (`reward: null`). */
 export interface MissionReceipt {
@@ -152,6 +157,8 @@ export interface GearState {
 export interface SponsorsState {
   /** Signed sponsors, in the order they signed. The order decides who holds a sign space. */
   signed: SponsorId[];
+  /** Last season covered by signing or renewal. A missing or older season means lapsed. */
+  renewed: Partial<Record<SponsorId, number>>;
   /** For each sponsor being courted: the steps of its bar filled, 1 to one short of its total. */
   steps: Partial<Record<SponsorId, number>>;
   /** The slot the last sit-down ran in. Absent until one has run. */
@@ -164,7 +171,7 @@ export interface SponsorsState {
 
 /** Nothing signed, no bar started, every quest at 0. */
 export function openSponsors(): SponsorsState {
-  return { signed: [], steps: {}, quests: Object.fromEntries(SPONSOR_QUEST_IDS.map(q => [q, 0])) as Record<SponsorQuestId, number>, lunched: [] };
+  return { signed: [], renewed: {}, steps: {}, quests: Object.fromEntries(SPONSOR_QUEST_IDS.map(q => [q, 0])) as Record<SponsorQuestId, number>, lunched: [] };
 }
 
 /** Stage 2's supporters (docs/specs/club-loop-stage-2.md, Save section). */
@@ -207,9 +214,16 @@ export type ClubLoopState = Record<ClubCurrency, number> & {
   recruitRefresh: { season: number; used: number };
   gear: GearState;
   sponsors: SponsorsState;
+  camp: { season: number; used: number; startedAt: CalendarSlot | null };
   supporters: SupportersState;
   outreach: OutreachState;
 };
+
+/** No decision has been offered, no starts inferred from the current lineup. */
+export function openMiniMissions(season: number): MiniMissionsState {
+  return { season, offered: [], lastOfferedAt: null, eligibleDrawsPassed: 0, sheets: [],
+    invitation: null, active: null, results: [], choices: [] };
+}
 
 /** No offers, nothing out and an empty log. */
 export function openMissions(): MissionsState {
@@ -226,7 +240,7 @@ export function openGear(season: number): GearState {
  *  no milestones reached with the season started at 1,200, and no outreach run. */
 export function openClubLoop(season: number, elapsedIntervals = 0): ClubLoopState {
   return { electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season, elapsedIntervals },
-    missions: openMissions(), recruitRefresh: { season, used: 0 }, gear: openGear(season), sponsors: openSponsors(),
+    missions: openMissions(), recruitRefresh: { season, used: 0 }, gear: openGear(season), sponsors: openSponsors(), camp: { season, used: 0, startedAt: null },
     supporters: openSupporters(), outreach: openOutreach() };
 }
 
@@ -276,8 +290,8 @@ export interface LeagueState {
 export type WeatherKind = 'clear' | 'rain' | 'wind';
 
 /** v30 adds player histories, v31 optional league progression, and v32 exact
- * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006), v58 the club loop's named sponsors (#1017) v59 the supporter milestones and outreach markers (#984), v60 the boot deal in match income receipts (#1009), v61 fixed grounds coordinates, and v62 head-to-head challenge rules. Finance state migrates from v28; v27 requires a new career. */
-export const SAVE_VERSION = CAREER_SCORE_SAVE_VERSION;
+ * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006), v58 the club loop's named sponsors (#1017) v59 the supporter milestones and outreach markers (#984), v60 the boot deal in match income receipts (#1009), v61 fixed grounds coordinates, v62 head-to-head challenge rules, v63 the Champions Series score and v64 club mini missions (#1353), and v65 sponsor renewals and Protein camps (#1308). Finance state migrates from v28; v27 requires a new career. */
+export const SAVE_VERSION = ECONOMY_SINKS_SAVE_VERSION;
 
 /** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
 export type StaffRole = 'assistantCoach' | 'analyst' | 'welfare' | 'attackCoach';
@@ -430,6 +444,8 @@ export interface EventDeckState {
   pending: PendingEvent[];
   cooldowns: Record<string, number>; // cardId → absolute week it may be drawn again
   lastDrawn: number; // absolute week of the latest card (0 = never)
+  /** cardId → the season it was last drawn (#1646); absent: not drawn since this was kept. */
+  drawnSeason?: Record<string, number>;
   modifiers: ActiveModifier[];
   /** Date-bound ground closures and legacy incident markers. */
   flags: string[];
@@ -558,6 +574,17 @@ export interface CardWeekState {
 export interface SackedInfo { season: number; reason: string }
 
 export interface GameState {
+  /** The only things a new Local club inherits from Grand Final Week. */
+  prologue?: {
+    runId: string;
+    formerClubId: 'rival-reapers';
+    ending: 'sacked' | 'champion';
+    /** Durable receipts. The player or building can leave later. */
+    firstFacility?: string;
+    firstSigning?: string;
+    /** Stable identity of the first competitive meeting, including a cup tie. */
+    reunion?: string;
+  };
   /** Content id; absent in old saves means AU, regardless of home or build default. */
   pack?: string;
   version: typeof SAVE_VERSION;
@@ -608,6 +635,8 @@ export interface GameState {
   roguelite?: import('../data/roguelite').RogueliteCareer;
   /** The club loop's balances (#963). */
   clubLoop: ClubLoopState;
+  /** Decision mini missions (#1353), independent of the club loop's away job. */
+  miniMissions: MiniMissionsState;
   /** The player's kit design (#79). Absent = the look derived from the club colours. */
   kit?: import('../art/match/kit').KitDesign;
   /**
@@ -641,24 +670,11 @@ export interface GameState {
 
 // ── Store (module-singleton around one GameState) ──────────────────────────
 
-let state: GameState | null = null;
-
-export function hasCareer(): boolean {
-  return state !== null;
-}
+// The GameState itself lives in stateStore.ts; this module is its only writer.
+export { getState, hasCareer };
 let installation = 0;
 /** In-memory installation identity; async work never crosses a career replacement. */
 export const stateInstallation = (): number => installation;
-
-/** Throws if the game has not been initialised (prevents silent undefined). */
-export function getState(): GameState {
-  if (state === null) {
-    throw new Error(
-      'getState() called before initialisation — call createNewGame()/loadState() first',
-    );
-  }
-  return state;
-}
 
 /**
  * Shallow-merge `patch` into state and emit 'state:changed'. Nested objects
@@ -668,16 +684,23 @@ export function setState(patch: Partial<GameState>): void {
   const current = getState();
   if (awaitingCampReplay(current)) return;
   if ('pack' in patch) selectPack(patch.pack);
-  state = { ...current, ...patch };
-  bus.emit('state:changed', state);
+  const next = { ...current, ...patch };
+  putState(next);
+  bus.emit('state:changed', next);
 }
 
 /** Replace the whole state (used by save.ts / tests). Emits 'state:changed'. */
 export function loadState(next: GameState): void {
+  const state = peekState();
+  const startingSeason = state?.competitions?.leagueCareer?.phase === 'next-season-choice'
+    && next.season === state.season + 1 && next.competitions?.leagueCareer?.phase === 'active'
+    && next.competitions.leagueCareer.close?.id === state.competitions.leagueCareer.close?.id;
   installation++;
   selectPack(next.pack);
-  state = next;
-  bus.emit('state:changed', state);
+  putState(next);
+  bus.emit('state:changed', next);
+  if (startingSeason && peekState() === next && !next.cardWeek && next.clubLoop.sponsors.signed.some(id => next.clubLoop.sponsors.renewed[id] !== next.season))
+    bus.emit('ui:notify', { text: 'Sponsor deals are up for renewal.', kind: 'info' });
 }
 
 export interface NewGameOptions {
@@ -795,6 +818,7 @@ export function buildNewGameState(
     staff: [],
     playbook: { owned: [] },
     clubLoop: openClubLoop(1),
+    miniMissions: openMiniMissions(1),
     rngSeed: rng.state(),
   };
 
@@ -826,7 +850,9 @@ export function newCardWeek(seed: number): CardWeekState {
  */
 export function resetForNewSeason(): void {
   const current = getState();
-  setState({ season: current.season + 1, week: 1, ...(current.preseason === undefined ? {} : { preseason: 1 as const }) });
+  const season = current.season + 1;
+  setState({ season, miniMissions: openMiniMissions(season), week: 1,
+    ...(current.preseason === undefined ? {} : { preseason: 1 as const }) });
 }
 
 /** Match choices exposed by Settings; keep other preferences and the existing immediate-save caller. */

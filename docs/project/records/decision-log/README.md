@@ -6,7 +6,17 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **19 December 2026 · Proposed, in review ([#1663](https://github.com/ch-leon/nrl-sim/issues/1663)).** PostHog's SDK now loads once the title screen is up, for error reports only: unhandled JavaScript errors and handled game failures (a save that could not be written or read, a failed start) as fixed codes with no message, stack or save data. The curated events still wait until the title is done, behind the same guard, read again then. This amends "loaded after the title screen" in [Anonymous cookieless analytics](anonymous-cookieless-analytics-and-presentation-only-flags.md). The prod smoke test happens at the first release tag. [Error reporting](../../../qa/posthog-error-reporting.md)
+
+- **17 December 2026 · Approved.** Use [88 × 84 players and matching portraits by default](../../../plans/2026-12-chibi-art-and-animation.md#integrated-phone-candidate). The owner selected this artwork going forward after reviewing the club and match passes. [QA evidence](../../../status/2026-12-chibi-art.md) covers the integrated build. This supersedes the 16 December rollout condition. Prior saves are outside this playtest’s scope. Phone checks and release approval remain separate.
+
+- **16 December 2026 · Approved.** [Other sports are forks](other-sports-are-forks-rugby-league-imports-are-pinned.md) of this repository, made once the club shell has settled, not a shared repository or package. Until then the shell's imports of the rugby league code are pinned and may not grow; players, stats, the save format and the content pack stay rugby league. [The sport boundary](../../../ARCHITECTURE.md#13-the-sport-boundary) · [#1586](https://github.com/ch-leon/nrl-sim/issues/1586)
+
+- **16 December 2026 · Approved for implementation.** Use [88 × 84 chibi players at half scale](../../../specs/match-art-prototype.md#study-06-chibi-lineup) for player and kit work. Retain the ordinary match default pending [phone and rollout checks](https://github.com/ch-leon/nrl-sim/issues/1412).
+
 - **12 December 2026 · Approved.** The first Champions Series win fixes the career score. Season 5 is the starting par, with one season worth more than all bonuses combined. Keep Playing resumes the same club under normal rules. [Career completion and score](../../../specs/career-competitions.md#career-completion-and-score) · [#823](https://github.com/ch-leon/nrl-sim/issues/823)
+
+- **12 December 2026 · Approved for implementation.** [Grand Final Week](../../../specs/demo-prologue.md#the-local-club-and-unlock-1327) gives new coaches a Premier final and two real Local decisions before the one-off unlock. The goal is to show what a club can become before asking a coach to invest in their own. This supersedes the Week 3 limit in [#362](https://github.com/ch-leon/nrl-sim/issues/362) for new prologue careers. Price, distribution and cross-buy remain open. [#1321](https://github.com/ch-leon/nrl-sim/issues/1321) · [#1327](https://github.com/ch-leon/nrl-sim/issues/1327)
 
 - **11 December 2026 · Approved.** Premier champions can accept a [preseason Champions Series](../../../specs/career-competitions.md#champions-series) by confirming Premier again. It reuses the two trial payments and fits inside 25 weeks. This supersedes the post-finals Weeks 26–28 and cash prize proposal. [#581](https://github.com/ch-leon/nrl-sim/issues/581)
 
@@ -17,6 +27,7 @@ Status and edit dates below are the values returned at import.
 | Record | Source status | Source updated (UTC) |
 | --- | --- | --- |
 | [Android distribution app identifier](android-distribution-app-identifier.md) | Active | 2026-11-07 |
+| [Anthem music plays only at the big moments](anthem-music-plays-only-at-the-big-moments.md) | Active | 2026-12-18 |
 | [Anonymous cookieless analytics and presentation-only flags](anonymous-cookieless-analytics-and-presentation-only-flags.md) | Active | 2026-11-07 |
 | [Club loop build order: drills, then supporters, then missions and sponsors, then gear](club-loop-build-order-drills-then-supporters-then-missions-and-sponsors-then-gear.md) | Active | 2026-12-01 |
 | [Club loop Stage 1: approved rules for drills, production and the XP bonus](club-loop-stage-1-approved-rules-for-drills-production-and-the-xp-bonus.md) | Active | 2026-12-02 |

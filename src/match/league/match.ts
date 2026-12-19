@@ -3,11 +3,13 @@
 // does, so the season, ladder, player stats and overlay can take it as is.
 // Event minutes are Nines minutes (0–14) off the match clock.
 import { type ControlInput } from './controls';
-import type { MatchEvent, MatchResult, TeamSheet, WeatherKind } from '../../sim/events';
+import type { MatchEvent, MatchResult, TeamSheet, WeatherKind, MissionFixture, MissionEvidence, WhatWon } from '../../sim/events';
 import { applyMomentumEvent, decayMomentum } from '../../sim/weather';
+import { MAX_MATCH_TICKS } from '../core/engine';
 import type { Side, SimEvent, Snapshot } from '../core/snapshot';
 import type { CallInput } from './calls';
-import { toMatchEvent } from './events';
+import { recordMissionPlay, toMatchEvent } from './events';
+import { WhatWonTally } from './whatWon';
 import type { PlanChange } from './breaks';
 import { LiveSim, type PlanInput } from './live';
 import type { DifficultyEdge } from './spread';
@@ -23,6 +25,7 @@ export interface RunMatchOptions {
   length?: MatchLength;
   /** Coach calls by tick (#73): the match as the player called it. */
   calls?: CallInput[];
+  scuffles?: import('./scuffle').ScuffleRecord;
   controls?: ControlInput[] | undefined;
   /** Sides with an AI coach (N9.6). */
   aiCoach?: ('home' | 'away')[];
@@ -40,10 +43,23 @@ export interface RunMatchOptions {
   aiRival?: { side: 'home' | 'away'; difficulty: import('../../config').Difficulty };
   /** The difficulty's edge to the player's rival, after the spread (N12.2); absent on Normal. */
   difficultyEdge?: DifficultyEdge;
+  /** Live Skip asks for the final display clock alongside its recorded result. */
+  includeFinalClock?: true;
+  /**
+   * The match report's "What won it" (#1585) asks for the trait and special tally beside the result. Off unless
+   * asked, so a result's bytes (the pinned fingerprints hash all of it) are what they were; Skip asks.
+   */
+  includeWhatWon?: true;
 }
 
-/** No real match comes near this many ticks (about 80 minutes of sim time); it only guards against a sim that never finishes. */
-const MAX_TICKS = 100_000;
+export type MatchClock = Pick<NonNullable<Snapshot['clock']>, 'half' | 'seconds'>;
+
+/** Optional clock data for the caller's display, carried outside the recorded match. */
+export interface MatchRunReply extends MatchResult {
+  finalClock?: MatchClock;
+  /** The trait and special tally (#1585), when `includeWhatWon` asked. Not part of the result a match records. */
+  whatWon?: WhatWon;
+}
 
 /**
  * Builds a match's MatchResult as it plays: the contract's events off each
@@ -56,17 +72,25 @@ export class MatchRecorder {
   private momentum = 0;
   private readonly momentumTimeline = [{ t: 0, value: 0 }];
   private minute = 0;
+  /** What the traits and specials did (#1585): read off the same sim events, kept off the recorded ones. */
+  private readonly tally = new WhatWonTally();
 
-  constructor(private readonly ids: Record<Side, string>) {}
+  readonly missionEvidence: MissionEvidence[] = [];
+  constructor(private readonly ids: Record<Side, string>, private readonly mission?: MissionFixture) {}
 
   /** A tick's sim events, read off the snapshot taken after it: the contract events they make. */
-  add(es: readonly SimEvent[], snap: Snapshot): MatchEvent[] {
+  add(es: readonly SimEvent[], snap: Snapshot, matchSeconds?: number): MatchEvent[] {
     const out: MatchEvent[] = [];
     for (const e of es) {
+      this.tally.note(e);
+      // Snapshot seconds restart each period. The live clock includes the length of every previous half.
+      if (e.missionPlay && this.mission && e.side && matchSeconds !== undefined)
+        recordMissionPlay(this.missionEvidence, this.mission, this.ids[e.side], e, matchSeconds);
       const ev = toMatchEvent(e, snap, this.ids);
       if (!ev) continue;
       out.push(ev);
       this.events.push(ev);
+      if (ev.kind === 'scuffle-win') this.momentum = applyMomentumEvent(this.momentum, 'big-hit', ev.teamId === this.ids.home);
       if (ev.kind === 'try' || ev.kind === 'big-hit' || ev.kind === 'error') this.momentum = applyMomentumEvent(this.momentum, ev.kind, ev.teamId === this.ids.home);
       else if (ev.kind === 'set-start') this.momentum = decayMomentum(this.momentum);
     }
@@ -82,12 +106,18 @@ export class MatchRecorder {
     }
   }
 
+  /** What the traits and specials did so far, for the report's "What won it" (#1585); undefined when nothing did. Kept beside the result, not in it. */
+  whatWon(): WhatWon | undefined {
+    return this.tally.result();
+  }
+
   /** The result at full time. */
   result(sim: LiveSim): MatchResult {
     return {
       homeScore: sim.points.home,
       awayScore: sim.points.away,
       events: this.events,
+      ...(this.missionEvidence.length ? {missionEvidence:this.missionEvidence} : {}),
       stats: tallyStats(this.events, this.ids.home),
       weather: sim.weather,
       momentumTimeline: this.momentumTimeline,
@@ -104,8 +134,9 @@ export class MatchRecorder {
 }
 
 /** Play a match to full time and report it. Same sheets and seed, same result. */
-export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions): MatchResult {
+export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions): MatchRunReply {
   const sim = new LiveSim(home, away, opts.seed, {
+    ...(opts.scuffles ? { scuffles:opts.scuffles } : {}),
     ...(opts.length ? { length: opts.length } : {}),
     ...(opts.weather ? { weather: opts.weather } : {}),
     ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}),
@@ -118,15 +149,21 @@ export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions
     ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}),
     ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}),
   });
-  const rec = new MatchRecorder({ home: home.clubId, away: away.clubId });
+  const rec = new MatchRecorder({ home: home.clubId, away: away.clubId },home.mission ?? away.mission);
   while (!sim.finished) {
-    if (sim.tick >= MAX_TICKS) throw new Error(`runMatch: seed ${opts.seed} did not finish in ${MAX_TICKS} ticks`);
+    if (sim.tick >= MAX_MATCH_TICKS) throw new Error(`runMatch: seed ${opts.seed} did not finish in ${MAX_MATCH_TICKS} ticks`);
     sim.step();
     const es = sim.tickEvents;
-    if (es.length) rec.add(es, sim.snapshot());
-    rec.clock(sim.matchSeconds);
+    const seconds = sim.matchSeconds;
+    if (es.length) rec.add(es, sim.snapshot(), seconds);
+    rec.clock(seconds);
   }
-  return rec.result(sim);
+  const result = rec.result(sim);
+  const clock = opts.includeFinalClock ? sim.snapshot().clock : undefined;
+  const whatWon = opts.includeWhatWon ? rec.whatWon() : undefined;
+  return clock || whatWon
+    ? { ...result, ...(clock ? { finalClock: { half: clock.half, seconds: clock.seconds } } : {}), ...(whatWon ? { whatWon } : {}) }
+    : result;
 }
 
 /**
