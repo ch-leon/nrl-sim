@@ -358,6 +358,8 @@ it('places the final queue once before paint when an advance stops', async () =>
   vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => { frames.set(++frameId, draw); return frameId; });
   vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
   vi.stubGlobal('MutationObserver', class { observe(): void {} });
+  // The lane listens for a turned phone (#1633).
+  vi.stubGlobal('window', new EventTarget());
   const root = new ToastNode('div');
   const state = {} as Events['state:changed'];
   // The real UI can release a hold before the toast listener sees the final state.
