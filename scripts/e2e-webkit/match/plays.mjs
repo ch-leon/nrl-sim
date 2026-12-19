@@ -373,6 +373,9 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
               const shown = chip && !chip.hidden && getComputedStyle(chip).display !== 'none';
               if (head) { if (!/tackle [123]$/i.test(head)) return null; }
               else if (shown && !/(^|· )TACKLE [123]\//i.test(chip.textContent.trim())) return null;
+              // A try or sin-bin banner intentionally stays over CALLED (#825); wait for it to clear.
+              const banner = document.querySelector('.nrl-mo-banner');
+              if (banner && !banner.hidden) return null;
               b.click();
               return b.hasAttribute('data-called') ? b.dataset.play : null;
             }, null, 'a callable early-tackle set play');
