@@ -4,13 +4,14 @@ export { confirmStartingLeague, setupStep, setupStepNow, slotMenu } from './newC
 
 /**
  * The weekly summary card (#368) opens after each advance once the club is back.
- * Probes using this helper close that card and take the default kick at restarts.
+ * Probes using this helper close that card, take the default kick and auto-resolve BIFF.
  */
 export function closeWeekSummary() {
   new MutationObserver(() => {
     document.querySelector('[data-week-summary] [data-summary-close]')?.click();
     document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
-  }).observe(document, { childList: true, subtree: true });
+    document.querySelector('.biff[data-mode=intro] [data-hb-skip], .biff[data-mode=result] [data-hb-continue]')?.click();
+  }).observe(document, { childList: true, subtree: true, attributeFilter: ['data-mode'] });
 }
 
 /**
@@ -262,6 +263,18 @@ export async function openInbox(page) {
   if (await page.locator('.nrl-screen-region[data-screen-key="news"]').count()) return;
   await page.locator('[data-nav-inbox]').tap();
   await page.locator('.nrl-screen-region[data-screen-key="news"]').waitFor();
+}
+
+/**
+ * Open one of the blocks under the League sheet's strip (#1651): 'board' (The board wants),
+ * 'about' (the league and its career path) or 'extras' (the season's cups, camps and challenges).
+ * Left open if it already is: a second tap would close it.
+ */
+export async function openLeaguePanel(page, id) {
+  const chip = page.locator(`[data-league-chip="${id}"]`);
+  await chip.waitFor();
+  if (await chip.getAttribute('aria-expanded') !== 'true') await chip.click();
+  await page.locator(`[data-league-panel="${id}"]:not([hidden])`).waitFor();
 }
 
 /** The decisions popup from the inbox's Needs you (#1378; it was the grounds' decisions card). */

@@ -60,6 +60,7 @@ Live separation uses on-field players in their existing order, with locked playe
 | `live.contactTicks` / `live.downTicks` / `live.ptbTicks` / `live.rollTicks` / `live.dhHoldTicks` | `live/knobs.ts` | 9 / 10 / 11 / 4 / 6 | Tackle → down → play-the-ball → heel → dummy-half pause. Sum ≈ 2 s per ruck. `live.contactTicks` / `live.downTicks` now apply to a big hit only; a held tackle is the wrestle and its length sets "down" (§11). |
 | `live.dhDecisionLeadTicks` | `live/restarts.ts` `stepRuck` | 4 ticks (200 ms) | Ordinary dummy-half receiver/dart choice is committed this many ticks before the existing release (clamped to the hold). Leaves the first two pickup ticks; adds no delay. 0 retains the legacy release-time choice and RNG order. Manual inputs and sheets with set plays retain their existing decision path; admitted later controls/calls or an invalid recipient cancel the commitment without a fresh receiver roll. Moves RNG timing and can change match results (#672); recovery engine revision 5. |
 | `live.onsideM` | `live/knobs.ts` | 10 | The defensive line stands 10 m off the ruck. |
+| `live.holdGoalLine` | `live/knobs.ts` | 1 | Cap the line and winger cover at their own try line on a play-the-ball and the ensuing rush. The fullback still sweeps behind. Set to 0 to replay pre-revision-44 matches (#1629; it shipped as revision 44 after #1625 took 43). |
 | `live.markerReleaseTicks` | `live/knobs.ts` | 14 | Markers hold at the ruck this long after the heel (× defence preset `markerHold`). Dropped marker tackles from ~50% to ~25%. |
 | `live.markerStandM` / `live.markerGapM` | `live/knobs.ts` | 1.8 / 1.8 m | First marker stands this far toward the defending goal line from the mark; second stands this much farther behind him. Both stay on the mark's lateral coordinate. Each default gap is one body diameter, avoiding separation pushing a settled ruck sideways. See BAK-208 §5.2 and `tests/match/league/markers.test.ts`. |
 | `live.busyAfterPtb` | `live/knobs.ts` | 24 | The tackled man isn't a pass option this long. |
@@ -1098,21 +1099,29 @@ side that runs out), `tests/core/save.test.ts` (v10 → v11).
 
 ## 22. Sin bins and professional fouls (#71; BAK-206 B7)
 
-### Handbags (#329)
+### BIFF (#329)
 
-The Labs switch snapshots the rule at kick-off. It defaults off. In the match
-lab, use `#lab?seed=54&knobs=scuffle.on:1,scuffle.bigHit:1,scuffle.high:1,scuffle.ruck:1`
-to reach it quickly. A scripted match can request one eligible incident without
-enabling any random ones. The ordinary game never draws from the scuffle stream.
+**Approved 19 December 2026.** Leon chose the ten-second BIFF phone prototype
+to replace Handbags and removed the Labs opt-in. New watched, fast-forwarded
+and rival fixtures take the occasional rule. A saved fixture retains its
+original rule and recorded verdict. The Grand Final prologue keeps its single
+scripted incident. To play a natural encounter in the match lab, open
+`#lab?seed=7` and press Play. Stampton and Fullbrook square up at tick 201.
 
 - `scuffle.high` 0.14, `bigHit` 0.03 and `ruck` 0.003 for a multi-defender
   wrestle. Multiply the base by 1 plus 0.55 per Hothead, 0.25 for a Hitman
   tackler and 0.25 within six points. Cap at one incident per match. Neither
   side can already be at its bin limit. No advantage, siren or golden point.
-- On the phone, drag, hold Brace or tap Swing. The rival winds up for 520 ms
-  before a swing every 1.2 s. A swing lands after 130 ms and takes 670 ms to
-  reset. The whistle comes at two clean exchanges or six seconds. Ties stand.
-  Skip uses an independent draw keyed by seed and tick. A 14% draw comes first,
+- The coach controls the player on the left. The fighters keep their match
+  looks and strips. Lean builds use the quick-hands style, stocky builds hit
+  harder and athletic builds use the all-rounder. Tap Punch to jab, hold for
+  340 ms and release for a heavy, lean back to dodge, or swipe down to tug
+  a jumper and break a guard. A well-timed block opens a counter. Repeated
+  punches invite a parry. Stamina recovers at rest.
+- The whistle goes at zero balance or after ten seconds on the fight clock.
+  More balance wins and equal balance draws. The match clock remains stopped
+  until the coach returns to play. Skipping uses the match seed, incident
+  tick, Strength and remaining legs. A 14% draw comes first,
   then a 50% chance plus 0.004 per point of Strength difference and 0.14 per
   full bar of legs difference, clamped to 10–90%.
 - The referee bins both players for the usual term. A high shot keeps its
