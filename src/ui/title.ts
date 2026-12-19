@@ -159,10 +159,13 @@ ${MOTION_CSS}
   background: linear-gradient(${C.navy}, ${C.navy}) center / 7px 2px no-repeat,
     linear-gradient(90deg, ${C.accent} 0 21%, ${C.text} 21% 79%, ${C.accent} 79%); }
 @media (prefers-reduced-motion: no-preference) {
-  .nrl-title-bar-run { animation: nrl-title-run calc(var(--nrl-dur-sheet) * 6) ease-in-out infinite alternate; }
+  .nrl-title-bar-run { animation: nrl-title-run calc(var(--nrl-dur-sheet) * 6) var(--nrl-ease-in-out) infinite alternate; }
   .nrl-title-bar-run::after { animation: nrl-title-spin calc(var(--nrl-dur-sheet) * 4) linear infinite; }
 }
-@keyframes nrl-title-run { from { transform: translateX(-40%); } to { transform: translateX(40%); } }
+@keyframes nrl-title-run {
+  from { transform: translateX(max(-40%, var(--nrl-rise) * -10)); }
+  to { transform: translateX(min(40%, var(--nrl-rise) * 10)); }
+}
 @keyframes nrl-title-spin { from { transform: rotate(-28deg); } to { transform: rotate(332deg); } }
 .nrl-title-doing { margin: 0; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 0.8125rem; letter-spacing: 0.1em;
   text-transform: uppercase; color: ${C.text2}; }
