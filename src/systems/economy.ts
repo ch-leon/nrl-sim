@@ -17,8 +17,9 @@ import { leagueClubResults, leagueSeasonView } from './leagueSeasonView';
 import { competitionLadder, hasStructuralCalendar } from './competitionCalendar';
 import { staffWages } from './staff';
 import { BOARD_LOAN, BOARD_LOAN_REPAID, warnForWeeks, notifyContractWarning } from './contracts';
-import { FINANCE_TIERS, matchCashQuote, type FinanceLevel, type FinanceTier } from '../data/financeRules';
+import { FINANCE_TIERS, matchCashQuote, type FinanceLevel, type FinanceTier, type MatchCashQuote } from '../data/financeRules';
 import { expireEndedDeals, reconcileClubProtection } from './cap';
+import { reconcileMiniMissionRoster } from './miniMissions/participants';
 import { returnDepartingGear } from './gear';
 import { supporterCount } from './supporters';
 import { reconcileMatchEffects, commitMatchState, fixtureIncomeKind, fixtureMatchBase, matchIncomeTier } from './matchIncome';
@@ -63,7 +64,6 @@ export function sponsorIncome(state: GameState): number {
 }
 
 /** Retired passive revenue: waiting never earns cash. */
-export function reputationGrant(_state: GameState): number { return 0; }
 export function weeklyIncome(_state: GameState): number { return 0; }
 
 /**
@@ -163,15 +163,27 @@ export function homeGate(state: GameState, fixture: Fixture): GateEstimate {
   const attendance = closed ? 0 : Math.min(capacity, demand);
   // Crowd presentation is independent of the fixed venue payment. Never multiply
   // attendance by ticket prices or apply a hidden difficulty modifier to cash.
+  const receipts = fixtureCashQuote(state, fixture).home;
+  return { capacity, demand, attendance, receipts, soldOut: !closed && demand > capacity };
+}
+
+/**
+ * What the player club would be paid for `fixture` (matchIncome's kickoff quote,
+ * #1643): the match payment (`base`), the home gate (`home`) and the Sponsor
+ * Board's share. Quoted as a loss, so no performance bonus; named sponsors and
+ * the boot deal are left out. A projection only: the receipt is what pays.
+ */
+export function fixtureCashQuote(state: GameState, fixture: Fixture): MatchCashQuote {
   const context = state.competitions?.instances.find(i => i.id === fixture.competitionId);
   const actual = context?.fixtures.find(f => f.id === fixture.id);
   const matchBase = fixtureMatchBase(state, fixture, actual?.neutral ?? false);
-  const receipts = matchCashQuote({ matchBase,
+  const home = fixture.homeId === state.clubId;
+  return matchCashQuote({ matchBase,
     kind: fixture.unplayed || actual?.status === 'cancelled' || actual?.result?.decider === 'forfeit' ? 'unplayed' : fixtureIncomeKind(context, fixture),
-    venue: actual?.neutral ? 'neutral' : fixture.homeId === state.clubId ? 'home' : 'away', result: 'loss',
-    grandstandLevel: facilityLevel(state, 'grandstand') as FinanceLevel,
-  }).home;
-  return { capacity, demand, attendance, receipts, soldOut: !closed && demand > capacity };
+    venue: actual?.neutral ? 'neutral' : home ? 'home' : 'away', result: 'loss',
+    sponsorLevel: facilityLevel(state, 'sponsorBoard') as FinanceLevel,
+    grandstandLevel: (home ? facilityLevel(state, 'grandstand') : 0) as FinanceLevel,
+  });
 }
 
 /** What the next Grandstand level would draw and pay at a sold-out fixture's demand. */
@@ -261,7 +273,7 @@ export function expirePlayerDeals(state: GameState, seasonWeeks = WEEKS_PER_SEAS
   const next = expireEndedDeals(state.squad, state.freeAgents, state.capAccount, state.season, seasonWeeks);
   if (next.squad.length === state.squad.length && next.squad.every((p, i) => p === state.squad[i]) && next.capAccount === state.capAccount) return { state, notices: [] };
   const left = state.squad.filter(player => !next.squad.some(kept => kept.id === player.id));
-  const returned = returnDepartingGear({ ...state, ...next }, left);
+  const returned = returnDepartingGear(reconcileMiniMissionRoster({ ...state, ...next }), left);
   if (left.length) returned.notices.push({
     text: left.length === 1 ? `${left[0]!.name} is unsigned. The deal ended with last season.`
       : `${left.length} players are unsigned. Their deals ended with last season.`, kind: 'info',
@@ -289,7 +301,7 @@ export function registerEconomySystem(): void {
     }
     const { state: next, notices } = expirePlayerDeals(s);
     if (next === s) return;
-    setState({ squad: next.squad, freeAgents: next.freeAgents, capAccount: next.capAccount, clubLoop: next.clubLoop });
+    setState({ squad: next.squad, freeAgents: next.freeAgents, capAccount: next.capAccount, clubLoop: next.clubLoop, miniMissions: next.miniMissions });
     for (const notice of notices) bus.emit('ui:notify', notice);
   });
 }

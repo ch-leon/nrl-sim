@@ -1,14 +1,15 @@
 // tests/ui/toasts.test.ts — the toast lane (#339): one toast at a time with a
 // counter, how long each stays, and which colour each kind wears. The lane's
 // placement is checked in WebKit (scripts/e2e-webkit.mjs, `toast-lane`); the
-// vitest env has no DOM, so these pin the pure helpers and the CSS.
-import { describe, it, expect } from 'vitest';
+// vitest env uses a stub DOM to check when placement is requested.
+import { describe, it, expect, vi } from 'vitest';
 import {
   ACTION_LANE_PX, DOCK_GAP_PX, TOAST_CAP, TRIM_KEEP, MIN_LANE_PX, RESERVE_CLASS, RESERVE_GAP_PX, RESERVE_VAR,
   TOAST_BUSY_MS, TOAST_LIFT_GAP, TOAST_LIFT_VAR, TOAST_MAX_MS, TOAST_MIN_MS,
-  dismissOnBodyTap, dockLane, timeLeftScale, moreInNews, trimQueue, trimmable, holdReserve, isActionToast, isLongInfo, laneIndex, laneMinPx, listReserve, queueBadge, toastLiftPx, toastMs,
+  dismissOnBodyTap, dockLane, timeLeftScale, moreInNews, trimQueue, trimmable, holdReserve, initToasts, isActionToast, isLongInfo, laneIndex, laneMinPx, listReserve, queueBadge, toastLiftPx, toastMs,
   type ReserveList,
 } from '../../src/ui/toasts';
+import { bus, type Events } from '../../src/core/events';
 import { UNDO_MS } from '../../src/systems/undo';
 import { stopToastKind } from '../../src/core/advanceRules';
 import { CSS } from '../../src/ui/dom';
@@ -16,6 +17,7 @@ import { OVERLAY_CSS } from '../../src/ui/screens/matchOverlay';
 import { CLUB_PAGES } from '../../src/ui/guide/pages';
 import { NINES_PAGE } from '../../src/ui/guide/nines';
 import { IOS_HINT_MS } from '../../src/fx/pwa';
+import { StubNode, stubDocument } from './stubDom';
 
 /** The declarations of the rule whose selector list is exactly `selector`. */
 function rule(css: string, selector: string): string {
@@ -286,10 +288,10 @@ describe('a long run leaves a short tail, not minutes of stale toasts (#411)', (
     info('Advanced to finals.'),
   ];
 
-  it('keeps the newest few plain lines, the stop line among them, and one "+n more in News" for the rest', () => {
+  it('keeps the newest few plain lines, the stop line among them, and one "+n more in the inbox" for the rest', () => {
     const out = trimQueue(run);
     const plain = out.filter((n) => n.kind !== 'danger');
-    expect(texts(plain)).toEqual(['+43 more in News', 'Rival signing 21', 'Rival signing 22', 'Advanced to finals.']);
+    expect(texts(plain)).toEqual(['+43 more in the inbox', 'Rival signing 21', 'Rival signing 22', 'Advanced to finals.']);
     expect(plain.length - 1).toBe(TRIM_KEEP);
     expect(out.length).toBeLessThanOrEqual(TOAST_CAP);
     // Every toast dropped is counted: the kept ones plus the count make the whole run.
@@ -300,20 +302,20 @@ describe('a long run leaves a short tail, not minutes of stale toasts (#411)', (
     const undo: N = { text: 'Built the gym', kind: 'success', action: { label: 'Undo', run: () => {} } };
     const q: N[] = [undo, info('a'), { text: 'Over budget', kind: 'danger' }, info('b'), info('c'), { text: 'Try!', kind: 'info', match: true }, info('d'), info('e'), info('f')];
     expect([trimmable(undo), trimmable(q[2]), trimmable(q[5]), trimmable(q[1])]).toEqual([false, false, false, true]);
-    expect(texts(trimQueue(q))).toEqual(['Built the gym', '+3 more in News', 'Over budget', 'Try!', 'd', 'e', 'f']);
+    expect(texts(trimQueue(q))).toEqual(['Built the gym', '+3 more in the inbox', 'Over budget', 'Try!', 'd', 'e', 'f']);
   });
 
   it('a later trim folds the earlier "+n more" into its own count', () => {
     const first = trimQueue([info('a'), info('b'), info('c'), info('d'), info('e')]);
-    expect(texts(first)).toEqual(['+2 more in News', 'c', 'd', 'e']);
+    expect(texts(first)).toEqual(['+2 more in the inbox', 'c', 'd', 'e']);
     const second = trimQueue([...first, info('f'), info('g'), info('h')]);
-    expect(texts(second)).toEqual(['+5 more in News', 'f', 'g', 'h']);
+    expect(texts(second)).toEqual(['+5 more in the inbox', 'f', 'g', 'h']);
   });
 
   it('a line said twice keeps only its newest, a problem too', () => {
     const fill: N = { text: 'Lineup: Goalby fills in at hooker.', kind: 'danger' };
     const q: N[] = [{ ...fill }, info('a'), { ...fill }, info('b'), info('c'), info('d')];
-    expect(texts(trimQueue(q))).toEqual(['+2 more in News', 'Lineup: Goalby fills in at hooker.', 'b', 'c', 'd']);
+    expect(texts(trimQueue(q))).toEqual(['+2 more in the inbox', 'Lineup: Goalby fills in at hooker.', 'b', 'c', 'd']);
   });
 
   it('leaves a short queue alone, and never swaps one toast for a "+1 more"', () => {
@@ -321,11 +323,76 @@ describe('a long run leaves a short tail, not minutes of stale toasts (#411)', (
     expect(trimQueue(short)).toEqual(short);
     const four = [info('a'), info('b'), info('c'), info('d')];
     expect(trimQueue(four)).toEqual(four);
-    expect(texts(trimQueue([...four, info('e')]))).toEqual(['+2 more in News', 'c', 'd', 'e']);
+    expect(texts(trimQueue([...four, info('e')]))).toEqual(['+2 more in the inbox', 'c', 'd', 'e']);
   });
 
   it('the "+n more" line is a plain info line, short enough for the match lane', () => {
-    expect(moreInNews(43)).toEqual({ text: '+43 more in News', kind: 'info' });
+    expect(moreInNews(43)).toEqual({ text: '+43 more in the inbox', kind: 'info' });
     expect(TOAST_CAP).toBeGreaterThan(TRIM_KEEP + 1);
   });
+});
+
+it('places the final queue once before paint when an advance stops', async () => {
+  class ToastNode extends StubNode {
+    dataset: Record<string, string> = {};
+    get firstElementChild(): StubNode | null { return this.children[0] ?? null; }
+    get nextElementSibling(): StubNode | null {
+      const siblings = this.parentNode?.children ?? [];
+      return siblings[siblings.indexOf(this) + 1] ?? null;
+    }
+    override insertBefore(node: StubNode, before: StubNode | null): StubNode {
+      return before ? super.insertBefore(node, before) : this.appendChild(node);
+    }
+  }
+  const measure = vi.fn(() => ({ width: 0 }));
+  const frames = new Map<number, FrameRequestCallback>();
+  let frameId = 0;
+  let advancing = true;
+  vi.useFakeTimers();
+  stubDocument();
+  Object.assign(document.documentElement.style, { getPropertyValue: () => '' });
+  Object.assign(document, {
+    createElement: (tag: string) => new ToastNode(tag),
+    querySelector: (sel: string) => sel === '.nrl-modal' ? { getBoundingClientRect: measure } : null,
+  });
+  vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => { frames.set(++frameId, draw); return frameId; });
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+  vi.stubGlobal('MutationObserver', class { observe(): void {} });
+  // The lane listens for a turned phone (#1633).
+  vi.stubGlobal('window', new EventTarget());
+  const root = new ToastNode('div');
+  const state = {} as Events['state:changed'];
+  // The real UI can release a hold before the toast listener sees the final state.
+  const off = bus.on('state:changed', () => { if (!advancing) hold('receipt', false); });
+  const hold = initToasts(root as unknown as HTMLElement, { advancing: () => advancing });
+  try {
+    hold('receipt', true);
+    bus.emit('state:changed', state);
+    bus.emit('ui:notify', { text: 'Built the gym', kind: 'success', action: { label: 'Undo', run: () => {} } });
+    for (let i = 1; i <= 7; i++) bus.emit('ui:notify', { text: `Round ${i}`, kind: 'info' });
+    const lane = root.children[0]!;
+    const undo = lane.children[0]!;
+    const removed = vi.spyOn(lane, 'removeChild');
+
+    advancing = false;
+    bus.emit('state:changed', state);
+    bus.emit('ui:notify', { text: 'Advanced to finals.', kind: 'info' });
+    await Promise.resolve(); // The stop notice joins before the queued trim.
+
+    expect(measure).not.toHaveBeenCalled();
+    expect(frames.size).toBe(1);
+    expect(lane.hidden).toBe(false);
+    expect(lane.children.map((t) => t.querySelector('.nrl-toast-text')?.textContent)).toEqual([
+      'Built the gym', '+5 more in the inbox', 'Round 6', 'Round 7', 'Advanced to finals.',
+    ]);
+    expect(lane.children[0]).toBe(undo);
+    expect(removed).not.toHaveBeenCalledWith(undo);
+    frames.values().next().value?.(0);
+    expect(measure).toHaveBeenCalledTimes(1);
+  } finally {
+    off();
+    bus.clear();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
 });

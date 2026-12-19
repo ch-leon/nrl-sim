@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getState, loadState, type GameState } from '../../src/core/state';
-import { __setStorage, __unlockSaves } from '../../src/core/save';
+import { getState, loadState, SAVE_VERSION, setState, type GameState } from '../../src/core/state';
+import { __setStorage, __unlockSaves, saveIfChanged } from '../../src/core/save';
+import { advanceUntil, stopAdvance, STOPPED_BY_YOU } from '../../src/core/advance';
 import { bus, type Events } from '../../src/core/events';
 import { selectPack } from '../../src/content';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
+import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidation';
 import { currentCalendarFixtures, finaliseCalendarFixture, finaliseCalendarRound, fixtureBridge, structuralAdvanceProblem, type RoundResult } from '../../src/systems/competitionCalendar';
 import { BENCH } from '../../src/match/league/bench';
 import { applyTuning } from '../../src/match/league/tuning';
@@ -44,8 +46,9 @@ function rivalRound(state: GameState): RoundResult[] {
 const oneByOne = (state: GameState, results: readonly RoundResult[]): GameState =>
   results.reduce((s, r) => finaliseCalendarFixture(s, r.bridge, r.score), state);
 
+const bytes = new Map<string, string>();
 beforeEach(() => {
-  const bytes = new Map<string, string>();
+  bytes.clear();
   const storage = { getItem: (k: string) => bytes.get(k) ?? null, setItem: (k: string, v: string) => { bytes.set(k, v); }, removeItem: (k: string) => { bytes.delete(k); } };
   __setStorage(storage); __unlockSaves(); vi.stubGlobal('localStorage', storage); bus.clear();
   vi.stubGlobal('requestAnimationFrame', () => 1); vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -65,18 +68,45 @@ describe('whole-save validation in a League week (#739)', () => {
     expect(walks).toHaveBeenCalledTimes(7);
   });
 
-  it('walks each state once from the league chooser to the first advance', async () => {
+  it('validates each chooser state once and checks the first advance', async () => {
     const opening = await leagueSlotState();
-    const walks = vi.spyOn(saveValidation, 'validateInput');
+    const admissions = vi.spyOn(saveValidation, 'validateCurrent');
+    const standaloneInputs = vi.spyOn(saveValidation, 'validateInput');
     const previews = opening.competitions!.world!.divisions.map(d => previewLeagueEntry(opening, d.id));
     expect(previews.length).toBeGreaterThan(1);
-    expect(walks).toHaveBeenCalledTimes(1);
+    expect(admissions).toHaveBeenCalledTimes(1);
+    // validateCurrent checks its input internally. The chooser needs no separate pass.
+    expect(standaloneInputs).not.toHaveBeenCalled();
     const chosen = previews.find(p => p.ok && p.preview.eligible); if (!chosen?.ok) throw new Error('no eligible league');
     const accepted = acceptLeagueEntry(opening, chosen.preview); if (!accepted.ok) throw new Error(accepted.message);
-    expect(walks).toHaveBeenCalledTimes(2);
+    expect(admissions).toHaveBeenCalledTimes(2);
+    expect(standaloneInputs).not.toHaveBeenCalled();
     loadState(accepted.state);
     expect(structuralAdvanceProblem(getState())).toBeNull();
-    expect(walks).toHaveBeenCalledTimes(3);
+    expect(admissions).toHaveBeenCalledTimes(2);
+    expect(standaloneInputs).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports the first admission problem and refuses a League save that needs a lineup repair', async () => {
+    const repairable = await leagueSlotState();
+    Reflect.deleteProperty(repairable.lineup, 'captain');
+    const badPlans = { ...repairable, recentPlans: [{}] } as GameState;
+    const badInput = { ...badPlans, money: Number.NaN };
+    const unsupported = { ...badInput, version: SAVE_VERSION + 1 } as GameState;
+
+    expect(leagueCareerStateProblem(unsupported)).toEqual({
+      reason: 'unsupported', message: 'This League career format is unsupported.',
+    });
+    expect(leagueCareerStateProblem(badInput)).toEqual({
+      reason: 'invalid', message: 'Invalid save data: non-finite number.',
+    });
+    expect(leagueCareerStateProblem(badPlans)).toEqual({
+      reason: 'invalid', message: 'Invalid save data: recentPlans.',
+    });
+    expect(leagueCareerStateProblem(repairable)).toEqual({
+      reason: 'invalid', message: 'The League career requires a save repair.',
+    });
+    expect(repairable.lineup).not.toHaveProperty('captain');
   });
 
   it('walks one state once for the same running evidence', async () => {
@@ -148,7 +178,8 @@ describe('browser League interval checkpoints', () => {
     const callbacks: (() => void)[] = [];
     const order: string[] = [];
     time.registerTickHook('before-matches', time.TICK_ORDER.match - 1, () => order.push('before'), { trials: true });
-    time.registerTickHook('match-stub', time.TICK_ORDER.match, () => order.push('match'), { trials: true });
+    time.registerTickHook('rivals', time.TICK_ORDER.match, () => order.push('rivals'), { trials: true });
+    time.registerTickHook('match-stub', time.TICK_ORDER.match, () => order.push('match'), { trials: true, fastForwardTask: true });
     const season = getState().season;
     const week = getState().week;
     time.advanceWeek(resume => callbacks.push(resume));
@@ -159,7 +190,12 @@ describe('browser League interval checkpoints', () => {
     expect(order).toEqual(['before']);
     callbacks[0]!();
     callbacks[0]!();
-    expect(order).toEqual(['before', 'match']);
+    expect(order).toEqual(['before', 'rivals', 'match']);
+    expect(callbacks).toHaveLength(2);
+    expect(time.weekHeld()).toBe(true);
+    expect(getState().week).toBe(week);
+    callbacks[1]!();
+    callbacks[1]!();
     expect(time.weekHeld()).toBe(false);
     expect(getState().week).toBe(week + 1);
   });
@@ -175,6 +211,166 @@ describe('browser League interval checkpoints', () => {
     callbacks[0]!();
     expect(matches).not.toHaveBeenCalled();
     expect(getState()).toEqual(replacement);
+    expect(time.weekHeld()).toBe(false);
+  });
+
+  it('starts the player fixture in its own fast-forward task and settles the held week before stopping', async () => {
+    const state = await activeLeague();
+    loadState(state);
+    const callbacks: (() => void)[] = [];
+    const order: string[] = [];
+    const rivalSeed = (state.rngSeed + 1) >>> 0;
+    let playerSeed: number | undefined;
+    let playerRelease: time.WeekRelease | undefined;
+    time.registerTickHook('rivals', time.TICK_ORDER.match, () => {
+      setState({ rngSeed: rivalSeed });
+      order.push('rivals');
+    }, { trials: true });
+    time.registerTickHook('player', time.TICK_ORDER.match, ctx => {
+      playerSeed = getState().rngSeed;
+      playerRelease = ctx.hold?.();
+      order.push('player');
+    }, { trials: true, fastForwardTask: true });
+    time.registerTickHook('same-order', time.TICK_ORDER.match, () => order.push('same-order'), { trials: true });
+    time.registerTickHook('after-match', time.TICK_ORDER.match + 1, () => order.push('after-match'), { trials: true });
+    const afterSaved = vi.fn(() => { order.push('saved'); });
+    bus.on('week:advanced', () => { order.push('advanced'); });
+    const run = advanceUntil({ kind: 'weeks', weeks: 2 }, async () => {}, undefined, resume => callbacks.push(resume));
+
+    callbacks[0]!();
+    expect(order).toEqual(['rivals']);
+    expect(time.weekHeld()).toBe(true);
+    expect(saveIfChanged(getState())).toBe(false);
+    stopAdvance();
+    callbacks[1]!();
+    callbacks[1]!();
+    expect(order).toEqual(['rivals', 'player', 'same-order']);
+    expect(playerSeed).toBe(rivalSeed);
+    expect(time.weekHeld()).toBe(true);
+    expect(getState().week).toBe(state.week);
+    playerRelease!(afterSaved);
+    expect(order).toEqual(['rivals', 'player', 'same-order', 'after-match']);
+    expect(callbacks).toHaveLength(3);
+    expect(time.weekHeld()).toBe(true);
+    expect(getState().week).toBe(state.week);
+    expect(saveIfChanged(getState())).toBe(false);
+    expect(afterSaved).not.toHaveBeenCalled();
+    callbacks[2]!();
+    callbacks[2]!();
+
+    expect(await run).toEqual({ weeksPlayed: 1, stop: { kind: 'stopped', text: STOPPED_BY_YOU } });
+    expect(order).toEqual(['rivals', 'player', 'same-order', 'after-match', 'saved', 'advanced']);
+    expect(time.weekHeld()).toBe(false);
+    expect(getState().week).toBe(state.week + 1);
+  });
+
+  it('leaves same-order work together if an earlier match hook holds the fast-forward week', async () => {
+    loadState(await activeLeague());
+    const callbacks: (() => void)[] = [];
+    let rivalRelease: time.WeekRelease | undefined;
+    time.registerTickHook('rivals', time.TICK_ORDER.match, ctx => { rivalRelease = ctx.hold?.(); }, { trials: true });
+    const player = vi.fn();
+    time.registerTickHook('player', time.TICK_ORDER.match, player, { trials: true, fastForwardTask: true });
+    time.withFastForward(() => time.advanceWeek(resume => callbacks.push(resume)), { holds: true });
+
+    callbacks[0]!();
+    expect(callbacks).toHaveLength(1);
+    expect(player).toHaveBeenCalledTimes(1);
+    expect(time.weekHeld()).toBe(true);
+    rivalRelease!();
+    expect(callbacks).toHaveLength(2);
+    expect(time.weekHeld()).toBe(true);
+    callbacks[1]!();
+    expect(time.weekHeld()).toBe(false);
+  });
+
+  it('settles in a separate task without adding a whole-save pass', async () => {
+    const runWeek = (schedule?: time.TickTaskScheduler): void => {
+      time.withFastForward(() => time.advanceWeek(schedule), { holds: true });
+    };
+    time.registerTickHook('match', time.TICK_ORDER.match, () => {
+      const state = getState();
+      const results = currentCalendarFixtures(state).map(fixtureBridge)
+        .map(bridge => ({ bridge, score: { homeScore: 10, awayScore: 4 } }));
+      setState(finaliseCalendarRound(state, results));
+    }, { trials: true });
+    time.registerTickHook('after-match', time.TICK_ORDER.match + 1, () => {
+      setState({ reputation: getState().reputation + 1 });
+    }, { trials: true });
+    const state = await activeLeague();
+    loadState(state);
+    const walks = vi.spyOn(saveValidation, 'validateInput');
+    runWeek();
+    const expected = getState();
+    const baseline = walks.mock.calls.length;
+    expect(expected.week).toBe(state.week + 1);
+
+    loadState(structuredClone(state));
+    walks.mockClear();
+    const callbacks: (() => void)[] = [];
+    runWeek(resume => callbacks.push(resume));
+    callbacks[0]!();
+    expect(callbacks).toHaveLength(2);
+    expect(getState().week).toBe(state.week);
+    callbacks[1]!();
+    expect(getState()).toEqual(expected);
+    expect(walks).toHaveBeenCalledTimes(baseline);
+  });
+
+  it('rejects a corrupted career during the Play Week settlement pause and keeps the checkpoint intact', async () => {
+    loadState(await activeLeague());
+    expect(saveIfChanged(getState())).toBe(true);
+    const saved = new Map(bytes);
+    const callbacks: (() => void)[] = [];
+    const blocked = vi.fn();
+    const advanced = vi.fn();
+    bus.on('week:blocked', blocked);
+    bus.on('week:advanced', advanced);
+    time.registerTickHook('match', time.TICK_ORDER.match, () => {}, { trials: true });
+    time.advanceWeek(resume => callbacks.push(resume));
+    callbacks[0]!();
+    setState({ money: NaN });
+    callbacks[1]!();
+    callbacks[1]!();
+    expect(blocked).toHaveBeenCalledTimes(1);
+    expect(advanced).not.toHaveBeenCalled();
+    expect(time.weekHeld()).toBe(false);
+    expect(bytes).toEqual(saved);
+  });
+
+  it('discards a pending settlement when another career is installed', async () => {
+    loadState(await activeLeague());
+    const callbacks: (() => void)[] = [];
+    const advanced = vi.fn();
+    bus.on('week:advanced', advanced);
+    time.registerTickHook('match', time.TICK_ORDER.match, () => {}, { trials: true });
+    time.withFastForward(() => time.advanceWeek(resume => callbacks.push(resume)), { holds: true });
+    callbacks[0]!();
+    expect(callbacks).toHaveLength(2);
+    const replacement = await activeLeague();
+    loadState(replacement);
+    callbacks[1]!();
+    expect(advanced).not.toHaveBeenCalled();
+    expect(getState()).toBe(replacement);
+    expect(time.weekHeld()).toBe(false);
+  });
+
+  it('retires the scheduled player fixture when another career is installed', async () => {
+    loadState(await activeLeague());
+    const callbacks: (() => void)[] = [];
+    const rivals = vi.fn();
+    const player = vi.fn();
+    time.registerTickHook('rivals', time.TICK_ORDER.match, rivals, { trials: true });
+    time.registerTickHook('player', time.TICK_ORDER.match, player, { trials: true, fastForwardTask: true });
+    time.withFastForward(() => time.advanceWeek(resume => callbacks.push(resume)), { holds: true });
+    callbacks[0]!();
+    expect(rivals).toHaveBeenCalledTimes(1);
+    expect(player).not.toHaveBeenCalled();
+    const replacement = await activeLeague();
+    loadState(replacement);
+    callbacks[1]!();
+    expect(player).not.toHaveBeenCalled();
+    expect(getState()).toBe(replacement);
     expect(time.weekHeld()).toBe(false);
   });
 });
