@@ -1,7 +1,7 @@
 import { confirmStartingLeague, playTrials } from '../common.mjs';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, setupStep, slotMenu } from '../common.mjs';
+import { OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openDecisionsFromInbox, setupStep, slotMenu } from '../common.mjs';
 
 // ── The flow fixes, end to end (#350) ────────────────────────────────────────
 // At 667×375 and at an iPhone SE's 568×320, with Settings › Text size on Larger
@@ -14,7 +14,7 @@ import { OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, setupStep, slotMen
 //     nothing, and with a card waiting the ask says it instead; ×4 never asks;
 //   - N4: ×4 runs until one stops on a new card, which opens in place; once
 //     answered, Keep advancing (whole, with a toast up) carries on to the same end;
-//   - F1: Staff & Board from Office, objectives beside the staff;
+//   - F1: Staff & Board from CLUB, objectives beside the staff;
 //   - F3: Renew is only open in the last season of a deal, and only when next
 //     season's cap can hold it. One tap on an open Renew queues that player
 //     ("QUEUED") and leaves the other rows where they were; a second tap on the
@@ -95,7 +95,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     for (let i = 0; i < 3; i++) {
       if (await page.locator('[data-summary-close]').count()) await tap('[data-summary-close]');
       else if (await page.locator('.nrl-dialog-region .nrl-screen-x').count()) await tap('.nrl-dialog-region .nrl-screen-x');
-      else if (await page.locator('.nrl-screen-region').count()) await tap(SHEET_EXIT);
+      else if (await page.locator('.nrl-screen-region, .nrl-nav-sheet:not([hidden])').count()) await toGrounds(page);
       else break;
       await page.waitForTimeout(150);
     }
@@ -179,7 +179,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
   });
   // The ▾ over a decision card: the menu rises above the card, so a pick never lands on a choice.
   await step('menu-over-card', async () => {
-    await tap('[data-decisions-chip] .nrl-decisions-review');
+    await openDecisionsFromInbox(page); // #1378: the ✉ inbox's Needs you, not a grounds card
     await page.waitForSelector('[data-decisions] [data-event-choice]');
     await tap('.nrl-hud-menu-toggle');
     await page.locator('.nrl-hud-menu').evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished.catch(() => {}))));
@@ -205,7 +205,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     await tap('.nrl-decisions-modal .nrl-screen-x');
     if ((await week()) !== w0) out.push('closing the ask played weeks');
     // Answer it, so the next pick confirms on its own.
-    await tap('[data-decisions-chip] .nrl-decisions-review');
+    await openDecisionsFromInbox(page);
     await answerAll();
     return out;
   });
@@ -239,7 +239,8 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     const out = await flowReach(page, ['[data-staff-action="welfare"]']);
     await shot('f1-at-check');
     await tap('.nrl-staff [data-seg="board"]');
-    if (!(await page.locator('.nrl-board-obj:visible, .nrl-board-empty:visible').count())) out.push('no board objectives on Staff & Board');
+    // #1379: the Board segment is "The board wants", the block atop SEASON ▸ Ladder.
+    if (!(await page.locator('[data-board-wants="staff"] .nrl-board-goal:visible, [data-board-wants="staff"] .nrl-board-empty:visible').count())) out.push('no board objectives on Staff & Board');
     await club();
     return out;
   });
@@ -286,20 +287,68 @@ export async function runFlow(browser, { w: W, h: H, text }) {
       if (label !== want) out.push(`Keep advancing reads "${label}", want "${want}"`);
       out.push(...await flowReach(page, ['[data-keep-advancing]']));
       await shot('n4-keep-advancing');
-      const stopsBefore = await page.evaluate(() => [...document.querySelectorAll('.nrl-toast-text')].map((t) => t.textContent));
-      await tap('[data-keep-advancing]');
-      await page.waitForTimeout(200);
-      // An Open Cup entry window closing in this run's weeks asks first, like the ×4 pick above; carry on.
-      if (await page.locator('[data-skip-events]').count()) await tap('[data-skip-events]');
-      if (await page.locator('[data-advance-confirm], [data-advance-ask]').count()) out.push('Keep advancing asked again');
-      await idle();
-      await page.waitForTimeout(400);
+      const keep = page.locator('[data-keep-advancing]');
+      const box = await keep.boundingBox();
+      if (!box) return [...out, 'Keep advancing has no tap target'];
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      const trace = await keep.evaluateHandle((button, { x, y }) => {
+        const hit = document.elementFromPoint(x, y);
+        const seen = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+        const trace = {
+          hit: hit?.outerHTML.slice(0, 160), clicked: false,
+          before: [...document.querySelectorAll('.nrl-toast-text')].map(t => t.textContent),
+          // Cards already on screen do not count as this run's stop.
+          cards: [...document.querySelectorAll('[data-decisions] .nrl-event-card')].filter(seen).map(c => c.textContent),
+        };
+        button.addEventListener('click', () => { trace.clicked = true; }, { once: true });
+        return trace;
+      }, point);
+      await page.touchscreen.tap(point.x, point.y);
+      // An idle dock alone can be the frame before resume starts. Wait for
+      // the destination or a visible stop, handling the Cup prompt on the way.
+      const deadline = Date.now() + 120000; // Same budget as idle(), shared across the Cup prompt.
+      const outcome = () => page.waitForFunction(({ trace, goal }) => {
+        if (document.querySelector('[data-skip-events]')) return 'cup';
+        if (document.querySelector('[data-advance-confirm], [data-advance-ask]')) return 'asked';
+        if (document.querySelector('.nrl-dock[data-advancing]')) return false;
+        if (window.__nrlState().week === goal) return 'done';
+        const visible = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+        if ([...document.querySelectorAll('[data-decisions] .nrl-event-card')].some(c => visible(c) && !trace.cards.includes(c.textContent))) return 'card';
+        return [...document.querySelectorAll('.nrl-toast-text')].find(t =>
+          visible(t) && t.textContent.startsWith('Stopped after') && !trace.before.includes(t.textContent)
+        )?.textContent;
+      }, { trace, goal: from + 4 }, { timeout: Math.max(1, deadline - Date.now()) }).then(result => result.jsonValue());
+      let result = '';
+      try {
+        result = await outcome();
+        if (result === 'cup') {
+          await tap('[data-skip-events]');
+          await page.locator('[data-skip-events]').waitFor({ state: 'hidden' });
+          result = await outcome();
+        }
+      } catch (error) {
+        // Another kind of stop (an injury or contract prompt) shows no toast or card: report it and carry on.
+        if (!/Timeout/.test(String(error))) throw error;
+        out.push('Keep advancing neither finished nor showed a stop within 120 seconds');
+      } finally {
+        if (await week() === at) {
+          const details = await trace.evaluate(t => ({
+            hit: t.hit, clicked: t.clicked, keepPresent: !!document.querySelector('[data-keep-advancing]'),
+            advancing: !!document.querySelector('.nrl-dock[data-advancing]'),
+            fresh: [...document.querySelectorAll('.nrl-toast-text')].map(e => e.textContent).filter(s => !t.before.includes(s)),
+            dialog: document.querySelector('.nrl-dialog-region')?.innerText,
+          }));
+          rec.notes.push(`No movement at W${at}: ${JSON.stringify(details)}`);
+        }
+        await trace.dispose();
+      }
+      if (result === 'cup') out.push('Open Cup prompt still present after skipping');
+      if (result === 'asked') out.push('Keep advancing asked again');
       const end = await week();
-      // The run's own stop toast, not the one from the stop before it.
-      const stopped = await page.evaluate((seen) => [...document.querySelectorAll('.nrl-toast-text')].map((t) => t.textContent).find((t) => t.startsWith('Stopped after') && !seen.includes(t)) ?? '', stopsBefore);
+      const stopped = typeof result === 'string' && result.startsWith('Stopped after') ? result : '';
       rec.notes.push(`Keep advancing → W${end}${stopped ? ` (${stopped})` : ''}`);
       // Another stop (a card, an injury, a contract) ends it early by design; otherwise it reaches the same end.
-      if (end !== from + 4 && !stopped && !(await page.locator('[data-decisions] .nrl-event-card').count())) out.push(`Keep advancing ended at W${end}, want W${from + 4}`);
+      if (end !== from + 4 && !stopped && result !== 'card') out.push(`Keep advancing ended at W${end}, want W${from + 4}`);
       return out;
     }
     return [...out, 'no ×4 run stopped on a new card'];

@@ -21,11 +21,11 @@ export const TOUCH = {
   /** A touch-finder bounces on this far (it is rolling for the line). */
   touchRollM: 9,
   /** On the last tackle inside his own 40, the kicker goes for the 40/20 this often… */
-  fortyTwenty: 0.08,
+  fortyTwenty: 0.9,
   /** …plus this much per level of Big Boot or Playmaker. */
   fortyTwentyTrait: 0.2,
-  /** A 40/20 attempt lands this far from the line it is going for (in line metres: lineM, 26 is 15.6 m out on 60 m), this far in from touch, and rolls on. */
-  fortyTwentyLandM: 26,
+  /** A 40/20 attempt lands this far from the line it is going for (in line metres: lineM, 23 is 13.8 m out on 60 m), this far in from touch, and rolls on. */
+  fortyTwentyLandM: 23,
   fortyTwentyInsideM: 3,
   /** A grubber can run on this far past its spot (some roll dead). */
   grubberLongM: 6,
@@ -40,6 +40,8 @@ export const TOUCH = {
   bundleNearM: 1.2,
   bundle: 0.4,
   bundleBigHit: 0.7,
+  /** Replay pre-revision 47 automatic grounding for historical balance comparisons. */
+  autoGround: 0,
   /** A defender who gathers a kick in his own in-goal grounds it (20 m restart) if an attacker is this close or he is this deep; else he runs it out. */
   groundNearM: 8,
   groundDeepM: 3,

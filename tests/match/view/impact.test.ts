@@ -29,6 +29,13 @@ describe('which tier a moment is', () => {
   it('tier 1: a try, a clean line break, a 40/20', () => {
     for (const k of ['try', 'line-break', '40-20']) expect(impactTier(ev(k), popupFor(ev(k)))).toBe(1);
   });
+  it('gives a saving dive time to land, keeping the contact freeze for a hold', () => {
+    for (const detail of ['ankle-tap', 'try-saver']) {
+      const save = ev('tackle', { detail });
+      expect(impactTier(save, popupFor(save))).toBe(1);
+    }
+    expect(impactTier(ev('held-up'), popupFor(ev('held-up')))).toBe(2);
+  });
   it('tier 2: a big hit, a bust, a strip, an intercept', () => {
     for (const k of ['big-hit', 'break-tackle', 'strip', 'intercept']) expect(impactTier(ev(k), popupFor(ev(k))), k).toBe(2);
   });
@@ -41,9 +48,10 @@ describe('which tier a moment is', () => {
     expect(impactTier(ev('conversion', { detail: 'missed' }), popupFor(ev('conversion', { detail: 'missed' })))).toBeNull();
     expect(impactTier(ev('tackle'), popupFor(ev('tackle')))).toBeNull();
   });
-  it('every tier-2 contact moment leaves dust at the contact point', () => {
+  it('leaves dust for contact and open sparks for the interception', () => {
     const snap = { players: [{ side: 'home' as const, slot: 1, x: 40, y: 30, headX: 1 }], ball: { holder: { side: 'home' as const, slot: 1 } } };
-    for (const k of ['big-hit', 'break-tackle', 'strip', 'intercept']) expect(contestMarkFor(ev(k), snap as never)?.kind, k).toBe('dust');
+    for (const k of ['big-hit', 'break-tackle', 'strip', 'held-up']) expect(contestMarkFor(ev(k), snap as never)?.kind, k).toBe('dust');
+    expect(contestMarkFor({ ...ev('intercept'), side: 'home', slot: 1 }, snap as never)?.kind).toBe('catch');
   });
 });
 

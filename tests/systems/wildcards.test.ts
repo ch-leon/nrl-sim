@@ -6,7 +6,7 @@ import {
 } from '../../src/systems/events';
 import { cardById, EVENT_CARDS } from '../../src/data/events';
 import { initLeague } from '../../src/systems/fixtures';
-import { createNewGame, getState, resetForNewSeason, setState, type GameState, type Player } from '../../src/core/state';
+import { createNewGame, getState, openMiniMissions, resetForNewSeason, setState, type GameState, type Player } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 import { clearSeasonHooks, clearTickHooks } from '../../src/core/time';
 import { makeRng, type Rng } from '../../src/utils/rng';
@@ -59,7 +59,7 @@ const withWelfare = (s: GameState): GameState => ({
   staff: [...s.staff, { role: 'welfare', name: 'Pat Doyle', wage: 700, hiredSeason: 1 }],
 });
 
-const week2 = (s: GameState): GameState => ({ ...s, season: 2, week: 1 });
+const week2 = (s: GameState): GameState => ({ ...s, season: 2, week: 1, miniMissions: openMiniMissions(2) });
 
 describe('wildcard odds', () => {
   it('shows the incident chance, and half of it once a Welfare Manager is hired', () => {
@@ -414,7 +414,7 @@ describe('wildcard polish', () => {
     }
     expect(clean.banned).toBeUndefined();
     expect(clean.news.some(n => n.text.includes('asked to borrow the bin'))).toBe(true);
-    expect(charge.banned).toEqual({ name: player.name, weeks: 1 });
+    expect(charge.banned).toEqual({ name: player.name, weeks: 1, playerId: player.id });
     expect(charge.state.squad.filter(p => p.suspendedWeeks).map(p => p.id)).toEqual([player.id]);
     expect(charge.news.find(n => n.kind === 'danger')?.text).toContain('Out 1 week.');
   });
@@ -443,7 +443,7 @@ describe('wildcard polish', () => {
     expect(clean.news.some(n => n.text.includes('borrowed hat'))).toBe(true);
     expect(clean.banned).toBeUndefined();
     const risk = film(7);
-    expect(risk.banned).toEqual({ name: player.name, weeks: 1 });
+    expect(risk.banned).toEqual({ name: player.name, weeks: 1, playerId: player.id });
     expect(risk.state.squad.filter(p => p.suspendedWeeks).map(p => p.id)).toEqual([player.id]);
     expect(risk.news.find(n => n.kind === 'danger')?.text).toContain(player.name);
     expect(risk.state.eventDeck.pending).toEqual([]);
@@ -459,7 +459,7 @@ describe('wildcard polish', () => {
     const sponsored: GameState = {
       ...base,
       facilities: [...base.facilities, { id: 'board', defId: 'sponsorBoard', x: 1, y: 1, level: 1 }],
-      clubLoop: { ...base.clubLoop, sponsors: { ...base.clubLoop.sponsors, signed: ['dazzasUtes'] } },
+      clubLoop: { ...base.clubLoop, sponsors: { ...base.clubLoop.sponsors, signed: ['dazzasUtes'], renewed: { dazzasUtes: base.season } } },
     };
     const source = pending(sponsored, 'radioGaffe');
     const answered = resolveEvent(source, 'polish', 1, 1)!.state;
@@ -481,6 +481,11 @@ describe('wildcard polish', () => {
     const [follow] = incident.state.eventDeck.pending;
     expect(follow).toMatchObject({ cardId: 'baliHangover', expiresAt: 2, vars: { sponsorId: 'dazzasUtes' } });
     expect(follow!.vars!.incident).toContain(incident.banned!.name);
+    // The toasts are about the man the incident picked, not the card's own subject (#1645).
+    const banned = incident.state.squad.find((p) => p.name === incident.banned!.name)!;
+    expect(incident.banned!.playerId).toBe(banned.id);
+    expect(incident.news.filter((n) => n.about).map((n) => n.about)).toEqual(incident.news.filter((n) => n.about).map(() => ({ ban: banned.id })));
+    expect(incident.news.some((n) => n.about)).toBe(true);
     expect(eventAvailable({ ...incident.state, season: 2 }, follow!)).toBe(false);
     const reply = resolveEvent(incident.state, follow!.id, 1, 2, true)!;
     expect(reply.money).toEqual([]);
