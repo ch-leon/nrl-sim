@@ -2,9 +2,19 @@
 
 [Delivery plan](../plans/2026-12-chibi-art-and-animation.md) · [Tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393) · [Candidate 819cc1bf](https://github.com/ch-leon/nrl-sim/commit/819cc1bf)
 
+## Cold start, season close and download size · 20 December 2026
+
+Compare the [#1626](https://github.com/ch-leon/nrl-sim/issues/1626) follow-up with `50913880`, which includes [#1628](https://github.com/ch-leon/nrl-sim/pull/1628). The older measurements below used different League and match builds.
+
+- Grounds textures upload after painting. The floor keeps its canvas for path edits. Pitch stripes use a lookup table and the pixel digest still matches.
+- In a scheduled final League week the game prepares the season result, then gives the browser a turn before publishing and saving it. The week stays held during the pause. A changed career or validation setting needs a fresh check and calculation. A replacement career invalidates the callback. Synchronous callers still settle inline.
+- The web build shares the simulation and the fixture and stride painters with their module workers. The regular build keeps the workers in the offline cache. Phaser still supports WebGL and Canvas. Its unused Pre FX and Post FX pipelines are excluded. Check the five PipelineManager replacements in `vite.config.ts` when upgrading Phaser.
+
+For a local comparison use the same Chromium version at 844 × 390, DPR 2 and 4× CPU slowdown. Start each cold run in a fresh profile. For each season close restore the same Week 25 save, measure the final advance and the next league choice separately, then compare the ladder, squad, cash and Season 2 date. These focused timings are separate from the full career performance gate. For the download comparison use two ordinary production builds with the multi-week probe off. Run `node scripts/bundle-size.mjs dist` on both. Initial load counts the entry script, preloads and styles. The warning applies to all JavaScript and CSS, including optional chunks.
+
 ## Grounds, Missions and League settlement · 19 December 2026
 
-[Draft #1628](https://github.com/ch-leon/nrl-sim/pull/1628) builds on the inbox pass. Use `2aaffa66` as the comparison point after bringing the draft up to date with main. [#1626](https://github.com/ch-leon/nrl-sim/issues/1626) records the timing runs and remaining misses.
+[PR #1628](https://github.com/ch-leon/nrl-sim/pull/1628) builds on the inbox pass. Use `2aaffa66` as the comparison point after bringing the draft up to date with main. [#1626](https://github.com/ch-leon/nrl-sim/issues/1626) records the timing runs and remaining misses.
 
 - The pitch painter fills the visible part of each row directly. Each grounds character draws 13 poses and reuses the matching pixels to populate the same 28 frames. Phaser takes the finished strip in one upload. A separate comparison against the previous painter matched every pixel of the pitch and all 28 frames for each of 96 sample looks.
 - SEASON ▸ Events combines intermediate Missions changes within a frame and skips duplicate work for unchanged offers. A published Play Week result updates immediately. Changing screens cancels a queued draw. Send and Call Home check that the offer or player still matches the one shown.

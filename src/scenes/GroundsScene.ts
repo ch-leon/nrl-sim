@@ -6,7 +6,7 @@ import { WalkGrid, autoPaths, findPath, nearestWalkable, onWalkway, type PathNod
 import { CLUB_PITCH, FACILITY_PLOTS, PLOT_SIZE, onClubPitch, onGroundsWalkway, plotAt, type GroundCell } from '../data/grounds';
 import { CLUB_POST_ANCHOR, CLUB_STAND_ANCHOR, clubPitchArt, clubPostArt, clubStandArt, type StandCrowd } from '../art/grounds/clubPitch';
 import { plotMarkerArt, stadiumMarkerArt } from '../art/grounds/markers';
-import { toTexture } from '../art/pixel';
+import { paintGroundsTexture, registerGroundsCanvas } from '../art/grounds/texture';
 import {
   PlacementController,
   footprintTiles,
@@ -95,7 +95,7 @@ export class GroundsScene extends Phaser.Scene {
   private pavedSurround = new Set<string>();
   private floorImages: Phaser.GameObjects.Image[] = [];
   private pathsFor: string | undefined;
-  private floor: Phaser.Textures.CanvasTexture | undefined;
+  private floor: { context: CanvasRenderingContext2D; texture: Phaser.Textures.Texture } | undefined;
   // The facilities the placement tint was computed against (re-tint if they change, #395).
   private placedFor: readonly PlacedFacility[] | null = null;
   // A press that started on the placement ghost drags the ghost, not the camera (#395).
@@ -567,14 +567,14 @@ export class GroundsScene extends Phaser.Scene {
   private refreshStand(): void {
     const level = this.standPreview ?? getState().facilities.find(f => f.defId === 'grandstand')?.level ?? 0;
     const key = `club-stand-${level}`;
-    if (!this.textures.exists(key)) toTexture(this, key, clubStandArt(level));
+    if (!this.textures.exists(key)) paintGroundsTexture(this, key, clubStandArt(level));
     if (!this.standCrowd) {
       this.stand.setTexture(key);
       return;
     }
     if (this.crowdStandLevel !== level) {
       this.stand.setTexture(key);
-      toTexture(this, OCCUPIED_STAND, clubStandArt(level, this.standCrowd));
+      paintGroundsTexture(this, OCCUPIED_STAND, clubStandArt(level, this.standCrowd));
       this.crowdStandLevel = level;
     }
     this.stand.setTexture(OCCUPIED_STAND);
@@ -582,10 +582,10 @@ export class GroundsScene extends Phaser.Scene {
 
   private renderClubPitch(): void {
     const pitch = this.cellToWorld(CLUB_PITCH.x, CLUB_PITCH.y);
-    if (!this.textures.exists('club-pitch')) toTexture(this, 'club-pitch', clubPitchArt());
+    if (!this.textures.exists('club-pitch')) paintGroundsTexture(this, 'club-pitch', clubPitchArt());
     this.add.image(pitch.x - CLUB_PITCH.h * TILE_W / 2, pitch.y, 'club-pitch').setOrigin(0).setDepth(-1);
 
-    if (!this.textures.exists('club-pitch-posts')) toTexture(this, 'club-pitch-posts', clubPostArt());
+    if (!this.textures.exists('club-pitch-posts')) paintGroundsTexture(this, 'club-pitch-posts', clubPostArt());
     const postY = CLUB_PITCH.y + CLUB_PITCH.h / 2 - 1;
     for (const x of [CLUB_PITCH.x + 2, CLUB_PITCH.x + CLUB_PITCH.w - 2]) {
       const p = this.cellToWorld(x, postY);
@@ -597,7 +597,7 @@ export class GroundsScene extends Phaser.Scene {
     this.stand = this.add.image(anchor.x - CLUB_STAND_ANCHOR.x, anchor.y - CLUB_STAND_ANCHOR.y, '__WHITE')
       .setOrigin(0).setDepth(depth(mid, CLUB_PITCH.y - 1, 1));
     this.refreshStand();
-    if (!this.textures.exists(STADIUM_MARKER)) toTexture(this, STADIUM_MARKER, stadiumMarkerArt());
+    if (!this.textures.exists(STADIUM_MARKER)) paintGroundsTexture(this, STADIUM_MARKER, stadiumMarkerArt());
     const marker = this.cellToWorld(mid + 3, CLUB_PITCH.y - 1);
     this.stadiumMarker = this.add.image(marker.x, marker.y - 19, STADIUM_MARKER).setDepth(MARKER_DEPTH);
   }
@@ -800,7 +800,7 @@ export class GroundsScene extends Phaser.Scene {
     this.refreshPennant();
     // Paint once with the actual starting footpaths, including an empty layout.
     this.syncFootpaths(getState().facilities);
-    if (!this.textures.exists(PLOT_MARKER)) toTexture(this, PLOT_MARKER, plotMarkerArt());
+    if (!this.textures.exists(PLOT_MARKER)) paintGroundsTexture(this, PLOT_MARKER, plotMarkerArt());
     for (const plot of FACILITY_PLOTS) {
       const border = this.add.graphics().lineStyle(2, 0xbac999, 0.75).setDepth(-0.5);
       border.strokePoints([
@@ -820,7 +820,7 @@ export class GroundsScene extends Phaser.Scene {
     if (!this.entrance) return;
     const key = pennantSeason === undefined ? 'decor-gate' : `decor-gate-pennant-s${pennantSeason}`;
     if (this.entrance.texture.key === key) return;
-    if (!this.textures.exists(key)) toTexture(this, key, gateArch(pennantSeason));
+    if (!this.textures.exists(key)) paintGroundsTexture(this, key, gateArch(pennantSeason));
     this.entrance.setTexture(key);
   }
 
@@ -833,14 +833,18 @@ export class GroundsScene extends Phaser.Scene {
     const top = this.cellToWorld(-1, -1).y;
     const span = GRID_W + GRID_H + 4;
     const width = span * TILE_W / 2, height = span * TILE_H / 2;
-    if (!this.floor && this.textures.createCanvas && width <= 2048 && height <= 2048) {
-      this.floor = this.textures.createCanvas(FLOOR_KEY, width, height) ?? undefined;
-      if (this.floor) this.add.image(left, top, FLOOR_KEY).setOrigin(0).setDepth(-2);
+    let ctx = this.floor?.context;
+    if (ctx) {
+      ctx.clearRect(0, 0, width, height);
+    } else if (typeof this.textures.get === 'function' && width <= 2048 && height <= 2048) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      ctx = canvas.getContext('2d') ?? undefined;
     }
     for (const image of this.floorImages) image.destroy();
     this.floorImages = [];
-    const ctx = this.floor?.getContext();
-    ctx?.clearRect(0, 0, width, height);
+    const sources = new Map<string, HTMLCanvasElement>();
     const edges: { key: string; x: number; y: number }[] = [];
     const stamp: FloorStamp = (key, x, y, edge) => {
       if (!ctx) {
@@ -848,7 +852,12 @@ export class GroundsScene extends Phaser.Scene {
       } else if (edge) {
         edges.push({ key, x, y });
       } else {
-        ctx.drawImage(this.textures.get(key).getSourceImage() as HTMLCanvasElement, x - left - TILE_W / 2, y - top);
+        let source = sources.get(key);
+        if (!source) {
+          source = this.textures.get(key).getSourceImage() as HTMLCanvasElement;
+          sources.set(key, source);
+        }
+        ctx.drawImage(source, x - left - TILE_W / 2, y - top);
       }
     };
     for (let gy = -1; gy <= GRID_H; gy++) {
@@ -865,7 +874,13 @@ export class GroundsScene extends Phaser.Scene {
     }
     // All curbs sit above every base diamond, independent of tile order.
     for (const e of edges) stamp(e.key, e.x, e.y, false);
-    this.floor?.refresh();
+    if (this.floor) {
+      this.floor.texture.source[0]!.update();
+    } else if (ctx) {
+      const texture = registerGroundsCanvas(this.textures, FLOOR_KEY, ctx.canvas);
+      this.floor = { context: ctx, texture };
+      this.add.image(left, top, FLOOR_KEY).setOrigin(0).setDepth(-2);
+    }
   }
 
   /** One floor tile (top vertex at the projected point) plus any edge overlays. */
