@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import type Phaser from 'phaser';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { firstClubBackdrop } from '../../src/ui/firstClubBackdrop';
+import { firstClubBackdrop, onFirstGroundsFrame } from '../../src/ui/firstClubBackdrop';
 
 beforeEach(() => {
   vi.stubGlobal('window', new EventTarget());
@@ -74,4 +74,26 @@ it('never throttles the next scene if the grounds sleeps with a sheet still open
   list.push(1); hold(); paint(); expect(g.loop.callback).not.toBe(original);
   groundsEvents.emit('sleep'); expect(g.loop.callback).toBe(original);
   expect(groundsEvents.listenerCount('shutdown')).toBe(0);
+});
+
+it('hands off loading only on a populated grounds render and cleans up on destruction', () => {
+  const { g, list, paint } = rig();
+  const ready = vi.fn();
+  onFirstGroundsFrame(g as unknown as Phaser.Game, ready);
+  paint();
+  list.push(1);
+  g.scene.isActive = () => false;
+  paint();
+  expect(ready).not.toHaveBeenCalled();
+  g.scene.isActive = () => true;
+  paint();
+  paint();
+  expect(ready).toHaveBeenCalledOnce();
+  expect(g.events.listenerCount('postrender')).toBe(0);
+
+  onFirstGroundsFrame(g as unknown as Phaser.Game, ready);
+  g.events.emit('destroy');
+  paint();
+  expect(ready).toHaveBeenCalledOnce();
+  expect(g.events.listenerCount('postrender')).toBe(0);
 });

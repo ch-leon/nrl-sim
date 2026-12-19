@@ -2,6 +2,12 @@
 
 [Delivery plan](../plans/2026-12-chibi-art-and-animation.md) · [Tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393) · [Candidate 819cc1bf](https://github.com/ch-leon/nrl-sim/commit/819cc1bf)
 
+## Loading feedback and the Week 16 stop · 20 December 2026
+
+Compare [PR #1671](https://github.com/ch-leon/nrl-sim/pull/1671) with `a69b2f36` for [#1626](https://github.com/ch-leon/nrl-sim/issues/1626). The Start timing includes the coach confirming a league and dismissing the welcome card. The loading screen covers only preparation. Check the moving footy, the static reduced-motion view, a rejected save returning to recovery, and an ordinary Continue showing real turf when the loader leaves.
+
+For the stop comparison restore the same Week 14 save on each build and use the multi-week QA control to head to finals. Compare the injury stop at Week 16, the full resulting game state and the longest main-thread task. A fresh strict admission supplies the input check only for the same snapshot, runtime and active camp or challenge. The payout reads geometry before writing animation pieces and draws one level-up portrait per task during the lead-in. Check skipping still cancels the remaining work. The contract warning stays open until publication, so browser checks wait for it to close before reading the new season.
+
 ## League selection, first grounds visit and playback · 20 December 2026
 
 Compare [PR #1671](https://github.com/ch-leon/nrl-sim/pull/1671) with its earlier build `a223099f`. Use the cold and Week 25 runs described below. Measure the whole league choice, including the expiring contracts warning, separately from the longest main-thread pause. Compare the saved league receipt as well as the first week of Season 2.

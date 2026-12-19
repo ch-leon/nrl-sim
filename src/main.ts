@@ -64,7 +64,7 @@ import { openSquadScreen } from './ui/screens/squad';
 import { openLineupScreen, openPlanScreen, openPlaysScreen } from './ui/screens/lineup';
 import { openRecruitScreen } from './ui/screens/recruit';
 import { leagueChoiceRequired } from './systems/leagueSeasonView';
-import { firstClubBackdrop } from './ui/firstClubBackdrop';
+import { firstClubBackdrop, onFirstGroundsFrame } from './ui/firstClubBackdrop';
 import { openLeagueSelection } from './ui/screens/leagueSelection';
 import { openFixturesScreen, openLadderScreen } from './ui/screens/fixtures';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
@@ -225,13 +225,17 @@ async function boot(): Promise<void> {
     : (playtest?.fresh ? { mode: 'new', careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw) } : { mode: 'continue' });
   const playtestOpening = playtest?.fresh ? choice : undefined;
   // Rejection is not an empty career: stay at recovery instead of installing defaults.
-  let loaded = loadCareer();
   let freshGame = false;
+  let loading: ReturnType<typeof showLeagueLoading>;
   for (;;) {
+    loading = showLeagueLoading(uiRoot, choice.mode);
+    // Let the status paint before reading the save or building the new career.
+    if (!document.hidden) await nextFrame();
+    const loaded = loadCareer();
     if ((choice.mode === 'continue' || playtest?.fresh) && loaded.status !== 'ok' && loaded.status !== 'empty') {
+      loading.remove();
       releaseSlotWriterSession();
       choice = await showTitleFlow(uiRoot, loaded.message);
-      loaded = loadCareer();
       continue;
     }
     if (choice.mode === 'continue' && loaded.status === 'ok') {
@@ -243,17 +247,15 @@ async function boot(): Promise<void> {
       break;
     }
     if (choice.mode !== 'new') {
+      loading.remove();
       releaseSlotWriterSession();
       choice = await showTitleFlow(uiRoot);
-      loaded = loadCareer();
       continue;
     }
     freshGame = !playtest;
     const clubName = choice.clubName ?? 'Cavehole Crushers';
-    const loading = showLeagueLoading(uiRoot);
     let failure: string | undefined;
     try {
-      await nextFrame();
       const seed = choice.seed ?? (Date.now() >>> 0);
       if (playtest) {
         // startLeagueCareer refuses the playtest namespace. Prepare the same League
@@ -274,12 +276,13 @@ async function boot(): Promise<void> {
       }
     } catch {
       failure = 'The League career could not be opened. Check your storage and try again.';
-    } finally { loading.remove(); }
+    }
     if (!failure) break;
+    loading.remove();
     releaseSlotWriterSession();
     choice = await showTitleFlow(uiRoot, failure);
-    loaded = loadCareer();
   }
+  loading.grounds();
   if (getState().league.clubs.length === 0) initLeague(getState(), choice.colors);
   if (playtest?.fresh) {
     // The preset through the game's own routes; a reload from here resumes it, not a new one.
@@ -300,6 +303,7 @@ async function boot(): Promise<void> {
     for (const text of expansionIntroLines(getState(), generateObjectives(getState())).slice(0, 2)) {
       bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach' });
     }
+    loading.remove();
     await showExpansionIntro();
   }
   // The demo gate's slot (#362), and the paywall at the demo's end (#364).
@@ -602,14 +606,18 @@ async function boot(): Promise<void> {
   const fixture = getCurrentFixture(getState(), getState().clubId);
   // Identity is deliberately checked by matchday after the week-start path can
   // rebuild the fixture. Do not discard an incompatible sidecar during boot.
-  if (getState().sacked) return;
+  // Hand off immediately to an interactive dialog. An ordinary Continue
+  // keeps the loader over the empty dock until the first grounds render.
+  if (getState().sacked) { loading.remove(); return; }
   if (leagueChoiceRequired(getState())) {
+    loading.remove();
     onChooseLeague();
     return;
   }
   if (pending && fixture && !fixture.result && pending.season === getState().season
     && pending.week === getState().week && pending.round === fixture.round
     && pending.homeId === fixture.homeId && pending.awayId === fixture.awayId) {
+    loading.remove();
     const recover = showAssignmentRecovery(reloadApp);
     // Resuming skips league guidance, so arm the release notes for after this match.
     if (getState().competitions?.leagueCareer) {
@@ -620,6 +628,7 @@ async function boot(): Promise<void> {
     else g.events.once(Phaser.Core.Events.READY, resume);
   } else {
     if (pending) clearLiveMatch();
+    onFirstGroundsFrame(g, loading.remove);
     if (getState().competitions?.leagueCareer) void startLeagueGuidance();
   }
 
@@ -662,6 +671,7 @@ async function boot(): Promise<void> {
 }
 
 void boot().catch((err: unknown) => {
+  uiRoot.querySelector('[data-nrl-league-loading]')?.remove();
   // #1663: the game did not start. A fixed code only, behind the analytics guard; the
   // rejection still goes on as before (the unhandled-error report, the console).
   try {

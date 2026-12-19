@@ -28,12 +28,21 @@ export async function runWeekStart(browser) {
       localStorage.setItem('nrlsim.iosInstallHintShown', '1');
       const animate = Element.prototype.animate;
       window.weekAnimations = [];
+      window.weekPortraits = [];
       Element.prototype.animate = function (...args) {
         const effect = animate.apply(this, args);
         const counters = [...document.querySelectorAll('.nrl-resource-number')].map(node => node.textContent);
         window.weekAnimations.push({ effect, counters, at: performance.now() });
         return effect;
       };
+      document.addEventListener('load', ({ target }) => {
+        if (!(target instanceof HTMLImageElement) || !target.matches('.nrl-week-effects .nrl-cardpart-portrait')) return;
+        const piece = target.closest('.nrl-card-motion-piece');
+        const rise = window.weekAnimations.find(({ effect }) => effect.id === 'week-level-rise' && effect.effect.target === piece)?.effect;
+        if (rise) {
+          window.weekPortraits.push({ width: target.naturalWidth, loadedAt: rise.currentTime ?? 0, riseAt: rise.effect.getTiming().delay });
+        }
+      }, true);
     });
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
@@ -136,6 +145,8 @@ export async function runWeekStart(browser) {
       }
       await page.locator(report).waitFor();
       if (reducedMotion === 'no-preference') {
+        const portrait = await page.evaluate(() => window.weekPortraits[0]);
+        assert.ok(portrait?.width > 0 && portrait.loadedAt < portrait.riseAt, 'The player portrait is ready before the level card rises');
         const payoutFinished = await page.evaluate(() => {
           const flight = window.weekAnimations.find(({ effect }) => effect.id === 'week-level-flight');
           const receipt = window.weekAnimations.find(({ effect }) => effect.id === 'week-receipt');

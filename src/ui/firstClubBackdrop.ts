@@ -6,6 +6,25 @@ import type Phaser from 'phaser';
 
 const BACKDROP_INTERVAL_MS = 500;
 
+/** A scene can be active while its first visible frame is still being built. */
+function hasGroundsFrame(game: Phaser.Game): boolean {
+  return game.scene.isActive('Grounds') && game.scene.getScene('Grounds').cameras.main.renderList.length > 0;
+}
+
+export function onFirstGroundsFrame(game: Phaser.Game, ready: () => void): void {
+  const stop = (): void => {
+    game.events.off('postrender', painted);
+    game.events.off('destroy', stop);
+  };
+  const painted = (): void => {
+    if (!hasGroundsFrame(game)) return;
+    stop();
+    ready();
+  };
+  game.events.on('postrender', painted);
+  game.events.once('destroy', stop);
+}
+
 export function firstClubBackdrop(game: Phaser.Game): () => () => void {
   let holds = 0;
   let disposed = false;
@@ -16,9 +35,8 @@ export function firstClubBackdrop(game: Phaser.Game): () => () => void {
     restore = undefined;
   };
   const attached = (): void => {
-    if (!holds || restore || !game.loop.running || game.isPaused || !game.scene.isActive('Grounds')) return;
+    if (!holds || restore || !game.loop.running || game.isPaused || !hasGroundsFrame(game)) return;
     const grounds = game.scene.getScene('Grounds');
-    if (!grounds.cameras.main.renderList.length) return;
     game.events.off('postrender', attached);
     const clock = game.loop;
     const original = clock.callback;
