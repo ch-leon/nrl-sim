@@ -65,11 +65,10 @@ if ! has_supported_node; then
   (cd "$tmp" && grep "  $name\$" SHASUMS256.txt | sha256sum -c -)
   as_root tar -xJf "$tmp/$name" -C /usr/local --strip-components=1 --no-same-owner
   rm -rf "$tmp"
-  # Put the installed version ahead of any older version-manager shim.
-  export PATH="/usr/local/bin:$PATH"
   hash -r
   if ! has_supported_node; then
     log "Node on PATH is still $(command -v node) $(node -v 2>/dev/null || true) after installing 22.x to /usr/local"
+    log "Put /usr/local/bin before the older Node or version-manager shim in your shell PATH, then rerun setup."
     exit 1
   fi
 fi
