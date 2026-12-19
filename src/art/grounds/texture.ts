@@ -17,6 +17,11 @@ export function paintGroundsTexture(
   key: string,
   buf: PixelBuffer,
 ): Phaser.Textures.Texture {
+  return uploadGroundsCanvas(textures, key, paintGroundsCanvas(buf));
+}
+
+/** Paint without a Phaser game so static art can be prepared on the title. */
+export function paintGroundsCanvas(buf: PixelBuffer): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = buf.w;
   canvas.height = buf.h;
@@ -24,6 +29,10 @@ export function paintGroundsTexture(
   const image = context.createImageData(buf.w, buf.h);
   image.data.set(buf.data);
   context.putImageData(image, 0, 0);
+  return canvas;
+}
+
+export function uploadGroundsCanvas(textures: Phaser.Textures.TextureManager, key: string, canvas: HTMLCanvasElement): Phaser.Textures.Texture {
   if (textures.exists(key)) textures.remove(key);
   return registerGroundsCanvas(textures, key, canvas);
 }

@@ -88,10 +88,34 @@ beforeEach(() => {
 afterEach(() => {
   closeModal();
   closeScreen();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 describe('League selection dialog', () => {
+  it('opens a dismissible annual loading shell and skips the preview when it closes', () => {
+    vi.useFakeTimers();
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
+    const career = state.competitions!;
+    state = { ...state, competitions: { ...career, leagueCareer: { ...career.leagueCareer!, phase: 'next-season-choice' } } };
+    loadState(state);
+
+    const cancelled = open();
+    expect(part(cancelled, 'selection-status').textContent).toBe('Loading league options…');
+    expect(part(cancelled, 'selection')).toBeNull();
+    closeModal();
+    frames.splice(0).forEach(frame => frame());
+    vi.runOnlyPendingTimers();
+    expect(preview).not.toHaveBeenCalled();
+
+    const ready = open();
+    frames.splice(0).forEach(frame => frame());
+    vi.runOnlyPendingTimers();
+    expect(part(ready, 'selection')).toBeTruthy();
+    expect(choice(ready, local.leagueId).getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('shows the field, saved calendar, cap and all signed seasons for the current preview', () => {
     const dialog = open();
     const detail = part(dialog, 'detail');

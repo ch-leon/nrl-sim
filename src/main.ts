@@ -8,6 +8,7 @@ import './ui/fonts';
 import { BRAND } from './brand';
 import { BootScene } from './scenes/BootScene';
 import { GroundsScene } from './scenes/GroundsScene';
+import { warmInitialGroundsArt } from './art/grounds/initialArt';
 import { MatchScene } from './scenes/MatchScene';
 import { IndividualChallengeScene, bindIndividualChallengeGame } from './scenes/IndividualChallengeScene';
 import { bus, type Events } from './core/events';
@@ -214,6 +215,7 @@ async function boot(): Promise<void> {
     if (!hasSave(1) || (classicSlots().includes(1) && !slotHasLeagueData(1))) playtest.fresh = true;
   }
   const firstTitle = playtest ? null : showTitleFlow(uiRoot);
+  const stopGroundsWarmup = firstTitle ? warmInitialGroundsArt() : undefined;
   // #1663: the title is up, so errors and handled failures from here (the title and slot
   // screens too) reach Error Tracking without waiting for a career, behind the same guard
   // as analytics. Curated events still wait for startAnalytics() below.
@@ -322,6 +324,7 @@ async function boot(): Promise<void> {
   // The next fixture's match art, painted in a Worker during the week and uploaded in idle slices (N10.5).
   initMatchArtAhead({ textures: () => game?.textures ?? null, busy: () => game?.scene.isActive('Match') ?? false });
 
+  stopGroundsWarmup?.();
   const g = new Phaser.Game(config);
   game = g;
   const holdFirstClubBackdrop = firstClubBackdrop(g);
@@ -441,109 +444,110 @@ async function boot(): Promise<void> {
       const tab = dockTab(id);
       if (tab) track('tab_viewed', { tab });
     },
-  });
-  nav.registerScreen('squad', 'Squad', () => openSquadScreen(), { holds: [...TAB_HOLDS.squad], showPoints: true,
-    badgeLabel: n => `${n} player${n === 1 ? '' : 's'} with stat points to spend`,
-  });
-  // TRAINING ▸ Drills opens in every mode (the weekly focus, then the drills with the club loop on).
-  nav.registerScreen('training', 'Training', () => { openTrainingScreen(); }, { holds: [...TAB_HOLDS.training] });
-  // MATCHDAY ▸ Lineup · Game plan · Plays; Coach calls and the Playbook sit behind their links.
-  nav.registerScreen('lineup', 'Matchday', () => openLineupScreen(), { holds: [...TAB_HOLDS.lineup] }); // the coach's nine (#69)
-  // SEASON ▸ Events · Fixtures · Ladder · History; Missions under Events.
-  nav.registerScreen('events', 'Season', () => { openEvents(); }, { holds: [...TAB_HOLDS.events] });
-  if (getState().cardWeek) {
-    // Portrait stays blocked on a touch phone (#690): the Club hub is not reachable upright, only the
-    // pick (when one is waiting) and the hand, from this one shortcut.
-    const portraitCards = button('Cards', () => {
-      if (dialogOpen() || weekHeld() || advanceInProgress() || g.scene.isActive('Match')) return;
-      if (getState().cardWeek?.offers.length && !pickBlocked(getState())) openCardPick();
-      else openCardHand();
-    }, { class: 'nrl-btn-outline' });
-    portraitCards.setAttribute('data-portrait-cards', '');
-    document.querySelector('.nrl-rotate-card')?.append(portraitCards);
-  }
-  nav.registerScreen('recruit', 'Recruit', () => openRecruitScreen(), { hidden: true });
-  nav.registerScreen('drills', 'Drills', () => { openTrainingScreen(); }, { hidden: true });
-  nav.registerScreen('kitbag', 'Kit bag', () => { if (!openKitBagScreen()) openTrainingScreen(); }, { hidden: true });
-  nav.registerScreen('plan', 'Game plan', () => { openPlanScreen(); }, { hidden: true });
-  nav.registerScreen('plays', 'Plays', () => { openPlaysScreen(); }, { hidden: true });
-  nav.registerScreen('missions', 'Missions', () => { openEvents(); }, { hidden: true });
-  nav.registerScreen('fixtures', 'Fixtures', () => openFixturesScreen({onChooseLeague}), { hidden: true });
-  nav.registerScreen('ladder', 'Ladder', () => openLadderScreen({onChooseLeague}), { hidden: true });
-  nav.registerScreen('history', 'History', () => openHistoryScreen(), { hidden: true });
-  // CLUB's tiles: Build first, then the business (club-dock.md).
-  nav.registerScreen('build', 'Build', () => openBuildScreen(), {
-    more: true,
-    status: () => {
-      const n = getState().facilities.length;
-      return { text: n === 0 ? 'Nothing built yet' : `${n} on the grounds` };
-    },
-  });
-  // CLUB ▸ Sponsors (#1023): sign spaces, sit-downs and the eight named sponsors, club loop careers only.
-  nav.registerScreen('sponsors', SPONSORS_TITLE, () => { openSponsorsScreen(); }, {
-    more: true,
-    shown: () => clubLoopOn(getState()),
-    status: () => ({ text: sponsorsStatus(getState()) }),
-  });
-  // CLUB ▸ Supporters (#987): the count, milestones, Snags and outreach days, club loop careers only.
-  nav.registerScreen('supporters', SUPPORTERS_TITLE, () => { openSupportersScreen(); }, {
-    more: true,
-    shown: () => clubLoopOn(getState()),
-    status: () => ({ text: supportersStatus(getState()) }),
-  });
-  nav.registerScreen('finance', 'Finance', () => openFinanceScreen(), {
-    more: true,
-    status: () => {
-      const net = Math.round(financeSummary(getState()).netWeekly);
-      return { text: `${net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(net))} / week`, attn: net < 0 };
-    },
-  });
-  nav.registerScreen('staff', STAFF_SCREEN_TITLE, () => openStaffScreen(), {
-    more: true,
-    locked: () => uiScreenLockReason(getState(), 'staff'),
-    // The worst board goal ("Top 4 · at risk"), from the goals block (#1379, club-dock.md rule 3).
-    status: () => staffTileStatus(getState()),
-  });
-  nav.registerScreen('contracts', 'Contracts', () => openContractsScreen(), { more: true }); // also from Finance's VIEW ▸
-  // Kit designer (#79), behind the cosmetic-kits flag.
-  if (FEATURES.cosmeticKits) nav.registerScreen('kit', 'Kit & colours', () => openKitDesigner(), { more: true, status: () => ({ text: 'Home / away' }) });
-  // The ✉ inbox beside ⚙ (#1378): News, with the decisions waiting on top. No tile.
-  nav.registerScreen('news', 'News', () => openInboxScreen(), { inbox: true });
-  // Every coach call and what unlocks it (the Coach's Office): MATCHDAY ▸ Game plan's Coach calls ▸.
-  nav.registerScreen('calls', COACH_CALLS_TITLE, () => openCoachCallsScreen(), { hidden: true });
-  // Set plays (#326): your attack coach's plays to buy, MATCHDAY ▸ Plays' Playbook ▸.
-  nav.registerScreen('playbook', PLAYBOOK_TITLE, () => openPlaybookScreen(), { hidden: true });
-  // The Guide (#188); Replay tutorial is in its footer. Its own chunk (#400), fetched on the first open.
-  let guideAttempts = 0;
-  const loadGuide = (): Promise<typeof import('./ui/guide/guide')> => {
-    if (guideAttempts++ > 0) {
-      // WebKit caches a failed module import for this document. Vite's preload
-      // link names the hashed chunk. Retry only that sibling on a fresh URL.
-      const dir = import.meta.url.slice(0, import.meta.url.lastIndexOf('/') + 1);
-      const links = document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]');
-      const chunk = Array.from(links).find(({ href }) =>
-        href.startsWith(dir) && /^guide-[\w-]+\.js$/.test(href.slice(dir.length)));
-      if (chunk) return import(/* @vite-ignore */ `${chunk.href}?retry=${guideAttempts}`);
+  }, nav => {
+    nav.registerScreen('squad', 'Squad', () => openSquadScreen(), { holds: [...TAB_HOLDS.squad], showPoints: true,
+      badgeLabel: n => `${n} player${n === 1 ? '' : 's'} with stat points to spend`,
+    });
+    // TRAINING ▸ Drills opens in every mode (the weekly focus, then the drills with the club loop on).
+    nav.registerScreen('training', 'Training', () => { openTrainingScreen(); }, { holds: [...TAB_HOLDS.training] });
+    // MATCHDAY ▸ Lineup · Game plan · Plays; Coach calls and the Playbook sit behind their links.
+    nav.registerScreen('lineup', 'Matchday', () => openLineupScreen(), { holds: [...TAB_HOLDS.lineup] }); // the coach's nine (#69)
+    // SEASON ▸ Events · Fixtures · Ladder · History; Missions under Events.
+    nav.registerScreen('events', 'Season', () => { openEvents(); }, { holds: [...TAB_HOLDS.events] });
+    if (getState().cardWeek) {
+      // Portrait stays blocked on a touch phone (#690): the Club hub is not reachable upright, only the
+      // pick (when one is waiting) and the hand, from this one shortcut.
+      const portraitCards = button('Cards', () => {
+        if (dialogOpen() || weekHeld() || advanceInProgress() || g.scene.isActive('Match')) return;
+        if (getState().cardWeek?.offers.length && !pickBlocked(getState())) openCardPick();
+        else openCardHand();
+      }, { class: 'nrl-btn-outline' });
+      portraitCards.setAttribute('data-portrait-cards', '');
+      document.querySelector('.nrl-rotate-card')?.append(portraitCards);
     }
-    return import('./ui/guide/guide');
-  };
-  const openGuide = lazyOpener(
-    loadGuide,
-    (m) => void m.openGuideScreen(),
-    screenDeps('Guide', { key: 'help', class: 'nrl-guide-modal', generation: () => nav.generation() }),
-    () => {
-      closeLoading('help');
-      bus.emit('ui:notify', { text: "Couldn't load the Guide. Check the connection and try again.", kind: 'danger' });
-    },
-  );
-  // The ⚙ menu, top right (#1377).
-  nav.registerScreen('help', 'Guide', () => void openGuide(), { gear: true });
-  nav.registerScreen('settings', 'Settings', openSettings, { gear: true });
-  // Save & quit: write the slot and go back to the title's slots (#34's reload).
-  nav.registerScreen('quit', 'Save & quit', () => {
-    save(getState());
-    reloadApp();
-  }, { gear: true });
+    nav.registerScreen('recruit', 'Recruit', () => openRecruitScreen(), { hidden: true });
+    nav.registerScreen('drills', 'Drills', () => { openTrainingScreen(); }, { hidden: true });
+    nav.registerScreen('kitbag', 'Kit bag', () => { if (!openKitBagScreen()) openTrainingScreen(); }, { hidden: true });
+    nav.registerScreen('plan', 'Game plan', () => { openPlanScreen(); }, { hidden: true });
+    nav.registerScreen('plays', 'Plays', () => { openPlaysScreen(); }, { hidden: true });
+    nav.registerScreen('missions', 'Missions', () => { openEvents(); }, { hidden: true });
+    nav.registerScreen('fixtures', 'Fixtures', () => openFixturesScreen({onChooseLeague}), { hidden: true });
+    nav.registerScreen('ladder', 'Ladder', () => openLadderScreen({onChooseLeague}), { hidden: true });
+    nav.registerScreen('history', 'History', () => openHistoryScreen(), { hidden: true });
+    // CLUB's tiles: Build first, then the business (club-dock.md).
+    nav.registerScreen('build', 'Build', () => openBuildScreen(), {
+      more: true,
+      status: () => {
+        const n = getState().facilities.length;
+        return { text: n === 0 ? 'Nothing built yet' : `${n} on the grounds` };
+      },
+    });
+    // CLUB ▸ Sponsors (#1023): sign spaces, sit-downs and the eight named sponsors, club loop careers only.
+    nav.registerScreen('sponsors', SPONSORS_TITLE, () => { openSponsorsScreen(); }, {
+      more: true,
+      shown: () => clubLoopOn(getState()),
+      status: () => ({ text: sponsorsStatus(getState()) }),
+    });
+    // CLUB ▸ Supporters (#987): the count, milestones, Snags and outreach days, club loop careers only.
+    nav.registerScreen('supporters', SUPPORTERS_TITLE, () => { openSupportersScreen(); }, {
+      more: true,
+      shown: () => clubLoopOn(getState()),
+      status: () => ({ text: supportersStatus(getState()) }),
+    });
+    nav.registerScreen('finance', 'Finance', () => openFinanceScreen(), {
+      more: true,
+      status: () => {
+        const net = Math.round(financeSummary(getState()).netWeekly);
+        return { text: `${net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(net))} / week`, attn: net < 0 };
+      },
+    });
+    nav.registerScreen('staff', STAFF_SCREEN_TITLE, () => openStaffScreen(), {
+      more: true,
+      locked: () => uiScreenLockReason(getState(), 'staff'),
+      // The worst board goal ("Top 4 · at risk"), from the goals block (#1379, club-dock.md rule 3).
+      status: () => staffTileStatus(getState()),
+    });
+    nav.registerScreen('contracts', 'Contracts', () => openContractsScreen(), { more: true }); // also from Finance's VIEW ▸
+    // Kit designer (#79), behind the cosmetic-kits flag.
+    if (FEATURES.cosmeticKits) nav.registerScreen('kit', 'Kit & colours', () => openKitDesigner(), { more: true, status: () => ({ text: 'Home / away' }) });
+    // The ✉ inbox beside ⚙ (#1378): News, with the decisions waiting on top. No tile.
+    nav.registerScreen('news', 'News', () => openInboxScreen(), { inbox: true });
+    // Every coach call and what unlocks it (the Coach's Office): MATCHDAY ▸ Game plan's Coach calls ▸.
+    nav.registerScreen('calls', COACH_CALLS_TITLE, () => openCoachCallsScreen(), { hidden: true });
+    // Set plays (#326): your attack coach's plays to buy, MATCHDAY ▸ Plays' Playbook ▸.
+    nav.registerScreen('playbook', PLAYBOOK_TITLE, () => openPlaybookScreen(), { hidden: true });
+    // The Guide (#188); Replay tutorial is in its footer. Its own chunk (#400), fetched on the first open.
+    let guideAttempts = 0;
+    const loadGuide = (): Promise<typeof import('./ui/guide/guide')> => {
+      if (guideAttempts++ > 0) {
+        // WebKit caches a failed module import for this document. Vite's preload
+        // link names the hashed chunk. Retry only that sibling on a fresh URL.
+        const dir = import.meta.url.slice(0, import.meta.url.lastIndexOf('/') + 1);
+        const links = document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]');
+        const chunk = Array.from(links).find(({ href }) =>
+          href.startsWith(dir) && /^guide-[\w-]+\.js$/.test(href.slice(dir.length)));
+        if (chunk) return import(/* @vite-ignore */ `${chunk.href}?retry=${guideAttempts}`);
+      }
+      return import('./ui/guide/guide');
+    };
+    const openGuide = lazyOpener(
+      loadGuide,
+      (m) => void m.openGuideScreen(),
+      screenDeps('Guide', { key: 'help', class: 'nrl-guide-modal', generation: () => nav.generation() }),
+      () => {
+        closeLoading('help');
+        bus.emit('ui:notify', { text: "Couldn't load the Guide. Check the connection and try again.", kind: 'danger' });
+      },
+    );
+    // The ⚙ menu, top right (#1377).
+    nav.registerScreen('help', 'Guide', () => void openGuide(), { gear: true });
+    nav.registerScreen('settings', 'Settings', openSettings, { gear: true });
+    // Save & quit: write the slot and go back to the title's slots (#34's reload).
+    nav.registerScreen('quit', 'Save & quit', () => {
+      save(getState());
+      reloadApp();
+    }, { gear: true });
+  });
   // The ✉ pill: the decisions waiting (#1378). Unread news alone shows no badge.
   const refreshNewsBadge = (): void => nav.setBadge('news', pendingDecisionCount(getState()));
   bus.on('ui:openScreen', ({ id }) => nav.open(id));

@@ -11,12 +11,13 @@
 // paintFacilitiesWhenIdle() fills in the rest in idle slices after the first frame.
 import type Phaser from 'phaser';
 import type { PixelBuffer } from '../pixel';
-import { tileTextures } from './tiles';
+import { tilePainters, tileTextures } from './tiles';
 import { charTextures, CHAR_DIRS, CHAR_WALK_FRAMES } from './manager';
 import { facilityArt, facilityTextureKey, facilityTextures, FACILITY_LEVELS, type FacilityLevel } from './facilities';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
 import { decorTextures } from './decor';
 import { paintGroundsTexture } from './texture';
+import { uploadInitialGroundsTexture } from './initialArt';
 
 /** Walk animation frame rate (frames/sec). */
 const WALK_FPS = 8;
@@ -33,7 +34,8 @@ export function groundsTextures(): { key: string; buf: PixelBuffer }[] {
  */
 export function registerGroundsArt(scene: Phaser.Scene, facilities?: readonly { defId: FacilityDefId; level: number }[]): void {
   if (facilities) {
-    for (const { key, buf } of [...tileTextures(), ...charTextures(), ...decorTextures()]) paintGroundsTexture(scene, key, buf);
+    for (const { key, paint } of tilePainters()) uploadInitialGroundsTexture(scene, key, paint);
+    for (const { key, buf } of [...charTextures(), ...decorTextures()]) paintGroundsTexture(scene, key, buf);
     for (const f of facilities) ensureFacilityTexture(scene, f.defId, f.level);
   } else {
     for (const { key, buf } of groundsTextures()) paintGroundsTexture(scene, key, buf);

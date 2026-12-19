@@ -511,11 +511,9 @@ async function run() {
   result.fixture.weather = (await state()).weather ?? 'clear';
   log(`  (fixture ${at.fixture.id}, S${at.season} W${at.week}, ${at.opponent}, ${result.fixture.weather}, seed ${at.seed})`);
   await page.screenshot({ path: join(OUT, 'match.png') });
-  // Start the sample at kick-off. Separate driver round trips between speed
-  // changes could spend five match seconds before timing began. In this fixture
-  // the clock stops at 00:35 for a try, leaving too little live play to verify ×4.
-  // Use the real speed control in one task, as for Advance above. The sampling
-  // loop still checks both runner and button, pauses and elapsed match time.
+  // Use the real speed control in one task so the speed changes use as little
+  // of the opening play as possible. The sample checks runner and button,
+  // pauses and simulated time, including phases with a stopped match clock.
   await page.evaluate(() => {
     const control = document.querySelector('.nrl-mo-controls .nrl-mo-speed');
     if (!control?.getClientRects().length || control.disabled) throw new Error('match speed control unavailable');
@@ -533,26 +531,32 @@ async function run() {
       const blocked = () => [...document.querySelectorAll('.nrl-mo-plan, .nrl-mo-sheet, .nrl-mo-ft, .nrl-modal, .nrl-event-card, [data-contract-expiry-continue]')]
         .some(el => el.getClientRects().length > 0);
       const startClock = clock(), startSpeed = speed();
-      const playback = window.__nrlGame.scene.getScene('Match').playback;
-      let peakRunnerSpeed = playback.runSpeed;
-      let paused = document.hidden || blocked() || startSpeed !== '4' || playback.getSpeed() !== 4;
+      const match = window.__nrlGame.scene.getScene('Match');
+      const playback = match.playback;
+      const startTick = playback.tick;
+      const suspended = () => document.hidden || blocked() || match.playback !== playback || !playback.controlsAvailable
+        || speed() !== '4' || playback.getSpeed() !== 4;
+      let lastTick = startTick, peakRunnerSpeed = 0;
+      let paused = suspended();
       const tick = (t) => {
         const d = t - last;
         last = t;
         frames++;
-        peakRunnerSpeed = Math.max(peakRunnerSpeed, playback.runSpeed);
-        if (document.hidden || blocked() || speed() !== '4' || playback.getSpeed() !== 4) paused = true;
+        const endTick = playback.tick;
+        if (endTick > lastTick) peakRunnerSpeed = Math.max(peakRunnerSpeed, playback.runSpeed);
+        lastTick = endTick;
+        if (suspended()) paused = true;
         if (d > longest) longest = d;
         if (d > 100) over++;
         if (t - t0 < ms) requestAnimationFrame(tick);
-        else res({ longest: Math.round(longest), frames, over, startClock, endClock: clock(),
+        else res({ longest: Math.round(longest), frames, over, startClock, endClock: clock(), startTick, endTick,
           startSpeed, endSpeed: speed(), elapsedMs: t - t0, peakRunnerSpeed, paused });
       };
       requestAnimationFrame(tick);
     }), MATCH_WATCH_MS);
     const sample = result.matchPlayback = playbackSample(r);
     if (!sample.valid) throw new Error(`invalid match playback sample ${JSON.stringify(sample)}`);
-    return { ms: r.longest, notes: `${r.frames} frames, ${r.over} over 100 ms, ×4, clock ${r.startClock} → ${r.endClock} (+${sample.clockSeconds}s)` };
+    return { ms: r.longest, notes: `${r.frames} frames, ${r.over} over 100 ms, ×4, clock ${r.startClock} → ${r.endClock} (+${sample.clockSeconds}s), ${sample.simSeconds} s simulated` };
   });
   await page.screenshot({ path: join(OUT, 'match-play.png') });
   // Skip is in the pause sheet (#348 M3); the timing starts at the sheet's Skip.

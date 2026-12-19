@@ -439,6 +439,26 @@ describe('the ✉ inbox beside ⚙ (#1378)', () => {
     expect(inboxView(2)).toMatchObject({ text: '✉ 2 TO ANSWER', label: 'Inbox, 2 decisions to answer' });
   });
 
+  it('mounts the initial tabs once and still replaces a screen immediately after boot', () => {
+    const pick = vi.fn();
+    const nav = createNav({}, initial => {
+      initial.registerScreen('squad', 'Squad', () => {});
+      initial.registerScreen('finance', 'Finance', () => {}, { more: true });
+      initial.registerScreen('news', 'News', () => {}, { inbox: true });
+      initial.registerScreen('settings', 'Settings', () => {}, { gear: true });
+      expect(initial.el.childElementCount).toBe(0);
+    });
+    expect(nav.el.childElementCount).toBe(2);
+    expect(document.querySelector<HTMLElement>('[data-nav-inbox]')!.hidden).toBe(false);
+    const first = nav.el.querySelector('[data-screen="squad"]');
+    nav.registerScreen('squad', 'New squad', pick);
+    const replacement = nav.el.querySelector<HTMLButtonElement>('[data-screen="squad"]')!;
+    expect(replacement).not.toBe(first);
+    replacement.click();
+    expect(pick).toHaveBeenCalledOnce();
+    nav.destroy();
+  });
+
   it('measures the initial width once and publishes later border-box widths in an animation frame', () => {
     let reportWidth = (_width: number): void => {};
     const observe = vi.fn();

@@ -2,6 +2,14 @@
 
 [Delivery plan](../plans/2026-12-chibi-art-and-animation.md) · [Tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393) · [Candidate 819cc1bf](https://github.com/ch-leon/nrl-sim/commit/819cc1bf)
 
+## League selection, first grounds visit and playback · 20 December 2026
+
+Compare [PR #1671](https://github.com/ch-leon/nrl-sim/pull/1671) with its earlier build `a223099f`. Use the cold and Week 25 runs described below. Measure the whole league choice, including the expiring contracts warning, separately from the longest main-thread pause. Compare the saved league receipt as well as the first week of Season 2.
+
+- The title prepares shared pitch, stand and tile canvases in idle time. The first scene can reuse a completed floor only if there are no saved path links. A fast start paints missing pieces as usual. The dock lays out its initial set of screens once.
+- The annual chooser can paint before calculating previews and before committing a choice. The preview keeps its exact canonical key without copying the large string into each structured clone. After preparation, another browser turn lets the coach dismiss the dialog. The save still precedes publication. The game checks for a changed career, save slot, interval, runtime or edited state before writing.
+- At ×4 a conversion can leave the scoreboard on 00:25 while the simulation keeps moving. The 15-second check now compares simulation ticks with elapsed time using the engine’s tick length. It still requires more than two simulated seconds per real second, active controls, a moving runner at ×4 or faster, no pauses and a readable scoreboard that never ends behind its start. The benchmark records both clocks. Gameplay speed and performance budgets are unchanged.
+
 ## Cold start, season close and download size · 20 December 2026
 
 Compare the [#1626](https://github.com/ch-leon/nrl-sim/issues/1626) follow-up with `50913880`, which includes [#1628](https://github.com/ch-leon/nrl-sim/pull/1628). The older measurements below used different League and match builds.

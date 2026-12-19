@@ -2,10 +2,12 @@ import Phaser from 'phaser';
 import { GRID_W, GRID_H, TILE_W, TILE_H } from '../config';
 import { gridToScreen, screenToGrid, depth, inBounds } from '../world/iso';
 import { CameraController, fitZoom } from '../world/camera';
-import { WalkGrid, autoPaths, findPath, nearestWalkable, onWalkway, type PathNode } from '../world/path';
-import { CLUB_PITCH, FACILITY_PLOTS, PLOT_SIZE, onClubPitch, onGroundsWalkway, plotAt, type GroundCell } from '../data/grounds';
+import { WalkGrid, autoPaths, findPath, nearestWalkable, type PathNode } from '../world/path';
+import { CLUB_PITCH, FACILITY_PLOTS, PLOT_SIZE, onGroundsWalkway, plotAt, type GroundCell } from '../data/grounds';
 import { CLUB_POST_ANCHOR, CLUB_STAND_ANCHOR, clubPitchArt, clubPostArt, clubStandArt, type StandCrowd } from '../art/grounds/clubPitch';
 import { plotMarkerArt, stadiumMarkerArt } from '../art/grounds/markers';
+import { clearInitialGroundsArt, takeInitialGroundsFloor, uploadInitialGroundsTexture } from '../art/grounds/initialArt';
+import { entranceStamps, floorContext, floorStamps, FLOOR_HEIGHT, FLOOR_LEFT, FLOOR_TOP, FLOOR_WIDTH, paintFloorStamp } from '../art/grounds/floor';
 import { paintGroundsTexture, registerGroundsCanvas } from '../art/grounds/texture';
 import {
   PlacementController,
@@ -20,22 +22,13 @@ import { bus } from '../core/events';
 import { openBuildScreen, openFacilityPopup, openStadiumPopup } from '../ui/screens/build';
 import { attachGroundsFx } from '../fx/particles';
 import { BuildFx } from '../world/buildFx';
-import {
-  grassVariantKey,
-  pathEdgeKey,
-  dirtEdgeKey,
-  SIDES,
-  SURROUND_KEY,
-  SURROUND_SIZE,
-  type Side,
-} from '../art/grounds/tiles';
+import { SURROUND_KEY, SURROUND_SIZE } from '../art/grounds/tiles';
 import { CHAR_H, CHAR_FOOT_Y, facesCamera, idleFigureFrame } from '../art/grounds/figure';
 import { facilityOrigin } from '../art/grounds/facilities';
 import { ensureFacilityTexture } from '../art/grounds';
 import {
   decorLayout,
   gateArch,
-  surroundPaths,
   SURROUND_DEPTH,
 } from '../art/grounds/decor';
 import { ROUGH } from '../art/grounds/palette';
@@ -64,35 +57,14 @@ const PLOT_MARKER = 'club-plot-marker';
 const STADIUM_MARKER = 'club-stadium-marker';
 const MARKER_DEPTH = 10000;
 
-// Tile ids -> generated texture keys (BAK-158). Grass picks a lawn variant per cell.
-enum Tile {
-  Grass = 0,
-  Dirt = 1,
-  Path = 2,
-}
-const KEY: Record<Exclude<Tile, Tile.Grass>, string> = {
-  [Tile.Dirt]: 'tile-dirt',
-  [Tile.Path]: 'tile-path',
-};
-
-// Neighbour offset for each cell side (n = -gy, e = +gx, s = +gy, w = -gx).
-const SIDE_STEP: Record<Side, [number, number]> = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
-
-// Material of a cell anywhere on the map: grid tiles, the paved surround, or rough grass.
-type Material = Tile | 'rough';
-type FloorStamp = (key: string, x: number, y: number, edge: boolean) => void;
 const FLOOR_KEY = 'club-ground-floor';
 
 /**
- * GroundsScene renders the isometric club grounds from an in-memory tile
- * array (ARCHITECTURE.md §4 — no Tiled/JSON tilemaps). Depth-sorted via iso.depth
+ * GroundsScene renders the isometric club grounds from the grounds layout
+ * (ARCHITECTURE.md §4 — no Tiled/JSON tilemaps). Depth-sorted via iso.depth
  * so later sprites (characters, facilities) layer correctly.
  */
 export class GroundsScene extends Phaser.Scene {
-  // Exposed for later WUs (placement, pathing) to read. Indexed [gy][gx].
-  private tiles: Tile[][] = [];
-  // Paved cells outside the grid (walkway ring + entrance road), as "gx,gy" keys.
-  private pavedSurround = new Set<string>();
   private floorImages: Phaser.GameObjects.Image[] = [];
   private pathsFor: string | undefined;
   private floor: { context: CanvasRenderingContext2D; texture: Phaser.Textures.Texture } | undefined;
@@ -162,9 +134,9 @@ export class GroundsScene extends Phaser.Scene {
     // The last run's BuildFx is detached from the update loop: with it, the first
     // render would start a build animation (alpha 0) that never plays out.
     this.buildFx = undefined;
-    this.tiles = this.buildTileArray();
     this.renderGround();
     this.renderClubPitch();
+    clearInitialGroundsArt();
     this.setupCamera();
     this.setupCharacter();
     this.setupPlacement();
@@ -538,8 +510,7 @@ export class GroundsScene extends Phaser.Scene {
     if (layout === this.pathsFor) return;
     this.pathsFor = layout;
     const links = autoPaths(buildings, GRID_W, GRID_H, onGroundsWalkway);
-    this.tiles = this.buildTileArray(new Set(links.map(c => `${c.x},${c.y}`)));
-    this.renderFloor();
+    this.renderFloor(new Set(links.map(c => `${c.x},${c.y}`)));
   }
 
   /** Preview a stadium tier in the landscape without changing the saved Grandstand. */
@@ -567,7 +538,7 @@ export class GroundsScene extends Phaser.Scene {
   private refreshStand(): void {
     const level = this.standPreview ?? getState().facilities.find(f => f.defId === 'grandstand')?.level ?? 0;
     const key = `club-stand-${level}`;
-    if (!this.textures.exists(key)) paintGroundsTexture(this, key, clubStandArt(level));
+    if (!this.textures.exists(key)) uploadInitialGroundsTexture(this, key, () => clubStandArt(level));
     if (!this.standCrowd) {
       this.stand.setTexture(key);
       return;
@@ -582,7 +553,7 @@ export class GroundsScene extends Phaser.Scene {
 
   private renderClubPitch(): void {
     const pitch = this.cellToWorld(CLUB_PITCH.x, CLUB_PITCH.y);
-    if (!this.textures.exists('club-pitch')) paintGroundsTexture(this, 'club-pitch', clubPitchArt());
+    if (!this.textures.exists('club-pitch')) uploadInitialGroundsTexture(this, 'club-pitch', clubPitchArt);
     this.add.image(pitch.x - CLUB_PITCH.h * TILE_W / 2, pitch.y, 'club-pitch').setOrigin(0).setDepth(-1);
 
     if (!this.textures.exists('club-pitch-posts')) paintGroundsTexture(this, 'club-pitch-posts', clubPostArt());
@@ -752,26 +723,6 @@ export class GroundsScene extends Phaser.Scene {
     cam.centerOn((left.x + right.x) / 2, (top.y + bottom.y) / 2 + cam.height * 0.035 / zoom);
   }
 
-  /** Permanent paths around the plots, from the gate to the near touchline. */
-  private buildTileArray(links: ReadonlySet<string> = new Set()): Tile[][] {
-    const tiles: Tile[][] = [];
-    for (let gy = 0; gy < GRID_H; gy++) {
-      const row: Tile[] = [];
-      for (let gx = 0; gx < GRID_W; gx++) {
-        const path = onGroundsWalkway(gx, gy) || links.has(`${gx},${gy}`);
-        row.push(path ? Tile.Path : Tile.Grass);
-      }
-      tiles.push(row);
-    }
-    return tiles;
-  }
-
-  /** Material at any cell: grid tiles inside, paved walkway/road around, rough beyond. */
-  private materialAt(gx: number, gy: number): Material {
-    if (inBounds(gx, gy)) return this.tiles[gy]![gx]!;
-    return this.pavedSurround.has(`${gx},${gy}`) ? Tile.Path : 'rough';
-  }
-
   /**
    * Draw the ground: rough grass under everything, the grid's tiles (lawn
    * variant per cell), the paved surround, curb/fringe overlays where materials
@@ -779,14 +730,12 @@ export class GroundsScene extends Phaser.Scene {
    * placement or the walk grid — it is purely visual.
    */
   private renderGround(): void {
-    const surround = surroundPaths(GRID_W, GRID_H, true);
-    this.pavedSurround = new Set(surround.map((c) => `${c.gx},${c.gy}`));
     this.renderSurroundFill();
 
-    // The grid and the walkway ring are drawn by renderFloor (their curbs follow
-    // the footpaths); the entrance road beyond the ring never changes.
-    for (const c of surround) {
-      if (!onWalkway(c.gx, c.gy)) this.placeTile(c.gx, c.gy, KEY[Tile.Path]);
+    // The grid and the walkway ring follow the building footpaths.
+    // The entrance road beyond the ring never changes.
+    for (const { key, x, y, edge } of entranceStamps()) {
+      this.add.image(x, y, key).setOrigin(.5, 0).setDepth(edge ? -1.5 : -2);
     }
 
     for (const d of decorLayout(GRID_W, GRID_H, true)) {
@@ -828,77 +777,39 @@ export class GroundsScene extends Phaser.Scene {
    * world-resolution canvas for this scene, redrawn only on path changes.
    * Outer tiles run from (-1,-1) to (GRID_W,GRID_H), including the walkway.
    */
-  private renderFloor(): void {
-    const left = this.cellToWorld(-1, GRID_H).x - TILE_W / 2;
-    const top = this.cellToWorld(-1, -1).y;
-    const span = GRID_W + GRID_H + 4;
-    const width = span * TILE_W / 2, height = span * TILE_H / 2;
+  private renderFloor(links: ReadonlySet<string>): void {
     let ctx = this.floor?.context;
+    let prepared: CanvasRenderingContext2D | undefined;
     if (ctx) {
-      ctx.clearRect(0, 0, width, height);
-    } else if (typeof this.textures.get === 'function' && width <= 2048 && height <= 2048) {
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      ctx = canvas.getContext('2d') ?? undefined;
+      ctx.clearRect(0, 0, FLOOR_WIDTH, FLOOR_HEIGHT);
+    } else if (typeof this.textures.get === 'function' && FLOOR_WIDTH <= 2048 && FLOOR_HEIGHT <= 2048) {
+      if (!links.size) prepared = takeInitialGroundsFloor();
+      ctx = prepared ?? floorContext();
     }
     for (const image of this.floorImages) image.destroy();
     this.floorImages = [];
-    const sources = new Map<string, HTMLCanvasElement>();
-    const edges: { key: string; x: number; y: number }[] = [];
-    const stamp: FloorStamp = (key, x, y, edge) => {
-      if (!ctx) {
-        this.floorImages.push(this.add.image(x, y, key).setOrigin(.5, 0).setDepth(edge ? -1.5 : -2));
-      } else if (edge) {
-        edges.push({ key, x, y });
-      } else {
-        let source = sources.get(key);
-        if (!source) {
-          source = this.textures.get(key).getSourceImage() as HTMLCanvasElement;
-          sources.set(key, source);
-        }
-        ctx.drawImage(source, x - left - TILE_W / 2, y - top);
-      }
-    };
-    for (let gy = -1; gy <= GRID_H; gy++) {
-      for (let gx = -1; gx <= GRID_W; gx++) {
-        if (!inBounds(gx, gy)) {
-          if (onWalkway(gx, gy)) this.placeTile(gx, gy, KEY[Tile.Path], stamp);
+    if (!prepared) {
+      const sources = new Map<string, HTMLCanvasElement>();
+      for (const stamp of floorStamps(links)) {
+        if (!ctx) {
+          const { key, x, y, edge } = stamp;
+          this.floorImages.push(this.add.image(x, y, key).setOrigin(.5, 0).setDepth(edge ? -1.5 : -2));
           continue;
         }
-        if (!onClubPitch(gx, gy)) {
-          const t = this.tiles[gy]![gx]!;
-          this.placeTile(gx, gy, t === Tile.Grass ? grassVariantKey(gx, gy) : KEY[t], stamp);
+        let source = sources.get(stamp.key);
+        if (!source) {
+          source = this.textures.get(stamp.key).getSourceImage() as HTMLCanvasElement;
+          sources.set(stamp.key, source);
         }
+        paintFloorStamp(ctx, stamp, source);
       }
     }
-    // All curbs sit above every base diamond, independent of tile order.
-    for (const e of edges) stamp(e.key, e.x, e.y, false);
     if (this.floor) {
       this.floor.texture.source[0]!.update();
     } else if (ctx) {
       const texture = registerGroundsCanvas(this.textures, FLOOR_KEY, ctx.canvas);
       this.floor = { context: ctx, texture };
-      this.add.image(left, top, FLOOR_KEY).setOrigin(0).setDepth(-2);
-    }
-  }
-
-  /** One floor tile (top vertex at the projected point) plus any edge overlays. */
-  private placeTile(gx: number, gy: number, key: string, into?: FloorStamp): void {
-    const w = this.cellToWorld(gx, gy);
-    if (into) into(key, w.x, w.y, false);
-    else this.add.image(w.x, w.y, key).setOrigin(.5, 0).setDepth(-2);
-
-    const m = this.materialAt(gx, gy);
-    for (const side of SIDES) {
-      const [dx, dy] = SIDE_STEP[side];
-      const n = this.materialAt(gx + dx, gy + dy);
-      let edge: string | null = null;
-      if (m === Tile.Path && n !== Tile.Path) edge = pathEdgeKey(side);
-      else if (m === Tile.Dirt && n === Tile.Grass) edge = dirtEdgeKey(side);
-      if (!edge) continue;
-      if (into) into(edge, w.x, w.y, true);
-      else this.add.image(w.x, w.y, edge).setOrigin(.5, 0).setDepth(-1.5);
+      this.add.image(FLOOR_LEFT, FLOOR_TOP, FLOOR_KEY).setOrigin(0).setDepth(-2);
     }
   }
 

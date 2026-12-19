@@ -290,7 +290,7 @@ export function tabText(label: string, open: boolean): string {
  * (placement.gear) an item in the ⚙ menu; re-registering the same id replaces
  * it in place (idempotent).
  */
-export function createNav(opts: NavOptions = {}): Nav {
+export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void): Nav {
   ensureStyles();
   const parts = dock();
   const root = parts.tabs;
@@ -465,7 +465,11 @@ export function createNav(opts: NavOptions = {}): Nav {
     if (activeScreen() && screenKey() === null) setScreenKey(id);
   }
 
+  // Mount the complete dock once during startup. Individual registrations
+  // after setup still update it immediately, including replacements.
+  let registering = false;
   function layout(): void {
+    if (registering) return;
     const tabs = registry.list().filter((s) => !s.more && !s.hidden);
     const sheeted = registry.list().filter((s) => s.more && !s.hidden);
     root.replaceChildren(...tabs.map((s) => buttons.get(s.id)!));
@@ -656,7 +660,7 @@ export function createNav(opts: NavOptions = {}): Nav {
   document.addEventListener('keydown', onKey);
   mark(screenKey());
 
-  return {
+  const nav: Nav = {
     el: root,
     registerScreen,
     setBadge,
@@ -680,6 +684,13 @@ export function createNav(opts: NavOptions = {}): Nav {
       gearBox.remove();
     },
   };
+  if (register) {
+    registering = true;
+    register(nav);
+    registering = false;
+    layout();
+  }
+  return nav;
 }
 
 /** The alert on a tab (an 8px dot, for a count or a #369 dot); a tile shows no dot. What it reads out is say()'s. */
