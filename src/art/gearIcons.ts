@@ -164,18 +164,19 @@ const small: Record<GearId, readonly string[]> = {
     '.dddd..dddd.',
     '.s.s...s.s..',
   ],
-  // The Go-Fasters: a red boot side on, toe to the right, two white stripes down the side.
+  // The Go-Fasters: a red high-cut speed boot side on, toe to the left (the other way from the
+  // Sports Store Specials), two white stripes slanting down the side, gold sole.
   goFasters: [
-    '............',
-    '............',
-    '.rr.........',
-    '.rrr........',
-    '.rwrrw......',
-    '.rrwrrwr....',
-    '.rrrwrrwrr..',
-    'rrrrrwrrwrrr',
-    'yyyyyyyyyyyy',
-    '.s..s...s.s.',
+    '.......rrrr.',
+    '.......rRRr.',
+    '.......rrrr.',
+    '......wrrwr.',
+    '.....wrrwrr.',
+    '...rwrrwrrr.',
+    '.rrwrrwrrrr.',
+    'rrrrrrrrrrr.',
+    'yyyyyyyyyyy.',
+    '.s.s...s..s.',
     '............',
     '............',
   ],
@@ -391,25 +392,27 @@ const large: Record<GearId, (b: PixelBuffer) => void> = {
     boot(17, 0x1f2740, 0x3a4a73);
   },
 
-  // The Go-Fasters: one red boot side on (the Sports Store Specials' last), two white stripes
-  // slanting down the side from the laces to the sole. Gold tier, so the sole is gold.
+  // The Go-Fasters: a red high-cut speed boot side on, toe to the left and the heel up (the
+  // Sports Store Specials sits low, toe to the right), two white stripes slanting down the
+  // side from the laces to the sole. Gold tier, so the sole is gold.
   goFasters(b) {
-    const { shape, fill, line, rect } = brushes(b, 24, 24, 9);
+    const { shape, fill, line, rect } = brushes(b, 24, 23, -8, true);
     const deep = 0xac3058, base = 0xee456d, light = 0xff8caa;
-    shape(navy, ink, -20, -9, -13, -6, -8, -10, -3, -12, 3, -5, 10, -3, 18, -2, 20, 1, 20, 6, 18, 8,
-      17, 11, 14, 11, 14, 8, 9, 8, 8, 11, 5, 11, 5, 8, -7, 8, -8, 11, -11, 11, -11, 8, -15, 8, -16, 11, -19, 11);
-    fill(deep, -19, -7, -12, -4, -4, -11, 2, -4, 13, -2, 18, 0, 19, 4, 11, 6, -19, 6);
-    fill(base, -19, -5, -12, -2, -5, -9, 3, -3, 16, -1, 18, 2, 12, 4, 3, 3, -8, 4, -17, 3);
-    line(light, -18, -4, -12, -1, -6, -8);
-    line(light, 7, -1, 15, 0, 17, 1);
+    shape(deep, ink, -19, -17, -10, -17, -9, -9, -1, -7, 8, -4, 16, -2, 21, 2, 20, 7,
+      17, 7, 17, 11, 14, 11, 14, 7, 5, 7, 5, 11, 2, 11, 2, 7, -7, 7, -7, 11, -10, 11, -10, 7,
+      -15, 7, -15, 11, -18, 11, -19, 7, -21, -2);
+    fill(base, -18, -15, -12, -15, -11, -7, -1, -5, 8, -2, 15, 0, 19, 3, 18, 5, -18, 5, -19, -2);
+    fill(light, -17, -14, -14, -14, -14, -3, -17, -3);
+    line(light, 0, -4, 8, -1, 15, 1);
+    line(chalk, -12, -16, -11, -14);
     // The stripes do the work.
-    for (const dx of [0, 6]) {
-      line(chalk, -10 + dx, -7, -4 + dx, 5);
-      line(chalk, -9 + dx, -7, -3 + dx, 5);
+    for (const dx of [0, 7]) {
+      line(chalk, -4 + dx, -6, -9 + dx, 5);
+      line(chalk, -3 + dx, -6, -8 + dx, 5);
     }
-    line(gold[3], -19, 6, 12, 6, 19, 4);
-    line(gold[2], -19, 7, 18, 7);
-    for (const x of [-18, -10, 6, 15]) rect(ice, x, 8, 2, 2);
+    line(gold[3], -19, 6, 20, 6);
+    line(gold[2], -19, 7, 19, 7);
+    for (const x of [-17, -9, 3, 15]) rect(ice, x, 9, 2, 2);
   },
 
   goldLaces(b) {

@@ -4,9 +4,8 @@
 // view-models, no DOM: the screen draws them, the tests read them.
 import type { CardTier } from '../data/cards';
 import type { GameState, RivalClub } from '../core/state';
-import { SPECIALS_BY_ID, type SpecialId } from '../data/specials';
+import { SPECIALS_BY_ID, rankSheetSpecials, type SpecialId } from '../data/specials';
 import { ROMAN, TRAITS, traitTier, traitTierLabel, type TraitLevel } from '../data/traits';
-import { sheetSpecials } from '../match/league/specials';
 import type { TeamSheet } from '../sim/events';
 import { PLAYER_ID } from '../systems/fixtures';
 import { nextFixture } from '../systems/league';
@@ -27,11 +26,11 @@ export interface LineupSpecialRow {
   tierLabel: string;
 }
 
-/** A sheet's specials in the order the sim ranks them (sheetSpecials: the nine, then the bench). */
+/** A sheet's specials in the order the sim ranks them (rankSheetSpecials: the nine, then the bench). */
 export function sheetSpecialRows(sheet: Pick<TeamSheet, 'roster' | 'bench'>): LineupSpecialRow[] {
   const men = [...(sheet.roster ?? []), ...(sheet.bench ?? [])];
   const byKey = new Map(men.map((m) => [m.id ?? m.name, m] as const));
-  return sheetSpecials(men.map((m) => ({ key: m.id ?? m.name, traits: m.traits }))).map(({ key, id, level }) => {
+  return rankSheetSpecials(men.map((m) => ({ key: m.id ?? m.name, traits: m.traits }))).map(({ key, id, level }) => {
     const def = SPECIALS_BY_ID[id];
     const held = Math.min(3, Math.max(1, level)) as TraitLevel;
     return {
