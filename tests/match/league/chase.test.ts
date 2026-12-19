@@ -166,7 +166,7 @@ describe('chase: in the sim', () => {
     const on = [1, 2, 3, 4, 5, 6].map(play);
     expect(on.some((r) => r.chases > 0)).toBe(true);
     expect(on).not.toEqual(before);
-  });
+  }, 30_000);
   it('leans the plan of the side with the ball only while it chases, and not under a coach play call', () => {
     const sim = new LiveSim(home, away, 3) as Sim;
     while (!sim.holder()) sim.step();

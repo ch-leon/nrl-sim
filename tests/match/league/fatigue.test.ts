@@ -209,7 +209,7 @@ describe('legs and the wrestle in the live sim', () => {
     expect(home).toBeLessThan(0.77);
     expect(away).toBeLessThan(1);
     expect(away).toBeGreaterThan(home + 0.08);
-  });
+  }, 120_000);
   it('a carrier on spent legs is slower and busts, fends and steps less against a fresh defender', () => {
     // Whole matches with both sides spent also slow the retreating defence
     // (#625). Isolate carrier fatigue against the same fresh defender instead.

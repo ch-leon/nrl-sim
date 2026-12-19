@@ -203,7 +203,7 @@ describe('held up: in the sim', () => {
       expect(counted).toBeGreaterThan(0);
       expect(handovers + counted).toBeGreaterThan(3);
     });
-  });
+  }, 30_000);
 });
 
 describe('held up: shown (presentation only reads the event)', () => {

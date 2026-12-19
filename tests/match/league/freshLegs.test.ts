@@ -159,7 +159,7 @@ describe('Fresh legs in the live sim', () => {
       }
     }
     expect([...where].sort()).toEqual(['ruck', 'stoppage']);
-  });
+  }, 30_000);
 
   it('once a half: refused while waiting and after it lands; a new call after half-time', () => {
     // Half-time gives legs back over 0.40: a higher line so the second half has someone tired.

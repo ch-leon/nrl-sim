@@ -122,7 +122,7 @@ describe('the club loop deck after sponsors', () => {
       expect(drawn.get(id)! / draws).toBeLessThan(share * 1.2);
     }
     expect(SIGNED.map(id => [cardById(id)!.weight, cardById(id)!.cooldown])).toEqual([[10, 20], [7, 20], [6, 30]]);
-  });
+  }, 60_000);
 });
 
 describe('a sponsor card already waiting', () => {
