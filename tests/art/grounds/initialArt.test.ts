@@ -7,6 +7,7 @@ import { PixelBuffer } from '../../../src/art/pixel';
 afterEach(() => {
   clearInitialGroundsArt();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 it('uploads a completed warm texture and publishes the painted floor once', () => {
@@ -22,7 +23,10 @@ it('uploads a completed warm texture and publishes the painted floor once', () =
     }) };
     return canvas;
   } });
+  vi.useFakeTimers();
   const cancel = warmInitialGroundsArt();
+  expect(slices).toHaveLength(0);
+  vi.runOnlyPendingTimers();
   slices.shift()!({ didTimeout: false, timeRemaining: () => 0 });
   expect(painted).toEqual([]);
   expect(takeInitialGroundsFloor()).toBeUndefined();
@@ -48,7 +52,10 @@ it('uploads a completed warm texture and publishes the painted floor once', () =
 it('stops incomplete work and lets the scene paint the original texture', () => {
   const slices: IdleRequestCallback[] = [];
   vi.stubGlobal('requestIdleCallback', (fn: IdleRequestCallback) => slices.push(fn));
+  vi.useFakeTimers();
   const cancel = warmInitialGroundsArt();
+  expect(slices).toHaveLength(0);
+  vi.runOnlyPendingTimers();
   cancel();
   const timeRemaining = vi.fn(() => 50);
   slices.shift()!({ didTimeout: false, timeRemaining });
@@ -67,4 +74,15 @@ it('stops incomplete work and lets the scene paint the original texture', () => 
   expect(fallback).toHaveBeenCalledOnce();
   expect(putImageData).toHaveBeenCalledOnce();
   expect(create).toHaveBeenCalledWith('club-pitch', canvas);
+});
+
+it('leaves a fast start alone when the title closes before preparation begins', () => {
+  vi.useFakeTimers();
+  const idle = vi.fn();
+  vi.stubGlobal('requestIdleCallback', idle);
+  const cancel = warmInitialGroundsArt();
+  cancel();
+  vi.runAllTimers();
+  expect(idle).not.toHaveBeenCalled();
+  expect(takeInitialGroundsFloor()).toBeUndefined();
 });

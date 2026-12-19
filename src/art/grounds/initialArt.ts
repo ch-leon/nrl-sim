@@ -51,8 +51,11 @@ export function warmInitialGroundsArt(): () => void {
       schedule();
     } catch { /* The scene can still paint it on demand. */ }
   };
-  schedule();
+  // The title still needs to inspect the save slots and mount the setup form.
+  // An idle callback can run during that async gap, delaying the first input.
+  const start = setTimeout(schedule, 500);
   return () => {
+    clearTimeout(start);
     stopped = true;
     work.return(undefined);
   };
