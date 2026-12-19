@@ -13,7 +13,7 @@ let seed541: ProgressionReport | undefined;
 const report541 = (): ProgressionReport => (seed541 ??= runProgressionReport(541));
 
 describe('three-season progression report (#541)', () => {
-  it('replays a full seeded matrix, even with the ambient manual spending flag', () => {
+  it('replays the same seeded matrix with the ambient manual spending flag', () => {
     const auto = report541();
     const prior = levelPointSpendMode();
     try {
@@ -24,6 +24,10 @@ describe('three-season progression report (#541)', () => {
     } finally {
       setSpendMode(prior);
     }
+  }, 60_000);
+
+  it('builds the full progression matrix and changes the match workload with the seed', () => {
+    const auto = report541();
     const different = runProgressionReport(542);
     expect(different.workload).not.toEqual(auto.workload);
     expect(new Set(auto.rows.map(r => [r.ageGroup, r.potential, r.setup].join('/'))).size).toBe(27);
