@@ -612,3 +612,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261219-094300-standard | standard | 68de2634 (uncommitted changes) | feat/1584-specials-5-6 | [report](runs/20261219-094300-standard/report.md) |
 | 20261219-094905-specials-rival-rows | specials-rival-rows | 68de2634 (uncommitted changes) | feat/1584-specials-5-6 | [report](runs/20261219-094905-specials-rival-rows/report.md) |
 | 20261219-112757-standard | standard | 1e7948a | main | [report](runs/20261219-112757-standard/report.md) |
+| 20261219-121750-standard | standard | f9e699e | main | [report](runs/20261219-121750-standard/report.md) |
