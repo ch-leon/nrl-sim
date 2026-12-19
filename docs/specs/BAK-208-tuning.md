@@ -678,7 +678,7 @@ interchange (§14). All of it is `src/match/league/touch.ts`, played out in `liv
 | `touch.grubberMissM` | `touch.ts` | 14 m | Scatter either side of that lane. |
 | `touch.restartInM` / `touch.restartFromLineM` | `touch.ts` | 10 / 10 m | Restarts 10 m in from touch and at least 10 m off a try line. |
 | `touch.bundleNearM` / `touch.bundle` / `touch.bundleBigHit` | `touch.ts` | 1.2 m / 0.4 / 0.7 | A carrier held (smashed) this close to the touchline is bundled into touch this often. |
-| `touch.autoGround` | `touch.ts` | 0 | Set to 1 to replay the automatic grounding rules used before revision 45. |
+| `touch.autoGround` | `touch.ts` | 0 | Set to 1 to replay the automatic grounding rules used before revision 46. |
 | `touch.groundNearM` / `touch.groundDeepM` | `touch.ts` | 8 / 3 m | In legacy replays a defender grounds it if an attacker is this close or he is this deep; else he runs it out. |
 | `touch.setMinTicks` / `touch.setMaxTicks` | `touch.ts` | 30 / 200 | A set piece waits 1.5–10 s for the players to set (and any interchange). |
 | `quickTap.on` | `touch.ts` | 1 | At 0 all taps use the ordinary restart. |
@@ -1597,7 +1597,7 @@ The golden even Balanced / Slide match (seed 1) moved on purpose, from
 **Assumed (needs Leon):** about one bomb in five contested between even sides
 (won back 6–10%, spilled 10–14%), grubber tries 0.2–0.4 a match.
 
-**Accepted 2026-12-19 (playtest feedback, revision 45).** A defensive pickup stays live. The chase must complete a tackle in-goal to force a drop-out on the return. Covered by `realism.test.ts` and `kickReturn.test.ts`.
+**Accepted 2026-12-19 (playtest feedback, revision 46).** A defensive pickup stays live. The chase must complete a tackle in-goal to force a drop-out on the return. Covered by `realism.test.ts` and `kickReturn.test.ts`.
 
 
 ## Labs: match controls (Leon, 30 Oct)
@@ -1991,7 +1991,7 @@ never called in the last quarter of a half. Nothing here rolls a die.
 |---|---|---|
 | `specials.on` | 1 | 0 turns specials off: the coach gets no Specials row and Posts charge runs exactly as before (one launch a side a half, by rule). |
 | `specials.perHalf` | 1 | Launches each man has a half. A coach call that lapses before it runs is not spent. |
-| `specials.sheetMax` | 3 | Most specials a team sheet takes into a match: highest trait level first, then catalogue order, then sheet order. |
+| `specials.sheetMax` | 3 | Most specials a team sheet takes into a match: highest trait level first, then catalogue order, then sheet order. The Lineup's list uses `SHEET_SPECIALS_MAX` in `src/data/specials.ts`, which a test keeps equal to this. |
 | `specials.selfCallLast` | 0.25 | The share of a half, from its end, in which a man the coach has not called calls it himself by rule. Golden point always counts as late. |
 | `specials.ai.on` | 1 | 0 stops the rule calling specials for a side whose coach is not holding them (rivals, skipped play), so only a coach's call runs one. |
 

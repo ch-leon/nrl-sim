@@ -1150,9 +1150,9 @@ describe('a League week with the card week on', () => {
     // (577 was 93600882…, 911 was 4b6dda15…).
     // Revision 43 changes both again through goal-line defence (577 was 382663b6…, 911 was db611c69…).
     // BIFF (#329) turns the occasional incident on for these careers.
-    [577, 'c4a79d42537ba5cd71272e0cc3204934d9ed2133f77483dd3ec4a55d21e41eb9'],
+    [577, '4714984a2ac42d5e6e99cd8b47f366f2ea17721b826a93be577ab7a7796f24bf'],
     // With #1625's specials off, seed 911's goal-line fingerprint is a16137af… (3bc813f0… was measured with specials on).
-    [911, '00bc33a0ea0c776c1bef3c3366ddd3b8f1ff52cdf5ab064bf4fa01f456030403'],
+    [911, '764ae90e6240e3fe90f3df64c97ac99bcd2b714ff73e27f07cc13b3dd6c90388'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     // The big one and Line him up (#1582, revision 43) move rival kickers' and hookers' matches; with
     // specials off both careers hold their fingerprints, so the pin plays with specials off.
@@ -1464,7 +1464,7 @@ describe('League match offers', () => {
       expect(vsPlayer.scrumPlays).toEqual(['tap-rambo', 'long-ball']);
       expect(vsRival.scrumPlays).toEqual(vsPlayer.scrumPlays);
     }
-    expect(gameplayDigest(before)).toMatchInlineSnapshot(`"a7184eae4a0430cca87a61c9af84ae8b2c392d7efc666cac1052266359f69d26"`);
+    expect(gameplayDigest(before)).toMatchInlineSnapshot(`"8552f77055c37e76e21fb74989b85f99ca6f36fd69aa5c6a07cf937ed406d667"`);
     expect(sheets(dealt)).toEqual(before);
     expect(sheets(rerolled)).toEqual(before);
   });
