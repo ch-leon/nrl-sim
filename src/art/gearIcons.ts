@@ -164,6 +164,21 @@ const small: Record<GearId, readonly string[]> = {
     '.dddd..dddd.',
     '.s.s...s.s..',
   ],
+  // The Go-Fasters: a red boot side on, toe to the right, two white stripes down the side.
+  goFasters: [
+    '............',
+    '............',
+    '.rr.........',
+    '.rrr........',
+    '.rwrrw......',
+    '.rrwrrwr....',
+    '.rrrwrrwrr..',
+    'rrrrrwrrwrrr',
+    'yyyyyyyyyyyy',
+    '.s..s...s.s.',
+    '............',
+    '............',
+  ],
 };
 
 const chalk = 0xfff9e7;
@@ -374,6 +389,27 @@ const large: Record<GearId, (b: PixelBuffer) => void> = {
     };
     boot(3, 0x2a3550, 0x4b5f8f);
     boot(17, 0x1f2740, 0x3a4a73);
+  },
+
+  // The Go-Fasters: one red boot side on (the Sports Store Specials' last), two white stripes
+  // slanting down the side from the laces to the sole. Gold tier, so the sole is gold.
+  goFasters(b) {
+    const { shape, fill, line, rect } = brushes(b, 24, 24, 9);
+    const deep = 0xac3058, base = 0xee456d, light = 0xff8caa;
+    shape(navy, ink, -20, -9, -13, -6, -8, -10, -3, -12, 3, -5, 10, -3, 18, -2, 20, 1, 20, 6, 18, 8,
+      17, 11, 14, 11, 14, 8, 9, 8, 8, 11, 5, 11, 5, 8, -7, 8, -8, 11, -11, 11, -11, 8, -15, 8, -16, 11, -19, 11);
+    fill(deep, -19, -7, -12, -4, -4, -11, 2, -4, 13, -2, 18, 0, 19, 4, 11, 6, -19, 6);
+    fill(base, -19, -5, -12, -2, -5, -9, 3, -3, 16, -1, 18, 2, 12, 4, 3, 3, -8, 4, -17, 3);
+    line(light, -18, -4, -12, -1, -6, -8);
+    line(light, 7, -1, 15, 0, 17, 1);
+    // The stripes do the work.
+    for (const dx of [0, 6]) {
+      line(chalk, -10 + dx, -7, -4 + dx, 5);
+      line(chalk, -9 + dx, -7, -3 + dx, 5);
+    }
+    line(gold[3], -19, 6, 12, 6, 19, 4);
+    line(gold[2], -19, 7, 18, 7);
+    for (const x of [-18, -10, 6, 15]) rect(ice, x, 8, 2, 2);
   },
 
   goldLaces(b) {
