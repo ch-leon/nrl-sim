@@ -71,6 +71,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Quick play-the-ball.** At ×1 you can watch the whole play-the-ball at normal speed. Get up quickly and the defenders still walking back are on their heels: a man short of the 10 m line is easier to bust until the next tackle, so the play after a quick play-the-ball makes more metres and about twice the line breaks of a normal one (live.shortLineBust 0.6, engine revision 46). [#1630](https://github.com/ch-leon/nrl-sim/issues/1630)
 - **Camp focus and Local squad setup.** Tap a training focus in Skills Camp or a squad preset in Roguelite setup. The current choice stays highlighted.
 
 - **Pick players by card.** Skills Camp shows eligible squad members with their portraits, positions, stars and fitness. Lineup → Roles uses the same cards for captain and goal-kicker, with Automatic still available for either role.
