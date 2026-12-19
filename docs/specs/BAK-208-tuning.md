@@ -61,6 +61,7 @@ Live separation uses on-field players in their existing order, with locked playe
 | `live.dhDecisionLeadTicks` | `live/restarts.ts` `stepRuck` | 4 ticks (200 ms) | Ordinary dummy-half receiver/dart choice is committed this many ticks before the existing release (clamped to the hold). Leaves the first two pickup ticks; adds no delay. 0 retains the legacy release-time choice and RNG order. Manual inputs and sheets with set plays retain their existing decision path; admitted later controls/calls or an invalid recipient cancel the commitment without a fresh receiver roll. Moves RNG timing and can change match results (#672); recovery engine revision 5. |
 | `live.onsideM` | `live/knobs.ts` | 10 | The defensive line stands 10 m off the ruck. |
 | `live.holdGoalLine` | `live/knobs.ts` | 1 | Cap the line and winger cover at their own try line on a play-the-ball and the ensuing rush. The fullback still sweeps behind. Set to 0 to replay pre-revision-44 matches (#1629; it shipped as revision 44 after #1625 took 43). |
+| `live.shortLineBust` | `live/knobs.ts` (`noteShortLine`, used in `contact.ts` `contest`) | 0.6 | Caught short (#1630, revision 46). After a quick play-the-ball, each defender still short of the 10 m line as the ball is played is noted with how far short he was (a share of `live.onsideM`, 0–1). Until the next tackle, kick or restart, a tackle he makes adds `0.6 × that share` to the contest's break chance. Normal and slow rucks are untouched. 400 seeds, even 60 v 60, 60 m field: the play after a quick play-the-ball goes from 6.19 to 7.93 m and line breaks from 7.7% to 15.2% (normal 5.17 m, 9.0%); 4.15 → 4.21 tries a match. 1.0 gives 9.7 m and about 20% breaks; 0 is off and replays revision 44's matches. |
 | `live.markerReleaseTicks` | `live/knobs.ts` | 14 | Markers hold at the ruck this long after the heel (× defence preset `markerHold`). Dropped marker tackles from ~50% to ~25%. |
 | `live.markerStandM` / `live.markerGapM` | `live/knobs.ts` | 1.8 / 1.8 m | First marker stands this far toward the defending goal line from the mark; second stands this much farther behind him. Both stay on the mark's lateral coordinate. Each default gap is one body diameter, avoiding separation pushing a settled ruck sideways. See BAK-208 §5.2 and `tests/match/league/markers.test.ts`. |
 | `live.busyAfterPtb` | `live/knobs.ts` | 24 | The tackled man isn't a pass option this long. |
@@ -678,7 +679,7 @@ interchange (§14). All of it is `src/match/league/touch.ts`, played out in `liv
 | `touch.grubberMissM` | `touch.ts` | 14 m | Scatter either side of that lane. |
 | `touch.restartInM` / `touch.restartFromLineM` | `touch.ts` | 10 / 10 m | Restarts 10 m in from touch and at least 10 m off a try line. |
 | `touch.bundleNearM` / `touch.bundle` / `touch.bundleBigHit` | `touch.ts` | 1.2 m / 0.4 / 0.7 | A carrier held (smashed) this close to the touchline is bundled into touch this often. |
-| `touch.autoGround` | `touch.ts` | 0 | Set to 1 to replay the automatic grounding rules used before revision 46. |
+| `touch.autoGround` | `touch.ts` | 0 | Set to 1 to replay the automatic grounding rules used before revision 47. |
 | `touch.groundNearM` / `touch.groundDeepM` | `touch.ts` | 8 / 3 m | In legacy replays a defender grounds it if an attacker is this close or he is this deep; else he runs it out. |
 | `touch.setMinTicks` / `touch.setMaxTicks` | `touch.ts` | 30 / 200 | A set piece waits 1.5–10 s for the players to set (and any interchange). |
 | `quickTap.on` | `touch.ts` | 1 | At 0 all taps use the ordinary restart. |
@@ -1361,7 +1362,7 @@ The screen around that card (2026-10-25; none of these change the sim):
 | Knob | File | Value | Effect |
 |---|---|---|---|
 | Half-time card | `src/ui/screens/matchOverlay.ts` | waits for Continue | No timer (#341). It sits above every match control and the toasts (z 65, under a dialog), Continue is pinned to its foot so it stays on screen at 667×375, and the Replay try chip hides under it. Was `HALF_TIME_CARD_MS` 4500 ms; before that 8 s, only at ×4 and above. |
-| `playbackPace` | `src/match/view/livePlayback.ts` | ×2 on ruck, restart, set-piece, conversion, try, penalty, goal | Dead time plays at twice the chosen speed. Open play, contact (the tackle, #628), half-time and full time stay at the chosen speed. The ruck includes the play-the-ball and is capped at ×2 real speed: doubled at ×1, not doubled at ×2; ×4 and ×8 keep the doubling. A set piece is a tap restart. |
+| `playbackPace` | `src/match/view/livePlayback.ts` | ×2 on restart, set-piece, conversion, try, penalty, goal and fast-forward rucks | Rucks play at the chosen speed at ×1 and ×2, and double at ×4 and ×8. Open play, contact, half-time and full time stay at the chosen speed. |
 | `PACE_BLEND_MS` | `livePlayback.ts` | 400 ms | The pace eases between ×1 and ×2 (exponential). A 16 ms frame barely moves, so a phase change does not lurch. |
 | `LIVE_DEFAULT_SPEED` / `LiveMatchRecord.playbackSpeed` | `livePlayback.ts` / `liveMatchRecord.ts` | 1× at kick-off, 1×, 2×, 4× or 8× on resume | Fresh matches start at 1×. A resume uses the speed recorded for that fixture. Older progress records fall back to the career's `settings.playbackSpeed` or 1×. |
 | `CLEAN_BREAK_M` | `src/match/view/lineBreak.ts` | 16 m | View only (#638). The sim still counts every `line-break` (the §7 measure, about 16 a match). The view calls it clean when no defender still goal-side of the carrier is within this many metres; only a clean break gets the LINE BREAK! pop-up, the big call, the flash and the ×1 key-moment cap. A half break gets no pop-up. Measured over seeds 11 to 20 (even 60 v 60): 15.8 breaks and 2.8 clean a match (0 to 8). The fullback sits 13 to 15 m back when a break is counted, so lowering this towards 14 makes most breaks clean again. |
@@ -1597,7 +1598,7 @@ The golden even Balanced / Slide match (seed 1) moved on purpose, from
 **Assumed (needs Leon):** about one bomb in five contested between even sides
 (won back 6–10%, spilled 10–14%), grubber tries 0.2–0.4 a match.
 
-**Accepted 2026-12-19 (playtest feedback, revision 46).** A defensive pickup stays live. The chase must complete a tackle in-goal to force a drop-out on the return. Covered by `realism.test.ts` and `kickReturn.test.ts`.
+**Accepted 2026-12-19 (playtest feedback, revision 47).** A defensive pickup stays live. The chase must complete a tackle in-goal to force a drop-out on the return. Covered by `realism.test.ts` and `kickReturn.test.ts`.
 
 
 ## Labs: match controls (Leon, 30 Oct)

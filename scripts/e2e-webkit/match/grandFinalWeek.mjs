@@ -16,7 +16,9 @@ export async function runGrandFinalWeek(browser) {
   const runs = process.env.E2E_PROLOGUE_NORMAL === '1'
     ? [{ width: 568, height: 320, seed: 3, option: 1, path: 'normal' }]
     : [{ width: 844, height: 390, seed: 28, option: 0, path: 'fast' },
-       { width: 568, height: 320, seed: 2, option: 1, path: 'skip' }];
+       // Revision 46 (quick play-the-ball edge, #1630) turned seed 2's skip into a 33–4 win; seed 4
+       // still loses this route (14–22, and 8–16 with the edge off), so the loss board stays covered.
+       { width: 568, height: 320, seed: 4, option: 1, path: 'skip' }];
   let failures = 0;
   for (const route of runs) {
     const { width, height, seed, option, path } = route;
@@ -193,10 +195,11 @@ export async function runGrandFinalWeek(browser) {
       const result = (await run()).result;
       assert.ok(result);
       evidence.result = result;
-      // Revision 44 (goal-line hold, #1629): fast wins and skip loses, so both the trophy and the
-      // loss board stay covered. Fast was 34–18 and skip 0–39 (0–33 before #1634's late-lead tighten).
-      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [15, 10]);
-      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [8, 4]);
+      // Fast wins and skip loses, so both the trophy and the loss board stay covered. Revision 46
+      // (quick play-the-ball edge, #1630): fast was 15–10, skip was seed 2 at 8–10. Revision 44
+      // (goal-line hold, #1629): fast was 34–18 and skip 0–39 (0–33 before #1634's late-lead tighten).
+      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [22, 10]);
+      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [14, 22]);
       if (result.won) {
         assert.ok(await page.locator('.gf-cup').evaluate(cup => {
           const copy = document.querySelector('.gf-poster-copy');
@@ -248,3 +251,104 @@ export async function runGrandFinalWeek(browser) {
       assert.deepEqual(waiting.building, [waiting.story.firstFacility]);
       assert.equal(waiting.players.length, start.players.length + 1);
       assert.ok(waiting.players.includes(waiting.story.firstSigning));
+      assert.ok(waiting.money < start.money);
+      assert.equal(waiting.week, 1);
+      await snap('14-offer');
+      const later = page.locator('[data-nrl-paywall-later]');
+      assert.ok(await later.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+      }), 'Later should be visible without a scroll');
+      await nrl('paywall-later');
+      await nrl('continue-1');
+      await visible('[data-nrl-paywall]');
+      assert.deepEqual(await club(), waiting);
+      await nrl('paywall-replay');
+      await nrl('prologue-start');
+      await gf('choice-' + (1 - option));
+      assert.equal((await run()).replay, true);
+      await loadClub();
+      assert.deepEqual(await club(), waiting);
+      await nrl('paywall-restore');
+      await visible('.nrl-paywall-status:not(:empty)');
+      assert.deepEqual(await club(), waiting);
+      if (path === 'skip') {
+        // The test storefront now recognises the owner. Only Restore
+        // can update the still-unowned session's cached answer.
+        await page.evaluate(() => localStorage.setItem('nrl-sim-entitlements-stub', 'standard'));
+        await nrl('paywall-restore');
+      } else await nrl('paywall-buy="standard"');
+      await page.waitForSelector('[data-nrl-local]', { state: 'detached' });
+      assert.deepEqual(await club(), waiting);
+      await snap('15-unlocked');
+      await tap('[data-hud="advance"]');
+      await visible('.nrl-mo-controls', 90000);
+      const restart = page.locator('.nrl-mo-restart [data-restart-lane="middle"]');
+      if (await restart.isVisible()) await restart.tap();
+      await tap('.nrl-mo-controls [data-pause]');
+      await tap('.nrl-mo-sheet [data-skip]');
+      await visible('.nrl-mo-ft [data-back-to-club]', 90000);
+      await page.waitForFunction(() => window.__nrlState().week === 2);
+      assert.equal((await club()).week, 2);
+      await snap('16-week-two');
+      if (path !== 'normal') {
+        await page.evaluate(closeWeekSummary);
+        await leaveFullTimeForClub(page);
+        for (let i = 2; i < 6; i++) await playSkippedWeek(page);
+        assert.equal((await club()).week, 6);
+        await openNav(page, 'fixtures');
+        await openLeaguePanel(page, 'extras');
+        await tap('[data-open-cup-details]');
+        await tap('[data-open-cup-action="enter"]');
+        await page.locator('.nrl-cup-dialog button').filter({ hasText: 'Close' }).tap();
+        await openNav(page, 'club');
+        await playSkippedWeek(page);
+        assert.equal((await club()).week, 7);
+        await openNav(page, 'news');
+        const line = result.won ? 'won them a premiership' : 'board that sacked you';
+        const news = page.locator('.nrl-news-item').filter({ hasText: line });
+        await news.first().waitFor({ state: 'visible' });
+        assert.equal(await news.count(), 1);
+        await news.scrollIntoViewIfNeeded();
+        await snap('17-news');
+        await openNav(page, 'club');
+        const [kind] = await Promise.all([advanceOnce(page), (async () => {
+          const reunion = page.locator('[data-nrl-reunion]');
+          const copy = await reunion.innerText();
+          assert.ok(copy.includes(line));
+          const fixture = result.won ? 'Toowoomba Bandits vs Redcliffe Reapers' : 'Redcliffe Reapers vs Toowoomba Bandits';
+          assert.equal(await reunion.getAttribute('aria-label'), fixture);
+          await snap('18-reunion');
+          assert.equal(await reunion.locator('.nrl-toast-reserve').count(), 0);
+          await nrl('reunion-play');
+        })()]);
+        assert.equal(kind, 'match');
+        await skipFromPill(page);
+        await leaveFullTimeForClub(page);
+        await page.waitForFunction(() => window.__nrlState().week === 8);
+        const after = await club();
+        assert.equal(after.week, 8);
+        assert.ok(after.story.reunion);
+        evidence.reunion = after.story.ending;
+      }
+      // After purchase or restore, a second career can skip the story.
+      const saved = await club();
+      await page.reload();
+      await nrl('new-2');
+      await visible('[data-nrl-form-2]');
+      assert.equal(await page.locator('[data-nrl-prologue-start]').count(), 0);
+      assert.deepEqual(await club(), saved);
+      assert.deepEqual(errors, []);
+      log(`ok Grand Final Week ${path} ${width}×${height}, seed ${seed}, ${result.scored}–${result.conceded}, ${waiting.story.ending}, saved Week ${(await club()).week}`);
+    } catch (error) {
+      failures++;
+      evidence.failure = String(error);
+      await snap('error').catch(() => {});
+      log(`FAIL Grand Final Week ${path} after ${timeline.at(-2)?.stage || 'start'}`, error, errors);
+    } finally {
+      writeFileSync(join(dir, 'journey.json'), JSON.stringify(evidence, null, 2));
+      await context.close();
+    }
+  }
+  return failures;
+}

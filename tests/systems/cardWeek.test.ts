@@ -1084,11 +1084,12 @@ describe('a League week with the card week on', () => {
   it('keeps granting picks in the finals and saves the queue at season end', async () => {
     // Chasing late (#651, revision 30) put seed 573's season out on a starter's injury; 574 plays through.
     // Flat chat (#1581, revision 40) moves rival flyers' matches and puts 574 out on one too, so it plays with specials off.
+    // Revision 46 (quick play-the-ball edge, #1630) puts 574 out on a starter's injury again; 575 plays through.
     onTestFinished(applyTuning({ 'specials.on': 0 }));
-    activeLeague(574);
+    activeLeague(575);
     const s = getState();
     setState({
-      cardWeek: startCardWeek(s, newCardWeek(574)).cardWeek!,
+      cardWeek: startCardWeek(s, newCardWeek(575)).cardWeek!,
       squad: s.squad.map(p => ({
         ...p, injuryRisk: 1, stats: { speed: 90, strength: 90, stamina: 90, handling: 90, kicking: 90, footyIQ: 90 },
         deal: { ...p.deal!, endSeason: 3 },
@@ -1150,9 +1151,10 @@ describe('a League week with the card week on', () => {
     // (577 was 93600882…, 911 was 4b6dda15…).
     // Revision 43 changes both again through goal-line defence (577 was 382663b6…, 911 was db611c69…).
     // BIFF (#329) turns the occasional incident on for these careers.
-    [577, '4714984a2ac42d5e6e99cd8b47f366f2ea17721b826a93be577ab7a7796f24bf'],
+    // Revision 46 (quick play-the-ball edge, #1630) changes both again (577 was c4a79d42…, 911 was 00bc33a0…).
+    [577, '7938edb5627c2ac52a6edc04c54fe1f45e636dad5fe3fe7451b3115bf684d2ed'],
     // With #1625's specials off, seed 911's goal-line fingerprint is a16137af… (3bc813f0… was measured with specials on).
-    [911, '764ae90e6240e3fe90f3df64c97ac99bcd2b714ff73e27f07cc13b3dd6c90388'],
+    [911, '8f8ef823a566030613e5cfb4b8a69232b036811bd2af83444b2b9124dd28f2c0'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     // The big one and Line him up (#1582, revision 43) move rival kickers' and hookers' matches; with
     // specials off both careers hold their fingerprints, so the pin plays with specials off.
