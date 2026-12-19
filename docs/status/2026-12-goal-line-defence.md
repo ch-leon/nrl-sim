@@ -1,6 +1,6 @@
 # Goal-line defence · #1629
 
-18 December 2026 · Engine revision 43 · Awaiting Leon’s phone play-test
+18 December 2026 · Engine revision 44 (43 before the merge with #1625) · Awaiting Leon’s phone play-test
 
 The line sets up on its own try line when the mark is inside 10 m. A defender
 still has to reach the line to become eligible. He brakes earlier at goal and
@@ -12,7 +12,8 @@ cover. The fullback can sweep deeper and the two markers still stand square.
 150 full LiveSim matches per version, seeds 1–150, default 60 m field,
 equal 60-rated sideSheet teams, both directions. The baseline on 7f874bd1
 reproduced the issue’s play and try counts. Setting `live.holdGoalLine` to 0
-also reproduced those counts on revision 43.
+also reproduced those counts on this change (measured as revision 43,
+before #1625 took that number; it ships as 44).
 
 Count a play on the transition from ruck to play. Measure from the mark to
 the defending try line when the dummy-half moves the ball. Count a try for

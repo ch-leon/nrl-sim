@@ -1,7 +1,7 @@
 // Reproduce trajectories recorded before revision 37. Only use for tests
 // whose seed, event tick or scripted sequence depends on the old movement.
 // Also restores the pre-rev-41 gas (0.5 s base tank, no line-break second wind).
-// Replay the old uncapped defensive line too (before revision 43).
+// Replay the old uncapped defensive line too (before revision 44).
 import { onTestFinished } from 'vitest';
 import { applyTuning } from '../../src/match/league/tuning';
 

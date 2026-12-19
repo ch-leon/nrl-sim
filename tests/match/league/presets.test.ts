@@ -131,7 +131,7 @@ describe('tactics in the live sim', () => {
     expect(count(grind, 'step', 'home')).toBeLessThan(count(wide, 'step', 'home'));
   }, 240_000);
   it('a Kick-chase side kicks more often and bombs more; All-out offloads most of all', () => {
-    // Both sides play the same style. On revision 43, 48 seeds reversed the kick
+    // Both sides play the same style. With the goal-line hold (#1629), 48 seeds reversed the kick
     // count (257 vs 271). Across 200 seeds Kick-chase leads 1152 to 1034.
     const bal = events(sheet('H'), away, 200, SECS * 4);
     const kc = events(sheet('H', 'kick-chase'), sheet('A', 'kick-chase'), 200, SECS * 4);
