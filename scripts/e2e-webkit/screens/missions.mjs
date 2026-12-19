@@ -1,7 +1,7 @@
 // #999: the Missions screen on an iPhone held sideways (667×375 and 844×390), at Normal and
 // Large text. A fresh Local career plays to Week 5 (Round 1) and builds a Scout Office; the
 // offers are put straight on the live career (how they turn up is tested in vitest). Opened
-// from Squad ▸ ⋯ it shows the Roundabout and the Bush Bus on offer, then the bus blocked
+// from SEASON ▸ Events (#1377) it shows the Roundabout and the Bush Bus on offer, then the bus blocked
 // without a Scout Office and short of Electrolytes, each with its reason. It walks the send flow
 // (offer, the player step with the blocked players and their reasons, the ask, a confirm
 // that lists both matches missed), Cancels (nothing spent), confirms (he is away, the offer
@@ -17,7 +17,8 @@
 // that (a Card Week career is a different start). Screenshots go to e2e-output/webkit/missions/.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, setupStep, squadMenu } from '../common.mjs';
+import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, setupStep } from '../common.mjs';
+import { textSize } from '../text/textSize.mjs';
 
 const SCREEN = '[data-missions-screen]';
 const PICK = '[data-mission-pick]';
@@ -25,18 +26,6 @@ const ASK = '[data-mission-ask]';
 const CONFIRM = '[data-mission-dialog]';
 const CALL = '[data-mission-call-dialog]';
 const SIZES = [[667, 375], [844, 390]];
-
-/** Put a text size on the root the way Settings does, and in the save (drills.mjs). */
-async function textSize(page, size) {
-  await page.evaluate((size) => {
-    window.__nrlState().settings.textSize = size;
-    const root = document.documentElement;
-    if (size === 'normal') { root.removeAttribute('data-text-size'); root.style.removeProperty('--nrl-text-scale'); return; }
-    root.setAttribute('data-text-size', size);
-    root.style.setProperty('--nrl-text-scale', size === 'large' ? '1.15' : '1.3');
-  }, size);
-  await page.waitForTimeout(200);
-}
 
 /**
  * Every text block under `root` (`texts`) reads whole. Each is scrolled into view, then must
@@ -66,7 +55,7 @@ function fitProblems(page, root, texts, boxes, mayCut = '') {
       if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`${label(text)} is off the ${innerWidth}×${innerHeight} screen`);
       const cs = getComputedStyle(text);
       // `mayCut` (a Squad name, as every row there does) may end in an ellipsis across, keeping
-      // the 3em a squeezed name keeps (recruit.ts); never cut top or bottom.
+      // the 3em a squeezed name keeps (playerTable.ts); never cut top or bottom.
       const cutOk = mayCut && text.matches(mayCut);
       if (cutOk && r.width < 3 * parseFloat(cs.fontSize) - 1) out.push(`${label(text)} is ${Math.round(r.width)}px wide, under 3em`);
       if (cs.overflow !== 'visible' && ((!cutOk && text.scrollWidth > text.clientWidth + 1) || text.scrollHeight > text.clientHeight + 1)) out.push(`${label(text)} is cut`);
@@ -108,8 +97,7 @@ const DIALOG_BOX = '.nrl-missions-cline, .nrl-drills-dialog';
 
 /**
  * Each button scrolled into view: inside the screen, a finger's size, and what a tap at its
- * centre hits (the toasts hidden: they float over everything for a few seconds and are not
- * the screen's).
+ * centre hits once the notice queue has cleared.
  */
 function tapProblems(page, buttons) {
   return page.evaluate((buttons) => {
@@ -248,16 +236,12 @@ function clearOfHeads(page, row) {
 const landed = (page, row) => page.evaluate((row) =>
   Promise.all((document.querySelector(row)?.closest('.nrl-screen-region')?.getAnimations() ?? []).map((a) => a.finished.catch(() => {}))), row);
 
-/** Show or hide the toasts (hidden while measuring and for the shot: a new one would come back otherwise). */
-const toasts = (page, show) => page.evaluate((show) => {
-  document.getElementById('e2e-no-toasts')?.remove();
-  if (show) return;
-  const style = document.createElement('style');
-  style.id = 'e2e-no-toasts';
-  // The room a list keeps under a toast (toasts.ts listReserve) goes with it: the step is measured as it is with no toast up.
-  style.textContent = '.nrl-toast-lane { visibility: hidden !important; } .nrl-toast-reserve::after { height: 0 !important; }';
-  document.head.append(style);
-}, show);
+/** Measure the unobstructed layout, including the space the game returns when a notice ends.
+ * clubOfferCards.mjs exercises the same action with live queued notices. */
+function waitForClearLayout(page) {
+  return page.waitForFunction(() => !document.querySelector('.nrl-toast-lane:not([hidden]) > .nrl-toast') &&
+    !document.documentElement.style.getPropertyValue('--nrl-toast-lift'), null, { timeout: 45000 });
+}
 
 /**
  * Check `root` reads whole and its buttons are tappable, note how many blocks were measured,
@@ -265,7 +249,7 @@ const toasts = (page, show) => page.evaluate((show) => {
  */
 async function look(page, rec, shot, tag, root, texts, boxes, buttons = [], view = null, open = null) {
   await page.waitForTimeout(350); // a dialog's entrance
-  await toasts(page, false);
+  await waitForClearLayout(page);
   // A dialog first as it opens, before anything is scrolled into view.
   if (open) {
     const { out, nums } = await openProblems(page, root, open.texts ?? texts, buttons, open.list === true);
@@ -281,14 +265,12 @@ async function look(page, rec, shot, tag, root, texts, boxes, buttons = [], view
     if (view) document.querySelector(view)?.scrollIntoView({ block: 'end' });
   }, [root, view]);
   await shot(tag);
-  await toasts(page, true);
 }
 
-/** Open Missions as a player does: Squad, then ⋯ ▸ Missions. */
+/** Open Missions as a player does: SEASON ▸ Events, the Missions screen with the club loop on (#1377). */
 async function openMissions(page) {
   await openNav(page, 'club');
-  await openNav(page, 'squad');
-  await squadMenu(page, '[data-squad-missions]');
+  await openNav(page, 'events');
   await page.locator(SCREEN).waitFor();
 }
 
@@ -452,7 +434,7 @@ export async function runMissions(browser) {
     await everySize(async (size) => {
       await scene(page);
       await openMissions(page);
-      await look(page, rec, shot, `${size}-offers`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [`${SCREEN} [data-mission-send="roundabout"]`, `${SCREEN} [data-mission-offer="bushBus"]`, `${SCREEN} [data-back]`]);
+      await look(page, rec, shot, `${size}-offers`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [`${SCREEN} [data-mission-send="roundabout"]`, `${SCREEN} [data-mission-offer="bushBus"]`, `${SCREEN} [data-dock-seg="events"]`]);
       // The second offer, scrolled to: the Bush Bus with every term showing.
       await look(page, rec, shot, `${size}-offers-bus`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [], `${SCREEN} [data-mission-offer="bushBus"]`);
       // Show and Tell while the club has no scarf: its Brings back names Nan's Scarf and what it does (#1013).
@@ -526,7 +508,7 @@ export async function runMissions(browser) {
         }, [id, long]);
         await openNav(page, 'club');
         await openNav(page, 'squad');
-        await toasts(page, false);
+        await waitForClearLayout(page);
         const row = `[data-mission-absence="${id}"]`;
         await landed(page, row); // the rects below are compared with each other: none while the sheet moves
         const placed = await clearOfHeads(page, row);
@@ -538,7 +520,6 @@ export async function runMissions(browser) {
         rec.problems.push(...boxed.out.map((p) => `${tag}: ${p}`));
         rec.notes.push(`${tag} ${boxed.h}px, ${placed.below}px below the sticky head`);
         if (id === goer.id) await shot(`${size}-squad-away${long ? '-long' : ''}`);
-        await toasts(page, true);
         await page.evaluate(([id, name]) => { window.__nrlState().squad.find((q) => q.id === id).name = name; }, [id, was]);
       }
       await page.evaluate((id) => { window.__nrlState().clubLoop.missions.out.playerId = id; }, goer.id);

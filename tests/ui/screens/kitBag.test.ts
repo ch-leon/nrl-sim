@@ -8,6 +8,7 @@ import { getState, loadState, setState, type GameState } from '../../../src/core
 import { clearHeldWeek, clearTickHooks } from '../../../src/core/time';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { openKitBagScreen } from '../../../src/ui/screens/kitBag';
+import { GEAR, GEAR_IDS } from '../../../src/data/gear';
 import { grantGear } from '../../../src/systems/gear';
 import { openSquadScreen } from '../../../src/ui/screens/squad';
 import { StubNode, stubDocument } from '../stubDom';
@@ -56,6 +57,30 @@ function openBag(): StubNode {
 }
 
 describe('the Kit bag screen', () => {
+  it('matches each locked and owned card to its gear, even with a repeated grant and reverse inventory order', () => {
+    install({ electrolytes: 0, smarts: 0 });
+    const screen = openBag();
+    const check = (locked: boolean): void => {
+      const cards = screen.querySelectorAll('[data-kit-item]');
+      expect(cards.map(card => card.attrs['data-kit-item'])).toEqual(GEAR_IDS);
+      cards.forEach((card, i) => {
+        const item = GEAR[i]!;
+        expect(card.querySelector('.nrl-cardpart-title')?.textContent).toBe(item.name);
+        expect(card.attrs['aria-label']).toContain(item.name);
+        expect(card.attrs['data-state']).toBe(locked ? 'locked' : undefined);
+        expect(card.querySelector('.nrl-cardpart-band-word')?.textContent).toBe(locked ? 'Locked' : undefined);
+        expect(card.querySelector('[data-gear-icon]')?.attrs).toMatchObject({
+          'data-gear-icon': item.id, alt: '', 'aria-hidden': 'true', width: '48',
+        });
+      });
+    };
+    check(true);
+    const state = [...GEAR].reverse().reduce((state, item) => grantGear(state, item.id, item.source).state, getState());
+    setState(grantGear(state, 'goldLaces', 'minorPremiership').state);
+    check(false);
+    expect(screen.querySelector('.nrl-kit-count')?.textContent).toBe(`${GEAR.length} of ${GEAR.length}`);
+  });
+
   it('shows every piece of gear as a Squad card; unowned ones are locked, selectable and say where to get them', () => {
     install({ electrolytes: 0, smarts: 0 });
     const state = getState();
@@ -75,6 +100,23 @@ describe('the Kit bag screen', () => {
     expect(give.disabled).toBe(true);
     expect(screen.all().find(n => n.attrs.id === 'nrl-kit-why')!.textContent).not.toBe('');
     expect(screen.querySelector('[data-kit-player]')).toBeNull();
+  });
+
+  it("frames each card in its tier, locked or owned: Rare for Kev's Last Pair, Gold for The Go-Fasters, else Common (#1584)", () => {
+    install({ electrolytes: 0, smarts: 0 });
+    const tiers = (screen: StubNode) => Object.fromEntries(screen.querySelectorAll('[data-kit-item]').map(card =>
+      [card.attrs['data-kit-item'], [card.attrs['data-tier'], card.querySelector('.nrl-cardpart-tag')?.textContent]]));
+    const expected = Object.fromEntries(GEAR.map(item => [item.id,
+      item.id === 'kevsLastPair' ? ['rare', 'Rare'] : item.id === 'goFasters' ? ['gold', 'Gold'] : ['common', 'Common']]));
+    expect(tiers(openBag())).toEqual(expected);
+    closeScreen();
+    setState(grantGear(getState(), 'goFasters', 'openCupTitle').state);
+    const screen = openBag();
+    expect(tiers(screen)).toEqual(expected);
+    const boots = screen.querySelector('[data-kit-item="goFasters"]')!;
+    expect(boots.attrs['data-state']).toBeUndefined();
+    expect(boots.attrs['aria-label']).toBe('Gear, Gold, The Go-Fasters');
+    expect(boots.querySelector('.nrl-cardpart-foil')).not.toBeNull();
   });
 
   it('an owned card offers the squad in the bar and keeps Give on', () => {
