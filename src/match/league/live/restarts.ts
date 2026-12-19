@@ -6,6 +6,7 @@ import { bounceFlight, kickFlight, landed, rollFlight, type BallState } from '..
 import type { ConversionSnap, QuickTapSnap, Side } from '../../core/snapshot';
 import { add, clamp, dist, scale, type Vec } from '../../core/vec';
 import { FIVE_EIGHTH, FULLBACK, KICKER } from '../roles';
+import { KICK_CONTEST } from '../kickContest';
 import { SECOND_KICKER } from '../lastTackle';
 import { CHASE } from '../chase';
 import { FATIGUE, tiredness } from '../fatigue';
@@ -44,7 +45,7 @@ export abstract class LiveRestarts extends LivePlay {
         this.dir = this.dirOf(this.attacking);
         this.tackles = 0;
         this.lastPlay = false;
-        this.lineX = this.mark.x + this.dir * LIVE.onsideM;
+        this.lineX = this.defensiveLineX(this.mark.x + this.dir * LIVE.onsideM);
       }
       // Offside as the ball is played (2e): more likely in a defence that rushes up.
       const defSide = other(this.attacking);
@@ -61,6 +62,7 @@ export abstract class LiveRestarts extends LivePlay {
       this.ball = rollFlight(c.body.pos, dhSpot, this.tick, this.indexOf(dh), LIVE.rollTicks);
       this.markers = this.currentMarkers().map((m) => this.indexOf(m));
       this.ruckPlayedAt = this.tick;
+      this.noteShortLine(ph.pace === 'quick');
       c.busyUntil = this.tick + LIVE.busyAfterPtb;
       c.pose = 'idle';
       c.poseUntil = 0;
@@ -70,7 +72,9 @@ export abstract class LiveRestarts extends LivePlay {
       ph.t0 = this.tick;
       return;
     }
-    // 'dh': wait for the heel to arrive, a beat, then move it.
+    // 'dh': wait for the heel to arrive, a beat, then move it. Flat chat (specials.md) goes from here until it is moved.
+    this.fireFlatChat();
+    this.fireBigOne();
     const h = this.holder();
     if (!h || h !== this.dummyHalf(this.attacking)) {
       const heel = this.ball.kind === 'flight' && this.ball.via === 'roll' && ph.heldAt === 0;
@@ -110,8 +114,10 @@ export abstract class LiveRestarts extends LivePlay {
     const decision = ph.decision ?? this.chooseRuck(h, release, ordinary);
     // A cancelled/invalid commitment becomes a carry, never a second unseen receiver draw.
     // A later explicit last-tackle kick call retains its deterministic DH-to-kicker override.
-    const calledKick = this.lastPlay && ['grubber', 'forty-twenty'].includes(this.callState[this.attacking].attack ?? '');
-    const kicker = calledKick || (decision.secondKicker && this.directedLastPlay()) ? this.kicker(this.attacking) : null;
+    // The big one (specials.md): the last-tackle kick is his, found the same way.
+    const big = this.lastPlay ? this.bigOneKicker(this.attacking) : null;
+    const calledKick = this.lastPlay && (big !== null || ['grubber', 'forty-twenty'].includes(this.callState[this.attacking].attack ?? ''));
+    const kicker = calledKick || (decision.secondKicker && this.directedLastPlay()) ? big ?? this.kicker(this.attacking) : null;
     const override = kicker && !this.locked(kicker) && this.tick >= kicker.busyUntil ? kicker : null;
     const receiver = decision.cancelled ? override : ph.decision ? this.ruckReceiver(ph)
       : decision.to ? this.at(decision.to.side, decision.to.slot) : null;
@@ -142,7 +148,7 @@ export abstract class LiveRestarts extends LivePlay {
   }
 
   private secondKickerAvailable(h: Player, p: Player): boolean {
-    return p.slot === FIVE_EIGHTH && p.side === h.side && p !== h && this.onField(p) && p.subFor === null
+    return (p.slot === FIVE_EIGHTH || p.slot === FULLBACK) && p.side === h.side && p !== h && this.onField(p) && p.subFor === null
       && this.retreatLine(p) === null && pickReceiver(h.body.pos, this.dir, [{
         idx: p.slot, pos: p.body.pos, busy: this.locked(p) || this.tick < p.busyUntil,
       }]) !== null;
@@ -159,6 +165,20 @@ export abstract class LiveRestarts extends LivePlay {
       space = Math.min(space, next);
     }
     return space;
+  }
+
+  /** A safe alternative after the pressure read. On a tie take the player with more space. */
+  private rotateKicker(h: Player, k: Player): Player | null {
+    if (SECOND_KICKER.on <= 0 || SECOND_KICKER.rotation <= 0 || this.directedLastPlay()
+      || k.slot !== KICKER || k === h || k.subFor !== null || this.pendingControl[h.side] || this.pendingPlay[h.side]) return null;
+    const space = Math.min(this.kickerSpace(k), LIVE.engageM);
+    const rating = (p: Player) => p.stats.kicking + 10 * traitBoost(p.traits, 'bigBoot');
+    const options = [this.at(h.side, FIVE_EIGHTH), this.at(h.side, FULLBACK)]
+      .filter(p => this.secondKickerAvailable(h, p) && this.kickerSpace(p) >= space);
+    if (!options.length) return null;
+    const best = options.sort((a, b) => rating(b) - rating(a) || this.kickerSpace(b) - this.kickerSpace(a))[0]!;
+    const chance = SECOND_KICKER.rotation + (rating(best) - rating(k)) * SECOND_KICKER.bootPerPoint;
+    return this.rng.next() < chance ? best : null;
   }
 
   protected secondKicker(h: Player, halfback: Player): Player | null {
@@ -190,17 +210,30 @@ export abstract class LiveRestarts extends LivePlay {
   private chooseRuck(h: Player, until: number, ordinary = true): RuckDecision {
     const last = this.tackles === SET_TACKLES - 1;
     let receiver: number | null = null, kicker = false, secondKicker = false, openSide = false;
-    if (last) {
+    // The big one (specials.md): the last-tackle pass finds him, with no second-kicker read or rotation roll.
+    const big = last ? this.bigOneKicker(this.attacking) : null;
+    if (big === h) {
+      // He is the dummy-half himself: he keeps it and kicks (no receiver, no dart roll).
+      const me = { side: h.side, slot: h.slot, who: h.key };
+      return { from: me, to: null, decidedAt: this.tick, until, kicker: false };
+    }
+    if (big) {
+      receiver = this.indexOf(big);
+      kicker = true;
+    } else if (last) {
       const k = this.kicker(this.attacking);
       if (!this.locked(k) && this.tick >= k.busyUntil) {
-        const alternate = this.secondKicker(h, k);
+        const alternate = this.secondKicker(h, k) ?? this.rotateKicker(h, k);
         receiver = this.indexOf(alternate ?? k);
         kicker = true;
         secondKicker = alternate !== null;
       }
     }
     // The coach's Grubber or 40/20 (#396): the dummy-half finds the kicker rather than dart (no roll for it).
-    const toKicker = last && receiver !== null && (this.callState[this.attacking].attack === 'grubber' || this.callState[this.attacking].attack === 'forty-twenty');
+    const toKicker = last && receiver !== null && (big !== null || this.callState[this.attacking].attack === 'grubber' || this.callState[this.attacking].attack === 'forty-twenty');
+    // Flat chat (specials.md): on its play the dummy-half finds him the same way, with no roll for it.
+    const flat = receiver === null ? this.flatChatTarget(h) : null;
+    if (flat) receiver = this.indexOf(flat);
     if (receiver === null) {
       // The first receiver (#649): weighted like an open-play pass while it is on at the ruck, one roll before the dart's.
       receiver = LIVE.receiverMargin > 0 && LIVE.receiverAtRuck > 0
@@ -214,7 +247,7 @@ export abstract class LiveRestarts extends LivePlay {
       }
     }
     let tiredMarker = false;
-    if (receiver !== null && !toKicker) {
+    if (receiver !== null && !toKicker && !flat) {
       const roll = this.rng.next();
       const base = roll < LIVE.dartChance;
       const markerLegs = ordinary && !this.callState[h.side].attack ? this.markerTiredness(h) : null;
@@ -228,7 +261,8 @@ export abstract class LiveRestarts extends LivePlay {
     return { from: ref(h), to: receiver === null ? null : ref(this.players[receiver]!), decidedAt: this.tick, until, kicker,
       ...(secondKicker && receiver !== null ? { secondKicker: true } : {}),
       ...(tiredMarker ? { tiredMarker: true } : {}),
-      ...(openSide && receiver !== null ? { openSide: true } : {}) };
+      ...(openSide && receiver !== null ? { openSide: true } : {}),
+      ...(flat ? { flatChat: true } : {}) };
   }
 
   /** Pure identity/eligibility check, also used by snapshot projection. Never recruits a replacement. */
@@ -240,7 +274,8 @@ export abstract class LiveRestarts extends LivePlay {
     const to = this.side(h.side).find(p => p.side === d.to!.side && p.slot === d.to!.slot && p.key === d.to!.who);
     if (!to) return null;
     if (d.secondKicker) return !this.directedLastPlay() && this.secondKickerAvailable(h, to) ? to : null;
-    if (d.kicker) return to === this.kicker(h.side) && !this.locked(to) && this.tick >= to.busyUntil ? to : null;
+    if (d.kicker) return to === (this.bigOneKicker(h.side) ?? this.kicker(h.side)) && !this.locked(to) && this.tick >= to.busyUntil ? to : null;
+    if (d.flatChat) return this.flatChatTarget(h) === to ? to : null;
     if (d.openSide) {
       const shape = this.currentAttackShape();
       return shape?.openSide && this.wideReceiver(h, shape) === to
@@ -360,7 +395,7 @@ export abstract class LiveRestarts extends LivePlay {
         this.events[this.events.length - 1]!.detail = kf && kf.side === loser ? 'kick' : 'loose';
       }
       const spot = touchRestartSpot(at);
-      this.endKick(feed, spot);
+      this.endKick(feed, spot, true);
       this.startSetPiece(feed, spot, 'ptb');
       return;
     }
@@ -380,10 +415,11 @@ export abstract class LiveRestarts extends LivePlay {
   }
 
   /** A kick in play has ended with `side` getting the ball at `at`: if that is the other side, count the metres the kick won. */
-  protected endKick(side: Side, at: Vec): void {
+  protected endKick(side: Side, at: Vec, touch = false): void {
     const kf = this.kickFrom;
     if (!kf) return;
     this.kickFrom = null;
+    this.bigOneKickEnded(kf, side, at, touch);
     if (side === kf.side) return;
     this.kickMetres[kf.side] += (at.x - kf.x) * this.dirOf(kf.side);
     this.kicksMeasured[kf.side]++;
@@ -393,7 +429,7 @@ export abstract class LiveRestarts extends LivePlay {
   /**
    * A defender with the ball in his own in-goal off the other side's kick: with
    * an attacker close or deep in-goal he grounds it for a 20 m restart; else he
-   * runs it out. Having raced an attacker to a grubber (#99) he grounds it.
+   * runs it out. A defender who beats the chase to a grubber concedes a drop-out.
    * Returns true when he grounded it.
    */
   protected groundInGoal(p: Player, raced = false): boolean {
@@ -406,6 +442,12 @@ export abstract class LiveRestarts extends LivePlay {
     if (this.siren) {
       this.emit('dead-ball', `${p.name} grounds it in-goal`, p);
       this.endHalf();
+      return true;
+    }
+    if (raced && KICK_CONTEST.grubber.forceDropOut > 0) {
+      this.emit('dead-ball', `${p.name} grounds the grubber — forced drop-out!`, p);
+      this.events[this.events.length - 1]!.detail = 'drop-out';
+      this.startDropOut(p.side);
       return true;
     }
     this.emit('dead-ball', `${p.name} grounds it in-goal — 20-metre restart`, p);
@@ -438,7 +480,7 @@ export abstract class LiveRestarts extends LivePlay {
     this.retreat = null;
     this.kickFrom = null;
     this.mark = { ...spot };
-    this.lineX = spot.x + this.dir * LIVE.onsideM;
+    this.lineX = this.defensiveLineX(spot.x + this.dir * LIVE.onsideM);
     this.phase = { kind: 'set-piece', t0: this.tick, side, spot: { ...spot }, how, player: this.indexOf(pick), ...(tapOrigin ? { tapOrigin } : {}) };
   }
 
@@ -526,6 +568,7 @@ export abstract class LiveRestarts extends LivePlay {
 
   /** A goal-line drop-out by `side`, from the middle of its own try line. */
   protected startDropOut(side: Side): void {
+    this.bigOneDropOut(side);
     const kicking = side;
     this.ball = { kind: 'held', by: this.indexOf(this.kicker(kicking)) };
     this.attacking = other(kicking);

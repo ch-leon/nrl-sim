@@ -1,8 +1,7 @@
 import { previewWeeklyFatigue } from '../../systems/fatiguePreview';
 import { fatigueBonusMatchNote } from '../weeklyFatigue';
 import { matchupRead, counterRead, fitRead } from '../matchupRead';
-import { teamSheetFromSquad } from '../../match/league/sheets';
-import { isSelectable, resolveLineup, validTactics } from '../../systems/lineup';
+import { validTactics } from '../../systems/lineup';
 // src/ui/screens/fixtures.ts — the League sheet: ladder + fixtures (BAK-184, WU-7;
 // Broadcast Quiet 3h). Built from the src/ui/dom.ts helper kit (no Phaser).
 // One sheet, two columns: the ladder on the left (the club's row starred, a
@@ -19,32 +18,34 @@ import { isSelectable, resolveLineup, validTactics } from '../../systems/lineup'
 // No nav registration here — the orchestrator wires openFixturesScreen /
 // openLadderScreen into the nav bar (main.ts).
 
-import { el, button, hintScroll, openModal, openScreen, ensureStyles } from '../dom';
+import { el, button, hintScroll, openModal, openScreen, ensureStyles, screenHead, RAIL_QUERY } from '../dom';
+import { seasonTabs } from '../dockTabs';
 import { getState, type GameState, type Fixture, type LadderRow, type RivalClub, type WeatherKind } from '../../core/state';
 import { bus } from '../../core/events';
 import { currentRound } from '../../core/season';
 import { weekHeld } from '../../core/time';
 import { playerMatchPending } from '../../systems/matchday';
 import { leagueSeasonView, leagueFixtureActivity, remainingLeagueFixtures, leagueChoiceRequired, nextSeasonFixture, type LeagueFixtureView, type LeagueSeasonView } from '../../systems/leagueSeasonView';
-import { PLAYER_ID } from '../../systems/fixtures';
+import { CONVENTIONAL_FINALS_SIZE, PLAYER_ID } from '../../systems/fixtures';
 import { seasonFormGuide, matchStage, nextFixture, nextMatchPreview, type ClubResult, type FormResult, type PreviewSide } from '../../systems/league';
 import { SEASON_ROUNDS } from '../../config';
 import { openRivalSquad } from './rivalSquad';
-import { playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
+import { kickoffRoster, playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
 import { hasStaff } from '../../systems/staff';
 import { styleLine, whenBehindLine } from '../tacticsBlurbs';
-import { shortName } from './matchReport';
+import { shortName } from '../../match/view/commentary';
 import { buildOpenCupCard } from './openCupEntry';
 import { starsForOverall } from '../../data/player';
 import { ensurePartsStyles, starsEl } from '../parts';
 import { buildIndividualChallengeCards } from './individualChallenges';
 import { buildSkillsCampCard } from './playerAssignments';
-import { awayPlayerIds } from '../../systems/playerAssignments';
 import { ordinal } from '../../utils/ordinal';
 import { fmtMoney } from '../../utils/money';
 import { careerPath } from '../../systems/careerPath';
 import { leagueTitleRewardPreview } from '../../systems/leagueTitleRewards';
 import { openHistoryScreen } from './history';
+import { finalsStatusRow, SEASON_STATUS_CSS } from '../seasonStatus';
+import { boardWantsBlock, boardSummary } from '../boardGoals';
 
 // ── Pure view helpers (unit-tested) ───────────────────────────────────────────
 
@@ -142,9 +143,6 @@ export function fixturesByRound(fixtures: readonly Fixture[]): Array<{ round: nu
     .sort((a, b) => a - b)
     .map((round) => ({ round, fixtures: byRound.get(round) as Fixture[] }));
 }
-
-/** The top eight make the finals (systems/fixtures finalsSeeds); the ladder's dashed line sits under 8th. */
-export const FINALS_PLACES = 8;
 
 /**
  * The ladder's heading (3h): "LADDER · AFTER R2" once a round is in, "LADDER ·
@@ -287,8 +285,9 @@ function buildCalendarFixtures(state: GameState, view: LeagueSeasonView): League
   render();
   const currentText = view.choiceRequired ? 'League selection required' : `Week ${state.week} · ${view.currentLabel}`;
   const next = view.choiceRequired ? null : nextOpponentCard(state);
+  // The next card already says which week and stage it is; the line repeats it only without one.
   col.append(...(next ? [next] : []), el('div', { class: 'nrl-fixtures-head' }, label, toggle),
-    el('p', { class: 'nrl-league-foot', text: currentText }), list);
+    ...(next ? [] : [el('p', { class: 'nrl-league-foot', text: currentText })]), list);
   return { el: col, ...scroll };
 }
 
@@ -331,7 +330,7 @@ export function clubLabels(clubs: readonly { id: string; name: string }[]): Reco
   return m;
 }
 
-/** Open the League sheet ('fixtures' lights League; so does 'ladder', which it holds). */
+/** Open SEASON ▸ Fixtures or Ladder (#1377: SEASON holds both keys; one sheet shows the two side by side). */
 export interface LeagueScreenOptions { onChooseLeague?: () => void }
 
 export function openFixturesScreen(opts: LeagueScreenOptions = {}): HTMLElement {
@@ -351,6 +350,8 @@ export function openLadderScreen(opts: LeagueScreenOptions = {}): HTMLElement {
 function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions): HTMLElement {
   ensureLeagueStyles();
   const sheet = el('div', { class: 'nrl-screen nrl-league' });
+  // SEASON's segments over the ladder's column (#1377).
+  const head = screenHead('', { lead: [seasonTabs(key)] });
   let cols: LeagueColumn[] = [];
   const drop = (): void => { for (const c of cols) c.drop?.(); };
   const draw = (): void => {
@@ -359,13 +360,27 @@ function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions)
     cols = [buildLadder(state), buildFixtures(state)];
     const view = leagueSeasonView(state);
     sheet.classList.toggle('nrl-league-calendar', !!view);
+    // The strip (#1651): the league's name and one chip each for the board,
+    // the career path and the season's cups and camps; a tap opens that block under the strip.
+    let choice: HTMLElement | null = null;
+    let about: HTMLElement | null = null;
+    let aboutLabel = 'About this league';
+    const extras: HTMLElement[] = [];
     if (view) {
       const path = careerPath(state);
+      const format = `Nines · ${view.fieldSize} clubs · ${view.regularRounds} regular rounds · ${view.finalsSize ? `Top ${view.finalsSize} finals` : 'No finals'} · ${view.calendar.slots.length} weeks`;
+      about = path ? buildCareerPath(state, view.division.rank, path, format)
+        : el('section', { class: 'nrl-league-path', attrs: { 'aria-label': 'This league' } },
+          el('h3', { text: view.division.name }), el('p', { class: 'nrl-league-path-format', text: format }), el('p', { text: view.goal }));
+      if (path) aboutLabel = 'Career path';
+      const cup = buildOpenCupCard(state, () => sheet.querySelector('[data-open-cup-details]'));
+      const camp = buildSkillsCampCard(state, () => sheet.querySelector('[data-camp-details]'));
+      extras.push(...(camp ? [camp] : []), ...(cup ? [cup] : []), ...buildIndividualChallengeCards(state));
+      // A league still to choose keeps its heading and the button: that is the one thing to do here.
       const heading = el('div', { class: 'nrl-league-calendar-heading' },
-        el('h2', { text: view.division.name }),
-        el('p', { text: `Nines · ${view.fieldSize} clubs · ${view.regularRounds} regular rounds · ${view.finalsSize ? `Top ${view.finalsSize} finals` : 'No finals'} · ${view.calendar.slots.length} weeks` }));
-      if (!view.choiceRequired && !path) heading.append(el('p', { text: view.goal }));
+        el('h2', { text: view.division.name }), el('p', { text: format }));
       if (view.choiceRequired) {
+        choice = heading;
         heading.append(el('p', { text: view.phase === 'initial-choice' ? 'Choose and confirm your league before playing. This is the proposed opening schedule.' : 'Season complete. Choose your next league before playing.' }));
         if (opts.onChooseLeague && !state.sacked) {
           const choose = button(view.phase === 'initial-choice' ? 'Choose league' : 'Choose next league', () => {
@@ -376,12 +391,18 @@ function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions)
           heading.append(choose);
         }
       }
-      const cup = buildOpenCupCard(state, () => sheet.querySelector('[data-open-cup-details]'));
-      const camp = buildSkillsCampCard(state, () => sheet.querySelector('[data-camp-details]'));
-      cols[0]!.el.prepend(heading, ...(path ? [buildCareerPath(state, view.division.rank, path)] : []),
-        ...(camp ? [camp] : []), ...(cup ? [cup] : []), ...buildIndividualChallengeCards(state));
     }
-    sheet.replaceChildren(...cols.map((c) => c.el));
+    // "The board wants" (#1379) behind the strip's first chip; the finals atop the fixtures (#1378).
+    const board = boardWantsBlock(state, 'ladder');
+    const strip = leagueStrip(view?.division.name ?? null, [
+      ...(board ? [{ id: 'board' as const, label: 'Board', sub: boardSummary(state), body: [board] }] : []),
+      ...(about ? [{ id: 'about' as const, label: aboutLabel, body: [about] }] : []),
+      ...(extras.length ? [{ id: 'extras' as const, label: 'Cups & camps', sub: { text: String(extras.length), tone: 'warn' as const }, body: extras }] : []),
+    ]);
+    cols[0]!.el.prepend(...(choice ? [choice] : []), ...(strip ? [strip] : []));
+    const finals = finalsStatusRow(state);
+    if (finals) cols[1]!.el.prepend(finals);
+    sheet.replaceChildren(head, ...cols.map((c) => c.el));
   };
   // Each column goes back where it was, and the preview over the sheet is of the match now coming.
   const redraw = (): void => {
@@ -414,11 +435,54 @@ function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions)
   return opened;
 }
 
-function buildCareerPath(state: GameState, rank: number, path: NonNullable<ReturnType<typeof careerPath>>): HTMLElement {
+/** The strip's blocks (#1651): the board, the league and its career path, the season's cups and camps. */
+type LeaguePanel = 'board' | 'about' | 'extras';
+interface StripItem { id: LeaguePanel; label: string; sub?: { text: string; tone: 'pos' | 'warn' | 'neg' | 'quiet'; patience?: number; max?: number }; body: HTMLElement[] }
+
+/** The block open under the strip: held while the sheet is drawn again (a week, a signing) and between visits. */
+let leaguePanel: LeaguePanel | null = null;
+
+/**
+ * One line over the ladder (#1651): the league's name, then a chip a block, each with its state in
+ * a few words. A tap opens that block under the line, another closes it; one is open at a time, so
+ * the ladder is never more than one block down. The closed blocks stay in the page, hidden.
+ */
+function leagueStrip(name: string | null, items: StripItem[]): HTMLElement | null {
+  if (!items.length && !name) return null;
+  if (!items.some((i) => i.id === leaguePanel)) leaguePanel = null;
+  const bodies = items.map((item) => el('div', { class: 'nrl-league-panel', attrs: { id: `nrl-league-panel-${item.id}`, 'data-league-panel': item.id } }, ...item.body));
+  const chips = items.map((item) => {
+    const chip = el('button', { class: 'nrl-league-chip', attrs: { type: 'button', 'aria-controls': `nrl-league-panel-${item.id}`, 'data-league-chip': item.id } },
+      el('span', { class: 'nrl-league-chip-label', text: item.label }),
+      ...(item.sub ? [el('span', { class: `nrl-league-chip-sub nrl-league-tone-${item.sub.tone}`, text: item.sub.text })] : []),
+      // Board patience as the board block's pips, small: red at two or less.
+      ...(item.sub?.max ? [el('span', { class: `nrl-league-chip-pips${(item.sub.patience ?? 0) <= 2 ? ' nrl-league-chip-pips-low' : ''}`,
+        attrs: { 'aria-label': `Patience ${item.sub.patience} of ${item.sub.max}`, title: `Board patience ${item.sub.patience}/${item.sub.max}` } },
+      ...Array.from({ length: item.sub.max }, (_, i) => el('i', { class: i < (item.sub!.patience ?? 0) ? 'on' : '' })))] : []),
+      el('span', { class: 'nrl-league-chip-go', attrs: { 'aria-hidden': 'true' } }));
+    chip.addEventListener('click', () => { leaguePanel = leaguePanel === item.id ? null : item.id; show(); });
+    return chip;
+  });
+  const show = (): void => {
+    items.forEach((item, i) => {
+      chips[i]!.setAttribute('aria-expanded', String(leaguePanel === item.id));
+      bodies[i]!.hidden = leaguePanel !== item.id;
+    });
+  };
+  show();
+  return el('div', { class: 'nrl-league-top', attrs: { 'data-league-strip': '' } },
+    el('div', { class: 'nrl-league-strip', attrs: { role: 'group', 'aria-label': 'This season' } },
+      ...(name ? [el('h2', { class: 'nrl-league-strip-name', text: name })] : []),
+      el('div', { class: 'nrl-league-chips' }, ...chips)),
+    ...bodies);
+}
+
+function buildCareerPath(state: GameState, rank: number, path: NonNullable<ReturnType<typeof careerPath>>, format: string): HTMLElement {
   const titleReward = path.prize && leagueTitleRewardPreview(state, rank);
   const winSeason = path.firstWinSeason;
   return el('section', { class: 'nrl-league-path', attrs: { 'aria-label': 'Career path', 'data-league-career-path': '' } },
     el('h3', { text: 'Career path' }),
+    el('p', { class: 'nrl-league-path-format', text: format }),
     el('ol', { attrs: { role: 'list' } }, ...path.steps.map(step => el('li', {
       attrs: step.current ? { 'aria-current': 'step' } : {},
     }, el('strong', { text: step.name }), el('span', { text: step.detail })))),
@@ -510,7 +574,7 @@ function buildLadder(state: GameState): LeagueColumn {
   const full = clubNameMap(clubs);
   const rows = ladderView(ladder, names, state.clubId);
   const draws = ladderHasDraws(rows);
-  const cut = Math.min(view?.finalsSize ?? FINALS_PLACES, rows.length);
+  const cut = Math.min(view?.finalsSize ?? CONVENTIONAL_FINALS_SIZE, rows.length);
 
   const table = el('table', { class: `nrl-table nrl-ladder-table${draws ? ' nrl-ladder-draws' : ''}` });
   const cols = ['pos', 'club', 'n', 'n', ...(draws ? ['n'] : []), 'n', 'diff', 'pts', 'form'];
@@ -679,7 +743,9 @@ export function nextOpponentCard(state: GameState): HTMLElement | null {
   el('span', { class: 'nrl-next-card-top' },
     el('span', { class: 'nrl-next-card-when', text: `Next · ${stage} · ${where}` }),
     starsEl(starsForOverall(p.opponent.strength), { size: 12 })),
-  el('span', { class: 'nrl-next-card-who' }, stripe, el('span', { class: 'nrl-next-card-name', text: `${p.home || p.neutral ? 'v' : '@'} ${p.opponent.name}` })),
+  // The name the ladder and the fixtures under it use ("Cutters"); the preview has the whole of it.
+  el('span', { class: 'nrl-next-card-who' }, stripe, el('span', { class: 'nrl-next-card-name', attrs: { title: p.opponent.name },
+    text: `${p.home || p.neutral ? 'v' : '@'} ${clubLabels(view?.clubs ?? state.league.clubs)[p.opponent.id] ?? p.opponent.name}` })),
   el('span', { class: 'nrl-next-card-line', text: `${place}${record} · ${fmtHeadToHead(p.headToHead)}` }));
   return card;
 }
@@ -741,9 +807,7 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   };
   // How they play (N11): the style of the nine they would field today; the Guide's Tactics page explains the words.
   if (oppClub) {
-    const away = awayPlayerIds(state);
-    // With nobody fit there is no side to show (a club can have no fit players now): an empty read, not a throw.
-    const ours = state.squad.some((p) => isSelectable(p, away)) ? (teamSheetFromSquad(state.squad, state.clubId, state.clubName, ['#000000', '#ffffff'], resolveLineup(state.lineup, state.squad, away), away).roster ?? []) : [];
+    const ours = kickoffRoster(state);
     const context = playerRivalContext(state, ours);
     const style = rivalStyle(oppClub, context);
     const theirs = rivalSheet(oppClub, context).roster ?? [];
@@ -777,7 +841,7 @@ function ensureLeagueStyles(): void {
   if (document.getElementById(LEAGUE_STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = LEAGUE_STYLE_ID;
-  style.textContent = LEAGUE_CSS;
+  style.textContent = LEAGUE_CSS + SEASON_STATUS_CSS;
   document.head.appendChild(style);
 }
 
@@ -813,6 +877,33 @@ export const LEAGUE_CSS = `
   .nrl-next-card-name { font-size: 1rem; }
   .nrl-next-card-stripe { height: 18px; }
 }
+/* #1651: the league's name and a chip a block over the ladder; the open block below. */
+.nrl-league-top { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px; }
+/* One line on a phone on its side: the name gives way (to two lines, then "…") before a chip wraps. */
+.nrl-league-strip { display: flex; align-items: center; gap: 6px; }
+.nrl-league-strip-name { flex: 0 1000 auto; min-width: 3.5rem; margin: 0 4px 0 0; font-family: var(--nrl-f-label); font-size: 1rem; line-height: 1.1; font-weight: 700; letter-spacing: .02em; text-transform: uppercase;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.nrl-league-chips { flex: 0 0 auto; max-width: calc(100% - 3.5rem - 10px); display: flex; flex-wrap: wrap; gap: 6px; }
+.nrl-league-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px 0 12px; border: 1px solid var(--nrl-line); border-radius: 22px;
+  background: var(--nrl-panel); color: var(--nrl-text); font: inherit; font-size: .8125rem; cursor: pointer; white-space: nowrap; }
+.nrl-league-chip[aria-expanded="true"] { border-color: var(--nrl-accent); background: var(--nrl-me); }
+.nrl-league-chip:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 1px; }
+.nrl-league-chip-label { font-weight: 600; }
+.nrl-league-chip-sub { font-size: .75rem; }
+.nrl-league-tone-pos { color: var(--nrl-pos); }
+.nrl-league-tone-warn { color: var(--nrl-accent); }
+.nrl-league-tone-neg { color: var(--nrl-neg); }
+.nrl-league-tone-quiet { color: var(--nrl-text-2); }
+.nrl-league-chip-pips { display: inline-flex; gap: 2px; }
+.nrl-league-chip-pips i { width: 8px; height: 6px; border-radius: 3px; background: var(--nrl-line); }
+.nrl-league-chip-pips i.on { background: var(--nrl-text); }
+.nrl-league-chip-pips-low i.on { background: var(--nrl-neg); }
+.nrl-league-chip-go::before { content: '▾'; color: var(--nrl-muted); }
+.nrl-league-chip[aria-expanded="true"] .nrl-league-chip-go::before { content: '▴'; }
+.nrl-league-panel[hidden] { display: none; }
+.nrl-league-panel > * { margin-bottom: 0; }
+.nrl-league-panel > * + * { margin-top: 6px; }
+.nrl-league-path-format { color: var(--nrl-text-2); }
 .nrl-league-calendar-heading h2 { margin: 0; font-size: 1rem; }
 .nrl-league-calendar-heading p { font-size: 0.75rem; margin: 4px 0; }
 .nrl-league-calendar-heading { margin-bottom: 8px; }
@@ -829,11 +920,21 @@ export const LEAGUE_CSS = `
 .nrl-league-calendar-fixtures .nrl-fixture-res { white-space: normal; overflow-wrap: anywhere; text-align: right; max-width: 45%; }
 .nrl-league-calendar-fixtures .nrl-fixture-row { min-height: 44px; height: auto; }
 .nrl-league-calendar-fixtures .nrl-fixtures-round { white-space: normal; }
-.nrl-screen.nrl-league { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; }
+.nrl-screen.nrl-league { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 6px 18px; }
+/* SEASON's segments head the ladder's column only (#1377): the fixtures keep the sheet's full height. */
+.nrl-league > .nrl-screen-head { grid-column: 1; grid-row: 1; margin-bottom: 0; }
+.nrl-league > .nrl-league-ladder { grid-column: 1; grid-row: 2; }
+.nrl-league > .nrl-league-fixtures { grid-column: 2; grid-row: 1 / span 2; }
 .nrl-league-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* On short screens the ladder's whole column scrolls, so "The board wants" (#1379) above it never squashes the table. */
 @media (max-height: 420px) {
-  .nrl-league-calendar .nrl-league-ladder { display: block; overflow-y: auto; overscroll-behavior: contain; }
-  .nrl-league-calendar .nrl-ladder-scroll { overflow: visible; }
+  .nrl-league .nrl-league-ladder { display: block; overflow-y: auto; overscroll-behavior: contain; }
+  .nrl-league .nrl-ladder-scroll { overflow: visible; }
+}
+/* Safari's toolbars up (956×330): two of the ladder's 44px rows under the chip line (#1651). */
+@media (max-height: 400px) {
+  .nrl-league .nrl-league-top { margin-bottom: 2px; }
+  .nrl-league .nrl-ladder-top { min-height: 22px; }
 }
 .nrl-league-label { display: flex; align-items: center; min-height: 24px; }
 .nrl-league-empty { color: var(--nrl-muted); margin: 8px 0; }
@@ -949,7 +1050,9 @@ button.nrl-fixture-row:focus-visible { outline: 2px solid var(--nrl-accent); out
 .nrl-fixture { flex: 0 0 auto; font-size: 0.75rem; color: var(--nrl-text-2); padding: 3px 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-fixture[data-player] { background: var(--nrl-me); box-shadow: inset 3px 0 0 var(--nrl-accent); color: var(--nrl-text); font-weight: 600; }
 /* A narrow phone: the ladder takes a little more of the width. */
-@media (max-width: 700px) { .nrl-screen.nrl-league { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; } }
+@media (max-width: 700px) { .nrl-screen.nrl-league { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 6px 12px; } }
+/* Beside the rail (#1633) the sheet is a narrow phone's width too: the ladder's names need the same room. */
+@media ${RAIL_QUERY} { html:not([data-text-size]) .nrl-screen.nrl-league { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 6px 12px; } }
 
 /* The next-match preview: a dialog over the League sheet. */
 .nrl-dialog-region .nrl-modal.nrl-next-modal { width: min(100%, 640px); background: var(--nrl-navy); }
