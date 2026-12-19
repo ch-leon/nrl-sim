@@ -324,7 +324,8 @@ ${MOTION_CSS}
 .nrl-title-dif-name { font-family: 'Archivo Black', 'Arial Black', sans-serif; font-size: 1.25rem; line-height: 1.1; letter-spacing: -0.01em; text-transform: uppercase; }
 .nrl-title-starting-clubs { margin-top: 12px; display: grid; gap: 8px; }
 .nrl-title-presets { flex-wrap: wrap; }
-.nrl-title-presets .nrl-title-pick.nrl-title-dif { flex: 1 1 10rem; justify-content: center; }
+.nrl-title-presets .nrl-title-preset.nrl-title-dif { background: ${C.raised}; flex: 1 1 10rem; min-width: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; padding: 12px 14px; }
+.nrl-title-presets .nrl-title-preset[aria-pressed="true"], .nrl-title-presets .nrl-title-preset[aria-pressed="true"]:hover, .nrl-title-presets .nrl-title-preset[aria-pressed="true"]:active:not(:disabled) { background: ${C.text}; color: ${C.onAccent}; }
 .nrl-title-starting-clubs[hidden] { display: none; }
 .nrl-title-starting-clubs [aria-pressed="true"] { border-color: ${C.accent}; }
 .nrl-title-starting-clubs p { margin: 0; font-size: .875rem; line-height: 1.4; }
@@ -1120,14 +1121,14 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         ['thin', 'Silver City · Thin halves cover'],
         ['ready', 'Silver City · Ready reserve half'],
       ] as const).map(([id, label]) => {
-        const button = mkButton(label, 'data-nrl-mick-preset', 'nrl-title-pick nrl-title-dif');
+        const button = mkButton(label, 'data-nrl-mick-preset', 'nrl-title-dif nrl-title-preset');
         button.setAttribute('data-nrl-mick-preset', id);
         button.addEventListener('click', () => {
           mickPreset = id;
           refreshSilverCity();
         });
         presets.appendChild(button);
-        return button;
+        return [id, button] as const;
       });
       silverCity.appendChild(presets);
       silverCity.appendChild(mk('small', '', ' Silver City presets use the Silver City Miners, Silver City Oval, Normal difficulty and a fixed schedule. Your club name, ground and difficulty apply to Local.'));
@@ -1136,9 +1137,9 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const refreshSilverCity = (): void => {
         const academy = startingClub === 'academy';
         if (academy) mickPreset = 'local';
-        for (const button of presetButtons) {
+        for (const [id, button] of presetButtons) {
           button.disabled = academy;
-          button.setAttribute('aria-pressed', String(button.getAttribute('data-nrl-mick-preset') === mickPreset));
+          button.setAttribute('aria-pressed', String(id === mickPreset));
         }
       };
       localClub.addEventListener('click', refreshSilverCity);
