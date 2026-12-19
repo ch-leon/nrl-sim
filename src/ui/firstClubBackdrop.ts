@@ -1,4 +1,4 @@
-// The league picker and welcome card use DOM controls. Keep the grounds as a
+// The league picker, expiry warning and welcome card use DOM controls. Keep the grounds as a
 // slowly moving backdrop once the first real turf frame has painted. The clock
 // itself keeps running and existing owners keep their pause/sleep/visibility
 // state. This changes no sim/save input and never calls pause/resume/sleep/wake.
@@ -63,7 +63,7 @@ export function firstClubBackdrop(game: Phaser.Game): () => () => void {
     return () => {
       if (released) return;
       released = true;
-      // Confirm swaps picker → intro synchronously. Keep its already-painted backdrop.
+      // Confirm swaps picker → intro or warning synchronously. Keep its already-painted backdrop.
       if (holds && --holds === 0) queueMicrotask(() => { if (!holds) stop(); });
     };
   };

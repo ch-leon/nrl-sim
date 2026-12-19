@@ -7,7 +7,8 @@ import { openContractsScreen } from './screens/contracts';
  * `review` runs for Review contracts; by default it opens the Contracts sheet.
  */
 export function reviewContractExpiry(state: GameState, players: readonly Player[],
-  proceed: (modal: HTMLElement) => void, onChanged: () => void, review: () => void = () => { openContractsScreen(); }): void {
+  proceed: (modal: HTMLElement) => void, onChanged: () => void, review: () => void = () => { openContractsScreen(); },
+  holdBackdrop?: () => () => void): void {
   const remaining = state.squad.length - players.length;
   const title = `${players.length} of ${state.squad.length} players will leave`;
   const installation = stateInstallation();
@@ -44,7 +45,9 @@ export function reviewContractExpiry(state: GameState, players: readonly Player[
     names,
     el('div', { class: 'nrl-decisions-actions' }, continueAnyway, reviewButton), status);
   const opener = document.activeElement;
+  const releaseBackdrop = holdBackdrop?.();
   const modal = openModal(content, { closeButton: true, onRemove: () => {
+    releaseBackdrop?.();
     if (opener?.isConnected && opener instanceof HTMLElement) opener.focus();
   } });
   const dismiss = modal.querySelector<HTMLButtonElement>('.nrl-screen-x');

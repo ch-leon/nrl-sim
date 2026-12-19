@@ -627,11 +627,10 @@ async function boot(): Promise<void> {
     const state = getState();
     if (state.sacked || weekHeld() || playerMatchPending() || !leagueChoiceRequired(state)) return uiRoot;
     if (state.roguelite && !state.roguelite.opening.confirmed) return openRogueliteOpening(onChooseLeague);
-    // Annual selection, normal club play and match simulation stay full-rate.
-    const initial = state.competitions?.leagueCareer?.phase === 'initial-choice';
+    // The chooser and its contracts warning both cover the animated grounds.
     return openLeagueSelection({
       invitationLeagueId,
-      ...(initial ? { onOpen: holdFirstClubBackdrop } : {}),
+      onOpen: holdFirstClubBackdrop,
       onConfirmed: () => { void startLeagueGuidance(); },
     });
   }

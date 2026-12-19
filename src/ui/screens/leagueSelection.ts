@@ -16,7 +16,7 @@ import { leagueTitleRewardPreview, titleRewardsEarnedIn } from '../../systems/le
 export interface LeagueSelectionOptions {
   onConfirmed?: (state: GameState) => void;
   invitationLeagueId?: string | undefined;
-  /** Optional first-run backdrop lease; released on every exit, including Escape. */
+  /** Hold the grounds behind the chooser and warning until each dialog closes. */
   onOpen?: () => () => void;
 }
 
@@ -140,7 +140,7 @@ function showLeagueSelection(options: LeagueSelectionOptions, selectedId?: strin
             closeScreen();
             if (keptChoice(getState()) === choice) showLeagueSelection(options, leagueId, reviewedMessage(choice));
           } });
-        });
+        }, options.onOpen);
       return;
     }
     commit();
