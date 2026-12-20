@@ -7,7 +7,7 @@ import {
   starFills, starsEl, starsLabel, statTile, statusDot, statusPill, whyLine,
 } from '../../src/ui/parts';
 import { parentBrandParts, wordmarkParts } from '../../src/ui/wordmark';
-import { CSS, closeModal, dialogOpen } from '../../src/ui/dom';
+import { CSS, closeModal, closeScreen, dialogOpen, el, getRoot, openScreen } from '../../src/ui/dom';
 
 const node = (n: unknown): StubNode => n as StubNode;
 const byClass = (n: unknown, cls: string): StubNode[] => node(n).querySelectorAll(`.${cls}`);
@@ -60,6 +60,7 @@ describe('the parts on the page', () => {
   beforeEach(() => stubDocument());
   afterEach(() => {
     closeModal();
+    closeScreen();
     vi.unstubAllGlobals();
   });
 
@@ -157,6 +158,25 @@ describe('the parts on the page', () => {
     expect(right.className).not.toContain('nrl-btn-primary');
     closeModal();
     expect(no).toHaveBeenCalledOnce();
+  });
+
+  it('covers the underlying screen and restores its focused control on cancel', () => {
+    const trigger = document.createElement('button');
+    const restore = vi.spyOn(trigger, 'focus');
+    const sheet = openScreen(el('div', {}, trigger));
+    const alreadyInert = el('div', { attrs: { inert: '' } });
+    getRoot().appendChild(alreadyInert);
+    Object.defineProperty(document, 'activeElement', { value: trigger });
+    const onCancel = vi.fn();
+    const backdrop = node(confirmDialog({ title: 'Buy?', line: 'It costs $40k.', cancel: 'Cancel', confirm: 'Buy', onConfirm: vi.fn(), onCancel }));
+    expect(sheet.hasAttribute('inert')).toBe(true);
+    expect(backdrop.hasAttribute('inert')).toBe(false);
+
+    backdrop.querySelector('[data-confirm="no"]')!.click();
+    expect(sheet.hasAttribute('inert')).toBe(false);
+    expect(alreadyInert.hasAttribute('inert')).toBe(true);
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(restore).toHaveBeenCalledOnce();
   });
 
   it('an empty state and a locked tile', () => {

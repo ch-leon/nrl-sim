@@ -42,7 +42,7 @@ function topLayer(): Action | null {
     const { owner, action } = layers[i]!;
     if (!owner.isConnected) layers.splice(i, 1);
     // A hidden overlay (such as challenge help) stays registered but waits.
-    else if (!owner.hasAttribute('hidden')) return action;
+    else if (!owner.hasAttribute('hidden') && !owner.closest('[inert]')) return action;
   }
   return null;
 }

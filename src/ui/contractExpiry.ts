@@ -35,7 +35,7 @@ export function reviewContractExpiry(state: GameState, players: readonly Player[
     names,
     el('div', { class: 'nrl-decisions-actions' }, continueAnyway, reviewButton));
   const opener = document.activeElement;
-  const modal = openModal(content, { closeButton: true, onRemove: () => {
+  const modal = openModal(content, { closeButton: true, restoreFocus: false, onRemove: () => {
     if (opener?.isConnected && opener instanceof HTMLElement) opener.focus();
   } });
   const dismiss = modal.querySelector<HTMLButtonElement>('.nrl-screen-x');
