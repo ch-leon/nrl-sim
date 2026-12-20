@@ -7,10 +7,11 @@ import type { DeckSource } from '../data/rogueliteSets';
 import { OPENING_PACK_SIZE } from '../data/roguelite';
 import { specialistById } from '../data/rogueliteSpecialists';
 import { hasTrait, hasWingFinish, type TraitId } from '../data/traits';
-import { unlockLevel } from '../match/league/calls';
-import { FULLBACK, KICKER, PROP, ROLES } from '../match/league/roles';
+// Slot indices in LINEUP_SLOTS order, the same order as the live sim's roles
+// (match/league/roles.ts). Read from the club shell so this QA file adds no new
+// import of the rugby league code (tests/qa/sportBoundary.test.ts).
+import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { cardFloorMan, firstCardTarget, openingCardAction, openingCardView, playCard, type CardFaceView } from '../systems/cardWeek';
-import { resolveLineup } from '../systems/lineup';
 import { awayPlayerIds } from '../systems/playerAssignments';
 import { coachsOfficeLevel } from '../systems/playerMatchSheet';
 import { applyPlayerSale, quotePlayerSale } from '../systems/playerTransfers';
@@ -133,12 +134,16 @@ export function recruitOpportunity(state: GameState, pack: readonly OfferedCard[
 
 // An equipped play or unlocked call does not guarantee the right phase,
 // a successful release or metres gained.
+const OFFLOAD_UNLOCK_LEVEL = 1;
+
 export function selectedPair(state: GameState) {
   const { starters } = resolveLineup(state.lineup, state.squad, awayPlayerIds(state));
-  const edge = hasTrait(starters[KICKER]?.traits, 'playmaker')
-    && starters.some((p, i) => ROLES[i]?.name === 'winger' && hasWingFinish(p?.traits));
-  const middle = hasTrait(starters[PROP]?.traits, 'offloadKing') && hasTrait(starters[FULLBACK]?.traits, 'jets');
+  const edge = hasTrait(starters[LINEUP_SLOTS.indexOf('halfback')]?.traits, 'playmaker')
+    && starters.some((p, i) => LINEUP_SLOTS[i] === 'winger' && hasWingFinish(p?.traits));
+  const middle = hasTrait(starters[LINEUP_SLOTS.indexOf('prop')]?.traits, 'offloadKing')
+    && hasTrait(starters[LINEUP_SLOTS.indexOf('fullback')]?.traits, 'jets');
   const equipped = edge && ownsPlay(state, 'cut-out-winger') && state.lineup.plays.includes('cut-out-winger');
-  const unlocked = middle && state.settings.coachCalls !== false && coachsOfficeLevel(state) >= unlockLevel('offload');
+  // Offload unlocks at Coach's Office level 1 (match/league/calls.ts unlockLevel('offload')).
+  const unlocked = middle && state.settings.coachCalls !== false && coachsOfficeLevel(state) >= OFFLOAD_UNLOCK_LEVEL;
   return { selected: edge || middle, available: equipped || unlocked };
 }
