@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __setStorage, __unlockSaves, importIntoSlot, loadCareer, lockSaves, save, saveSettledLeagueMatch } from '../../src/core/save';
+import { __setStorage, __unlockSaves, importIntoSlot, loadCareer, lockSaves, save, saveIfChanged, saveSettledLeagueMatch } from '../../src/core/save';
 import { getState, loadState, setState } from '../../src/core/state';
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { acquireSlotWriterSession, releaseSlotWriterSession } from '../../src/core/storage/writerSession';
@@ -20,6 +20,7 @@ describe('Save & quit from the game menu', () => {
   let bytes: Map<string, string>;
   let refuseWrite: boolean;
   let ignoreWrite: boolean;
+  let competingWrite: string | undefined;
   let careerWrites: number;
   let nav: ReturnType<typeof createNav>;
   let reload: ReturnType<typeof vi.fn>;
@@ -57,6 +58,7 @@ describe('Save & quit from the game menu', () => {
     bytes = new Map();
     refuseWrite = false;
     ignoreWrite = false;
+    competingWrite = undefined;
     careerWrites = 0;
     __setStorage({
       getItem: k => bytes.get(k) ?? null,
@@ -65,6 +67,7 @@ describe('Save & quit from the game menu', () => {
           careerWrites++;
           if (refuseWrite) throw new Error('quota');
           if (ignoreWrite) return;
+          if (competingWrite !== undefined) value = competingWrite;
         }
         bytes.set(k, value);
       },
@@ -117,6 +120,38 @@ describe('Save & quit from the game menu', () => {
     expect(dialogOpen()).toBe(false);
     expect(reload).toHaveBeenCalledOnce();
     expect(loadCareer()).toMatchObject({ status: 'ok', state: { settings: { teamLetters: true } } });
+  });
+
+  it('retries a silently dropped direct save after storage recovers', () => {
+    const checkpoint = bytes.get(key);
+    setState({ settings: { ...getState().settings, teamLetters: true } });
+    ignoreWrite = true;
+    const saved = saveIfChanged(getState());
+    expect(bytes.get(key)).toBe(checkpoint);
+
+    quit();
+    expect(reload).not.toHaveBeenCalled();
+
+    ignoreWrite = false;
+    retry();
+
+    expect(reload).toHaveBeenCalledOnce();
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: { settings: { teamLetters: true } } });
+    expect(saved).toBe(false);
+  });
+
+  it('does not overwrite a competing career that lands during a direct save', () => {
+    const competing = JSON.stringify({ ...getState(), clubName: 'Newer FC' });
+    competingWrite = competing;
+    setState({ money: 111 });
+    const saved = saveIfChanged(getState());
+    competingWrite = undefined;
+
+    quit();
+
+    expect(saved).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    expect(bytes.get(key)).toBe(competing);
   });
 
   it('writes a changed career before quitting and preserves its parked match', () => {
@@ -301,7 +336,7 @@ describe('Save & quit from the game menu', () => {
     expect(dialogOpen()).toBe(true);
   });
 
-  it('leaves an import in place without quitting the open career', () => {
+  it('blocks the outgoing career and allows saving and quitting after opening the imported career', () => {
     const replacement = JSON.stringify({ ...getState(), clubName: 'Imported FC' });
     expect(importIntoSlot(replacement, 1)?.clubName).toBe('Imported FC');
     setState({ money: 111 });
@@ -311,6 +346,17 @@ describe('Save & quit from the game menu', () => {
     expect(reload).not.toHaveBeenCalled();
     expect(getState().clubName).toBe('League FC');
     expect(JSON.parse(bytes.get(key)!).clubName).toBe('Imported FC');
+
+    closeModal();
+    const imported = loadCareer();
+    expect(imported.status).toBe('ok');
+    if (imported.status !== 'ok') throw new Error('Imported career could not be opened');
+    loadState(imported.state);
+    setState({ money: 222 });
+    quit();
+
+    expect(reload).toHaveBeenCalledOnce();
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: { clubName: 'Imported FC', money: 222 } });
   });
 
   it('keeps the club open while career saves are locked', () => {

@@ -163,7 +163,7 @@ describe('League entry commit', () => {
     expect(notifications).not.toHaveBeenCalled();
   });
 
-  it.each(['quota', 'unreadable', 'locked', 'changed'] as const)('keeps the original when the occupied slot is %s', failure => {
+  it.each(['quota', 'ignored', 'unreadable', 'locked', 'changed'] as const)('keeps the original when the occupied slot is %s', failure => {
     const { bytes, storage } = storageWithCareer();
     const before = getState();
     expect(saveIfChanged(before)).toBe(true);
@@ -174,9 +174,12 @@ describe('League entry commit', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const notifications = vi.fn();
     bus.on('ui:notify', notifications);
-    if (failure === 'quota') {
+    if (failure === 'quota' || failure === 'ignored') {
       storage.setItem.mockImplementation((key, value) => {
-        if (key === saveKey) throw new Error('Quota exceeded');
+        if (key === saveKey) {
+          if (failure === 'quota') throw new Error('Quota exceeded');
+          return;
+        }
         bytes.set(key, value);
       });
     } else if (failure === 'unreadable') {

@@ -1131,7 +1131,7 @@ function activeSaveProblem(): string | null {
  * to the playtest career leaves an unchanged career's keys untouched). False when
  * a save was needed and did not land.
  */
-export function saveIfChanged(state: GameState, verifyPayload = false): boolean {
+export function saveIfChanged(state: GameState, verifyPayload = true): boolean {
   if (activeSaveProblem()) return false;
   const pending = currentPendingSave();
   if (pending) {
@@ -1182,14 +1182,14 @@ export function saveForQuit(): QuitSaveResult {
     }
     // Settle the parked match first. Its completion handlers can change what needs saving.
     if (retryPendingLeagueSave() || !current()) return failure;
-    return saveIfChanged(getState(), true) && current() ? { kind: 'saved' } : failure;
+    return saveIfChanged(getState()) && current() ? { kind: 'saved' } : failure;
   } catch (error) {
     console.warn('nrl-sim: quit checkpoint failed', error);
     return failure;
   }
 }
 
-function persistIfChanged(state: GameState, verifyPayload = false): boolean {
+function persistIfChanged(state: GameState, verifyPayload: boolean): boolean {
   const store = getStore();
   if (!store) return false;
   try {
@@ -1227,7 +1227,7 @@ export function save(state: GameState): void {
 
 function saveActiveSlot(state: GameState, skipIdentical: boolean): void {
   if (activeSaveProblem()) return;
-  if (currentPendingSave()) { saveIfChanged(state, true); return; }
+  if (currentPendingSave()) { saveIfChanged(state); return; }
   // A write that says it succeeded without changing the slot must not advance our approval.
   if (persistSlot(getStore(), activeSlot, state, undefined, { skipIdentical, verifyPayload: true })) lastSaved = state;
 }
