@@ -6,8 +6,8 @@
 //   advance (the hand-off to the match scene, then Skip to full time and Back to
 //   Club); ×4 advances (the tick pipeline, per week); "to finals" and "to season
 //   end" (the rollover); the frame rate on the grounds; and the bundle size.
-//   Between the hand-off and Skip, the driver plays the match at ×4 for 15 s and then ×1
-//   for 10 s, checks each window is real play at that speed (the sim's ticks, not the
+//   Between the hand-off and Skip, the driver plays the match at ×4 for 15 s, then ×2 and
+//   ×1 for 10 s each, checks each window is real play at that speed (the sim's ticks, not the
 //   scoreboard clock, which stops for a try), and reads every frame interval: the longest
 //   (N15.3: the plan's goal is no frame over 100 ms), the p95, the mean and how many went
 //   over 100 ms (#1708, #646: sustained playback, not just pauses).
@@ -95,10 +95,11 @@ const W = 844, H = 390;
 const CAREER_DATE = Date.parse('2026-11-27T00:00:00Z');
 /**
  * The match playback windows between the hand-off and Skip, in order: ×4 from kick-off
- * (N15.3's window), then ×1, the speed a match starts at (#1708).
+ * (N15.3's window), then ×2 (#646 asks for its p95) and ×1, the speed a match starts at (#1708).
  */
 const PLAY_WINDOWS = [
   { speed: 4, ms: 15000, key: 'match' },
+  { speed: 2, ms: 10000, key: 'match2x' },
   { speed: 1, ms: 10000, key: 'match1x' },
 ].map((w) => ({ ...w, moment: `match play at ×${w.speed} (${w.ms / 1000} s): longest frame` }));
 /**

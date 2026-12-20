@@ -15,7 +15,9 @@
     "matchP95Ms": 1000,
     "matchOver100": 1000,
     "match1xP95Ms": 1000,
-    "match1xOver100": 1000
+    "match1xOver100": 1000,
+    "match2xP95Ms": 1000,
+    "match2xOver100": 1000
   },
   "warn": {
     "bundleGzKb": 590
@@ -25,7 +27,9 @@
       "matchP95Ms": 1000,
       "matchOver100": 1000,
       "match1xP95Ms": 1000,
-      "match1xOver100": 1000
+      "match1xOver100": 1000,
+      "match2xP95Ms": 1000,
+      "match2xOver100": 1000
     }
   }
 }
