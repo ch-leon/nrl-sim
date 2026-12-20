@@ -26,6 +26,7 @@ import { iceBathsMotion } from '../weeklyFatigue';
 import { openCardPlayReview } from '../cardPlayReview';
 import { CARD_FAMILY_COLOURS, cardFace, miniCard, type CardView } from '../cards';
 import { button, closeScreen, el, hintScroll, openScreen } from '../dom';
+import { restoreFocusWhenUncovered } from '../orientation';
 
 interface ActiveFace {
   def: CardDef | undefined;
@@ -307,7 +308,7 @@ export function openInPlaySheet(): HTMLElement | null {
   openScreen(screen, () => {
     unsubscribe();
     queueMicrotask(() => {
-      if (opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true });
+      if (opener?.isConnected && document.activeElement === document.body) restoreFocusWhenUncovered(opener);
     });
   }, 'in-play');
   render();
