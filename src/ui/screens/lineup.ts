@@ -219,8 +219,8 @@ const LINEUP_CSS = `
   .nrl-lineup-body[data-has-booster] { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow-y: auto; }
   .nrl-lineup-body[data-has-booster] .nrl-pitch-lane-label { flex-basis: 2.9rem; }
 }
-/* On the narrowest rail layouts the bench yields width before a starter loses its tap target. */
-@media ${RAIL_QUERY} and (max-width: 640px) {
+/* With a rail, give the pitch enough width for the 44px starter targets and their badges. */
+@media ${RAIL_QUERY} and (max-width: 740px) {
   .nrl-lineup-body { grid-template-columns: minmax(0, 1fr) clamp(92px, 27%, 10rem); gap: 6px; }
   .nrl-pitch-lane-label { flex-basis: 2.9rem; }
   .nrl-pitch-cards { gap: 4px; }
