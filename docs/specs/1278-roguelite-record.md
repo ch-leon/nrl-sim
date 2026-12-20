@@ -3,7 +3,8 @@
 **12 December 2026 · Implemented for review · [#1278](https://github.com/ch-leon/nrl-sim/issues/1278)**
 
 An ordinary versioned Roguelite career shows the first season's opening
-record on Club. The first five regular League fixtures decide it. A draw
+record in "The board wants", at the top of SEASON ▸ Ladder
+(behind the Board chip) and in CLUB ▸ Staff & Board. The first five regular League fixtures decide it. A draw
 counts as a draw and a forfeit follows its official result. Byes, trials,
 cups, camps, contests and finals have no place in the count. Incomplete
 history hides the record until the schedule supports it.

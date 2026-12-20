@@ -154,6 +154,10 @@ export async function runRoguelite(browser) {
     await openLeaguePanel(page, 'board'); // the academy goal sits in the board block, behind its chip (#1651)
     const tracker = page.locator('[data-academy-progress]');
     await tracker.waitFor();
+    assert.match(await firstFive.textContent(), /Perfect start · 5–0/);
+    await firstFive.scrollIntoViewIfNeeded();
+    assert.ok(await firstFive.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await page.screenshot({ path: join(OUT_ROOT, 'webkit', 'roguelite', 'perfect-start.png'), animations: 'disabled' });
     assert.match(await tracker.textContent(), /Qualified for finals.*2\/2 juniors at 6 starts/s);
     await toGrounds(page);
     await page.locator('[data-hud="advance"]').tap();
