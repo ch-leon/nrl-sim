@@ -1,4 +1,4 @@
-// src/ui/orientation.ts — a phone held upright is blocked, everywhere.
+// src/ui/orientation.ts — a phone held upright is blocked outside supported card screens.
 //
 // On a touch device in portrait the whole game is covered: the title, every
 // menu and sheet, the match report, the grounds and the live match. The Phaser
@@ -64,21 +64,32 @@ export function watchOrientation(hooks: LandscapeGuardHooks, matchMedia: MatchMe
 }
 
 const STYLE_ID = 'nrl-rotate-styles';
+const ROOT = `html.${ROTATE_ON_CLASS} body`;
+const PICK = '.nrl-card-pick';
+const IN_PLAY = '.nrl-in-play-screen';
+const PICK_OPEN = `:has(#ui-root > ${PICK})`;
+const IN_PLAY_OPEN = `:not(.nrl-match-active):has(#ui-root > ${IN_PLAY})`;
+const PROMPT_OPEN = `${ROOT}:not(${PICK_OPEN}, ${IN_PLAY_OPEN})`;
 
 function ensureRotateStyles(): void {
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = STYLE_ID;
-  // Shown by the gate's class on <html>, and only while upright on a touch device.
   style.textContent = `
 .nrl-rotate { display: none; }
-@media ${PORTRAIT_QUERY} {
-  html.${ROTATE_ON_CLASS} .nrl-rotate {
-    display: flex; position: fixed; inset: 0; z-index: 10000;
-    align-items: center; justify-content: center; padding: 1.5rem;
-    background: ${C.ink}; font-family: "Inter", system-ui, sans-serif;
-  }
+${PROMPT_OPEN} > .nrl-rotate {
+  display: flex; position: fixed; inset: 0; z-index: 10000;
+  align-items: center; justify-content: center; padding: 1.5rem;
+  background: ${C.ink}; font-family: "Inter", system-ui, sans-serif;
 }
+/* Visibility removes covered UI from pointer hit testing, focus and the accessibility tree.
+   Use the same selectors for the prompt and the existing portrait card exceptions so the
+   exposed screen can receive focus as soon as it mounts. Modal-owned inert stays independent. */
+${ROOT} > :not(.nrl-rotate, #ui-root),
+${PROMPT_OPEN} > #ui-root,
+${PROMPT_OPEN} > #ui-root > *,
+${ROOT}${PICK_OPEN} > #ui-root > :not(${PICK}),
+${ROOT}${IN_PLAY_OPEN}:not(${PICK_OPEN}) > #ui-root > :not(${IN_PLAY}) { visibility: hidden !important; }
 /* SuperCOOKED's rotate card (01-more-shared-parts): ink, a 1px edge, the phone outline in white,
    the title in Oswald, the line, and the wordmark at its foot. */
 .nrl-rotate-card {
@@ -132,11 +143,15 @@ export function initLandscapeGuard(opts: LandscapeGuardOpts): LandscapeGuard {
   card.className = 'nrl-rotate';
   card.setAttribute('role', 'alertdialog');
   card.setAttribute('aria-label', ROTATE_TITLE);
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-describedby', 'nrl-rotate-description');
+  card.tabIndex = -1;
   card.innerHTML =
     '<div class="nrl-rotate-card"><div class="nrl-rotate-phone" aria-hidden="true"></div>' +
     `<p class="nrl-rotate-title">${ROTATE_TITLE}</p></div>`;
   const text = document.createElement('p');
   text.className = 'nrl-rotate-text';
+  text.id = 'nrl-rotate-description';
   text.textContent = rotateText();
   card.firstElementChild?.append(text);
   // The wordmark at the card's foot (SuperCOOKED §4); the card's label already names it.
@@ -149,10 +164,34 @@ export function initLandscapeGuard(opts: LandscapeGuardOpts): LandscapeGuard {
   const coarse = window.matchMedia('(pointer: coarse)');
   let upright = false;
   let locked = false;
+  let previousFocus: HTMLElement | null = null;
+
+  // Global shortcuts (including Escape) must not reach a covered screen.
+  // Keep the browser's normal Tab and button activation within the prompt.
+  window.addEventListener('keydown', (event) => {
+    if (!upright || !card.getClientRects().length) return;
+    event.stopPropagation();
+    if (event.key === 'Tab' || card.contains(document.activeElement)) return;
+    event.preventDefault();
+  }, true);
 
   const refresh = (): void => {
     const gate = orientationGate({ portrait: upright, coarse: coarse.matches });
-    document.documentElement.classList.toggle(ROTATE_ON_CLASS, gate === 'rotate');
+    const blocked = gate === 'rotate';
+    const html = document.documentElement;
+    if (blocked !== html.classList.contains(ROTATE_ON_CLASS)) {
+      if (blocked) previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      html.classList.toggle(ROTATE_ON_CLASS, blocked);
+      if (blocked && card.getClientRects().length) {
+        card.focus({ preventScroll: true });
+      } else if (!blocked) {
+        const active = document.activeElement;
+        if (previousFocus?.isConnected && (card.contains(active) || active === document.body)) {
+          previousFocus.focus({ preventScroll: true });
+        }
+        previousFocus = null;
+      }
+    }
     // Best effort, touch only. Real locks work installed / fullscreen (mainly Android).
     if (!coarse.matches || locked) return;
     locked = true;
