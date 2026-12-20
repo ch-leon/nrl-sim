@@ -978,7 +978,7 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     const facts = { saveVersion: state.version, club: String(state.clubName), season: state.season, week: state.week };
     const meta = nextMeta(store.storedMeta(slot), payload, facts, store.deviceId(), Date.now());
     if (options.current && !options.current()) return false;
-    store.write(slot, payload, meta, options.parkedMatch, options.verifyPayload, options.current, expectedOriginal);
+    store.write(slot, payload, meta, options.parkedMatch, options.verifyPayload, options.current, original);
     setApproval(store, slot, {raw: payload, preserve: false, classic: isClassicSave(state)});
     if (state.roguelite && store.read(slot) === payload) reconcileRogueliteProfile(state, store.storage);
   } catch (err) {
@@ -1140,21 +1140,41 @@ export function saveIfChanged(state: GameState, verifyPayload = false): boolean 
   return persistIfChanged(state, verifyPayload);
 }
 
-/** Return a reason to stay in the career, or null once it can safely quit. */
-export function saveForQuit(): string | null {
-  const blocked = activeSaveProblem();
-  if (blocked) return blocked;
+type QuitSaveResult =
+  | { kind: 'saved' }
+  | { kind: 'blocked'; message: string }
+  | { kind: 'reopen'; canReopen: () => boolean };
+
+/** Checkpoint the open career, or offer recovery if its week has been quarantined. */
+export function saveForQuit(): QuitSaveResult {
   const slot = activeSlot;
   const namespace = careerNamespace();
   const installation = stateInstallation();
-  if (!canWriteSlot(slot, namespace)) return 'Close the other tab using this career, then try again.';
+  if (!canWriteSlot(slot, namespace))
+    return { kind: 'blocked', message: 'Close the other tab using this career, then try again.' };
   const current = (): boolean => activeSlot === slot && careerNamespace() === namespace &&
     stateInstallation() === installation && !slotImported && !savesLocked && canWriteSlot(slot, namespace);
-  const failure = 'Your changes are still open. Check your storage, then try again.';
+  const failure = { kind: 'blocked', message: 'Your changes are still open. Check your storage, then try again.' } as const;
+  const blocked = activeSaveProblem();
   try {
+    if (blocked) {
+      const checkpoint = failedIntervalCheckpoint();
+      if (checkpoint) {
+        const store = getStore();
+        const approved = store && approvedOriginals.get(store)?.get(slot);
+        const canReopen = (): boolean => {
+          if (!store || !approved || !current() || weekHeld() || leagueIntervalSaveHeld() || currentPendingSave() ||
+            failedIntervalCheckpoint() !== checkpoint || !sameDestination(checkpoint) || getStore() !== store) return false;
+          try { return store.read(slot) === approved.raw && current(); }
+          catch { return false; }
+        };
+        if (canReopen()) return { kind: 'reopen', canReopen };
+      }
+      return { kind: 'blocked', message: blocked };
+    }
     // Settle the parked match first. Its completion handlers can change what needs saving.
     if (retryPendingLeagueSave() || !current()) return failure;
-    return saveIfChanged(getState(), true) && current() ? null : failure;
+    return saveIfChanged(getState(), true) && current() ? { kind: 'saved' } : failure;
   } catch (error) {
     console.warn('nrl-sim: quit checkpoint failed', error);
     return failure;
@@ -1199,8 +1219,9 @@ export function save(state: GameState): void {
 
 function saveActiveSlot(state: GameState, skipIdentical: boolean): void {
   if (activeSaveProblem()) return;
-  if (currentPendingSave()) { saveIfChanged(state); return; }
-  if (persistSlot(getStore(), activeSlot, state, undefined, { skipIdentical })) lastSaved = state;
+  if (currentPendingSave()) { saveIfChanged(state, true); return; }
+  // A write that says it succeeded without changing the slot must not advance our approval.
+  if (persistSlot(getStore(), activeSlot, state, undefined, { skipIdentical, verifyPayload: true })) lastSaved = state;
 }
 
 export type LoadResult =

@@ -3,8 +3,9 @@ import { __setStorage, __unlockSaves, importIntoSlot, loadCareer, lockSaves, sav
 import { getState, loadState, setState } from '../../src/core/state';
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { acquireSlotWriterSession, releaseSlotWriterSession } from '../../src/core/storage/writerSession';
-import { advanceWeek, clearHeldWeek, clearTickHooks, registerTickHook, weekHeld } from '../../src/core/time';
+import { advanceWeek, clearHeldWeek, clearTickHooks, failedIntervalProblem, registerTickHook, weekHeld } from '../../src/core/time';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
+import { _resetAudioForTest, initAudioUi } from '../../src/fx/audio';
 import { closeModal, dialogOpen } from '../../src/ui/dom';
 import { createNav } from '../../src/ui/nav';
 import { registerSaveAndQuit } from '../../src/ui/saveAndQuit';
@@ -25,9 +26,31 @@ describe('Save & quit from the game menu', () => {
   const find = (selector: string): StubNode | null => (document.body as unknown as StubNode).querySelector(selector);
   const quit = (): void => {
     find('[data-nav-gear]')!.click();
-    find('[role="menuitem"]')!.click();
+    find('[data-screen="quit"]')!.click();
   };
   const retry = (): void => find('[data-confirm="yes"]')!.click();
+
+  function enterLeague(): void {
+    const opening = getState();
+    const leagueId = opening.competitions!.world!.profile.startingDivisionId;
+    const preview = previewLeagueEntry(opening, leagueId);
+    if (!preview.ok) throw new Error(preview.message);
+    const entry = acceptLeagueEntry(opening, { leagueId, previewKey: preview.preview.previewKey });
+    if (!entry.ok) throw new Error(entry.message);
+    loadState(entry.state);
+    save(getState());
+  }
+
+  function failWeek(): void {
+    enterLeague();
+    registerTickHook('test-fail', 0, () => {
+      setState({ money: 999 });
+      throw new Error('interval failed');
+    }, { trials: true });
+    advanceWeek();
+    expect(failedIntervalProblem()).toBeTruthy();
+    expect(weekHeld()).toBe(false);
+  }
 
   beforeEach(async () => {
     stubDocument();
@@ -57,6 +80,7 @@ describe('Save & quit from the game menu', () => {
   afterEach(() => {
     closeModal();
     nav?.destroy();
+    _resetAudioForTest();
     clearHeldWeek();
     clearTickHooks();
     __unlockSaves();
@@ -66,9 +90,17 @@ describe('Save & quit from the game menu', () => {
 
   it.each(['refused', 'ignored'])('keeps Team letters in the open club when the save is %s and persists it on retry', failure => {
     const initial = bytes.get(key);
-    setState({ settings: { ...getState().settings, teamLetters: true } });
     refuseWrite = failure === 'refused';
     ignoreWrite = failure === 'ignored';
+    nav.registerScreen('settings', 'Settings', initAudioUi(), { gear: true });
+    find('[data-nav-gear]')!.click();
+    find('[data-screen="settings"]')!.click();
+    const letters = find('[aria-label="Team letters on players"]')!;
+    letters.checked = true;
+    const writesBeforeChange = careerWrites;
+    letters.change();
+    expect(careerWrites).toBe(writesBeforeChange + 1);
+    closeModal();
 
     quit();
 
@@ -127,14 +159,7 @@ describe('Save & quit from the game menu', () => {
   });
 
   it('keeps the saved checkpoint and parked match while a week is held', () => {
-    const opening = getState();
-    const leagueId = opening.competitions!.world!.profile.startingDivisionId;
-    const preview = previewLeagueEntry(opening, leagueId);
-    if (!preview.ok) throw new Error(preview.message);
-    const entry = acceptLeagueEntry(opening, { leagueId, previewKey: preview.preview.previewKey });
-    if (!entry.ok) throw new Error(entry.message);
-    loadState(entry.state);
-    save(getState());
+    enterLeague();
     const checkpoint = bytes.get(key);
     bytes.set(matchKey, 'parked match');
     const writesAtStart = careerWrites;
@@ -151,6 +176,46 @@ describe('Save & quit from the game menu', () => {
     expect(careerWrites).toBe(writesAtStart);
     expect(bytes.get(key)).toBe(checkpoint);
     expect(bytes.get(matchKey)).toBe('parked match');
+  });
+
+  it('reopens the saved checkpoint only after the player confirms a quarantined week', () => {
+    failWeek();
+    const checkpoint = bytes.get(key);
+    bytes.set(matchKey, 'parked match');
+    const writesAtStart = careerWrites;
+
+    quit();
+
+    expect(reload).not.toHaveBeenCalled();
+    expect(find('[data-confirm="yes"]')?.textContent).toBe('Reopen saved career');
+    expect(find('.nrl-confirm-line')?.textContent).toMatch(/unsaved changes/i);
+    find('[data-confirm="no"]')!.click();
+    expect(dialogOpen()).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    expect(getState().money).toBe(999);
+
+    quit();
+    find('[data-confirm="yes"]')!.click();
+
+    expect(reload).toHaveBeenCalledOnce();
+    expect(careerWrites).toBe(writesAtStart);
+    expect(bytes.get(key)).toBe(checkpoint);
+    expect(bytes.get(matchKey)).toBe('parked match');
+  });
+
+  it.each(['locks', 'changes in storage'])('refuses a quarantined-week reopen if the career %s before confirmation', change => {
+    failWeek();
+    quit();
+    expect(find('[data-confirm="yes"]')?.textContent).toBe('Reopen saved career');
+    if (change === 'locks') lockSaves();
+    else bytes.set(key, JSON.stringify({ ...getState(), clubName: 'Newer FC' }));
+    const checkpoint = bytes.get(key);
+
+    find('[data-confirm="yes"]')!.click();
+
+    expect(reload).not.toHaveBeenCalled();
+    expect(getState().money).toBe(999);
+    expect(bytes.get(key)).toBe(checkpoint);
   });
 
   it('retries a pending settlement before retiring its parked match or quitting', () => {
