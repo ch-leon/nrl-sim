@@ -4,13 +4,14 @@ export { confirmStartingLeague, setupStep, setupStepNow, slotMenu } from './newC
 
 /**
  * The weekly summary card (#368) opens after each advance once the club is back.
- * Probes using this helper close that card and take the default kick at restarts.
+ * Probes using this helper close that card, take the default kick and auto-resolve BIFF.
  */
 export function closeWeekSummary() {
   new MutationObserver(() => {
     document.querySelector('[data-week-summary] [data-summary-close]')?.click();
     document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
-  }).observe(document, { childList: true, subtree: true });
+    document.querySelector('.biff[data-mode=intro] [data-hb-skip], .biff[data-mode=result] [data-hb-continue]')?.click();
+  }).observe(document, { childList: true, subtree: true, attributeFilter: ['data-mode'] });
 }
 
 /**
@@ -57,31 +58,37 @@ export const IPHONE_UA =
 export const log = (...a) => console.log(...a);
 
 // ── Server: a production build served by `vite preview` ──────────────────────
-let server = null;
-export async function startServer() {
-  if (EXTERNAL) return;
-  const dist = join(OUT_ROOT, 'dist-webkit');
+const servers = [];
+// The prologue section has its own production build. Keep the normal WebKit
+// sections on the shipping settings, even when they share this process.
+export async function startServer({ commercial = false } = {}) {
+  const external = commercial ? process.env.E2E_PROLOGUE_URL : EXTERNAL;
+  if (external) return external + '?e2e' + (commercial ? '&commercial=1' : '');
+  const port = commercial ? PORT + 1 : PORT;
+  const base = `http://localhost:${port}/?e2e`;
+  const dist = join(OUT_ROOT, commercial ? 'dist-prologue' : 'dist-webkit');
   log('building…');
   await new Promise((res, rej) => {
     const b = spawn('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'warn'], {
-      stdio: 'inherit', env: { ...process.env, VITE_E2E_ADVANCE_PROBE: '1' },
+      stdio: 'inherit', env: { ...process.env, VITE_E2E_ADVANCE_PROBE: '1', ...(commercial ? { VITE_COMMERCIAL: '1' } : {}) },
     });
     b.on('exit', (code) => (code === 0 ? res() : rej(new Error(`vite build failed (${code})`))));
   });
-  server = spawn('npx', ['vite', 'preview', '--outDir', dist, '--port', String(PORT), '--strictPort'], { stdio: 'ignore', detached: true });
+  const server = spawn('npx', ['vite', 'preview', '--outDir', dist, '--port', String(port), '--strictPort'], { stdio: 'ignore', detached: true });
+  servers.push(server);
   for (let i = 0; i < 60; i++) {
     // --strictPort: a taken port makes preview exit; don't test whatever else answers there.
-    if (server.exitCode !== null) throw new Error(`vite preview exited (${server.exitCode}); is port ${PORT} taken? Set E2E_PORT.`);
+    if (server.exitCode !== null) throw new Error(`vite preview exited (${server.exitCode}); is port ${port} taken? Set E2E_PORT.`);
     try {
-      const r = await fetch(BASE.replace('?e2e', ''));
-      if (r.ok) return;
+      const r = await fetch(base.replace('?e2e', ''));
+      if (r.ok) return base;
     } catch { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 500));
   }
   throw new Error('preview server did not start');
 }
 export function stopServer() {
-  if (server) try { process.kill(-server.pid); } catch { /* gone */ }
+  for (const server of servers.splice(0)) try { process.kill(-server.pid); } catch { /* gone */ }
 }
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stopServer(); process.exit(130); });
 
@@ -91,12 +98,17 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stopServer(); p
  * viewport, each button too, and the button must be what a tap at its centre hits.
  */
 export function reachProblems(page, box, buttons) {
-  return page.evaluate(([box, buttons]) => {
+  return page.evaluate(async ([box, buttons]) => {
     const W = window.innerWidth, H = window.innerHeight;
     const out = [];
     const inside = (r) => r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1;
     const b = document.querySelector(box);
     if (!b) return [`${box} not shown`];
+    // Where it settles: a sheet rises into place (nrl-sheet-up), and beside the rail (#1633) its
+    // foot is 4px from the screen's, so part-way up it is still under the edge.
+    // The rise is on the sheet's region, so wait for the box's and its ancestors'.
+    const rising = document.getAnimations().filter((a) => a.effect?.target?.contains?.(b));
+    await Promise.race([Promise.all(rising.map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 1000))]);
     const br = b.getBoundingClientRect();
     if (!inside(br)) out.push(`${box} outside the ${W}×${H} viewport (${Math.round(br.left)},${Math.round(br.top)}–${Math.round(br.right)},${Math.round(br.bottom)})`);
     for (const sel of buttons) {
@@ -109,6 +121,39 @@ export function reachProblems(page, box, buttons) {
     }
     return out;
   }, [box, buttons]);
+}
+
+/**
+ * The top-right corner (#1378): the ✉ inbox (a red pill "✉ n TO ANSWER" while a decision
+ * waits) beside ⚙. Both must be on screen, take a tap at their centre, keep their text whole,
+ * and overlap neither each other nor the resource strip. (Both are 32px chips whose ::after
+ * pads the tap to 44px, so their drawn size is not checked here.)
+ */
+export function topRightProblems(page) {
+  return page.evaluate(() => {
+    const W = window.innerWidth, H = window.innerHeight;
+    const out = [];
+    const shown = (e) => e && !e.hidden && e.getClientRects().length > 0;
+    const overlap = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+    const inbox = document.querySelector('[data-nav-inbox]');
+    const gear = document.querySelector('[data-nav-gear]');
+    const strip = document.querySelector('.nrl-resource-strip');
+    for (const [name, e] of [['the ✉ inbox', inbox], ['⚙', gear]]) {
+      if (!shown(e)) { out.push(`${name} not shown`); continue; }
+      const r = e.getBoundingClientRect();
+      if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) out.push(`${name} off the ${W}×${H} screen`);
+      const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+      if (!hit || !e.contains(hit)) out.push(`${name} covered (a tap hits ${hit?.className || hit?.tagName})`);
+      // The text's own box, not scrollWidth: the ::after that pads the tap overhangs the chip.
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      const t = range.getBoundingClientRect();
+      if (t.left < r.left - 0.5 || t.right > r.right + 0.5 || t.top < r.top - 0.5 || t.bottom > r.bottom + 0.5) out.push(`${name} clips its text "${e.textContent}" (${Math.round(t.width)}×${Math.round(t.height)} in ${Math.round(r.width)}×${Math.round(r.height)})`);
+    }
+    if (shown(inbox) && shown(gear) && overlap(inbox.getBoundingClientRect(), gear.getBoundingClientRect())) out.push('the ✉ inbox overlaps ⚙');
+    if (shown(inbox) && shown(strip) && overlap(inbox.getBoundingClientRect(), strip.getBoundingClientRect())) out.push('the ✉ inbox overlaps the resource strip');
+    return out;
+  });
 }
 
 /** Multiply the used font size of every element under `root` by `k` (Safari's boost, reconstructed). */
@@ -148,40 +193,104 @@ export function fitsOrScrolls(page, sel) {
   }, sel);
 }
 
-/** A sheet's way out (Broadcast Quiet): sheets have no ✕; CLUB in the dock closes them. */
-export const SHEET_EXIT = '.nrl-nav [data-nav-home]';
+/**
+ * Back to the grounds (#1377: there is no home tab). CLUB's sheet comes down with CLUB;
+ * a screen with the lit tab again (the dock is a toggle), or Escape for one no tab owns
+ * (the Guide, Settings); a screen from a CLUB tile lights CLUB, which brings up the tiles
+ * first, so it loops. A decision dialog over a screen is left for the walk to answer.
+ * `press` taps by default; a walk in a window with a mouse (no touch) passes a click.
+ */
+export async function toGrounds(page, press = (loc) => loc.tap()) {
+  for (let i = 0; i < 4; i++) {
+    if (await page.locator('.nrl-nav-sheet:not([hidden])').count()) {
+      await press(page.locator('.nrl-nav [data-nav-more]'));
+      continue;
+    }
+    if (!(await page.locator('.nrl-screen-region').count())) return;
+    // The ✉ inbox is a toggle too (#1378).
+    const inbox = page.locator('[data-nav-inbox][aria-current="page"]');
+    if (await inbox.count()) { await press(inbox.first()); continue; }
+    const lit = page.locator('.nrl-nav > .nrl-btn[aria-current="page"]');
+    if (await lit.count()) await press(lit.first());
+    else await page.keyboard.press('Escape');
+  }
+}
 
 /**
- * Destinations inside another sheet: the sheet, then what opens them there. The
- * ladder shares League's sheet (3h); Recruit is Squad's segment; Contracts is
- * Finance's VIEW ▸.
+ * Destinations inside another sheet: the sheet, then what opens them there (#1377,
+ * docs/specs/club-dock.md rule 4). Recruit is SQUAD's segment; Drills and Kit bag are
+ * TRAINING's (Drills is TRAINING's own screen with the club loop on); Game plan and
+ * Plays are MATCHDAY's, with Coach calls and the Playbook behind their links; Fixtures,
+ * Ladder and History are SEASON's (the ladder shares the fixtures' sheet, 3h); Missions
+ * is SEASON ▸ Events; Contracts is Finance's VIEW ▸.
  */
 const NAV_VIA = {
-  ladder: ['fixtures', null],
   recruit: ['squad', '.nrl-sq-tabs [data-seg="recruit"]'],
+  drills: ['training', null],
+  kitbag: ['training', '[data-dock-seg="kitbag"]'],
+  plan: ['lineup', '[data-dock-seg="plan"]'],
+  plays: ['lineup', '[data-dock-seg="plays"]'],
+  calls: ['plan', '[data-plan-calls]'],
+  playbook: ['plays', '[data-plays-playbook]'],
+  fixtures: ['events', '[data-dock-seg="fixtures"]'],
+  ladder: ['events', '[data-dock-seg="ladder"]'],
+  history: ['events', '[data-dock-seg="history"]'],
+  missions: ['events', null],
   contracts: ['finance', '[data-finance-contracts]'],
 };
+
+/** The ⚙ menu's items, top right (#1377). */
+const GEAR = new Set(['help', 'settings', 'quit']);
 
 /**
  * Walks that name Squad expect List rows. Cards and List share the same screen key,
  * so use the header switch to identify the view.
  */
-const SQUAD_VIEW = { squad: 'list', lineup: 'pitch' };
-const SQUAD_SHEET = '.nrl-screen-region:is([data-screen-key="squad"], [data-screen-key="lineup"])';
+const SQUAD_VIEW = { squad: 'list' };
+const SQUAD_SHEET = '.nrl-screen-region[data-screen-key="squad"]';
 
-/** The Squad header's ⋯, then one of its items (the game plan, the set plays, a training focus). */
-export async function squadMenu(page, item) {
-  if (!(await page.locator('.nrl-squad-more-tray').count())) await page.locator('.nrl-screen-region [data-squad-more]').tap();
-  await page.locator(`.nrl-squad-more-tray ${item}`).tap();
+/**
+ * Open a destination as a player would: its dock tab, CLUB then its tile, the ⚙ menu,
+ * or the sheet that holds it then the control there. A tab tapped while its own sheet
+ * is open closes it (the dock is a toggle), so an open sheet is left as it is.
+ * 'club' is the grounds; 'office' is CLUB's tiles.
+ */
+/**
+ * The ✉ inbox beside ⚙ (#1378): News, with Needs you on top. Its own button, not a tab or a
+ * CLUB tile; a red pill "✉ n TO ANSWER" while a decision waits.
+ */
+export async function openInbox(page) {
+  if (await page.locator('.nrl-screen-region[data-screen-key="news"]').count()) return;
+  await page.locator('[data-nav-inbox]').tap();
+  await page.locator('.nrl-screen-region[data-screen-key="news"]').waitFor();
 }
 
 /**
- * Open a destination as a player would: its dock tab, OFFICE then its tile, or
- * the sheet that holds it then the control there. A tab tapped while its own
- * sheet is open closes it (the dock is a toggle), so an open sheet is left as it is.
+ * Open one of the blocks under the League sheet's strip (#1651): 'board' (The board wants),
+ * 'about' (the league and its career path) or 'extras' (the season's cups, camps and challenges).
+ * Left open if it already is: a second tap would close it.
  */
+export async function openLeaguePanel(page, id) {
+  const chip = page.locator(`[data-league-chip="${id}"]`);
+  await chip.waitFor();
+  if (await chip.getAttribute('aria-expanded') !== 'true') await chip.click();
+  await page.locator(`[data-league-panel="${id}"]:not([hidden])`).waitFor();
+}
+
+/** The decisions popup from the inbox's Needs you (#1378; it was the grounds' decisions card). */
+export async function openDecisionsFromInbox(page) {
+  await openInbox(page);
+  await page.locator('[data-news-needs] [data-decisions-open]').tap();
+  await page.locator('[data-decisions]').waitFor();
+}
+
 export async function openNav(page, id) {
-  if (id === 'club') { await page.locator(SHEET_EXIT).tap(); return; }
+  if (id === 'club') { await toGrounds(page); return; }
+  if (id === 'news') { await openInbox(page); return; }
+  if (id === 'office') {
+    if (!(await page.locator('.nrl-nav-sheet:not([hidden])').count())) await page.locator('.nrl-nav [data-nav-more]').tap();
+    return;
+  }
   if (SQUAD_VIEW[id]) {
     if (await page.locator('.nrl-screen-region[data-screen-key="recruit"]').count()) await page.locator('.nrl-sq-tabs [data-seg="squad"]').tap();
     else if (!(await page.locator(SQUAD_SHEET).count())) await dockTab(page, 'squad');
@@ -192,6 +301,11 @@ export async function openNav(page, id) {
     return;
   }
   if (await page.locator(`.nrl-screen-region[data-screen-key="${id}"]`).count()) return;
+  if (GEAR.has(id)) {
+    await page.locator('[data-nav-gear]').tap();
+    await page.locator(`.nrl-gear-menu [data-screen="${id}"]`).tap();
+    return;
+  }
   if (NAV_VIA[id]) {
     const [via, sel] = NAV_VIA[id];
     await openNav(page, via);
@@ -209,9 +323,9 @@ export async function openNav(page, id) {
 async function dockTab(page, id) {
   const direct = page.locator(`.nrl-nav > .nrl-btn[data-screen="${id}"]`);
   if (!(await direct.count()) || !(await direct.first().isVisible())) return false;
-  // Lit for another of its sheets (Squad for Recruit): CLUB first, or the tap would close that.
+  // Lit for another of its sheets (SQUAD for Recruit): the grounds first, or the tap would close that.
   if ((await direct.first().getAttribute('aria-current')) === 'page' && (await page.locator('.nrl-screen-region').count())) {
-    await page.locator(SHEET_EXIT).tap();
+    await toGrounds(page);
   }
   await direct.first().tap();
   return true;

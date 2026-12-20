@@ -7,6 +7,9 @@
   clip-path: inset(max(var(--nrl-safe-t, 0px), var(--card-motion-top, 0px)) var(--nrl-safe-r, 0px)
     max(var(--nrl-safe-b, 0px), var(--card-motion-bottom, 0px)) var(--nrl-safe-l, 0px));
 }
+/* A signing's card flies under the toast lane (60), still over Recruit (50), the dock (55),
+   the sheets (56) and ⚙ (57): its SIGNED stamp hid the Undo toast's line at 844×390 (#1656). */
+.nrl-card-motion-layer.nrl-card-motion-under-toasts { z-index: 59; }
 .nrl-card-motion-layer *, .nrl-card-motion-layer *::before, .nrl-card-motion-layer *::after { pointer-events: none !important; }
 .nrl-card-motion-piece {
   display: grid;
@@ -65,7 +68,7 @@
 .nrl-card-motion-fatigue-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
 .nrl-card-motion-fatigue-lane { display: grid; align-content: start; gap: 3px; min-width: 0; position: relative; overflow: hidden; }
 .nrl-card-motion-fatigue-player { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 4px; }
-.nrl-card-motion-fatigue-player > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nrl-card-motion-fatigue-player > :first-child { overflow-wrap: anywhere; }
 .nrl-card-motion-fatigue-track {
   grid-column: 1 / -1;
   height: 4px;

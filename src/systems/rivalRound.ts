@@ -16,8 +16,11 @@ import { aiCoachSides } from '../match/league/calls';
 import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../match/league/sheets';
 import type { RivalPlanContext } from '../match/league/ai';
 import type { StyleEntry, TeamTactics } from '../match/league/presets';
-import { awayPlayerIds } from './playerAssignments';
-import { autoPick, isFieldable, isSelectable, resolveLineup } from './lineup';
+import { kickoffSquad } from './kickoffFitness';
+import { withLentGear } from './gear';
+import { weekHeld } from '../core/time';
+import { lineupAbsences } from './playerAvailability';
+import { autoPick, isFieldable, isSelectable, learningProp, resolveLineup, type LineupAvailability } from './lineup';
 import { applyMatchStats } from './stats';
 import { injureRivalPlayers } from './rivals';
 import { calendarFixtureContext, calendarGoldenPoint, currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
@@ -55,16 +58,27 @@ export function rivalSheet(club: RivalClub, context?: RivalPlanContext): TeamShe
   return { ...sheet, scrumPlays: [...SCRUM_PLAY_IDS] };
 }
 
+// Scouting runs before recovery. Matchday supplies its actual, already healed roster.
+// A held week has already run recovery, so use the squad as it is (same as Lineup).
+// A curfew omission sits out and a signed trainee uses the kick-off precision (#1360, #1361).
+export function kickoffRoster(state: GameState, absent?: LineupAvailability) {
+  return kickoffSheet(state, absent)?.roster ?? [];
+}
+
+/** The whole side kickoffRoster reads (the nine and the bench, lent gear included), or null with nobody fit. */
+export function kickoffSheet(state: GameState, absent?: LineupAvailability): TeamSheet | null {
+  const away = lineupAbsences(state, absent);
+  const squad = weekHeld() ? state.squad : kickoffSquad(state);
+  if (!squad.some(p => isSelectable(p, away))) return null;
+  const side = resolveLineup(state.lineup ?? autoPick(squad), squad, away);
+  // The same nine the match will field, lent gear included (Specials, #1583), so scouting and kick-off agree.
+  return withLentGear(state, teamSheetFromSquad(squad, state.clubId, state.clubName, DEFAULT_PLAYER_COLORS, side, away,
+    undefined, learningProp(state)));
+}
+
 /** Shared fixed inputs for player-match scouting and kick-off; never includes upcoming tactics. */
-export function playerRivalContext(
-  state: Pick<GameState, 'clubId' | 'clubName' | 'settings' | 'recentPlans' | 'lineup' | 'squad' | 'competitions' | 'season'>,
-  playerRoster?: readonly StyleEntry[],
-): RivalPlanContext {
-  const away = awayPlayerIds(state);
-  const roster = playerRoster ?? (state.squad.some(p => isSelectable(p,away))
-    ? teamSheetFromSquad(state.squad, state.clubId, state.clubName, DEFAULT_PLAYER_COLORS,
-      resolveLineup(state.lineup ?? autoPick(state.squad), state.squad,away),away).roster ?? []
-    : []);
+export function playerRivalContext(state: GameState, playerRoster?: readonly StyleEntry[]): RivalPlanContext {
+  const roster = playerRoster ?? kickoffRoster(state);
   return { difficulty: state.settings.difficulty, recentPlans: state.recentPlans, playerRoster: roster };
 }
 
@@ -177,7 +191,7 @@ export function applyRivalResults(
 
 /** A rival job as a match job for the shared worker (matchJobs.ts, N10.3). */
 export function rivalMatchJob(job: RivalJob): MatchJob {
-  return { home: job.home, away: job.away, opts: { seed: job.seed, weather: job.weather, aiCoach: job.aiCoach, breakRuleSides: job.breakRuleSides, goldenPoint: job.goldenPoint } };
+  return { home: job.home, away: job.away, opts: { seed: job.seed, scuffles: { mode: 'occasional' }, weather: job.weather, aiCoach: job.aiCoach, breakRuleSides: job.breakRuleSides, goldenPoint: job.goldenPoint } };
 }
 
 /** How long the worker gets before the round is played on the main thread instead (ms): a phone-speed worker needs about 30 s for the round (#216), so this only catches one that has hung. */
