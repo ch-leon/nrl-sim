@@ -105,7 +105,7 @@ export interface MatchReport {
   /** Plan changes the restart actually played (N14.1): "Half-time: Larrikins went Expansive · Rush." */
   changes: string[];
   rows: ReportRow[];
-  potm: { line: string; who: string; name: string; teamId: string; short: string } | null;
+  potm: { line: string; who: string; name: string; teamId: string; playerId?: string; short: string } | null;
   /** "Why did I lose?" (#368): on a loss only, most telling first. */
   reasons: LossReason[];
 }
@@ -114,12 +114,15 @@ const minute = (e: MatchEvent): string => `${Math.max(1, Math.ceil(e.t))}'`;
 
 /** Group each player's event marks, in order of his first event. */
 function byPlayer(events: readonly MatchEvent[], mark: (e: MatchEvent) => string): ReportSide['tries'] {
-  const out = new Map<string, string[]>();
+  const out = new Map<string, { name: string; marks: string[] }>();
   for (const e of events) {
-    const who = e.player ?? '—';
-    out.set(who, [...(out.get(who) ?? []), mark(e)]);
+    const name = e.player ?? '—';
+    const key = e.playerId === undefined ? `name:${name}` : `id:${e.playerId}`;
+    const row = out.get(key) ?? { name, marks: [] };
+    row.marks.push(mark(e));
+    out.set(key, row);
   }
-  return [...out].map(([name, marks]) => ({ name, marks }));
+  return [...out.values()];
 }
 
 function side(result: MatchResult, id: string, name: string, score: number): ReportSide {
@@ -264,7 +267,7 @@ export function buildMatchReport(
     cardWeekPlays: result.events.flatMap(e => e.cardWeekPlay && showCardWeekPlay(e.cardWeekPlay) ? [`${minute(e)} ${cardWeekPlayLine(e.cardWeekPlay)}`] : []),
     changes: planChangeLines(result.planChanges, { home: home.short, away: away.short }),
     rows,
-    potm: potm ? { line: fmtPotmShort(potm), who: `${potm.name} (${names[potm.teamId] ?? potm.teamId})`, name: potm.name, teamId: potm.teamId, short: potmShort } : null,
+    potm: potm ? { line: fmtPotmShort(potm), who: `${potm.name} (${names[potm.teamId] ?? potm.teamId})`, name: potm.name, teamId: potm.teamId, ...(potm.playerId === undefined ? {} : { playerId: potm.playerId }), short: potmShort } : null,
     reasons: [...reasons],
   };
 }
@@ -443,14 +446,14 @@ export function ladderPill(m: ReturnType<typeof ladderMove>): { tone: 'pos' | 'n
 }
 
 /**
- * Your Player of the Match from the squad, for his face and stars: only when his name is
- * one of yours and no other's. A rival, or a name two of yours share, keeps the initials.
+ * Your Player of the Match from the squad, for his face and stars. On an older
+ * report a unique name on your side can still supply a portrait.
  */
 function potmPlayer(potm: NonNullable<MatchReport['potm']>): { face: string; stars: number } | null {
   if (potm.teamId !== PLAYER_ID) return null;
   try {
     const s = getState();
-    const men = s.squad.filter((p) => p.name === potm.name);
+    const men = s.squad.filter(p => potm.playerId === undefined ? p.name === potm.name : p.id === potm.playerId);
     if (men.length !== 1) return null;
     const kit = kitFromColors(s.league.clubs.find((c) => c.id === PLAYER_ID)?.colors ?? DEFAULT_PLAYER_COLORS, PLAYER_ID);
     return { face: portraitDataUrl(men[0]!, kit), stars: playerStars(men[0]!) };
@@ -859,8 +862,10 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
   const reportFinished = ({ fixture, result: played }: { fixture: Fixture; result: MatchResult }, structural: boolean): void => {
     const kept = tally && sameFixtureIdentity(tally.fixture, fixture) ? tally.whatWon : undefined;
     const result: MatchResult = kept ? { ...played, whatWon: kept } : played;
-    const p = structural ? playerOfTheMatch(result, fixture.homeId, fixture.awayId) : recordMatchAward(result, fixture.homeId, fixture.awayId);
     const sheets = kickOff && sameFixtureIdentity(kickOff.fixture, fixture) ? kickOff : null;
+    const home = sheets?.home ?? fixture.homeId;
+    const away = sheets?.away ?? fixture.awayId;
+    const p = structural ? playerOfTheMatch(result, home, away) : recordMatchAward(result, home, away);
     const reasons = sheets ? lossReasons(result, fixture, sheets, getState()) : [];
     // Committed fixtures are no longer returned by the scheduled-match query.
     const state = getState();
