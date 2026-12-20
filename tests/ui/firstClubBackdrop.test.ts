@@ -16,7 +16,7 @@ function rig(pending?: () => boolean) {
     loop: { running: true, callback: original as typeof original | ((t: number, d: number) => void) },
     input: { pointers: [{ isDown: false }] },
     isPaused: false, events: new EventEmitter(), scale: new EventEmitter(), canvas: new EventTarget(),
-    scene: { isActive: (name: string) => name === 'Grounds', getScene: () => ({ events: groundsEvents, cameras: { main: { renderList: list } } }) },
+    scene: { isActive: (name: string): boolean => name === 'Grounds', getScene: () => ({ events: groundsEvents, cameras: { main: { renderList: list } } }) },
   };
   const list: number[] = [];
   const hold = firstClubBackdrop(g as unknown as Phaser.Game, pending);
