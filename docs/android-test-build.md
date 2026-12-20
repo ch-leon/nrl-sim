@@ -68,6 +68,32 @@ uninstalls the debug APK during the check, which can erase its app data.
 ./android/gradlew -p android testDebugUnitTest connectedDebugAndroidTest
 ```
 
+### Measure frame times on a phone
+
+`npm run device:perf` (`scripts/android-device-perf.mjs`, #1708) measures the test APK on a
+real phone plugged in over USB, with no CPU throttling: the phone is the load. It starts the
+app, reaches its WebView through Chrome DevTools Protocol (a debuggable build allows it),
+reloads the game with `?e2e`, makes a club, plays the weeks to the first fixture, and samples
+`requestAnimationFrame` intervals on the grounds (10 s idle) and in the live match at ×1 and ×2
+(30 s each). It reports mean fps, p50/p95/max frame interval, frames over 33 and 50 ms and
+long tasks per window, beside the display's refresh mode, the WebGL renderer, the phone,
+Android and WebView versions, the build label, and battery temperature and thermal status.
+
+```bash
+gh release download android-test-latest -R ch-leon/nrl-sim -p nrl-sim-test.apk -D /tmp/apk
+npm run device:perf -- --serial <serial> --apk /tmp/apk/nrl-sim-test.apk   # install, then measure
+npm run device:perf -- --serial <serial> --profile                         # + CPU profiles
+```
+
+The serial comes from `adb devices` (or `ANDROID_SERIAL`); every adb call names it, so an
+emulator plugged in alongside is never touched. The phone must be authorised for USB
+debugging, unlocked with the screen on, and held sideways. The test APK is a commercial build,
+so the script sets the local test store to the full game (what its Buy does; no charge). The
+app's saves are copied out before the run and put back after it with the app stopped, so a
+tester's careers survive. Results go to `e2e-output/device-perf/<serial>-<time>/`
+(`result.json`, `report.md`, screen captures, `*.cpuprofile` with `--profile`). Heat changes
+the numbers: compare runs at a similar battery temperature, and say which.
+
 ## Install it (for a tester)
 
 1. Copy `nrl-sim-test.apk` to the phone (download link, email, cable, or a file share).
