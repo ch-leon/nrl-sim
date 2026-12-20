@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-19
+Last updated: 2026-12-21
 
 What's in the game, with the PR that added each.
 
@@ -71,6 +71,11 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Side navigation on every landscape phone and tablet.** The week, club tabs and Play Week sit down the left in the browser and in the native apps, including on narrow phones and at Large and Larger text. The rail stays slim on narrow screens, the week menu opens beside it, and the sheets use the height the bottom bar used to take. Desktop keeps the bottom dock.
+- **Club names read in full at full time.** The full-time card no longer cuts long club names short ("CAVEHOLE CRUSH…"). Each name wraps onto a second or third line beside the score, a little smaller on a short phone, and the card still fits without scrolling at 844×390 and 568×320, at Larger text too. [#1713](https://github.com/ch-leon/nrl-sim/issues/1713)
+- **Native Settings.** Open the studio privacy policy or support page before starting a career or while playing. The optional native closed test keeps the whole career free and disables analytics and developer settings.
+- **Smoother live matches with the 88 px players.** Running players reuse more of their cached frames, so a live match repaints far fewer of them each second. A planted boot now steps on a 2 px grid and can sit up to a pixel from its exact turf point. [#1708](https://github.com/ch-leon/nrl-sim/issues/1708)
+- **Smoother live matches in the Android and iPhone apps.** The app's code is no longer scrambled in a way that slowed the match screen. On a throttled phone-sized test a live match went from about 40 to about 90 frames a second. Not yet measured on a real phone. [#1708](https://github.com/ch-leon/nrl-sim/issues/1708)
 - **Roguelite after dismissal.** See how many opening cards are safe, inspect the names and retry any missing saves before picking a new club. [#1466](https://github.com/ch-leon/nrl-sim/issues/1466)
 - **Roguelite save imports.** Weekly challenges need their own rules. If you open one here, the game points you back to the challenge build and keeps your club safe. [#1452](https://github.com/ch-leon/nrl-sim/issues/1452)
 - **Roguelite card library.** Your first season review lists opening cards confirmed in your library. Retry any missing saves there or in History, then bring up to three into your next club. [#1416](https://github.com/ch-leon/nrl-sim/issues/1416)
@@ -85,6 +90,7 @@ What's in the game, with the PR that added each.
 
 - **Clearer Decree requirements.** If squad availability changes before adoption, One Last Dance and Super Sub explain the age or bench requirement before you try to nominate a player. [#1304](https://github.com/ch-leon/nrl-sim/issues/1304)
 
+- **Updating with two clubs open.** Reloading a new version in one tab leaves the other tab’s match running. You can update that tab after full time. ([PR #1694](https://github.com/ch-leon/nrl-sim/pull/1694))
 - **Start Roguelite from New club.** Choose Roguelite on the Start screen, open eight cards and play a Local or unlocked Academy career. Save slots show which runs are Roguelite. Management stays selected for every fresh setup. [#1313](https://github.com/ch-leon/nrl-sim/issues/1313)
 
 - **Six ways to fund a club.** Compare the full cost, contribution and amount due for facilities, plays and player deals, or back a veteran to start. The new Roguelite catalogue now contains 120 definitions across all sources. [#1303](https://github.com/ch-leon/nrl-sim/issues/1303)
@@ -131,10 +137,12 @@ What's in the game, with the PR that added each.
 - **A tidier Season sheet.** SEASON ▸ Fixtures and Ladder open with one line over the ladder: the league's name, then a chip for the board ("On track" and patience pips), the career path, and the season's cups and camps. Tap a chip to open that block, tap again to close it. The ladder shows straight away, even on a phone on its side. The next-match card names the club as the ladder does ("@ Cutters"), and the repeated week line under it is gone. [#1651](https://github.com/ch-leon/nrl-sim/issues/1651)
 
 - **A signing's Undo stays readable.** After SIGN on Recruit the card still stamps SIGNED and flies to the Squad tab, but now under the toast, so the "Signed … UNDO" line is never covered by the card on a phone on its side. The Undo is unchanged: 5 seconds, the same as a build's. [#1656](https://github.com/ch-leon/nrl-sim/issues/1656)
-- **Room to see on a phone on its side.** On a landscape phone under 430px tall and at least 740 wide, the dock now stands down the left as a rail: the week, the five tabs, then PLAY WEEK at the foot. A sheet runs from under the resource strip to the bottom of the screen beside it. On a Galaxy A54 with its bars up, a player's page went from about 32px of stats to about 150, and Training shows whole drill cards. The Club pop-up, dialogs and toasts sit beside the rail. On Android the status and nav bars now stay hidden: a swipe from the edge shows them for a moment, and they hide again whenever the game gets the screen back. Taller screens, tablets, narrower phones (an iPhone SE) and the Large and Larger text sizes keep the bottom dock. [#1633](https://github.com/ch-leon/nrl-sim/issues/1633)
+- **Room to see on a phone on its side.** The original short-landscape rail gave Club, Squad, Training and other sheets back the bottom dock's height. On a Galaxy A54 with the system bars up, a player's page went from about 32px of stats to about 150. On Android the status and nav bars stay hidden: a swipe from the edge shows them for a moment, and they hide again whenever the game gets the screen back. [#1633](https://github.com/ch-leon/nrl-sim/issues/1633)
 
 - **Reviewing contracts keeps your league choice.** At a League season's end, Confirm league warns when players' deals are about to end. Taking Review contracts now opens Contracts with "◂ League" as the way back. Renew who you want, go back, and the league sheet still has your league selected, with a line saying who is still leaving. One more tap on Confirm starts the next season, without the same warning again; the warning only returns for a player you haven't seen on it. Reopening the sheet from the dock keeps the choice too, until you confirm or load another career. While the league is still to be chosen, the inbox's decision cards are greyed out and say "Choose a league first" on the card. [#1644](https://github.com/ch-leon/nrl-sim/issues/1644)
 - **Training says who spends your stat points.** In a League career you spend stat points yourself by default, but TRAINING's weekly focus still claimed it auto-spent them. Now, while Spend points myself is on, the focus says you spend points on each player's Stats tab, counts the points waiting across your squad and links straight to Settings. The auto-spend wording shows only when points really do spend themselves ([#1642](https://github.com/ch-leon/nrl-sim/issues/1642)).
+
+- **[Starting a club and finishing a season](https://github.com/ch-leon/nrl-sim/issues/1626).** The game starts painting the grounds in spare time on the title screen. A moving footy shows that the game is working after Start or Continue. The phone can show the next loading stage before it draws the club controls. Skipped matches record events without building the player artwork for each event. The weekly receipt prepares player portraits during the payout animation. At season end the league chooser shows progress while it prepares your options and starts the new season. Closing the dialog before the save cancels the choice. The web download is smaller because the game and background workers share the player and stadium drawing code.
 
 - **[Grounds, match entry and Play Week](https://github.com/ch-leon/nrl-sim/issues/1626).** The grounds reuse matching player poses and paint the pitch in one pass across each row. Touch judges only draw backup artwork if needed. Play Week gives the phone a chance to handle input before settling the week. SEASON ▸ Events combines intermediate updates and shows the result when the week settles. The inbox keeps its count current while notices share a layout update.
 
