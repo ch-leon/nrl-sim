@@ -6,6 +6,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **20 December 2026 · Approved.** Native closed-testing builds are cut from `main` with a build switch (`NRL_CLOSED_TEST=1`, the `closed_test` input of the Play bundle workflow). The switch keeps the game free and turns off analytics, error reporting and Developer settings, and the run fails if the analytics client is in the bundle. Normal builds are unchanged with it off. Build 8 was cut from an unmerged branch; this puts the switch on `main`. [Play bundle](../../../android-test-build.md#play-store-bundle-closed-testing)
+
 - **20 December 2026 · Approved.** [Big Coach brand: wordmark A, and video-first social](big-coach-brand-wordmark-a-and-video-first-social.md). The logo is the app icon plus the type wordmark (A); the game has two player cards (pitch and tier); every social post is a video made from real game footage. [Brand book](../../../design/big-coach/README.md)
 
 - **19 December 2026 · Proposed, in review ([#1663](https://github.com/ch-leon/nrl-sim/issues/1663)).** PostHog's SDK now loads once the title screen is up, for error reports only: unhandled JavaScript errors and handled game failures (a save that could not be written or read, a failed start) as fixed codes with no message, stack or save data. The curated events still wait until the title is done, behind the same guard, read again then. This amends "loaded after the title screen" in [Anonymous cookieless analytics](anonymous-cookieless-analytics-and-presentation-only-flags.md). The prod smoke test happens at the first release tag. [Error reporting](../../../qa/posthog-error-reporting.md)
