@@ -49,15 +49,19 @@
 // with NRL_NATIVE=1 and obfuscated by scripts/obfuscate-dist.mjs, as `build:android`
 // does, then served the same way. It stops after the match playback windows (the app's
 // frame rate is what the web build never showed) and checks the budget file's
-// `native.budgets`; its output goes to e2e-output/perf-native. A Capacitor plugin that
+// `native.budgets`; its output goes to e2e-output/perf-native. When a web run of the
+// same commit has left e2e-output/perf/report.json (the QA job runs it first), the
+// native run also reports each window's mean frame interval against the web build's
+// (`match2xMeanVsWeb`, …): the same runner, minutes apart, so a cost only the native
+// build carries shows however fast or slow the runner is. A Capacitor plugin that
 // has no web version ("Not implemented on web.") and the app icon the native build
 // leaves out are expected in a desktop browser: they are counted in the report, not
 // errors. Every other console error still fails the run.
 //
 //   npm run e2e:perf -- --native --budget
 //   E2E_URL=http://localhost:4199/ npm run e2e:perf -- --native   (a native build served elsewhere)
-import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -147,7 +151,12 @@ function stopServer() {
 }
 
 // ── Measurements ───────────────────────────────────────────────────────────────
-const result = { build: NATIVE ? 'native' : 'web', throttle: THROTTLE, size: `${W}x${H}`, dpr: DPR, timings: {}, playback: {}, advanceDiagnostics: [], errors: [], expectedErrors: {}, bundle: null };
+/** The commit measured, so the native run only compares itself with a web run of the same code. */
+const COMMIT = (() => {
+  try { return execFileSync('git', ['rev-parse', 'HEAD'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || null; }
+  catch { return null; }
+})();
+const result = { build: NATIVE ? 'native' : 'web', commit: COMMIT, throttle: THROTTLE, size: `${W}x${H}`, dpr: DPR, timings: {}, playback: {}, advanceDiagnostics: [], errors: [], expectedErrors: {}, bundle: null };
 /** A console or page error: an expected one (--native) is counted, any other fails the run. */
 function pageError(text, url) {
   const expected = NATIVE && NATIVE_EXPECTED_ERRORS.find((e) => e.test(text, url));
@@ -742,6 +751,19 @@ const metrics = {
   longestBlockMs: maxOf(Object.values(t).map((v) => v.blockMs)),
   bundleGzKb: result.bundle?.gzKb ?? null,
 };
+// --native: each window's mean frame against the web run of the same commit (1 = as fast).
+let webComparison = null;
+if (NATIVE) {
+  const file = join(OUT_ROOT, 'perf', 'report.json');
+  const web = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+  webComparison = !web ? { used: false, why: `no web report at ${file}` }
+    : web.build !== 'web' || !COMMIT || web.commit !== COMMIT ? { used: false, why: `${file} is not a web run of this commit (${web.commit ?? 'unknown'})` }
+    : { used: true, file };
+  for (const { key } of PLAY_WINDOWS) {
+    const mine = metrics[`${key}MeanMs`], theirs = webComparison.used ? web.metrics?.[`${key}MeanMs`] : null;
+    metrics[`${key}MeanVsWeb`] = typeof mine === 'number' && typeof theirs === 'number' && theirs > 0 ? Math.round((mine / theirs) * 100) / 100 : null;
+  }
+}
 
 // ── Budget ────────────────────────────────────────────────────────────────────
 let verdicts = [];
@@ -767,7 +789,7 @@ if (budgetFile) {
 const missed = verdicts.filter((v) => !v.ok && !v.warn);
 const warned = verdicts.filter((v) => !v.ok && v.warn);
 const budgetName = BUDGET ? relative(process.cwd(), BUDGET) : null;
-const report = { build: result.build, throttle: THROTTLE, size: `${W}x${H}`, dpr: DPR, matchPlayback: result.playback, end: result.end, expectedErrors: result.expectedErrors, metrics, advanceDiagnostics: result.advanceDiagnostics, budget: budgetName, verdicts, ok: !result.errors.length && !missed.length, errors: result.errors };
+const report = { build: result.build, commit: COMMIT, ...(webComparison ? { webComparison } : {}), throttle: THROTTLE, size: `${W}x${H}`, dpr: DPR, matchPlayback: result.playback, end: result.end, expectedErrors: result.expectedErrors, metrics, advanceDiagnostics: result.advanceDiagnostics, budget: budgetName, verdicts, ok: !result.errors.length && !missed.length, errors: result.errors };
 writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2));
 
 // Markdown for the log and the job summary.
@@ -780,8 +802,9 @@ if (BUDGET) {
   md.push('', `| Budget (${budgetName}) | Value | Max | |`, '|---|---|---|---|');
   for (const v of verdicts) {
     // A match row with no value: the run got there but the window was not real play.
-    const playKey = PLAY_WINDOWS.find(({ key }) => v.metric.startsWith(key) && /^(FrameMs|P95Ms|MeanMs|Over100)$/.test(v.metric.slice(key.length)))?.key;
-    const missing = playKey && result.playback[playKey] ? 'not measured (invalid sample)' : 'not reached';
+    const playKey = PLAY_WINDOWS.find(({ key }) => v.metric.startsWith(key) && /^(FrameMs|P95Ms|MeanMs|Over100|MeanVsWeb)$/.test(v.metric.slice(key.length)))?.key;
+    const missing = v.metric.endsWith('VsWeb') && !webComparison?.used ? `not measured (${webComparison?.why})`
+      : playKey && result.playback[playKey] ? (result.playback[playKey].valid ? 'not measured (no valid web window)' : 'not measured (invalid sample)') : 'not reached';
     md.push(`| ${v.metric}${v.warn ? ' (warning)' : ''} | ${v.value ?? missing} | ${v.max} | ${v.ok ? 'ok' : v.warn ? '**over** (warning only)' : v.value === null ? '**fail**' : '**over**'} |`);
   }
   if (result.errors.length) md.push('', '**Invalid run.** Resolve the errors below before comparing timings.');

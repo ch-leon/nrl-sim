@@ -179,6 +179,16 @@ The APK's JavaScript grows about **+19%** with these settings (4565 → 5415 KiB
 uncompressed over 20 chunks; the index chunk 3872 → 4499 KiB), against +30% (5954 KiB)
 with a string array everywhere. It compresses inside the APK's zip.
 
+The nightly QA `perf` job now measures this build too (#1708). After the web budget it
+runs `npm run e2e:perf -- --native --budget`: the same `NRL_NATIVE=1` build, obfuscated by
+`scripts/obfuscate-dist.mjs` as here, served and played at CPU ×4, 844×390, at ×4, ×2 and ×1.
+It fails when the p95 frame at ×2 or ×1 goes over its row in `scripts/perf-budget.json`
+(`native.budgets`), or when a window's mean frame is too far behind the web build's in the
+same job. On the hosted runner, which draws with software WebGL, main before the fix
+(11e512eaf) was 1.6–2.0 times slower than its web build and went over at least three of the
+five native rows in each of four runs; the build now matches the web build (0.96–1.10).
+`device:perf` (above) is the check on a real phone.
+
 ## Play Store bundle (closed testing)
 
 `.github/workflows/android-aab.yml` builds the signed Android App Bundle for the Play
