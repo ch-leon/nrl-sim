@@ -242,18 +242,14 @@ async function boot(): Promise<void> {
     }
     if (choice.mode === 'continue' && loaded.status === 'ok') {
       if (loaded.state.pack === 'uk') {
-        const loading = showLeagueLoading(uiRoot);
-        let failed = false;
         try { await preparePack('uk'); }
-        catch { failed = true; }
-        finally { loading.remove(); }
-        if (failed) {
+        catch {
+          loading.remove();
           releaseSlotWriterSession();
           choice = await showTitleFlow(uiRoot, {
             retrySlot: getActiveSlot(),
             message: 'The UK league pack could not load. Reconnect to the internet, reload, then choose this career again.',
           });
-          loaded = loadCareer();
           continue;
         }
       }
