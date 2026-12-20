@@ -153,24 +153,34 @@ export async function runPortrait(browser) {
     await page.waitForSelector('.nrl-screen-region', { state: 'detached', timeout: 5000 }).catch(() => {});
     if (await page.locator('.nrl-screen-region').count()) throw new Error('Build stayed open after the tour was skipped');
   });
+  // SQUAD opens its Lineup or its list, whichever was last used (SuperCOOKED 30–31).
+  const squadSheet = page.locator(':is([data-screen-key="squad"], [data-screen-key="lineup"])');
+  let squadView;
   await step('menu-portrait', async (rec) => {
-    // SQUAD opens its pitch (the Lineup, keyed 'lineup') or its list ('squad'), whichever was last used (SuperCOOKED 30–31).
-    const squadSheet = ':is([data-screen-key="squad"], [data-screen-key="lineup"])';
     await page.locator('.nrl-nav > .nrl-btn[data-screen="squad"]').tap();
-    await page.waitForSelector(squadSheet);
+    await squadSheet.waitFor();
+    squadView = await squadSheet.getAttribute('data-screen-key');
+    await page.waitForFunction(() => location.hash === '#nrl-back');
     await turn(390, 844);
     await asleep('squad upright');
-    const covered = await page.evaluate((squadSheet) => {
-      const card = document.querySelector('.nrl-rotate');
-      return !!document.querySelector(squadSheet) && !!card && getComputedStyle(card).display !== 'none';
-    }, squadSheet);
-    if (!covered) throw new Error('the rotate card is not over Squad');
-    rec.notes.push('card over Squad, loop asleep');
+    assert.equal(await squadSheet.isHidden(), true, 'the rotate card is not covering Squad');
+    // Browser Back is a same-document navigation. Wait for the departure from
+    // the game's marker so the assertion runs after its Back handler.
+    await page.evaluate(() => new Promise((resolve) => {
+      window.addEventListener('hashchange', () => resolve(), { once: true });
+      history.back();
+    }));
+    assert.equal(await squadSheet.getAttribute('data-screen-key', { timeout: 3000 }), squadView,
+      'browser Back dismissed Squad behind the rotate card');
+    assert.equal(await page.evaluate(() => location.hash), '#nrl-back');
+    rec.notes.push('card over Squad, loop asleep, browser Back kept Squad open');
   });
   await step('menu-landscape', async () => {
     await turn(844, 390);
     await awake('squad sideways');
-    await page.keyboard.press('Escape');
+    await squadSheet.waitFor();
+    assert.equal(await squadSheet.getAttribute('data-screen-key'), squadView);
+    await page.evaluate(() => history.back());
     await page.waitForSelector('.nrl-screen-region', { state: 'detached' });
   });
   await step('grounds-portrait', async (rec) => {
