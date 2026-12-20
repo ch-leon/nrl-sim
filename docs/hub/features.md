@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-19
+Last updated: 2026-12-20
 
 What's in the game, with the PR that added each.
 
@@ -141,6 +141,8 @@ What's in the game, with the PR that added each.
 
 - **Reviewing contracts keeps your league choice.** At a League season's end, Confirm league warns when players' deals are about to end. Taking Review contracts now opens Contracts with "◂ League" as the way back. Renew who you want, go back, and the league sheet still has your league selected, with a line saying who is still leaving. One more tap on Confirm starts the next season, without the same warning again; the warning only returns for a player you haven't seen on it. Reopening the sheet from the dock keeps the choice too, until you confirm or load another career. While the league is still to be chosen, the inbox's decision cards are greyed out and say "Choose a league first" on the card. [#1644](https://github.com/ch-leon/nrl-sim/issues/1644)
 - **Training says who spends your stat points.** In a League career you spend stat points yourself by default, but TRAINING's weekly focus still claimed it auto-spent them. Now, while Spend points myself is on, the focus says you spend points on each player's Stats tab, counts the points waiting across your squad and links straight to Settings. The auto-spend wording shows only when points really do spend themselves ([#1642](https://github.com/ch-leon/nrl-sim/issues/1642)).
+
+- **[Starting a club and finishing a season](https://github.com/ch-leon/nrl-sim/issues/1626).** The game starts painting the grounds in spare time on the title screen. A moving footy shows that the game is working after Start or Continue. The phone can show the next loading stage before it draws the club controls. Skipped matches record events without building the player artwork for each event. The weekly receipt prepares player portraits during the payout animation. At season end the league chooser shows progress while it prepares your options and starts the new season. Closing the dialog before the save cancels the choice. The web download is smaller because the game and background workers share the player and stadium drawing code.
 
 - **[Grounds, match entry and Play Week](https://github.com/ch-leon/nrl-sim/issues/1626).** The grounds reuse matching player poses and paint the pitch in one pass across each row. Touch judges only draw backup artwork if needed. Play Week gives the phone a chance to handle input before settling the week. SEASON ▸ Events combines intermediate updates and shows the result when the week settles. The inbox keeps its count current while notices share a layout update.
 
