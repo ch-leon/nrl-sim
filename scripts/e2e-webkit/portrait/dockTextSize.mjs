@@ -5,7 +5,8 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
 // ── The dock at every text size (#344) ──────────────────────────────────────
 /**
  * The sizes the dock phase runs at: #344's three (844×390 with an iPhone 14's insets, 667×375,
- * 956×330); an iPhone SE on its side (568×320, where Settings scrolls to Coach calls); and three
+ * 956×330); a 956×440 iPhone with browser bars tucked away and simulated safe areas;
+ * an iPhone SE on its side (568×320, where Settings scrolls to Coach calls), a landscape tablet and three
  * narrow upright windows with a mouse (375×667, 320×568, 390×844: fine pointers stay below the
  * rotate prompt), where the dock stacks into two rows.
  */
@@ -13,7 +14,9 @@ const DOCK_RUNS = [
   { w: 844, h: 390, safe: { l: 47, t: 0, r: 47, b: 21 } },
   { w: 667, h: 375, safe: NO_INSETS },
   { w: 956, h: 330, safe: NO_INSETS },
+  { w: 956, h: 440, safe: { l: 62, t: 0, r: 62, b: 21 } },
   { w: 568, h: 320, safe: NO_INSETS, settingsScroll: true },
+  { w: 1024, h: 768, safe: NO_INSETS },
   { w: 375, h: 667, safe: NO_INSETS, mouse: true },
   { w: 320, h: 568, safe: NO_INSETS, mouse: true },
   { w: 390, h: 844, safe: NO_INSETS, mouse: true },
@@ -40,8 +43,8 @@ const DOCK_STATES = [
  * the grounds, where no tab is marked) without its fill and its 2px bar (SuperCOOKED §4), or a bar that doesn't read in greyscale (3:1 against the fill,
  * WCAG 1.4.11). Runs in the page.
  */
-function dockProblems(page, marked, safe, cut = false) {
-  return page.evaluate(([marked, safe, cut]) => {
+function dockProblems(page, marked, safe, cut = false, wantRail = false) {
+  return page.evaluate(([marked, safe, cut, wantRail]) => {
     const W = innerWidth, H = innerHeight;
     const out = [];
     const notes = [];
@@ -56,9 +59,16 @@ function dockProblems(page, marked, safe, cut = false) {
     const mid = (r) => (r.top + r.bottom) / 2;
     const tabMids = items.slice(0, -1).map(([, r]) => mid(r));
     const pr = items[items.length - 1][1];
-    // A phone on its side under 430 tall (#1633): the dock is a rail down the left, the tabs one
+    // A phone or tablet in landscape: the dock is a rail down the left, the tabs one
     // column in order and PLAY WEEK under them, nothing scrolled out of it.
     const rail = getComputedStyle(dockEl).flexDirection === 'column';
+    if (rail !== wantRail) out.push(`expected ${wantRail ? 'a left rail' : 'a bottom dock'}`);
+    const root = getComputedStyle(document.documentElement);
+    const railWidth = parseFloat(root.getPropertyValue('--nrl-rail-w'));
+    const navHeight = parseFloat(root.getPropertyValue('--nrl-nav-h'));
+    const wrap = dockEl.closest('.nrl-dock-wrap');
+    if (railWidth !== (wantRail ? wrap.offsetWidth : 0)) out.push(`wrong rail inset: ${railWidth}px`);
+    if (navHeight !== (wantRail ? Math.max(4, safe.b) : wrap.offsetHeight)) out.push(`wrong bottom inset: ${navHeight}px`);
     if (rail) {
       const lefts = items.slice(0, -1).map(([, r]) => r.left);
       if (Math.max(...lefts) - Math.min(...lefts) > 4) out.push('the rail\'s tabs are not in one column');
@@ -133,7 +143,7 @@ function dockProblems(page, marked, safe, cut = false) {
     const room = rail ? `rail ${Math.round(dockEl.getBoundingClientRect().width)}px, ${Math.round(pr.top - items[tabs.length - 1][1].bottom)}px to PLAY WEEK`
       : stacked ? `two rows, dock ${Math.round(dockEl.getBoundingClientRect().height)}px` : `${Math.round(pr.left - items[tabs.length - 1][1].right)}px to PLAY WEEK`;
     return { problems: out, note: [`labels ${px.toFixed(1)}px`, room, `PLAY WEEK ${Math.round(ab.width)}px`, ...(contrast ? [`bar ${contrast.toFixed(1)}:1`] : []), ...notes].join(', ') };
-  }, [marked, safe, cut]);
+  }, [marked, safe, cut, wantRail]);
 }
 
 /**
@@ -272,7 +282,7 @@ export async function runDockTextSize(browser) {
           } else if (st.open) await press(`.nrl-nav > .nrl-btn[data-screen="${st.open}"]`);
           await page.waitForTimeout(300);
           await page.evaluate(() => document.fonts.ready);
-          const d = await dockProblems(page, st.marked, safe);
+          const d = await dockProblems(page, st.marked, safe, false, !mouse);
           const out = [...d.problems];
           rec.notes.push(d.note);
           // Spoken names (the accessibility tree): each tab's name, and the alerts; aria-current marks the open one.
@@ -295,6 +305,26 @@ export async function runDockTextSize(browser) {
           await page.evaluate(() => { document.documentElement.style.filter = ''; });
         }
       }
+    }
+    if (!mouse) {
+      await step('week-menu-beside-rail', async () => {
+        await home();
+        await press('.nrl-hud-menu-toggle');
+        const menu = page.locator('.nrl-hud-menu');
+        await menu.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {}))));
+        const problems = await menu.evaluate((el, safe) => {
+          const rail = document.querySelector('.nrl-dock').getBoundingClientRect();
+          const box = el.getBoundingClientRect();
+          const hit = [...el.querySelectorAll('button')].every((b) => {
+            const r = b.getBoundingClientRect();
+            return b.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2));
+          });
+          return box.left >= rail.right && box.right <= innerWidth - safe.r && box.top >= safe.t
+            && box.bottom <= innerHeight - safe.b && hit ? [] : ['Week menu is not fully tappable beside the rail'];
+        }, safe);
+        await press('.nrl-hud-menu-toggle');
+        return problems;
+      });
     }
     await page.evaluate(() => window.__nrlNotify({ text: 'Dock layout test news', kind: 'info' }));
     // The longest PLAY WEEKs there are, beside CLUB ▴ with its count: a parked match
@@ -342,7 +372,7 @@ export async function runDockTextSize(browser) {
         }, [label, sub, stop]);
         await page.waitForTimeout(300);
         await page.evaluate(() => document.fonts.ready);
-        const d = await dockProblems(page, 'office', safe, cut);
+        const d = await dockProblems(page, 'office', safe, cut, !mouse);
         if (name.startsWith('larger-long-opponent') && W === 667 && H === 375) {
           if (staff && await page.locator('.nrl-nav-sheet [data-screen="staff"]').getAttribute('aria-current') !== 'page') {
             d.problems.push("Staff & Board's tile isn't marked");

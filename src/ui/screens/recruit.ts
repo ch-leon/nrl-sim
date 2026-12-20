@@ -204,9 +204,9 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 /* A phone on its side (#1633): the rail stays, and the sign bar is the sheet's own foot, under the
    cards rather than over them, however many rows it wraps to. */
 @media ${RAIL_QUERY} {
-  html:not([data-text-size]) .nrl-recruit-signbar { position: static; flex: 0 0 auto; max-width: none; min-height: 52px; margin: 6px 0 0; }
-  html:not([data-text-size]) #ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])):not(:has(> .nrl-dialog-region)) > .nrl-dock-wrap { opacity: 1; visibility: visible; }
-  html:not([data-text-size]) #ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])):not(:has(> .nrl-dialog-region)) > .nrl-dock-wrap * { pointer-events: auto; }
+  .nrl-recruit-signbar { position: static; flex: 0 0 auto; max-width: none; min-height: 52px; margin: 6px 0 0; }
+  #ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])):not(:has(> .nrl-dialog-region)) > .nrl-dock-wrap { opacity: 1; visibility: visible; }
+  #ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])):not(:has(> .nrl-dialog-region)) > .nrl-dock-wrap * { pointer-events: auto; }
 }
 .nrl-recruit-signbar-deal { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .nrl-recruit-signbar-name { font: 700 0.875rem/1.2 var(--nrl-f-label); letter-spacing: 0.04em; text-transform: uppercase; }

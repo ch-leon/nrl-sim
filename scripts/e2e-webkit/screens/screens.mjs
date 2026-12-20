@@ -13,7 +13,7 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
 // open sheet's header row. In a match it clears the scoreboard and the controls.
 // WebKit on Linux reports zero safe-area insets, so the iPhone's are simulated
 // through the --nrl-safe-* properties the UI reads env() into (src/ui/dom.ts).
-export const SCREEN_RUNS = (process.env.E2E_SCREEN_SIZES ?? '844x390@47,0,47,21 667x375 956x330').split(/\s+/).filter(Boolean).map((s) => {
+export const SCREEN_RUNS = (process.env.E2E_SCREEN_SIZES ?? '844x390@47,0,47,21 667x375 956x330 956x440@62,0,62,21').split(/\s+/).filter(Boolean).map((s) => {
   const [size, insets] = s.split('@');
   const [w, h] = size.split('x').map(Number);
   const [l, t, r, b] = (insets ?? '0,0,0,0').split(',').map(Number);
@@ -610,7 +610,13 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       await page.locator(spec.rows).first().scrollIntoViewIfNeeded().catch(() => {});
       // The ⚙ menu's screens (the Guide) belong to no tab (#1377): none is marked.
       const problems = await check(rec, spec, spec.gear ? null : spec.id);
-      if (spec.more) problems.push(...await scrollCueProblems(page, spec.more));
+      if (spec.more) {
+        // The shortest layouts scroll the whole ladder column. When there is a little more
+        // height, only the table scrolls and the heading and footer stay put.
+        const sel = spec.id === 'ladder' && await page.locator(spec.more).evaluate((el) => getComputedStyle(el).overflowY !== 'auto')
+          ? `${spec.more} .nrl-ladder-scroll` : spec.more;
+        problems.push(...await scrollCueProblems(page, sel));
+      }
       return problems;
     });
   }
