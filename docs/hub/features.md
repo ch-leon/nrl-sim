@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-19
+Last updated: 2026-12-20
 
 What's in the game, with the PR that added each.
 
@@ -38,7 +38,7 @@ What's in the game, with the PR that added each.
 
 ## League and season
 
-- League career is the only mode. New clubs all start in the Australian Local League, with eight clubs each in Local, Championship and Premier League. A finals title unlocks the next league (`src/content/career/`). An old Classic save is no longer loadable; it is overwritten when you start a League career in that slot.
+- Management and Roguelite share the Australian League career. New clubs start in Local, with eight clubs each in Local, Championship and Premier League. A finals title unlocks the next league (`src/content/career/`). An old Classic save is no longer loadable. Starting a League career in that slot overwrites it.
 - Rivals sign ([PR](https://github.com/ch-leon/nrl-sim/pull/386)) and switch plans ([PR](https://github.com/ch-leon/nrl-sim/pull/319))
 - Fictional names, rename in-game ([PR](https://github.com/ch-leon/nrl-sim/pull/401))
 - Easy, Normal, Hard ([PR](https://github.com/ch-leon/nrl-sim/pull/153))
@@ -70,6 +70,33 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Native Settings.** Open the studio privacy policy or support page before starting a career or while playing. The optional native closed test keeps the whole career free and disables analytics and developer settings.
+- **Smoother live matches with the 88 px players.** Running players reuse more of their cached frames, so a live match repaints far fewer of them each second. A planted boot now steps on a 2 px grid and can sit up to a pixel from its exact turf point. [#1708](https://github.com/ch-leon/nrl-sim/issues/1708)
+- **Smoother live matches in the Android and iPhone apps.** The app's code is no longer scrambled in a way that slowed the match screen. On a throttled phone-sized test a live match went from about 40 to about 90 frames a second. Not yet measured on a real phone. [#1708](https://github.com/ch-leon/nrl-sim/issues/1708)
+- **Roguelite after dismissal.** See how many opening cards are safe, inspect the names and retry any missing saves before picking a new club. [#1466](https://github.com/ch-leon/nrl-sim/issues/1466)
+- **Roguelite save imports.** Weekly challenges need their own rules. If you open one here, the game points you back to the challenge build and keeps your club safe. [#1452](https://github.com/ch-leon/nrl-sim/issues/1452)
+- **Roguelite card library.** Your first season review lists opening cards confirmed in your library. Retry any missing saves there or in History, then bring up to three into your next club. [#1416](https://github.com/ch-leon/nrl-sim/issues/1416)
+
+- **Shorter Roguelite stat labels.** Cards show 46.1 → 56.1 instead of long decimal tails. Saves and matches keep their full precision. [#1388](https://github.com/ch-leon/nrl-sim/issues/1388)
+
+- **Roguelite week summary.** Pick appears only while a new offer still has a choice left. Taking both cards, adopting a Decree or passing from the match result clears the reminder. A partially used offer stays available. [#1383](https://github.com/ch-leon/nrl-sim/issues/1383)
+
+- **Holding a specialist for later.** If a Roguelite recruit falls short of the current squad, the card names the player to beat and shows both ratings. You can keep the offer for a later squad change. [#1304](https://github.com/ch-leon/nrl-sim/issues/1304)
+
+- **Your first five League games.** A fresh Local or Academy Roguelite club tracks the opening five official League results. Five wins earns Perfect start. The season continues regardless of the result. [#1278](https://github.com/ch-leon/nrl-sim/issues/1278)
+
+- **Clearer Decree requirements.** If squad availability changes before adoption, One Last Dance and Super Sub explain the age or bench requirement before you try to nominate a player. [#1304](https://github.com/ch-leon/nrl-sim/issues/1304)
+
+- **Start Roguelite from New club.** Choose Roguelite on the Start screen, open eight cards and play a Local or unlocked Academy career. Save slots show which runs are Roguelite. Management stays selected for every fresh setup. [#1313](https://github.com/ch-leon/nrl-sim/issues/1313)
+
+- **Six ways to fund a club.** Compare the full cost, contribution and amount due for facilities, plays and player deals, or back a veteran to start. The new Roguelite catalogue now contains 120 definitions across all sources. [#1303](https://github.com/ch-leon/nrl-sim/issues/1303)
+
+- **Prepare for a single match.** Inspect both sides of six new tactical trades, then stage one for the next eligible kick-off. A lost starter or changed tactic can put it on hold. [#1302](https://github.com/ch-leon/nrl-sim/issues/1302)
+
+- **Train a pair.** Choose two eligible players, check their ceilings and see the cost to a mentor before training. Six partner drills can appear in a weekly pick. [#1301](https://github.com/ch-leon/nrl-sim/issues/1301)
+
+- **Eight new sponsor challenges.** Use a clean sheet, away win, home run, defensive record, spread of try scorers, bench try, real local derby or settled halves to earn club cash. The offer names the actual fixtures. [#1300](https://github.com/ch-leon/nrl-sim/issues/1300)
 
 - **Four tactical Decrees.** After five League matches, build around the kick chase, compress the middle, promote a used substitute or back your sliding defence. A change after kick-off cannot stack the effect. [#1299](https://github.com/ch-leon/nrl-sim/issues/1299)
 
@@ -582,7 +609,7 @@ What's in the game, with the PR that added each.
 
 - **Weekly training XP.** The summary names the player who earned the most XP, shows his XP before and after, and calls out level-ups and stat increases. [PR](https://github.com/ch-leon/nrl-sim/pull/966).
 
-- **Roguelite (Labs test).** Start a Local club with eight random opening cards, bring up to three more from your library, and collect the opening discoveries after finishing a season. [PR](https://github.com/ch-leon/nrl-sim/pull/955).
+- **Roguelite.** [Choose Roguelite in New club](../specs/1313-roguelite-start.md). Start a Local club with eight random opening cards, bring up to three more from your library, and collect the opening discoveries after finishing a season. [PR](https://github.com/ch-leon/nrl-sim/pull/955).
 
 - **League titles pay club cash.** A first title pays $40,000 in Local, $80,000 in Championship or $150,000 in Premier. A title the club has already won pays 25%, and a title below one it has already won pays 50%. Season Review and Finance show the booked award. [#821 cash slice](https://github.com/ch-leon/nrl-sim/issues/821)
 

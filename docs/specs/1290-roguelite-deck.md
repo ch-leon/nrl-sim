@@ -40,8 +40,19 @@ The source and save tests use a temporary two-release fixture. They check
 source restrictions, round trips, upgrades, library entitlement, original
 random streams, failed writes and a modal retained across a slot change.
 Run `npx vitest run tests/data/rogueliteSets.test.ts tests/systems/rogueliteDeck.test.ts`.
-For balance evidence, use the same ordinary Local seeds at each wave and
-compare the controls in [#1304](https://github.com/ch-leon/nrl-sim/issues/1304).
+The [draw study](../status/2026-12-roguelite-catalogue.md) follows the same
+Normal Local seeds through five League games with 55, 70, 90 and 120 cards.
+The [card register](../status/2026-12-roguelite-card-proofs.md) gives the
+source and evidence of a legal play for each ID. See the
+[career checks](../status/2026-12-roguelite-career.md) for upgrades over
+14 games, promotion and dismissal, and the
+[phone checks](../status/2026-12-roguelite-card-phones.md) for actions
+that must work or explain why the coach needs to wait.
+
+To check the other modes against the pre-expansion baseline, run
+`npm run qa:roguelite -- --profile controls`. Track any changes to
+eligibility, pacing or the comparison in
+[#1304](https://github.com/ch-leon/nrl-sim/issues/1304).
 
 ## Release 1 · Six traits
 
@@ -109,6 +120,13 @@ Specialist previews show two distinct ratings, their actual signature,
 weak point, role and costs. The comparison uses the incumbent, and the
 normal signing floor and cap can still rule a player out.
 
+Local and Academy share the same seeded opening card IDs. On Normal, the
+Wonderkid and Footwork Kid can clear Local's centre rating but start below
+Academy's best centre. The card shows both ratings and names the player to beat.
+Keep the card for a later squad change or leave it unused. A separate sale
+to a willing rival can open the position. Moving the incumbent to the bench
+leaves the squad comparison unchanged.
+
 ## Release 7 · Middle, dummy-half and bench
 
 [Seven specialists](https://github.com/ch-leon/nrl-sim/issues/1298) bring
@@ -134,3 +152,80 @@ came on. A bye, Cup fixture or forfeit cannot replace that record.
 The previous League game and adopted Decree expire with the season.
 The eight-point limit still applies. Values and exact Nines positions are
 in the [tuning reference](BAK-208-tuning.md).
+
+## Release 9 · Sponsor challenges
+
+[Eight more deals](1300-roguelite-sponsors.md) share the existing weekly
+sponsor weight. The acceptance screen fixes a real fixture window and
+payout. The same terms are checked before saving and on import. Recorded
+match facts determine player challenges. Byes, neutral venues and forfeits
+follow the rules of each contract. One deal may run at a time.
+
+## Release 10 · Partner drills
+
+[Six partner drills](1301-roguelite-partner-drills.md) require two players
+who can take every promised gain. Choose either one first. Confirmation
+checks the pair and values again. Playing a drill consumes a single copy.
+Chase in Pairs can use cover named in the outside backs with room to train.
+
+A new weekly family can take at most nine weight points, matching the
+original sponsor deals together. With one or two legal options the weight of
+each stays at three. The cap limits how much these additions displace the
+recruit and duplicate draws. The wave study checks the resulting offers.
+
+## Release 11 · A plan for the next match
+
+[Preparation cards](https://github.com/ch-leon/nrl-sim/issues/1302) share a
+nine-point weekly draw budget. Inspect the actual lineup, costs and fixture
+before staging one. A forfeit or invalid final team sheet leaves it waiting.
+Cancel into a free hand slot, or keep the plan until an eligible match this
+season. A played match consumes the staged card once, even after a reload.
+
+The [tuning reference](BAK-208-tuning.md) lists all six exchanges. The
+projected and accepted sheets use the same capped calculation, with the
+adopted Decree and equipped plays taken into account.
+
+## Release 12 · Club expenses
+
+[Six club expense cards](1303-roguelite-club-expenses.md) share up to nine
+weekly draw points. The review shows what the club buys and pays. Old Boys’
+Day waits for a veteran to start a played League match and uses the current
+weekly wage calculation. It introduces no new wage debit.
+
+| Release | Total IDs | Founding and library pool | Weekly pool | Season Decrees |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 55 | 37 | 49 | 6 |
+| 3 | 70 | 48 | 60 | 10 |
+| 7 | 90 | 67 | 80 | 10 |
+| 12 | 120 | 67 | 106 | 14 |
+
+The opening draws a subset of weekly definitions. Each ID counts once.
+Eligibility reduces the pool in an individual save. Delivery copies, levels,
+the special Finn reward and different player faces do not increase the count.
+
+## Phone verification · Nomination after a squad change
+
+The 12 December 2026 phone checks found two stale offers which could ask for
+a nomination with nobody available. A previously offered One Last Dance or
+Super Sub now explains its age or bench requirement if the squad changes.
+The coach can still pass or choose another Decree. Both cases are covered in
+[the Decree tests](../../tests/systems/rogueliteDecrees.test.ts).
+
+## Weekly trial files
+
+**13 December 2026 · Implemented · [#1452](https://github.com/ch-leon/nrl-sim/issues/1452)**
+
+The weekly trial shares the unversioned Local deck. With its rules absent,
+a weekly identity must stop both import and direct saves before a slot or
+profile changes. Explain where to open the file on the title screen and
+beside the import control in Settings. On an 844 × 390 screen, the Settings
+sheet covered the usual notification after a refused import. Keep this
+message in the sheet until the player makes another choice.
+A compatible challenge build
+validates that identity and can import the club into an empty slot. The name
+of the club, date and draw alone never make an ordinary career a challenge.
+
+A real 7 December trial export (draw `54DC278B`) replaced a personal club on
+the earlier public candidate. The [transfer tests](../../tests/systems/rogueliteChallengeImport.test.ts)
+cover the saved bytes and profile, a mismatched draw and a regular Local save
+on the same seed.

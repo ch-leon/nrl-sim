@@ -1,5 +1,8 @@
-import { withLastMatch } from './cardWeek';
+import { settleOldBoysDay } from './oldBoysDay';
+import { samePreparation } from '../data/roguelitePreparations';
+import { recordCard, withLastMatch } from './cardWeek';
 import { cardFor } from '../data/rogueliteDeck';
+import { sponsorMatchFacts } from './rogueliteSponsors';
 import { CARD_SPONSOR } from '../data/cards';
 import { applyMatchWeeklyFatigue } from './weeklyFatigue';
 import { applySheetBoosters, coachsOfficeLevel, playerMatchSheet } from './playerMatchSheet';
@@ -255,7 +258,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   const applied = applyResult(before, fixture, {
     homeScore: sim.homeScore,
     awayScore: sim.awayScore,
-  }, youngStarters);
+  }, youngStarters, sponsorMatchFacts(before, fixture, ownSheet, sim));
   if (applied === before) return () => {};
   if (missionMatch) {
     const id = ownSheet.mission?.coverId;
@@ -278,20 +281,31 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   // The first actual result carries the receipt through the normal interval
   // checkpoint. A rollback, walkover or forfeit doesn't spend the reunion.
   const reunion = firstReunion(before, fixture);
-  commitMatchState(withAcademy, {
+  const withGrant = settleOldBoysDay(withAcademy, fixture, playedIds);
+  commitMatchState(withGrant, {
     ...(reunion ? { prologue: { ...before.prologue!, reunion: reunion.id } } : {}),
     ...(withAcademy.roguelite !== before.roguelite ? { roguelite: withAcademy.roguelite! } : {}),
     ...((structural ? context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind === 'league' : fixture.round > 0) ? { recentPlans: [{ ...(ownSheet.tactics ?? DEFAULT_TACTICS) }, ...getState().recentPlans].slice(0, 3) } : {}),
     squad: seriesDecider ? squad : applyMatchXp(squad,
       ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(before), before.training.focus, spendsPointsMyself(before)),
   });
+  if (withGrant.money !== withAcademy.money) bus.emit('money:changed', {
+    delta: withGrant.money - withAcademy.money, reason: 'Old Boys’ Day wage grant', booked: true, balance: withGrant.money,
+    stamp: { season: before.season, week: before.week },
+  });
   if (getState().cardWeek) {
     const used = new Set(sim.benchPlayed);
     const interchange = (ownSheet.bench ?? []).flatMap(p => p.id && used.has(p.id) ? [p.id] : []);
     const league = context?.instance.definition.format.kind === 'league';
-    const fatigued = applyMatchWeeklyFatigue(getState(), league, playedIds, interchange);
+    const preparation = ownSheet.rogueliteCards?.preparation;
+    const fatigued = applyMatchWeeklyFatigue(getState(), league, playedIds, interchange, preparation);
     // Track actual appearances only once the result has landed. A walkover never comes through this path.
     const cardWeek = withLastMatch(fatigued, fixture, sim.events, playedIds, participantIds, { season: before.season, week: before.week }).cardWeek!;
+    if (preparation && preparation.season === before.season && cardFor(before, preparation.cardId)
+      && samePreparation(preparation, cardWeek.preparation)) {
+      cardWeek.history = recordCard(cardWeek, before, preparation.cardId, 'play');
+      delete cardWeek.preparation;
+    }
     if (league && context && cardFor(before, 'freshLegs')) {
       cardWeek.lastLeagueBench = { season: before.season, competitionId: context.instance.id, fixtureId: context.fixture.id, playerIds: interchange };
     }
@@ -395,7 +409,7 @@ export function registerPlayerMatchSystem(): void {
     const rival = state.league.clubs.find(c => c.id === rivalId)!;
     const opponent = rivalMatchSheet(rival, playerRivalContext(state, player.roster ?? []));
     // Rival tactics read the same pre-booster squad as before. Only our saved sheet carries the boosts.
-    applySheetBoosters(player, state);
+    const waiting = applySheetBoosters(player, state, fixture, picked);
     const rivalSide = fixture.homeId === PLAYER_ID ? 'away' as const : 'home' as const;
     // The difficulty's edge to the rival, after the rating spread (N12.2); none on Normal.
     const edge = rivalEdge(rivalSide, state.settings.difficulty);
@@ -436,6 +450,7 @@ export function registerPlayerMatchSystem(): void {
       || (state.cardWeek ? !!freshMatch && !savedMatch : !!sameFixture.sheets));
     const resumed = stale ? null : sameFixture;
     const savedSheets = stale ? undefined : recordedSheets;
+    if (waiting && !savedSheets) bus.emit('ui:notify', { text: `Preparation held over · ${waiting}`, kind: 'info', match: true });
     const home = savedSheets?.home ?? (fixture.homeId === PLAYER_ID ? player : opponent);
     const away = savedSheets?.away ?? (fixture.awayId === PLAYER_ID ? player : opponent);
     const missionMatch = savedSheets ? savedMatch : freshMatch;
