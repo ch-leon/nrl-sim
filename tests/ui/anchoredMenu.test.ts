@@ -11,7 +11,10 @@ function surface() {
   });
   const remove = vi.fn((name: string, fn: Listener, _capture?: boolean) => listeners.get(name)?.delete(fn));
   const dispatch = (name: string, event: Event): void => { for (const fn of listeners.get(name) ?? []) fn(event); };
-  const doc = { addEventListener: add, removeEventListener: remove, documentElement: {}, activeElement: null as unknown };
+  const doc = {
+    addEventListener: add, removeEventListener: remove, documentElement: {}, activeElement: null as unknown,
+    querySelector: () => null, // No rotation prompt covers the menu in these cases.
+  };
   const win = { addEventListener: add, removeEventListener: remove };
   vi.stubGlobal('document', doc);
   vi.stubGlobal('window', win);
