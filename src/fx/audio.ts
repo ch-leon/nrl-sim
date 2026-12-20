@@ -1230,6 +1230,12 @@ export function initAudioUi(): () => void {
       button(said?.ok ? 'Done' : 'Cancel', importIdle, { class: 'nrl-settings-names-cancel nrl-btn-outline' }),
     );
   };
+  const importNotice = (message: string): HTMLElement => {
+    importIdle();
+    const note = el('span', { class: 'nrl-settings-ask nrl-attn', text: message, attrs: { role: 'status' } });
+    importRow.prepend(note);
+    return note;
+  };
   const importIdle = (): void => {
     importRow.replaceChildren(button('Import save…', () => {
       const s = getState();
@@ -1239,14 +1245,15 @@ export function initAudioUi(): () => void {
           void pickSaveFile().then((text) => {
             if (text === null) return;
             if (isClassicSave(text)) {
-              importIdle();
-              importRow.prepend(el('span', { class: 'nrl-settings-ask nrl-attn', text: CLASSIC_RETIRED_TEXT, attrs: { role: 'status' } }));
+              importNotice(CLASSIC_RETIRED_TEXT);
               return;
             }
             const done = (installed: Awaited<ReturnType<typeof importIntoSlotForPlayer>>) => {
               if (installed && typeof location !== 'undefined') setTimeout(() => location.reload(), 600);
             };
-            const res = importIntoSlotForPlayer(text, getActiveSlot());
+            const res = importIntoSlotForPlayer(text, getActiveSlot(), message => {
+              importNotice(message).scrollIntoView({ block: 'nearest' });
+            });
             if (res instanceof Promise) void res.then(done);
             else done(res);
           });
@@ -1453,6 +1460,7 @@ function ensureAudioStyles(): void {
 .nrl-settings-head h2 { flex: 0 0 auto; margin: 0; }
 /* The not-affiliated line (#398) sits under the right column. */
 .nrl-settings-privacy { margin: 8px 0 0; font-size: 0.75rem; }
+.nrl-settings-privacy a + a { margin-left: 12px; }
 .nrl-settings-privacy a { color: var(--nrl-muted); text-decoration: underline; display: inline-block; padding: 8px 0; }
 .nrl-settings-disclaimer { margin: 6px 0 0 calc(50% + 12px); font-size: 0.6875rem; line-height: 1.25; color: var(--nrl-muted); }
 /* Import save and the names file side by side; asking, Export / Import names / Cancel share a row. */
