@@ -21,7 +21,10 @@ function recompress(png: Buffer): Buffer {
 }
 
 it('preserves equivalent icon PNGs and regenerates invalid, missing and changed output', () => {
-  const viteNode = resolve('node_modules/vite-node/vite-node.mjs');
+  // The binary moved between vite-node releases. Use the installed package's CLI entry.
+  const runner = resolve('node_modules/vite-node');
+  const manifest = JSON.parse(readFileSync(join(runner, 'package.json'), 'utf8'));
+  const viteNode = resolve(runner, manifest.bin['vite-node']);
   const workspace = mkdtempSync(join(tmpdir(), 'nrl-icon-generation-'));
   const generate = (...args: string[]) => execFileSync(
     process.execPath, [viteNode, 'scripts/gen-icons.mjs', '--', ...args], { cwd: workspace, encoding: 'utf8' },
