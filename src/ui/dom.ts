@@ -1879,6 +1879,11 @@ body.nrl-match-active .nrl-update-toast { display: none; }
     left: calc(50% + (var(--nrl-rail-x) - var(--nrl-safe-r)) / 2);
     width: min(30rem, calc(100vw - 1rem - var(--nrl-rail-x) - var(--nrl-safe-r)));
   }
+  /* The rail inset only tracks the bottom safe area. Clear the separately mounted
+     Card Week tray as well as any week receipt so a toast cannot take a tray tap. */
+  html:root .nrl-toast-lane[data-lane="dock"] {
+    bottom: calc(max(4px, var(--nrl-nav-h, 0px)) + 20px + max(var(--nrl-tray-h, 0px), var(--nrl-week-receipt-h, 0px)));
+  }
   html:root .nrl-toast-lane[data-lane="beside"] { left: calc(var(--nrl-rail-x) + 6px); }
 }
 /* With little height, keep the ordinary Play Week label to two lines. The tabs can scroll
