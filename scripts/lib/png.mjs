@@ -90,6 +90,8 @@ export function decodePng(buf) {
   }
 
   const idat = [];
+  let seenPalette = false;
+  let imageDataClosed = false;
   let ended = false;
   for (let o = 8; o < buf.length;) {
     const len = buf.readUInt32BE(o);
@@ -98,13 +100,21 @@ export function decodePng(buf) {
     if (next > buf.length || crc32(buf.subarray(o + 4, next - 4)) !== buf.readUInt32BE(next - 4)) {
       throw new Error(`invalid PNG chunk ${kind}`);
     }
-    if (kind === 'IDAT') idat.push(buf.subarray(o + 8, next - 4));
-    else if (kind === 'IEND') {
+    if (kind === 'IDAT') {
+      if (imageDataClosed) throw new Error('PNG IDAT chunks must be consecutive');
+      idat.push(buf.subarray(o + 8, next - 4));
+    } else if (kind === 'IEND') {
       ended = len === 0 && next === buf.length;
       break;
-    } else if (o !== 8 && kind !== 'PLTE' && (/^[A-Z]/.test(kind) || kind === 'tRNS' || kind === 'acTL')) {
+    } else if (kind === 'PLTE') {
+      if (seenPalette || idat.length || len === 0 || len > 768 || len % 3 !== 0) {
+        throw new Error('invalid PNG palette');
+      }
+      seenPalette = true;
+    } else if (o !== 8 && (/^[A-Z]/.test(kind) || kind === 'tRNS' || kind === 'acTL')) {
       throw new Error(`unsupported PNG chunk ${kind}`);
     }
+    if (kind !== 'IDAT' && idat.length) imageDataClosed = true;
     o = next;
   }
   if (!ended || !idat.length) throw new Error('incomplete PNG');

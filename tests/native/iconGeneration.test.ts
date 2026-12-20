@@ -6,19 +6,51 @@ import { dirname, join, resolve } from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import { decodePng, encodePng } from '../../scripts/lib/png.mjs';
 
-/** Re-encode the generator's single IDAT chunk at a different compression level. */
-function recompress(png: Buffer): Buffer {
-  const start = 33; // signature + IHDR
-  const end = start + 12 + png.readUInt32BE(start);
-  const raw = inflateSync(png.subarray(start + 8, end - 4));
-  const data = deflateSync(raw, { level: 0 });
+const FIRST_CHUNK = 33; // signature + IHDR
+
+function pngChunk(kind: string, data: Buffer): Buffer {
   const chunk = Buffer.alloc(data.length + 12);
   chunk.writeUInt32BE(data.length);
-  chunk.write('IDAT', 4);
+  chunk.write(kind, 4);
   data.copy(chunk, 8);
   chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4);
-  return Buffer.concat([png.subarray(0, start), chunk, png.subarray(end)]);
+  return chunk;
 }
+
+/** Re-encode the generator's single IDAT chunk at a different compression level. */
+function recompress(png: Buffer): Buffer {
+  const end = FIRST_CHUNK + 12 + png.readUInt32BE(FIRST_CHUNK);
+  const raw = inflateSync(png.subarray(FIRST_CHUNK + 8, end - 4));
+  const data = deflateSync(raw, { level: 0 });
+  const midpoint = Math.floor(data.length / 2);
+  return Buffer.concat([
+    png.subarray(0, FIRST_CHUNK),
+    pngChunk('PLTE', Buffer.from([0, 0, 0])),
+    pngChunk('IDAT', data.subarray(0, midpoint)),
+    pngChunk('IDAT', data.subarray(midpoint)),
+    png.subarray(end),
+  ]);
+}
+
+it.each([
+  ['a palette with an incomplete colour entry', (png: Buffer) => Buffer.concat([
+    png.subarray(0, FIRST_CHUNK), pngChunk('PLTE', Buffer.from([0])), png.subarray(FIRST_CHUNK),
+  ])],
+  ['image data chunks separated by a text chunk', (png: Buffer) => {
+    const end = FIRST_CHUNK + 12 + png.readUInt32BE(FIRST_CHUNK);
+    const data = png.subarray(FIRST_CHUNK + 8, end - 4);
+    return Buffer.concat([
+      png.subarray(0, FIRST_CHUNK),
+      pngChunk('IDAT', data.subarray(0, 2)),
+      pngChunk('tEXt', Buffer.from('Author\0a')),
+      pngChunk('IDAT', data.subarray(2)),
+      png.subarray(end),
+    ]);
+  }],
+])('rejects PNGs with %s even when the CRCs and pixels match', (_description, corrupt) => {
+  const png = encodePng(1, 1, Uint8Array.of(1, 2, 3, 255));
+  expect(() => decodePng(corrupt(png))).toThrow();
+});
 
 it('preserves equivalent icon PNGs and regenerates invalid, missing and changed output', () => {
   // The binary moved between vite-node releases. Use the installed package's CLI entry.
