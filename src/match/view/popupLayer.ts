@@ -2,8 +2,9 @@
 // Phaser scene: pooled texts that follow the player, drift up and fade.
 import Phaser from 'phaser';
 import type { Side } from '../core/snapshot';
+import { popupSpace } from './popupSpace';
 import { reducedMotion } from './impact';
-import { POPUP_LINE_H, TONE_COLOR, TRAIT_COLOR, placePopup, popupPop, type Popup, type PopupBox, type PopupView } from './popups';
+import { POPUP_LINE_H, TONE_COLOR, TRAIT_COLOR, placePopup, popupPop, popupSafeView, type Popup, type PopupBox, type PopupView } from './popups';
 
 interface Live {
   text: Phaser.GameObjects.Text;
@@ -21,8 +22,13 @@ interface Live {
   punch: boolean;
   /** A breakdown (#825): the word stays, dimmer. */
   muted: boolean;
+  save?: boolean;
+  /** Try shouts also clear the scorer when the edge of the view hasn't clamped them. */
+  tryGrounding?: boolean;
   /** A trait line moves with the pop-up it belongs to. */
   parent?: Live;
+  /** Displacement from the clamped anchor, retained while that gap is clear. */
+  offset?: { x: number; y: number };
 }
 
 const POOL = 6;
@@ -64,6 +70,8 @@ export class PopupLayer {
     }
   }
 
+  get active(): boolean { return this.live.length > 0; }
+
   show(p: Popup, side: Side, slot: number): void {
     const text = this.pool.find((t) => !t.visible) ?? this.recycleOldest();
     if (!text) return;
@@ -75,7 +83,8 @@ export class PopupLayer {
     text.setAlpha(p.muted ? 0.72 : 1).setVisible(true);
     const main: Live = {
       text, side, slot, born: this.now, ms: p.ms, lift: BASE_LIFT + stacked * 18, clear: null, lines: lines.length,
-      punch: !!p.punch && !reducedMotion(), muted: !!p.muted,
+      punch: !!p.punch && !reducedMotion(), muted: !!p.muted, save: !!p.save,
+      tryGrounding: p.word === 'TRY!' || p.word === 'BONUS TRY!',
     };
     this.live.push(main);
     // The trait line is a second text so it can carry its own colour.
@@ -102,6 +111,8 @@ export class PopupLayer {
     zoom: number,
     feet: (side: Side, slot: number) => { x: number; y: number } | null,
     view?: PopupView,
+    clearPlayers = false,
+    obstacles?: readonly PopupView[],
   ): void {
     this.now += deltaMs;
     for (let i = this.live.length - 1; i >= 0; i--) {
@@ -112,19 +123,43 @@ export class PopupLayer {
       }
     }
     // Oldest first, so a shout already up keeps its place and a new one moves aside.
+    const safe = view && popupSafeView(view, zoom);
     const placed: PopupBox[] = [];
+    const occupied = obstacles && [...obstacles];
     for (const l of this.live) {
+      if (l.parent) continue;
+      const trait = this.live.find(other => other.parent === l);
       const u = (this.now - l.born) / l.ms;
       const at = feet(l.side, l.slot);
-      if (!at) continue;
+      if (!at) {
+        l.text.setAlpha(0);
+        trait?.text.setAlpha(0);
+        continue;
+      }
       const pop = popupPop(u, l.punch);
       const alpha = (u > FADE_FROM ? 1 - (u - FADE_FROM) / (1 - FADE_FROM) : 1) * (l.muted ? 0.72 : 1);
-      if (l.parent) {
-        // The trait line rides with its shout. Clamping it on its own walks it onto another edge.
-        // It fades last, so the skill's name is still whole when the shout has gone pale (#348 M9).
-        const dy = l.parent.lift - l.lift;
-        const traitAlpha = u > TRAIT_FADE_FROM ? 1 - (u - TRAIT_FADE_FROM) / (1 - TRAIT_FADE_FROM) : 1;
-        l.text.setPosition(l.parent.text.x, l.parent.text.y + dy).setScale(pop / zoom).setAlpha(traitAlpha);
+      const traitAlpha = u > TRAIT_FADE_FROM ? 1 - (u - TRAIT_FADE_FROM) / (1 - TRAIT_FADE_FROM) : 1;
+      if (safe && occupied && zoom > 0) {
+        // Reserve the largest frame of the pop so a word does not jump to
+        // another gap as it grows. Measure both texts, including the stroke.
+        const width = Math.max(l.text.width, trait?.text.width ?? 0);
+        const extra = trait ? trait.text.height + 1 : 0;
+        const height = l.text.height + extra;
+        const peak = l.punch ? 1.2 : 1;
+        const anchor = { x: at.x, y: at.y - l.lift - DRIFT * u };
+        const box = popupSpace(anchor, width, height, peak, safe, zoom, occupied, l.offset);
+        if (!box) {
+          // Retry on the next frame if even the screen edges are occupied.
+          l.text.setAlpha(0);
+          trait?.text.setAlpha(0);
+          continue;
+        }
+        occupied.push(box);
+        const x = box.left + box.width / 2, y = box.top + box.height;
+        l.offset = box.offset;
+        const size = box.scale * pop;
+        l.text.setPosition(x, y - extra * size).setScale(size).setAlpha(alpha);
+        trait?.text.setPosition(x, y).setScale(size).setAlpha(traitAlpha);
         continue;
       }
       if (l.clear === null) l.clear = this.clearance(l, at, zoom);
@@ -132,8 +167,12 @@ export class PopupLayer {
       // The text's own height, plus the stroke, so the top of the word stays inside the view.
       const localH = (l.text.height > 0 ? l.text.height : Math.max(1, l.lines) * LINE_H) + 4;
       const textH = localH / Math.max(zoom, 1e-3);
-      const pos = view ? placePopup(raw, textH, placed, view, zoom) : raw;
+      const largeTry = clearPlayers && l.tryGrounding === true;
+      const pos = safe ? placePopup(raw, textH, placed, safe, zoom, l.save || clearPlayers ? at : undefined, largeTry) : raw;
       l.text.setPosition(pos.x, pos.y).setScale(pop / zoom).setAlpha(alpha);
+      if (trait) {
+        trait.text.setPosition(pos.x, pos.y + (trait.text.height + 1) * pop / zoom).setScale(pop / zoom).setAlpha(traitAlpha);
+      }
       if (view) placed.push({ x: pos.x, y: pos.y, h: textH });
     }
   }

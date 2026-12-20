@@ -29,9 +29,11 @@ export async function runSponsorCards(browser) {
       state.facilities.push({ id: 'e2e-sponsor-board', defId: 'sponsorBoard', level: 1, x: 0, y: 14 });
       state.clubLoop.snags = 34;
       state.clubLoop.sponsors.signed = ['dazzasUtes'];
+      state.clubLoop.sponsors.renewed = { dazzasUtes: state.season };
       state.clubLoop.supporters.reached = ['regulars'];
     });
-    await page.locator('.nrl-nav [data-nav-more]').click();
+    // The skipped tutorial's first step left CLUB's tiles up (#1377): open them only if they're down.
+    if (!(await page.locator('.nrl-nav-sheet:not([hidden])').count())) await page.locator('.nrl-nav [data-nav-more]').click();
     await page.locator('.nrl-nav-sheet [data-screen="sponsors"]').click();
     const screen = page.locator(SCREEN);
     const cards = screen.locator(LIST).locator('[data-sponsor]');
