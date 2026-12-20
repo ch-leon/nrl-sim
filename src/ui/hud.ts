@@ -284,6 +284,8 @@ export function createHud(opts: HudOpts = {}): Hud {
 
   // PLAY WEEK ▸ over who is next (#350 H1: "v Darwin · away").
   const advanceLabel = el('span', { class: 'nrl-dock-advance-label' });
+  const advanceText = el('span');
+  const advanceArrow = el('span', { class: 'nrl-dock-advance-arrow', text: ' ▸', attrs: { 'aria-hidden': 'true' } });
   const advanceSub = el('span', { class: 'nrl-dock-advance-sub', attrs: { 'data-hud': 'next' } });
   const advanceBtn = button('', () => advanceFromClub(opts.onAdvanceWeek, opts.onChooseLeague), { class: 'nrl-dock-advance' });
   advanceBtn.setAttribute('data-hud', 'advance');
@@ -460,8 +462,8 @@ export function createHud(opts: HudOpts = {}): Hud {
     // LEAGUE and CONTEST keep their place ahead of it.
     const answer = answerFirst(s);
     const label = (on ? (s.competitions?.leagueCareer ? `Week ${s.week} of ${s.competitions.calendar!.slots.length}…` : advanceProgressLabel(s.week)) : playerMatchPending() ? `${RESUME_MATCH_LABEL} ▸` : leagueChoiceRequired(s) && !weekHeld() ? 'Choose league ▸' : challenge ? 'Contest ▸' : answer ? answerFirstLabel(answer.due) : PLAY_WEEK_LABEL).toUpperCase();
-    advanceLabel.textContent = label.replace(/ ▸$/, '');
-    if (label.endsWith(' ▸')) advanceLabel.append(el('span', { class: 'nrl-dock-advance-arrow', text: ' ▸', attrs: { 'aria-hidden': 'true' } }));
+    advanceText.textContent = label.replace(/ ▸$/, '');
+    advanceLabel.replaceChildren(advanceText, ...(label.endsWith(' ▸') ? [advanceArrow] : []));
     advanceBtn.classList.toggle('nrl-dock-advance-answer', !!answer);
     advanceBtn.toggleAttribute('data-answer-first', !!answer);
     advanceSub.hidden = on;
