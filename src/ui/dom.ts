@@ -1871,6 +1871,24 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   html:root .nrl-toast-lane:is([data-lane="dock"], [data-lane="top"]) { left: calc(50% + var(--nrl-rail-w) / 2); width: min(30rem, calc(100vw - 2rem - var(--nrl-rail-w))); }
   html:root .nrl-toast-lane[data-lane="beside"] { left: calc(var(--nrl-rail-x) + 6px); }
 }
+/* With little height, keep the ordinary Play Week label to two lines. The tabs can scroll
+   independently on an exceptionally short viewport without pushing Play Week off screen. */
+@media ${RAIL_QUERY} and (max-height: 340px) {
+  html:root .nrl-dock { padding: 4px; gap: 1px; }
+  html:root .nrl-dock-tabs { gap: 0; }
+  html:root .nrl-dock-statusbox { padding-block: 1px 2px; }
+  html:root .nrl-dock-advance { padding-inline: 4px; }
+  html:root .nrl-dock-advance-label { font-size: 0.875rem; }
+  html:root .nrl-dock-advance-arrow { display: none; }
+}
+@media ${RAIL_QUERY} and (max-width: 740px) {
+  html:root .nrl-dock-advance-arrow { display: none; }
+  /* The Inbox already shows the same alert; keep its spoken count on Play Week too. */
+  html:root .nrl-dock-advance-label .nrl-hud-alert {
+    position: absolute; width: 1px; height: 1px; min-width: 0; padding: 0; margin: 0;
+    overflow: hidden; clip-path: inset(50%);
+  }
+}
 
 /* ── News (#45): the ✉ inbox, Needs you then the news (#1378) ─────────────── */
 .nrl-news { font-size: 0.8125rem; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
@@ -1959,6 +1977,12 @@ button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default;
 }
 /* The decisions popup and Advance Week's ask (#338, #345): a region dialog, one card. */
 .nrl-dialog-region .nrl-decisions-modal { width: min(100%, 680px); }
+@media ${RAIL_QUERY} and (min-width: 561px) and (max-width: 740px) {
+  /* The rail takes some of the dialog's width. Share the remainder between the story
+     and the two choices so the story's last action doesn't get pushed off the foot. */
+  .nrl-decisions-modal .nrl-event-card { grid-template-columns: minmax(0, 1fr) minmax(0, 52%); }
+  .nrl-decisions-modal .nrl-event-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+}
 @media (max-height: 400px) {
   .nrl-dialog-region .nrl-choice-modal { padding: 6px 12px; }
   .nrl-event-card { padding-top: 2px; }

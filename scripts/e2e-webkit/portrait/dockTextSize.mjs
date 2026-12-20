@@ -335,13 +335,13 @@ export async function runDockTextSize(browser) {
     // text so the subtitle has to give up room every time.
     // Drawn the way hud.ts draws them; the next state change puts the real one back.
     for (const [name, label, sub, stop, cut, staff = false] of [
-      ['larger-long-opponent', 'PLAY WEEK ▸', 'v Woolloomooloo · away', false, false],
-      ['larger-resume', 'RESUME MATCH ▸<span class="nrl-hud-alert">3</span>', 'v Wentworthville Wanderers · away', false, true],
+      ['larger-long-opponent', 'PLAY WEEK<span class="nrl-dock-advance-arrow" aria-hidden="true"> ▸</span>', 'v Woolloomooloo · away', false, false],
+      ['larger-resume', 'RESUME MATCH<span class="nrl-dock-advance-arrow" aria-hidden="true"> ▸</span><span class="nrl-hud-alert">3</span>', 'v Wentworthville Wanderers · away', false, true],
       ['larger-advancing', 'WEEK 27 OF 27…', '', true, true],
       // #738 also failed with Staff & Board selected. Keep the same narrow viewport and
       // long opponent regardless of the current career's draw, with no label cuts allowed.
       ...(W === 667 && H === 375
-        ? [['larger-long-opponent-staff', 'PLAY WEEK ▸', 'v Woolloomooloo · away', false, false, true]]
+        ? [['larger-long-opponent-staff', 'PLAY WEEK<span class="nrl-dock-advance-arrow" aria-hidden="true"> ▸</span>', 'v Woolloomooloo · away', false, false, true]]
         : []),
     ]) {
       await step(name, async (rec) => {
