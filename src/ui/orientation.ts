@@ -63,6 +63,7 @@ const STYLE_ID = 'nrl-rotate-styles';
 const ROOT = `html.${ROTATE_ON_CLASS} body`;
 const PORTRAIT_MODAL = ':is(.nrl-card-pick, .nrl-opening, .nrl-impact, .nrl-impact-report)';
 const IN_PLAY = '.nrl-in-play-screen';
+const CARD_MOTION = '.nrl-card-motion-layer[inert][aria-hidden="true"]';
 const MODAL_OPEN = `:has(#ui-root > ${PORTRAIT_MODAL})`;
 const IN_PLAY_OPEN = `:not(.nrl-match-active):has(#ui-root > ${IN_PLAY})`;
 const PROMPT_OPEN = `${ROOT}:not(${MODAL_OPEN}, ${IN_PLAY_OPEN})`;
@@ -84,8 +85,8 @@ ${PROMPT_OPEN} > .nrl-rotate {
 ${ROOT} > :not(.nrl-rotate, #ui-root),
 ${PROMPT_OPEN} > #ui-root,
 ${PROMPT_OPEN} > #ui-root > *,
-${ROOT}${MODAL_OPEN} > #ui-root > :not(${PORTRAIT_MODAL}),
-${ROOT}${IN_PLAY_OPEN}:not(${MODAL_OPEN}) > #ui-root > :not(${IN_PLAY}) { visibility: hidden !important; }
+${ROOT}${MODAL_OPEN} > #ui-root > :not(${PORTRAIT_MODAL}, ${CARD_MOTION}),
+${ROOT}${IN_PLAY_OPEN}:not(${MODAL_OPEN}) > #ui-root > :not(${IN_PLAY}, ${CARD_MOTION}) { visibility: hidden !important; }
 /* SuperCOOKED's rotate card (01-more-shared-parts): ink, a 1px edge, the phone outline in white,
    the title in Oswald, the line, and the wordmark at its foot. */
 .nrl-rotate-card {
@@ -127,6 +128,17 @@ export interface LandscapeGuard {
   upright(): boolean;
 }
 
+let landscapeFocus: HTMLElement | null = null;
+
+/** Return focus to an opener after closing its screen, waiting for landscape if covered. */
+export function restoreFocusWhenUncovered(opener: HTMLElement): void {
+  if (document.documentElement.classList.contains(ROTATE_ON_CLASS) && getComputedStyle(opener).visibility === 'hidden') {
+    landscapeFocus = opener;
+    return;
+  }
+  opener.focus({ preventScroll: true });
+}
+
 /**
  * Mount the rotate card and pause / resume through the hooks. The loop sleeps
  * whenever a touch device is held upright. Call once at boot, before the title
@@ -159,7 +171,14 @@ export function initLandscapeGuard(opts: LandscapeGuardOpts): LandscapeGuard {
   const coarse = window.matchMedia('(pointer: coarse)');
   let upright = false;
   let locked = false;
-  let previousFocus: HTMLElement | null = null;
+  let promptVisible = false;
+  const focusPromptOnShow = (): void => {
+    const shown = card.getClientRects().length > 0;
+    if (shown && !promptVisible && !card.contains(document.activeElement)) card.focus({ preventScroll: true });
+    promptVisible = shown;
+  };
+  // Closing an upright card screen can expose the prompt without a rotation.
+  new ResizeObserver(focusPromptOnShow).observe(card);
 
   // Global shortcuts (including Escape) must not reach a covered screen.
   // Keep the browser's normal Tab and button activation within the prompt.
@@ -175,17 +194,16 @@ export function initLandscapeGuard(opts: LandscapeGuardOpts): LandscapeGuard {
     const blocked = gate === 'rotate';
     const html = document.documentElement;
     if (blocked !== html.classList.contains(ROTATE_ON_CLASS)) {
-      if (blocked) previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (blocked) landscapeFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       html.classList.toggle(ROTATE_ON_CLASS, blocked);
-      if (blocked && card.getClientRects().length) {
-        card.focus({ preventScroll: true });
-      } else if (!blocked) {
+      if (!blocked) {
         const active = document.activeElement;
-        if (previousFocus?.isConnected && (card.contains(active) || active === document.body)) {
-          previousFocus.focus({ preventScroll: true });
+        if (landscapeFocus?.isConnected && (card.contains(active) || active === document.body)) {
+          landscapeFocus.focus({ preventScroll: true });
         }
-        previousFocus = null;
+        landscapeFocus = null;
       }
+      focusPromptOnShow();
     }
     // Best effort, touch only. Real locks work installed / fullscreen (mainly Android).
     if (!coarse.matches || locked) return;
