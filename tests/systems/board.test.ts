@@ -136,6 +136,13 @@ describe('generateObjectives', () => {
     const review = reviewObjectives({ ...full, objectives, boardPatience: 1 }, outcome({ ladderPosition: 1 }));
     expect(review).toMatchObject({ missed: 0, patience: 2, sacked: false });
 
+    // A legacy duplicate can make a thirteenth building possible at assignment.
+    // Demolishing it later must not erase a genuine miss.
+    const duplicate = { ...short.facilities.find(f => f.defId === 'canteen')!, ...FACILITY_PLOTS[15]!, id: 'legacy' };
+    const valid = build({ ...short, facilities: [...short.facilities, duplicate] })!;
+    expect(valid.target).toBe(facilities.length + 1);
+    expect(reviewObjectives({ ...full, objectives: [valid] }, outcome()).missed).toBe(1);
+
     // Existing careers can already have last version's impossible demand.
     const stale: Objective = { id: 'old-build', kind: 'build', text: 'Have 14 facilities built', target: 14, status: 'pending' };
     expect(reviewObjectives({ ...full, objectives: [...objectives, stale], boardPatience: 1 },

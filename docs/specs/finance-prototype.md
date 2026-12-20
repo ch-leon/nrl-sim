@@ -410,7 +410,9 @@ plot. Price the cheapest distinct options together with any active building
 discount. If no purchase fits the club's cash and grounds, omit the goal.
 Upgrades do not increase the count. At review, ignore legacy goals that exceed
 the number of buildings possible, counting any older duplicates already on
-the ground. The private draw that chooses rival or building is
+the ground. A new target above the catalogue size records the capacity when
+assigned, so demolishing a duplicate cannot cancel a valid goal. Use the new
+season's sponsor renewals when pricing annual entry. The private draw that chooses rival or building is
 still consumed, so later seasons stay on the same sequence. Cash itself is not
 judged.
 

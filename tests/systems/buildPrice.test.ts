@@ -51,7 +51,12 @@ describe('the read model', () => {
     const goal = (s: GameState) => generateObjectives({ ...s, reputation: 40, money: 36_000,
       unlocks: { facilities: ['teamGym'] } }).find(o => o.kind === 'build');
     expect(goal(career([]))).toBeUndefined();
-    expect(goal(career(['boltsAndAll']))?.target).toBe(2);
+    const discounted = career(['boltsAndAll']);
+    expect(goal(discounted)?.target).toBe(2);
+    // Annual entry prices a detached candidate before its first payout.
+    const next = { ...discounted, season: discounted.season + 1 };
+    expect(buildPrice(next, gym)).toBe(40_000);
+    expect(goal(next)).toBeUndefined();
   });
 
   it('a level-1 Team Gym is $36,000 with the perk on and $40,000 with it off', () => {

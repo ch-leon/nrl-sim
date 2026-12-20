@@ -54,6 +54,11 @@ export function finalsObjectiveText(top: number): string {
   return `Finish in the top ${top} (${FINALS_OBJECTIVE_CLAUSE})`;
 }
 
+function buildCapacity(state: GameState): number {
+  const duplicates = state.facilities.length - new Set(state.facilities.map(f => f.defId)).size;
+  return Object.keys(FACILITY_CATALOG).length + duplicates;
+}
+
 /** Count distinct purchases on open plots at today's prices. Upgrades do not add a building. */
 function affordableBuilds(state: GameState): number {
   const options = Object.values(FACILITY_CATALOG)
@@ -142,7 +147,10 @@ function objectivesForField(state: GameState, top: number): Objective[] {
     const extra = affordableBuilds(state);
     if (extra > 0) {
       const target = state.facilities.length + extra;
-      out.push({ id: `s${season}-build`, kind: 'build', target, status: 'pending', text: `Have ${target} facilities built` });
+      const goal: Objective = { id: `s${season}-build`, kind: 'build', target, status: 'pending', text: `Have ${target} facilities built` };
+      // A later demolition must not erase an achievable goal on older grounds.
+      if (target > Object.keys(FACILITY_CATALOG).length) goal.buildCapacity = buildCapacity(state);
+      out.push(goal);
     }
   }
   return out;
@@ -186,10 +194,8 @@ export interface BoardReview {
 export function reviewObjectives(state: GameState, outcome: SeasonOutcome): BoardReview {
   // Old saves can already ask for a thirteenth building. Keep any legacy duplicates
   // in the count, but never award a grant or take patience for an impossible target.
-  const capacity = state.facilities.length + Object.keys(FACILITY_CATALOG).length
-    - new Set(state.facilities.map(f => f.defId)).size;
   const objectives = state.objectives
-    .filter(o => o.kind !== 'build' || o.target <= capacity)
+    .filter(o => o.kind !== 'build' || o.target <= (o.buildCapacity ?? buildCapacity(state)))
     .map((o): Objective => ({ ...o, status: evaluateObjective(o, state, outcome) ? 'met' : 'missed' }));
   const met = objectives.filter((o) => o.status === 'met').length;
   const missed = objectives.length - met;
