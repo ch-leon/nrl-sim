@@ -116,6 +116,12 @@ function dockProblems(page, marked, safe, cut = false, wantRail = false) {
     const next = [...play.querySelectorAll(':scope > .nrl-btn')].find((b) => b !== advBtn && b.getBoundingClientRect().width > 0);
     const over = next ? adv.getBoundingClientRect().right - next.getBoundingClientRect().left : 0;
     if (over > 0.5) out.push(`the PLAY WEEK label runs ${Math.round(over)}px under ${next.textContent.trim()}`);
+    if (next?.classList.contains('nrl-hud-stop')) {
+      const stop = next.getBoundingClientRect();
+      if (stop.width < 44 || stop.height < 44 || stop.right > pr.right + 0.5 || next.scrollWidth > next.clientWidth + 0.5) {
+        out.push('STOP is clipped or smaller than 44×44px');
+      }
+    }
     // The marker: aria-current (or, for CLUB with its sheet up, aria-expanded), the fill and the bar.
     const lit = tabs.filter((b) => b.getAttribute('aria-current') === 'page' || b.getAttribute('aria-expanded') === 'true');
     const want = tabs.find((b) => b.getAttribute('data-screen') === marked);

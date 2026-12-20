@@ -1874,7 +1874,7 @@ body.nrl-match-active .nrl-update-toast { display: none; }
 /* With little height, keep the ordinary Play Week label to two lines. The tabs can scroll
    independently on an exceptionally short viewport without pushing Play Week off screen. */
 @media ${RAIL_QUERY} and (max-height: 340px) {
-  html:root .nrl-dock { padding: 4px; gap: 1px; }
+  html:root .nrl-dock { padding: 2px 4px; gap: 1px; }
   html:root .nrl-dock-tabs { gap: 0; }
   html:root .nrl-dock-statusbox { padding-block: 1px 2px; }
   html:root .nrl-dock-advance { padding-inline: 4px; }
@@ -1883,6 +1883,10 @@ body.nrl-match-active .nrl-update-toast { display: none; }
 }
 @media ${RAIL_QUERY} and (max-width: 740px) {
   html:root .nrl-dock-advance-arrow { display: none; }
+  html:root .nrl-btn.nrl-hud-stop { flex: 0 0 44px; min-width: 44px; padding: 0; font-size: 0.875rem; letter-spacing: 0.02em; }
+  html:root .nrl-nav-sheet { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html:root .nrl-nav-sheet > .nrl-btn { padding: 4px 8px; }
+  html:root .nrl-office-name { font-size: 1rem; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; }
   /* The Inbox already shows the same alert; keep its spoken count on Play Week too. */
   html:root .nrl-dock-advance-label .nrl-hud-alert {
     position: absolute; width: 1px; height: 1px; min-width: 0; padding: 0; margin: 0;
