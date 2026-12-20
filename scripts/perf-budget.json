@@ -11,9 +11,21 @@
     "backToClubMs": 1000,
     "weekMs": 2250,
     "advanceBlockMs": 300,
-    "midAdvanceTapMs": 300
+    "midAdvanceTapMs": 300,
+    "matchP95Ms": 1000,
+    "matchOver100": 1000,
+    "match1xP95Ms": 1000,
+    "match1xOver100": 1000
   },
   "warn": {
     "bundleGzKb": 590
+  },
+  "native": {
+    "budgets": {
+      "matchP95Ms": 1000,
+      "matchOver100": 1000,
+      "match1xP95Ms": 1000,
+      "match1xOver100": 1000
+    }
   }
 }
