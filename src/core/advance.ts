@@ -17,8 +17,10 @@ import { closingEventOpportunities, type ClosingOpportunity } from '../systems/e
 import { pendingLeagueSaveProblem, retryPendingAdvanceSave } from './save';
 import { getState, stateInstallation, type GameState } from './state';
 import { advanceWeek, failedIntervalProblem, weekHeld, withFastForward, type TickTaskScheduler } from './time';
+import { miniMissionRisk, type MiniMissionRisk } from '../systems/miniMissions/advance';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
-import { awayPlayerIds, projectCampDeparture } from '../systems/playerAssignments';
+import { projectCampDeparture } from '../systems/playerAssignments';
+import { lineupAbsences } from '../systems/playerAvailability';
 import { isPlayableLeagueCareer, structuralAdvanceProblem } from '../systems/competitionCalendar';
 import { getCurrentFixture, PLAYER_ID } from '../systems/fixtures';
 import { fitSquadCount, playerMatchPending } from '../systems/matchday';
@@ -69,12 +71,10 @@ function playerFixturePending(): boolean {
   return fixture !== undefined && !fixture.result;
 }
 
-/** Titles of event cards that appeared during the week (#75). */
-function newCards(before: GameState, after: GameState): string[] {
+/** Event cards that appeared during the week (#75). */
+function newCards(before: GameState, after: GameState): GameState['eventDeck']['pending'] {
   const had = new Set(before.eventDeck.pending.map((e) => e.id));
-  return after.eventDeck.pending
-    .filter((e) => !had.has(e.id))
-    .map((e) => cardById(e.cardId)?.title ?? 'club event');
+  return after.eventDeck.pending.filter((e) => !had.has(e.id));
 }
 
 /**
@@ -83,7 +83,7 @@ function newCards(before: GameState, after: GameState): string[] {
  * paint by default). A second call while one is running does nothing.
  */
 export async function advanceUntil(target: AdvanceTarget, frame: () => Promise<void> = nextFrame, acknowledgedEvents: ReadonlySet<string> = new Set(),
-  scheduleTask?: TickTaskScheduler): Promise<AdvanceRun> {
+  scheduleTask?: TickTaskScheduler, approvedRisk?: MiniMissionRisk): Promise<AdvanceRun> {
   const state = getState();
   const failed = failedIntervalProblem();
   if (failed) return { weeksPlayed: 0, stop: { kind: 'stopped', text: failed } };
@@ -110,7 +110,7 @@ export async function advanceUntil(target: AdvanceTarget, frame: () => Promise<v
   stopAsked = false;
   let run: AdvanceRun;
   try {
-    run = await runUntil(target, frame, acknowledgedEvents, scheduleTask);
+    run = await runUntil(target, frame, acknowledgedEvents, scheduleTask, approvedRisk);
   } finally {
     running = false;
     stopAsked = false;
@@ -133,6 +133,7 @@ export async function advanceUntil(target: AdvanceTarget, frame: () => Promise<v
     bus.emit('ui:notify', {
       text: `Stopped after ${weeks}: ${run.stop.text}`,
       kind: stopToastKind(run.stop.kind),
+      ...('about' in run.stop && run.stop.about ? { about: run.stop.about } : {}),
     });
   }
   return run;
@@ -151,7 +152,7 @@ function choiceRequired(state: GameState): boolean {
 }
 
 async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, acknowledgedEvents: ReadonlySet<string>,
-  scheduleTask?: TickTaskScheduler): Promise<AdvanceRun> {
+  scheduleTask?: TickTaskScheduler, approvedRisk?: MiniMissionRisk): Promise<AdvanceRun> {
   if (target.kind === 'weeks' && target.weeks <= 0) {
     return { weeksPlayed: 0, stop: { kind: 'target', text: `Advanced ${targetLabel(target)}.` } };
   }
@@ -190,12 +191,16 @@ async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, ackno
 
       // Forfeit risk is checked before the tick, the only point it can be avoided.
       const camp = before.competitions?.assignments?.find(r => r.season === before.season && r.clubId === before.clubId && r.status === 'booked' && r.rules.departureWeek === before.week);
-      const absent = awayPlayerIds(before);
+      const absent = lineupAbsences(before);
       const pre = forfeitRisk({
         fitCount: camp?.booking ? projectCampDeparture(before,camp.booking).fitCount : fitSquadCount(before.squad.filter(p=>!absent.has(p.id))),
         playerFixturePending: playerFixturePending(),
       });
       if (pre) return { weeksPlayed, stop: pre };
+
+      const risk = miniMissionRisk(before,true);
+      if (risk && (weeksPlayed || approvedRisk?.source !== before || approvedRisk.key !== risk.key))
+        return { weeksPlayed, stop: {kind:'mini-mission', text:risk.text} };
 
       forcedSales = [];
       // A held week (N10.3: the player's match in the Worker) finishes later: wait for its end.
@@ -234,15 +239,16 @@ async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, ackno
           return {weeksPlayed, stop: {kind: 'target', text: `Advanced ${targetLabel(target)}.`}};
         return {weeksPlayed, stop: {kind: 'choice-required', text: 'Choose a league for next season before advancing.'}};
       }
+      const drawn = newCards(before, after);
       const post = postWeekStop({
         injuredStarters: newlyInjuredStarters(before.squad, after.squad, overallRating, new Set(before.lineup.starters.filter((id): id is string => id !== null))),
         contractAlerts: contractAlerts(before.squad.map(p => contractActionView(before, p)), after.squad.map(p => contractActionView(after, p))),
         moneyBefore: before.money,
         moneyAfter: after.money,
         forcedSales,
-        newDecisions: newCards(before, after),
+        newDecisions: drawn.map((e) => cardById(e.cardId)?.title ?? 'club event'),
       });
-      if (post) return { weeksPlayed, stop: post };
+      if (post) return { weeksPlayed, stop: post.kind === 'decision' && drawn[0] ? { ...post, about: { decision: drawn[0].id } } : post };
 
       if (targetReached(target, {
         weeksPlayed,

@@ -30,7 +30,7 @@ const ROUTINE: readonly { pose: Body; near: Point; far: Point; tilt: number }[] 
   { pose: { ...shift(stand(1, 2), -3), knee: [20, 30], foot: [22, 35], farKnee: [13, 31], farFoot: [10, 33] }, near: [13, 27], far: [22, 25], tilt: 0 },
 ];
 /** Columns of the tee (and the ball standing on it) in the 44-px frame: just ahead of his front foot. */
-const TEE_X = 28;
+export const TEE_X = 28;
 
 /** Existing six beats: plant/drop, strike at 3, then lower the boot before handing back to travel.
  * Each foot is [x,y] in painter pixels. The far/support sole stays fixed throughout the kick.
@@ -243,12 +243,23 @@ export function drawMomentPlayer(look: Appearance, kit: Kit, action: MomentActio
 }
 
 /** A small kicking tee, and the ball stood up on it (#669): drawn with its foot on the ground row, the ball 5 px wide. */
-const TEE_ROWS = ['.......', '.......', '.......', '.......', '.......', '.......', '.......', '..oto..', '.ottto.'];
+const TEE_BASE = ['.ohtdo.', 'ostttso'];
 function teeSprite(withBall: boolean): PixelBuffer {
   const b = new PixelBuffer(7, 9);
-  b.sprite(withBall ? ['..ooo..', '.owwwo.', '.owWwo.', '.owlwo.', '.owlwo.', '.owwwo.', '..ooo..', ...TEE_ROWS.slice(7)] : TEE_ROWS,
-    { o: OUTLINE, w: 0xe7dfc7, W: 0xffffff, l: 0xa39475, t: 0xf08a24 });
+  if (withBall) b.sprite([
+    '..ooo..',
+    '.ogGgo.',
+    '.oWwno.',
+    '.oWlno.',
+    '.owwno.',
+    '.ogago.',
+    '..ooo..',
+  ], {
+    o: OUTLINE, w: 0xfff9e7, W: 0xffffff, l: 0xa39475, n: 0xdadcd4,
+    g: 0x309960, G: 0x80ce6b, a: 0x187357,
+  });
+  b.sprite(TEE_BASE, { o: OUTLINE, h: 0xffd363, t: 0xf08a24, d: 0xda601e, s: 0xaa421c }, 0, 7);
   return b;
 }
-const TEE = teeSprite(false);
-const TEED_BALL = teeSprite(true);
+export const TEE = teeSprite(false);
+export const TEED_BALL = teeSprite(true);

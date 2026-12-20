@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, setupStep, toGrounds } from '../common.mjs';
 import { showOpeningLibrary, skipOpeningReveal } from './rogueliteOpening.mjs';
 
 const management = '[data-nrl-management]';
@@ -82,7 +82,8 @@ export async function checkRogueliteStart(browser) {
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
     await page.locator('.nrl-tutorial-skip').tap();
-    await page.locator('[data-screen="club"]').tap();
+    // CLUB is the tile sheet since the five-tab dock (#1549); the card tray shows on the grounds.
+    await toGrounds(page);
     await page.locator('[data-tray-in-play]').tap();
     const pack = await page.evaluate(() => window.__nrlState().roguelite.opening.pack);
     // Every founding pack guarantees a staff card or blueprint. Play it straight from the pack.

@@ -2,7 +2,9 @@
 // §4), bypassing the title flow and the club game. The URL hash carries the
 // teams, seed and (from a Flag code) the tick, so a lab link reproduces a
 // moment exactly.
+import type { ScuffleRecord } from '../league/scuffle';
 import Phaser from 'phaser';
+import type { PlayerArt } from '../../labs/playerArt';
 import { bus } from '../../core/events';
 import { initLandscapeGuard, sleepLoopIfPortrait } from '../../ui/orientation';
 import { densityScaleConfig, trackDensity } from '../../world/density';
@@ -10,7 +12,8 @@ import { ensureStyles, getRoot } from '../../ui/dom';
 import { initToasts } from '../../ui/toasts';
 import { LiveSim } from '../league/live';
 import { CornerScrumMatch } from './cornerScrum';
-import { LabController, knobsText, labHash, parseLabHash, type LabParams } from './controller';
+import { LabController, labHash, parseLabHash, type LabParams } from './controller';
+import { knobsText } from './runControl';
 import { applyTuning, checkTuning } from '../league/tuning';
 import { LabPanel } from './panel';
 import { LabScene, type LabSceneData } from './scene';
@@ -20,7 +23,7 @@ import { LEGS_ENERGY } from '../league/fatigue';
 
 const SCENE_KEY = 'Lab';
 
-export function bootLab(): void {
+export function bootLab(art?: PlayerArt): void {
   ensureStyles();
   let game: Phaser.Game | null = null;
   let blocked = false;
@@ -56,15 +59,19 @@ export function bootLab(): void {
     const home = labSheet(params.home, params.traits, params.tactics.home);
     const away = labSheet(params.away, params.traits, params.tactics.away);
     const Match = params.scrum === 'corner' ? CornerScrumMatch : LiveSim;
+    const scuffles: ScuffleRecord | undefined = params.knobs?.['scuffle.on'] === 0 ? undefined : { mode: 'occasional' };
     const ctrl = new LabController(
-      (h, a, seed, traits, tactics, legs, bench, weather, calls) =>
-        new Match(withPlays({ ...labSheet(h, traits, tactics.home), rotation: bench }, params.plays), withPlays({ ...labSheet(a, traits, tactics.away), rotation: bench }, params.plays), seed, { touchJudges: true, energy: LEGS_ENERGY[legs], weather, calls, ...(params.ai ? { aiCoach: ['home', 'away'] as ('home' | 'away')[] } : {}), ...(params.final ? { goldenPoint: true } : {}) }),
+      (h, a, seed, traits, tactics, legs, bench, weather, calls) => {
+        return new Match(withPlays({ ...labSheet(h, traits, tactics.home), rotation: bench }, params.plays), withPlays({ ...labSheet(a, traits, tactics.away), rotation: bench }, params.plays), seed, { touchJudges: true, ...(scuffles ? {scuffles} : {}), energy: LEGS_ENERGY[legs], weather, calls, ...(params.ai ? { aiCoach: ['home', 'away'] as ('home' | 'away')[] } : {}), ...(params.final ? { goldenPoint: true } : {}) });
+      },
       params,
+      art?.onStep, scuffles,
     );
     const data: LabSceneData = { home, away, controller: ctrl, weather: params.weather ?? 'clear' };
+    if (art) data.createView = art.createView;
     panel?.destroy();
     const styles = `${home.name}: ${tacticsLabel(home.tactics ?? DEFAULT_TACTICS)} · ${away.name}: ${tacticsLabel(away.tactics ?? DEFAULT_TACTICS)}${knobNote}`;
-    panel = new LabPanel(ctrl, LAB_CLUBS, { restart: start, notify }, styles);
+    panel = new LabPanel(ctrl, LAB_CLUBS, { restart: start, notify, ...(art?.controls ? { art: art.controls } : {}) }, styles);
     history.replaceState(null, '', labHash(params));
     if (!game) {
       game = new Phaser.Game({
