@@ -23,7 +23,8 @@ it('uploads a completed warm texture and publishes the painted floor once', () =
     }) };
     return canvas;
   } });
-  vi.useFakeTimers();
+  // Keep the manually driven idle callback outside the fake clock.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const cancel = warmInitialGroundsArt();
   expect(slices).toHaveLength(0);
   vi.runOnlyPendingTimers();
@@ -52,7 +53,7 @@ it('uploads a completed warm texture and publishes the painted floor once', () =
 it('stops incomplete work and lets the scene paint the original texture', () => {
   const slices: IdleRequestCallback[] = [];
   vi.stubGlobal('requestIdleCallback', (fn: IdleRequestCallback) => slices.push(fn));
-  vi.useFakeTimers();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const cancel = warmInitialGroundsArt();
   expect(slices).toHaveLength(0);
   vi.runOnlyPendingTimers();
