@@ -190,14 +190,14 @@ function commonWorkload(seed: number, base: Player): {
       // A controlled healthy starter load. Results are real, but replayed
       // across all cells so development doesn't rewrite match opportunities.
       const result = runMatch(home, away, { seed: matchSeed, injuryRate: 0 });
-      const tally = foldEvents(result.events, home.clubId).get(base.name);
-      const potm = playerOfTheMatch(result, home.clubId, away.clubId);
+      const tally = foldEvents(result.events, home).get(base.id);
+      const potm = playerOfTheMatch(result, home, away);
       played.set(slot, {
         result,
         receipt: {
           slot, seed: matchSeed, kind: trialSlots.has(slot) ? 'trial' : 'regular',
           tries: tally?.tries ?? 0, lineBreaks: tally?.lineBreaks ?? 0,
-          playerOfMatch: potm?.teamId === home.clubId && potm.name === base.name,
+          playerOfMatch: potm?.teamId === home.clubId && potm.playerId === base.id,
         },
       });
     }
