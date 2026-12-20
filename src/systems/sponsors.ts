@@ -1,18 +1,22 @@
 // src/systems/sponsors.ts — the club loop's named sponsors (Stage 3b,
 // docs/specs/club-loop-stage-3b-sponsors.md). The read models, and the sit-down
-// rules (#1019, Approaching a sponsor): pure, no store and no dice, no cash, and
+// rules (#1019, Approaching a sponsor): no dice, no cash, and
 // nothing the match engine reads. Preview and confirm share previewSitDown, so a
 // confirmed sit-down applies exactly what was previewed; taking a sign down (#1062)
 // works the same way with previewSignDown. sponsorCommit.ts saves both through the
 // active slot. Not Card Week's sponsor deals (sponsorDeals.ts).
 import type { Events } from '../core/events';
 import type { CalendarSlot, GameState } from '../core/state';
+import { getState, hasCareer } from '../core/stateStore';
+import { SPONSOR_RENEWAL_RATE } from '../data/economySinks';
+import type { FinanceTier } from '../data/financeRules';
+import { matchIncomeTier } from './matchIncomeTier';
 import type { DrillId } from '../data/drills';
 import type { ClubCurrency } from '../data/facility';
 import { SIGN_DOWN_COPY, SPONSOR_SIGNED_LINES } from '../data/sponsorCopy';
 import { LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSOR_IDS, SPONSORS, type SponsorDef, type SponsorId, type SponsorPerk, type SponsorQuestId } from '../data/sponsors';
 import { gearDef, type GearId } from '../data/gear';
-import { clubLoopOn, slotAfter } from './clubLoop';
+import { clubLoopOn, slotAfter } from './clubLoopRules';
 import { gearRewardNotices, grantGear } from './gear';
 import { sponsorQuestDone, sponsorQuestProgress, type SponsorQuestProgress } from './sponsorQuests';
 import { fmtSupporters, supporterCount, supporterMilestoneReached } from './supporters';
@@ -43,10 +47,56 @@ export function signSpaces(state: Pick<GameState, 'facilities'>): number {
   return SIGN_SPACES[Math.min(sponsorBoardLevel(state), SIGN_SPACES.length - 1)] ?? 0;
 }
 
-/** Is the sponsor signed and inside the sign spaces? The first signed hold them, in signing order. */
-export function sponsorPerkOn(state: Pick<GameState, 'clubLoop' | 'facilities'>, id: SponsorId): boolean {
+function hasSignSpace(state: Pick<GameState, 'clubLoop' | 'facilities'>, id: SponsorId): boolean {
   const place = state.clubLoop.sponsors.signed.indexOf(id);
   return place >= 0 && place < signSpaces(state);
+}
+
+export function sponsorPerkOn(state: Pick<GameState, 'clubLoop' | 'facilities'> & { season?: number | undefined }, id: SponsorId): boolean {
+  if (!hasSignSpace(state, id)) return false;
+  // Build prices pass just the board and loop. Before the first payout of a new
+  // season the paid slot still belongs to last year, so use the owning career.
+  const season = state.season ?? (hasCareer() && getState().clubLoop === state.clubLoop
+    ? getState().season : state.clubLoop.lastPaidSlot.season);
+  return state.clubLoop.sponsors.renewed[id] === season;
+}
+
+export function renewalPrice(id: SponsorId, tier: FinanceTier): number {
+  const { price, sitDowns } = SPONSORS[id];
+  return 5 * Math.ceil(price * sitDowns * SPONSOR_RENEWAL_RATE[tier] / 5);
+}
+
+export function renewalsDue(state: GameState): SponsorId[] {
+  const { signed, renewed } = state.clubLoop.sponsors;
+  return signed.filter(id => renewed[id] !== state.season);
+}
+
+export interface RenewalPreview {
+  at: CalendarSlot;
+  target: SponsorId | 'all';
+  ids: SponsorId[];
+  price: number;
+  snagsAfter: number;
+}
+
+export function previewRenewal(state: GameState, target: RenewalPreview['target']):
+  { ok: true; preview: RenewalPreview } | { ok: false; message: string } {
+  if (!clubLoopOn(state) || state.competitions?.leagueCareer?.phase !== 'active')
+    return { ok: false, message: 'Choose your league before renewing sponsors.' };
+  const ids = renewalsDue(state).filter(id => target === 'all' || id === target);
+  if (!ids.length) return { ok: false, message: 'No renewal due.' };
+  const tier = matchIncomeTier(state);
+  const price = ids.reduce((sum, id) => sum + renewalPrice(id, tier), 0);
+  const snagsAfter = state.clubLoop.snags - price;
+  if (snagsAfter < 0) return { ok: false, message: `Need ${-snagsAfter} more Snags.` };
+  return { ok: true, preview: { at: sponsorNow(state), target, ids, price, snagsAfter } };
+}
+
+export function applyRenewal(state: GameState, preview: RenewalPreview): GameState {
+  const { sponsors } = state.clubLoop;
+  const renewed = { ...sponsors.renewed };
+  for (const id of preview.ids) renewed[id] = state.season;
+  return { ...state, clubLoop: { ...state.clubLoop, snags: preview.snagsAfter, sponsors: { ...sponsors, renewed } } };
 }
 
 // ---- The perks (#1021) ----
@@ -57,17 +107,18 @@ export function sponsorPerkOn(state: Pick<GameState, 'clubLoop' | 'facilities'>,
 
 /** The slice of the career a perk reads; every part optional so a bare test state reads as no perk. */
 export interface SponsorPerkState {
+  season?: number | undefined;
   clubLoop?: GameState['clubLoop'] | undefined;
   facilities?: GameState['facilities'] | undefined;
   competitions?: GameState['competitions'] | undefined;
   cardWeek?: GameState['cardWeek'] | undefined;
 }
 
-/** The perks that apply now, in list order: a club loop career, each sponsor signed and inside the sign spaces. */
+/** The perks that apply now, in list order: a club loop career, each sponsor renewed and inside the sign spaces. */
 function perksOn(state: SponsorPerkState): SponsorPerk[] {
   const { clubLoop, facilities } = state;
   if (!clubLoop?.sponsors || !facilities || !clubLoopOn({ competitions: state.competitions, cardWeek: state.cardWeek } as Pick<GameState, 'competitions' | 'cardWeek'>)) return [];
-  return SPONSOR_IDS.filter(id => sponsorPerkOn({ clubLoop, facilities }, id)).map(id => SPONSORS[id].perk);
+  return SPONSOR_IDS.filter(id => sponsorPerkOn({ clubLoop, facilities, season: state.season }, id)).map(id => SPONSORS[id].perk);
 }
 
 /** The Protein a drill costs while a sponsor's perk sets its price: Chase the Ute for Dazza's, Ice baths for Crackin' Backs. */
@@ -102,7 +153,7 @@ export function sponsorMatchElectrolytes(paid: readonly Pick<SponsorPayment, 'id
 export interface SponsorPayment { id: SponsorId; amount: number }
 
 /** The sponsors that pay cash at a match kicked off now: signed, inside the sign spaces and with a cash rule, in signing order. */
-export function payingSponsors(state: Pick<GameState, 'clubLoop' | 'facilities'>): SponsorId[] {
+export function payingSponsors(state: Pick<GameState, 'clubLoop' | 'facilities' | 'season'>): SponsorId[] {
   return state.clubLoop.sponsors.signed.filter(id => SPONSORS[id].pay !== null && sponsorPerkOn(state, id));
 }
 
@@ -151,7 +202,7 @@ export function sponsorsNewlyUnlocked(before: Pick<GameState, 'clubLoop'>, after
 
 /** An unlock as News and the toast write it. */
 export function sponsorUnlockText(def: Pick<SponsorDef, 'name'>): string {
-  return `${def.name} will take a sit-down now, coach. Office ▸ Sponsors, and bring a tray of snags.`;
+  return `${def.name} will take a sit-down now, coach. Club ▸ Sponsors, and bring a tray of snags.`;
 }
 
 /** The News line and toast for each sponsor unlocked between two states. */
@@ -372,7 +423,8 @@ function withSponsorSteps(state: GameState, id: SponsorId, steps: number, sign: 
   const others = { ...sponsors.steps };
   delete others[id];
   if (!sign) return { ...state, clubLoop: { ...state.clubLoop, sponsors: { ...sponsors, steps: { ...others, [id]: steps } } } };
-  return withSponsorGear({ ...state, clubLoop: { ...state.clubLoop, sponsors: { ...sponsors, steps: others, signed: [...sponsors.signed, id] } } }, id);
+  return withSponsorGear({ ...state, clubLoop: { ...state.clubLoop, sponsors: { ...sponsors, steps: others,
+    renewed: { ...sponsors.renewed, [id]: state.season }, signed: [...sponsors.signed, id] } } }, id);
 }
 
 /** Apply a preview taken from this same career: the Snags, the step, the signing and the week's marker, together. */
@@ -418,7 +470,7 @@ export interface SignDownPreview {
   /** The signing order and sign spaces it was previewed on: a preview from another board or order is stale. */
   signed: SponsorId[];
   spaces: number;
-  /** It held a sign space (paying and giving its perk). */
+  /** It held a sign space, even if lapsed. */
   hadSpace: boolean;
   /** The signed sponsor that was waiting past the last space and goes up in its place, or null. */
   slidesIn: SponsorId | null;
@@ -439,10 +491,10 @@ export function previewSignDown(state: GameState, id: SponsorId): { ok: true; pr
   if (!sponsorSigned(state, id)) return { ok: false, reason: 'not-signed', message: `${def.name} isn't signed, so there's no sign to take down.` };
   const after = dropSponsor(state, id);
   const signed = [...state.clubLoop.sponsors.signed];
-  const hadSpace = sponsorPerkOn(state, id);
+  const hadSpace = hasSignSpace(state, id);
   return { ok: true, preview: {
     sponsorId: id, signed, spaces: signSpaces(state), hadSpace,
-    slidesIn: signed.find(other => other !== id && !sponsorPerkOn(state, other) && sponsorPerkOn(after, other)) ?? null,
+    slidesIn: signed.find(other => other !== id && !hasSignSpace(state, other) && hasSignSpace(after, other)) ?? null,
     freesSpace: signSpaceFree(after),
     gearKept: def.gear && state.clubLoop.gear.owned.some(o => o.gearId === def.gear) ? def.gear : null,
   } };
@@ -462,8 +514,10 @@ export function dropSponsor(state: GameState, id: SponsorId): GameState {
   if (!clubLoopOn(state) || !sponsorSigned(state, id)) return state;
   const sponsors = state.clubLoop.sponsors;
   const steps = { ...sponsors.steps };
+  const renewed = { ...sponsors.renewed };
+  delete renewed[id];
   delete steps[id];
-  return { ...state, clubLoop: { ...state.clubLoop, sponsors: { ...sponsors, signed: sponsors.signed.filter(s => s !== id), steps } } };
+  return { ...state, clubLoop: { ...state.clubLoop, sponsors: { ...sponsors, signed: sponsors.signed.filter(s => s !== id), steps, renewed } } };
 }
 
 /** The News line and toast when a sign comes down, with the space it frees or who goes up in its place. */

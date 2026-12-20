@@ -46,6 +46,35 @@ A [parked match](../../src/systems/liveMatchRecord.ts) has its own replay and
 engine checks. A readable career alone cannot establish that a match will
 resume at the saved tick. See [held weeks and match recovery](../ARCHITECTURE.md#held-weeks-and-match-recovery).
 
+Version 64 can include a [taught skill](club-mini-missions.md#pass-it-on).
+Every offer, run and result requires the teacher’s skill level and the
+$3,000 price. The loader checks both players’ ages in the lesson season,
+using a retired player’s last recorded age and season. The mentor must still
+have at least the signed skill level. Each payment must be a possible weekly
+training award, allowing Workhorse to change between sessions. Once the
+result leaves the log, the lesson still needs a skilled teacher, a suitable
+pupil with the trait and a total that two sessions could have cost.
+
+A first use must belong to the pupil in a later week, after kick-off and
+within the simulation’s tick limit. The clock can stop during dead time,
+and only eligible games can extend into golden point. Both match acceptance
+and loading check the play’s fields, elapsed time and club histories. Where
+the regular team sheet survives, the pupil and any offload receiver must
+be starters or bench players. The latest two seasons retain the opponent’s
+fixture for checking a defender. Older records keep the season and fixture
+identity even after the draw leaves the save.
+A malformed play leaves the match result intact without awarding credit.
+League reconstructs earlier plays from the week-start save and parked
+match inputs on resume. Saved Card Week teams cannot carry lesson claims.
+
+[Two weeks on the stairs](club-mini-missions.md#two-weeks-on-the-stairs)
+requires the signed Stamina value, ceiling, two recent starts and the $8,000
+fee. A completed run has one permanent record of the player, award week,
+original bar and Workhorse level. The first later training report must match
+the weekly XP calculation. Rival development can lower even a young
+player’s Stamina, so only compare today’s bar with the award while his
+spell at the club remains unbroken and he is under 31.
+
 ## Outcomes
 
 | Outcome | Handling |

@@ -5,6 +5,7 @@
 // code imports match types from one place.
 
 export type { WeatherKind } from '../core/state';
+import type { LessonSkill } from '../data/miniMissions';
 import type { Position, TraitInstance } from '../core/state';
 
 /** Per-player stats carried on a sheet roster for outcome-tied actor picks. */
@@ -44,8 +45,25 @@ export interface MatchInjury {
   weeks: number;
 }
 
+/** Frozen at kick-off. No lookup by name or shirt number on a later tick. */
+export interface MissionFixture {
+  /** Observe the actual starter only for a youngster's bench step. */
+  coverId?: string;
+  walls?: {actorId:string; name:string; label:string}[];
+  competitionId: string; fixtureId: string; season: number; week: number; teamId: string;
+  lessons: { actorId: string; skill: LessonSkill; teacher: string; pupil: string }[];
+}
+export type MissionPlay = { actorId: string } & (
+  | { skill: 'offloadKing'; kind: 'offload'; receiverId: string }
+  | { skill: 'bigBoot'; kind: 'kick' }
+  | { skill: 'finisher'; kind: 'step' | 'break-tackle' | 'fend'; defenderId: string }
+  | { skill: 'brickWall'; kind: 'team-tackle'; teammateId: string; teammate: string }
+);
+export type MissionEvidence = MissionPlay & Omit<MissionFixture,'lessons'|'coverId'|'walls'> & { tick: number; minute: number; second: number };
+
 /** Aggregate team profile a match is played from (built from squad or rival, src/match/league/sheets.ts). */
 export interface TeamSheet {
+  mission?: MissionFixture;
   clubId: string;
   name: string;
   attack: number; // 1-100 aggregate
@@ -95,6 +113,7 @@ export type MatchEventKind =
   | 'break'
   | 'tackle'
   | 'big-hit'
+  | 'scuffle' | 'scuffle-win' | 'scuffle-draw'
   | 'fend'
   | 'break-tackle'
   | 'error'
@@ -112,6 +131,7 @@ export type MatchEventKind =
   | 'card-week-play';
 
 export interface MatchEvent {
+  playerId?: string;
   cardWeekPlay?: import('../match/league/cardWeekPlay').CardWeekPlay;
   t: number; // match minute 0-80
   kind: MatchEventKind;
@@ -123,6 +143,8 @@ export interface MatchEvent {
 }
 
 export interface MatchResult {
+  /** Independent of stat folds. One first play per eligible actor and skill. */
+  missionEvidence?: MissionEvidence[];
   homeScore: number;
   awayScore: number;
   events: MatchEvent[];
@@ -146,6 +168,37 @@ export interface MatchResult {
    * match with no rule still compares equal.
    */
   planChanges?: { minute: number; side: 'home' | 'away'; attack: string; defence: string; at: 'half-time' | 'try' | 'kickoff' }[];
+  /**
+   * What the match's traits and specials did, for the report's "What won it" (#1585): a tally off the sim's
+   * own events. Never on a result the sim hands out (the pinned fingerprints hash all of it): it travels
+   * beside the result (`MatchRecorder.whatWon()`, `MatchRunReply`, 'match:finished') and the report puts it
+   * here to build its rows. In memory only; nothing saves it.
+   */
+  whatWon?: WhatWon;
+}
+
+/** A trait credited on a sim event: whose, the label the sim announced ("Dancing Feet II"), and how many times. */
+export interface TraitCredit {
+  side: 'home' | 'away';
+  /** The player's name as the sheet has it. */
+  player: string;
+  trait: string;
+  count: number;
+}
+
+/** A special that fired (docs/specs/specials.md): who, which, who called it, and whether it came off. */
+export interface SpecialRecord {
+  side: 'home' | 'away';
+  player: string;
+  special: import('../data/specials').SpecialId;
+  /** The coach called it; else the player called it himself, or a rival's rule did. */
+  byCoach: boolean;
+  cameOff: boolean;
+}
+
+export interface WhatWon {
+  traits: TraitCredit[];
+  specials: SpecialRecord[];
 }
 
 /**

@@ -13,7 +13,7 @@ import { registerPlayerMatchSystem } from '../../src/systems/matchday';
 import { openingRecord } from '../../src/systems/perfectStart';
 import { settleSponsorFixture } from '../../src/systems/sponsorDeals';
 import { ownLeague, ownsFixture } from '../../src/systems/sponsorFixture';
-import { createHud } from '../../src/ui/hud';
+import { boardWantsBlock } from '../../src/ui/boardGoals';
 import { academySeasonFixture } from '../helpers/academyCareer';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { stubDocument, type StubNode } from '../ui/stubDom';
@@ -71,33 +71,31 @@ it('shows 5–0 on the club, then freezes it through game six with no new reward
   const before = JSON.stringify(state.cardWeek);
   expect(openingRecord(state)).toEqual({ wins: 0, losses: 0, draws: 0, played: 0, fixtureIds: [] });
   loadState(state);
-  const hud = createHud({ onEvents: () => {} });
-  const chip = () => (document.body as unknown as StubNode).querySelector('[data-opening-record]');
-  try {
-    expect(chip()!.words()).toContain('Win your first 5 League games');
-    const cash = state.money;
-    for (let i = 0; i < 5; i++) state = finish(state, i, 'win', i === 0);
-    const league = ownLeague(state)!;
-    league.fixtures.reverse();
-    league.fixtures.push({ ...games(state)[0]! });
-    const perfect = { played: 5, wins: 5, losses: 0, draws: 0, fixtureIds: opening };
-    expect(openingRecord(state)).toEqual(perfect);
-    loadState(state);
-    expect(chip()!.words()).toContain('Perfect start · 5–0');
-    league.fixtures.pop();
-    state = finish(state, 5, 'loss');
-    expect(openingRecord(state)).toEqual(perfect);
-    expect(state.money).toBe(cash);
-    expect(JSON.stringify(state.cardWeek)).toBe(before);
-    expect(state.sacked).toBeFalsy();
-    const ordinary = await career({ roguelite: false, cardWeek: true });
-    setActiveSlot(2);
-    loadState(ordinary);
-    expect(chip()).toBeNull();
-    setActiveSlot(1);
-    loadState(state);
-    expect(chip()!.words()).toContain('Perfect start');
-  } finally { hud.destroy(); }
+  // The record shows in "The board wants" (SEASON ▸ Ladder and CLUB ▸ Staff & Board), not on the grounds (#1378).
+  const chip = () => (boardWantsBlock(getState(), 'ladder') as unknown as StubNode | null)?.querySelector('[data-opening-record]') ?? null;
+  expect(chip()!.words()).toContain('Win your first 5 League games');
+  const cash = state.money;
+  for (let i = 0; i < 5; i++) state = finish(state, i, 'win', i === 0);
+  const league = ownLeague(state)!;
+  league.fixtures.reverse();
+  league.fixtures.push({ ...games(state)[0]! });
+  const perfect = { played: 5, wins: 5, losses: 0, draws: 0, fixtureIds: opening };
+  expect(openingRecord(state)).toEqual(perfect);
+  loadState(state);
+  expect(chip()!.words()).toContain('Perfect start · 5–0');
+  league.fixtures.pop();
+  state = finish(state, 5, 'loss');
+  expect(openingRecord(state)).toEqual(perfect);
+  expect(state.money).toBe(cash);
+  expect(JSON.stringify(state.cardWeek)).toBe(before);
+  expect(state.sacked).toBeFalsy();
+  const ordinary = await career({ roguelite: false, cardWeek: true });
+  setActiveSlot(2);
+  loadState(ordinary);
+  expect(chip()).toBeNull();
+  setActiveSlot(1);
+  loadState(state);
+  expect(chip()!.words()).toContain('Perfect start');
 });
 
 it('keeps going at 0–1 and allows a later Winning run deal to pay independently', async () => {
