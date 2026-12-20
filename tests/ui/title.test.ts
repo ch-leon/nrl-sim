@@ -617,6 +617,31 @@ describe('the save slots (SuperCOOKED 11)', () => {
   });
 });
 
+describe('retry after a missing UK pack (#1690)', () => {
+  beforeEach(() => { stubLocalStorage(); stubDocument(); });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('offers a reload on the affected slot and keeps Continue available elsewhere', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    writeSlot(1, await leagueSlotState('UK career'));
+    writeSlot(2, await leagueSlotState('Other career'));
+    const message = 'Reconnect to the internet, reload, then choose this career again.';
+    const root = new StubNode('div');
+    const choice = showTitleFlow(root as unknown as HTMLElement, { retrySlot: 1, message });
+    const notice = root.querySelector('[data-nrl-slot-1]')!.querySelector('[role="alert"]')!;
+    expect(notice.textContent).toBe(message);
+    expect(root.querySelector('[data-nrl-slot-2]')!.querySelector('[role="alert"]')).toBeNull();
+    const retry = root.querySelector('[data-nrl-continue-1]')!;
+    expect(retry.textContent).toBe('Reload to retry');
+    retry.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+    root.querySelector('[data-nrl-continue-2]')!.click();
+    expect(await choice).toEqual({ mode: 'continue' });
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: { clubName: 'Other career' } });
+  });
+});
+
 describe('the loading screen (SuperCOOKED 10)', () => {
   it('shows the wordmark, a bar with no made-up number, what it is doing and one of the game\'s hints', async () => {
     const { HINTS } = await import('../../src/ui/tutorial');
