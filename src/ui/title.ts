@@ -689,13 +689,20 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       // The card's one button: Continue on a season, New club where there is none to continue
       // (a retired Classic career sharing its slot with League data is never continued, #819).
       if (s.status === 'ok' && !s.classic) {
-        const retry = typeof error === 'object' && error.retrySlot === s.slot ? error : undefined;
+        const retry = s.pack === 'uk' && typeof error === 'object' && error.retrySlot === s.slot ? error : undefined;
         const label = retry ? 'Reload to retry' : isPrimary ? 'Continue ▸' : 'Continue';
         const cont = mkButton(label, `data-nrl-continue-${s.slot}`, lead);
         cont.addEventListener('click', () => {
           if (renderedGeneration !== slotScreenGeneration) return;
-          if (retry) reloadApp(); // A fresh page can retry a failed module import.
-          else void finish(s.slot, { mode: 'continue' });
+          // Another tab may have replaced this career since the retry card was painted.
+          if (retry) {
+            const { result } = capturePlayerSlot(s.slot);
+            if (result.status === 'ok' && result.state.pack === 'uk') {
+              reloadApp(); // A fresh page can retry a failed module import.
+              return;
+            }
+          }
+          void finish(s.slot, { mode: 'continue' });
         });
         card.appendChild(cont);
         if (retry) {
