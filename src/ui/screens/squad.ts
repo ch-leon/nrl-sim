@@ -498,14 +498,6 @@ export const SQUAD_CSS = `
   .nrl-squad .nrl-squad-list { --nrl-squad-cols: 30px minmax(7rem, 1fr) 2.4rem 4.6rem repeat(4, 2.2rem) 4rem 3rem; column-gap: 4px; }
   .nrl-squad-list > .nrl-row, .nrl-squad-group { column-gap: 4px; }
 }
-/* The rail makes the list narrower than the viewport. Keep fitness and availability inside the row. */
-@media ${RAIL_QUERY} and (max-width: 740px) {
-  html:root .nrl-squad .nrl-squad-list {
-    --nrl-squad-cols: 28px minmax(3.25rem, 1fr) 2rem 3.7rem repeat(4, 1.65rem) 3.4rem 2.5rem;
-  }
-  .nrl-squad-list > .nrl-row, .nrl-squad-group { gap: 3px; }
-  .nrl-squad-fit { gap: 3px; }
-}
 /* 956×330 (Safari's toolbars up): a slimmer group head, so four rows still show under it. */
 @media (max-height: 340px) {
   .nrl-squad-group { min-height: 18px; padding: 1px 4px; }
@@ -515,5 +507,13 @@ html[data-text-size] .nrl-squad .nrl-squad-list { --nrl-squad-cols: 30px minmax(
 @media (max-width: 760px) {
   html[data-text-size] .nrl-squad-list > .nrl-row, html[data-text-size] .nrl-squad-group { column-gap: 3px; }
   html[data-text-size] .nrl-squad-group { letter-spacing: 0.04em; }
+}
+/* The rail makes the list narrower than the viewport. Keep fitness and availability inside the row. */
+@media ${RAIL_QUERY} and (max-width: 740px) {
+  html:root .nrl-squad .nrl-squad-list {
+    --nrl-squad-cols: 28px minmax(3.25rem, 1fr) 2rem 3.7rem repeat(4, 1.65rem) 3.4rem 2.5rem;
+  }
+  .nrl-squad-list > .nrl-row, .nrl-squad-group { gap: 3px; }
+  .nrl-squad-fit { gap: 3px; }
 }
 `;
