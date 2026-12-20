@@ -23,7 +23,7 @@ describe('Save & quit from the game menu', () => {
   let competingWrite: string | undefined;
   let careerWrites: number;
   let nav: ReturnType<typeof createNav>;
-  let reload: ReturnType<typeof vi.fn>;
+  let reload: ReturnType<typeof vi.fn<() => void>>;
   const find = (selector: string): StubNode | null => (document.body as unknown as StubNode).querySelector(selector);
   const quit = (): void => {
     find('[data-nav-gear]')!.click();
@@ -75,7 +75,7 @@ describe('Save & quit from the game menu', () => {
     });
     loadState(await leagueSlotState());
     save(getState());
-    reload = vi.fn();
+    reload = vi.fn<() => void>();
     nav = createNav();
     registerSaveAndQuit(nav, reload);
   });
