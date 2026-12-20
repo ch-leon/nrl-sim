@@ -1107,6 +1107,16 @@ export function retryPendingAdvanceSave(): { kind: 'stopped' | 'career-complete'
   return completesCareer ? { kind: 'career-complete', text: 'Champions Series won.' } : null;
 }
 
+function activeSaveProblem(): string | null {
+  if (weekHeld() || leagueIntervalSaveHeld()) return 'Finish the current week, then try again.';
+  const failed = failedIntervalProblem();
+  if (failed) return failed;
+  if (slotImported) return 'Saving is paused while the imported career opens.';
+  if (savesLocked) return 'Saving is locked for this career.';
+  if (stateInstallation() && awaitingCampReplay(getState())) return 'Resume the saved match before saving.';
+  return null;
+}
+
 /**
  * Save the game being played unless the active slot already holds exactly these
  * bytes, so a career with nothing new to save is not written at all (#519: going
@@ -1114,8 +1124,7 @@ export function retryPendingAdvanceSave(): { kind: 'stopped' | 'career-complete'
  * a save was needed and did not land.
  */
 export function saveIfChanged(state: GameState, verifyPayload = false): boolean {
-  if (weekHeld() || leagueIntervalSaveHeld() || failedIntervalProblem() || slotImported || savesLocked) return false;
-  if (stateInstallation() && awaitingCampReplay(getState())) return false;
+  if (activeSaveProblem()) return false;
   const pending = currentPendingSave();
   if (pending) {
     if (pending.saving || !sameDestination(pending)) return false;
@@ -1129,6 +1138,27 @@ export function saveIfChanged(state: GameState, verifyPayload = false): boolean 
     } finally { pending.saving = false; }
   }
   return persistIfChanged(state, verifyPayload);
+}
+
+/** Return a reason to stay in the career, or null once it can safely quit. */
+export function saveForQuit(): string | null {
+  const blocked = activeSaveProblem();
+  if (blocked) return blocked;
+  const slot = activeSlot;
+  const namespace = careerNamespace();
+  const installation = stateInstallation();
+  if (!canWriteSlot(slot, namespace)) return 'Close the other tab using this career, then try again.';
+  const current = (): boolean => activeSlot === slot && careerNamespace() === namespace &&
+    stateInstallation() === installation && !slotImported && !savesLocked && canWriteSlot(slot, namespace);
+  const failure = 'Your changes are still open. Check your storage, then try again.';
+  try {
+    // Settle the parked match first. Its completion handlers can change what needs saving.
+    if (retryPendingLeagueSave() || !current()) return failure;
+    return saveIfChanged(getState(), true) && current() ? null : failure;
+  } catch (error) {
+    console.warn('nrl-sim: quit checkpoint failed', error);
+    return failure;
+  }
 }
 
 function persistIfChanged(state: GameState, verifyPayload = false): boolean {
@@ -1168,8 +1198,7 @@ export function save(state: GameState): void {
 }
 
 function saveActiveSlot(state: GameState, skipIdentical: boolean): void {
-  if (weekHeld() || leagueIntervalSaveHeld() || failedIntervalProblem() || slotImported || savesLocked) return;
-  if (stateInstallation() && awaitingCampReplay(getState())) return;
+  if (activeSaveProblem()) return;
   if (currentPendingSave()) { saveIfChanged(state); return; }
   if (persistSlot(getStore(), activeSlot, state, undefined, { skipIdentical })) lastSaved = state;
 }
