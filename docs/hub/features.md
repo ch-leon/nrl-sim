@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-19
+Last updated: 2026-12-20
 
 What's in the game, with the PR that added each.
 
@@ -72,6 +72,7 @@ What's in the game, with the PR that added each.
 ## Recently added
 
 - **Side navigation on every landscape phone and tablet.** The week, club tabs and Play Week sit down the left in the browser and in the native apps, including on narrow phones and at Large and Larger text. The rail stays slim on narrow screens, the week menu opens beside it, and the sheets use the height the bottom bar used to take. Desktop keeps the bottom dock.
+- **Smoother live matches with the 88 px players.** Running players reuse more of their cached frames, so a live match repaints far fewer of them each second. A planted boot now steps on a 2 px grid and can sit up to a pixel from its exact turf point. [#1708](https://github.com/ch-leon/nrl-sim/issues/1708)
 - **Smoother live matches in the Android and iPhone apps.** The app's code is no longer scrambled in a way that slowed the match screen. On a throttled phone-sized test a live match went from about 40 to about 90 frames a second. Not yet measured on a real phone. [#1708](https://github.com/ch-leon/nrl-sim/issues/1708)
 - **Roguelite after dismissal.** See how many opening cards are safe, inspect the names and retry any missing saves before picking a new club. [#1466](https://github.com/ch-leon/nrl-sim/issues/1466)
 - **Roguelite save imports.** Weekly challenges need their own rules. If you open one here, the game points you back to the challenge build and keeps your club safe. [#1452](https://github.com/ch-leon/nrl-sim/issues/1452)
