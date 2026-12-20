@@ -116,7 +116,11 @@ moves (#322).
   (a stretch instead of a whole match, e.g. the last 8 minutes on tired legs) and
   `weather` (`clear`, `rain` or `wind`; clear unless given) and `calls`, coach calls each side
   makes whenever it may (`{ "home": [{ "call": "shift-left", "tackle": 2 }] }`, #73; `fresh-legs`,
-  #367, is made whenever it is on offer and `tackle` means nothing to it), and
+  #367, is made whenever it is on offer and `tackle` means nothing to it; `{ "call": "special",
+  "special": "posts-charge" }` calls a special for the first man who can run it (`flat-chat` for
+  Flat chat, #1581; `big-one` for The big one and `line-him-up` for Line him up, #1582, the
+  first from tackle 4 and the second while defending, for their next set), and a side with a special
+  rule holds its specials for those calls as a watched coach's side does, #1580), and
   `plans`, changes of plan at the breaks, each made once at the first break it names
   (`[{ "side": "home", "at": "half-time", "tactics": { "attack": "expansive" } }]`; `at` is
   `half-time`, `try` (the first try) or `conceded` (the first try against that side), N11),
@@ -147,6 +151,12 @@ that winger when `bothWays` swaps ends, and uses the game's one-match sheet
 adjustment. Set the knob to 0 in `base` and track the home side to report
 the winger's tries and line breaks and his team's win rate against the control.
 
+Every match plays BIFF (#329) as a career's matchday does: the occasional rule
+with a fresh record each match, the fight settled the way a skip settles it.
+`scuffle.on` set to 0 in `base` or a variant plays without fights, as the match lab
+does. Runs before this change played without fights, so their penalties, sin bins
+and scuffles are not comparable with later runs.
+
 Sizing: cells = variants × scenarios; one core plays a whole match in about 0.75 s,
 so time ≈ cells × seeds × 0.75 seconds, divided by the jobs (a stretch of M minutes
 costs about M/24 of that). A 13-variant sweep on 2 scenarios at 20 seeds is about
@@ -176,6 +186,24 @@ the stand while preserving the tackle count. `clock` means the stand was still l
 the period ended. An unfinished passage means the harness reached its tick limit. Counts
 use the matchup as written and are left unscaled for shorter or longer scenarios. The
 `goalLine` field in `results*.jsonl` is absent in older runs and when the mechanic is off.
+
+**Clean breaks** use the match viewer's definition at the moment of the break.
+An unbeaten defender within 16 m makes it a half break. Set
+`"matchSamples": true` in the plan to keep the raw clean breaks, line breaks,
+tries and points per seed and orientation in `results*.jsonl`. The samples also
+record how often the fullback was the nearby unbeaten cover (`fullbackClose`),
+whether he was first to engage the runner after a line break (`fullbackFirst`),
+and how often the same carrier gained another 10 m downfield before an
+engagement or the end of his carry (`clearRun10`). The extra report table
+combines both orientations. It shows the mean absolute final margin and the
+share within six points with a minute left. Raw samples include the signed
+home margin, offloads and score progression metrics. Try origins still use
+the written orientation.
+
+Run `balance/plans/carrier-cover.json` to compare the previous movement settings with projected
+running lines at four early fullback settings. `balance/plans/carrier-presets.json`
+checks the revision 37 defaults against those settings in six flat preset matchups.
+Both plans keep ball-watching on at 0.35 and use the normal contact rules.
 
 ## Watchability (#648)
 
@@ -315,6 +343,15 @@ finite numbers from 1 to 100. These are sheet overrides, including club and
 squad-built sheets; stored players are unchanged. The existing `stats` field
 keeps its flat-squad-only behavior.
 
+`positionTraits` on a side gives traits to every man at a position or in a group,
+starters **and bench**, on top of `traits` (a given trait replaces his own of the same id):
+`"positionTraits": { "prop": [{ "id": "wreckingBall", "level": 2 }] }` gives every prop
+Posts charge (`balance/plans/specials.json`); `"winger": [{ "id": "jets", "level": 2 }]` gives the
+wingers Flat chat, `"halfback": [{ "id": "bigBoot", "level": 2 }]` The big one and
+`"hooker": [{ "id": "hitman", "level": 2 }]` Line him up. Levels are 1 to 3. Where a
+special fired the report adds `coachCalls`, `callsPaid`, `specials` (each firing, its card),
+`specialsCameOff`.
+
 `"report": "matrix"` opts into the compact report. Scenarios named exactly
 `<attack> v <defence>` (lower-case preset ids, e.g. `grind v slide`) fill the 5 × 3
 matrix; missing cells print —. Every scenario also appears in the tracked-side
@@ -416,3 +453,34 @@ The unsharded command is unchanged. Pool all seven JSON files and enforce the
 complete 140-case guard before reporting an acceptance result; individual shards
 are not a complete soak. `tests/qa/shard.test.ts` verifies exact partition coverage
 and preserves case objects and their order within each shard.
+
+### Match realism sample
+
+Run `npm run balance -- --plan balance/plans/realism.json --jobs 3`. Repeat on the
+changed engine with `--previous balance/runs/<first-run>` to print the before/after
+table. When comparing to a revision without this plan, copy the plan and the
+measurement files in `src/match/balance/{measure,report,watch,stats,sweep}.ts` to that checkout
+first. The harness runs 500 even games and 150 each with the stronger team at home
+and away. It uses the default field and match clock.
+
+The kick, run and pass shares cover all final plays. Drop goals count as kicks.
+The five `last*` kick counts exclude drop goals and early kicks. A pass requires
+two different holders on the last play. Bomb left and right are flight targets
+in the outer thirds of the field. `kickingPlayers` counts distinct general-play
+kickers across both teams, using player keys so an interchange counts. Of the
+`sidesWithTwoKicks` that kick at least twice, `multiKickerSides` counts those
+using at least two players. `bothSidesShared` is the share of games where both
+sides did so. Ankle taps are a subset of try-savers. `savesOrHolds`
+is the fraction of games with at least one try-saver or held-up ball.
+
+`bombDuels` and `crossFieldDuels` each count two players going up together at
+take-off, including clean catches. Kick-offs are excluded. A spill or a win
+for the chasing side is an outcome of a contest and is counted separately.
+The goal-line table includes the number of consecutive sets needed for a stand.
+Revision 33 used three and revision 34 uses two.
+
+Run `npm run balance -- --plan balance/plans/realism-odds.json --jobs 3` to
+compare sin bins, the 40/20 and forced drop-outs one at a time on fresh seeds.
+Read the even sides alongside Kick-chase v Balanced and 70 v 50 with ends swapped.
+The rate and points columns cover the listed home side and visitors together.
+`binSwing` is the net points to the side with the extra player.
