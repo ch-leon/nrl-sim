@@ -22,6 +22,7 @@ import { SPONSORS } from '../../data/sponsors';
 import { sponsorMatchElectrolytes, type SponsorPayment } from '../../systems/sponsors';
 import { CURRENCY_LABEL } from '../../data/facility';
 import type { MatchEvent, MatchResult, TeamSheet, WhatWon } from '../../sim/events';
+import { matchActorIdentity, matchActors } from '../../sim/matchActors';
 import { SEASON_ROUNDS } from '../../config';
 import { FINALS_ROUNDS, PLAYER_ID, isFinalsRound, knockoutWinner } from '../../systems/fixtures';
 import { gateReceipts } from '../../systems/economy';
@@ -113,11 +114,13 @@ export interface MatchReport {
 const minute = (e: MatchEvent): string => `${Math.max(1, Math.ceil(e.t))}'`;
 
 /** Group each player's event marks, in order of his first event. */
-function byPlayer(events: readonly MatchEvent[], mark: (e: MatchEvent) => string): ReportSide['tries'] {
-  const out = new Map<string, { name: string; marks: string[] }>();
+function byPlayer(events: readonly MatchEvent[], mark: (e: MatchEvent) => string,
+  resolve?: ReturnType<typeof matchActors>): ReportSide['tries'] {
+  const out = new Map<string | symbol, { name: string; marks: string[] }>();
   for (const e of events) {
-    const name = e.player ?? '—';
-    const key = e.playerId === undefined ? `name:${name}` : `id:${e.playerId}`;
+    const identity = matchActorIdentity(e, resolve);
+    const name = identity?.player ?? e.player ?? '—';
+    const key = identity?.key ?? Symbol();
     const row = out.get(key) ?? { name, marks: [] };
     row.marks.push(mark(e));
     out.set(key, row);
@@ -125,7 +128,8 @@ function byPlayer(events: readonly MatchEvent[], mark: (e: MatchEvent) => string
   return [...out.values()];
 }
 
-function side(result: MatchResult, id: string, name: string, score: number): ReportSide {
+function side(result: MatchResult, id: string, name: string, score: number, sheet?: TeamSheet): ReportSide {
+  const actors = sheet && matchActors(sheet);
   const mine = result.events.filter((e) => e.teamId === id);
   const goals = mine.filter((e) => e.kind === 'conversion' || e.kind === 'penalty-goal');
   return {
@@ -133,10 +137,10 @@ function side(result: MatchResult, id: string, name: string, score: number): Rep
     name,
     short: shortName(name),
     score,
-    tries: byPlayer(mine.filter((e) => e.kind === 'try'), (e) => `${minute(e)}${e.detail === 'bonus' ? ` ${BONUS_TRY_MARK}` : ''}`),
+    tries: byPlayer(mine.filter((e) => e.kind === 'try'), (e) => `${minute(e)}${e.detail === 'bonus' ? ` ${BONUS_TRY_MARK}` : ''}`, actors),
     goals: { made: goals.filter((e) => e.detail === 'good').length, taken: goals.length },
     fieldGoals: mine.filter((e) => e.kind === 'field-goal' && e.detail === 'good').length,
-    sinBins: byPlayer(mine.filter((e) => e.kind === 'sin-bin'), minute).map(({ name, marks }) => `${name} ${marks.join(', ')}`),
+    sinBins: byPlayer(mine.filter((e) => e.kind === 'sin-bin'), minute, actors).map(({ name, marks }) => `${name} ${marks.join(', ')}`),
     injuries: result.injuries.filter((i) => i.teamId === id).map((i) => `${i.playerName} (${i.weeks} week${i.weeks === 1 ? '' : 's'})`),
   };
 }
@@ -196,12 +200,12 @@ export function buildMatchReport(
   reasons: readonly LossReason[] = [],
   saved?: LeagueFixtureView,
   payments?: MatchReportIncome,
-  /** The kick-off sheets, when held: they give "What won it" its levels, colours and faces. */
+  /** Kick-off sheets resolve legacy names and supply the "What won it" artwork and levels. */
   sheets?: { home: TeamSheet; away: TeamSheet },
 ): MatchReport {
   const official = saved?.status === 'completed' ? saved.fixture.result : undefined;
-  const home = side(result, fixture.homeId, names[fixture.homeId] ?? fixture.homeId, official?.homeScore ?? result.homeScore);
-  const away = side(result, fixture.awayId, names[fixture.awayId] ?? fixture.awayId, official?.awayScore ?? result.awayScore);
+  const home = side(result, fixture.homeId, names[fixture.homeId] ?? fixture.homeId, official?.homeScore ?? result.homeScore, sheets?.home);
+  const away = side(result, fixture.awayId, names[fixture.awayId] ?? fixture.awayId, official?.awayScore ?? result.awayScore, sheets?.away);
   // Two clubs with the same last word ("Brisbane Larrikins" v "Launceston Larrikins"): full names.
   if (home.short === away.short) {
     home.short = home.name;
@@ -263,7 +267,7 @@ export function buildMatchReport(
     home,
     away,
     note,
-    summary: summaryLines(result, { id: home.id, name: home.name }, { id: away.id, name: away.name }),
+    summary: summaryLines(result, { id: home.id, name: home.name }, { id: away.id, name: away.name }, sheets),
     cardWeekPlays: result.events.flatMap(e => e.cardWeekPlay && showCardWeekPlay(e.cardWeekPlay) ? [`${minute(e)} ${cardWeekPlayLine(e.cardWeekPlay)}`] : []),
     changes: planChangeLines(result.planChanges, { home: home.short, away: away.short }),
     rows,

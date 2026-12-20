@@ -7,7 +7,8 @@ import { isFinalsRound, knockoutWinner, PLAYER_ID } from './fixtures';
 import { registerSeasonHook } from '../core/time';
 import type { MatchEvent, MatchResult } from '../sim/events';
 import { hasTrait, withTrait } from '../data/traits';
-import { emptyTally, foldEvents, matchActors, type MatchSide } from './matchEventStats';
+import { emptyTally, foldEvents } from './matchEventStats';
+import { matchActors, type MatchSide } from '../sim/matchActors';
 
 export { emptyTally, foldEvents };
 

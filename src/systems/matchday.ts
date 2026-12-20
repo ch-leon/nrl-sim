@@ -37,7 +37,7 @@ import { canUseWorker, MatchFallbackError, playMatchFallback, playMatchesInWorke
 import { aiCoachSides, unlockedCalls } from '../match/league/calls';
 import { hasStaff } from './staff';
 import { applyMatchStats, emptyTally, foldEvents, recordMatchAward } from './stats';
-import { matchActors } from './matchEventStats';
+import { matchActors } from '../sim/matchActors';
 import { injureRivalPlayers } from './rivals';
 import { playerRivalContext, rivalSheet } from './rivalRound';
 import { grantClubGear, readLeagueMatchGear, wornGear } from './gear';
@@ -264,8 +264,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     const id = ownSheet.mission?.coverId;
     const cover = id && ownSheet.roster?.find(p => p.id === id);
     if (id && cover) {
-      // A name is not unique, and a substitute can take over his slot.
-      const {tries,tackles,lineBreaks} = foldEvents(sim.events.filter(e => e.playerId === id), ownSheet).get(id) ?? emptyTally();
+      const {tries,tackles,lineBreaks} = foldEvents(sim.events, ownSheet).get(id) ?? emptyTally();
       missionMatch = {...missionMatch,replacement:{id,name:cover.name,tries,tackles,lineBreaks}};
     }
     recordLeagueMiniMissionMatch(applied, missionMatch);

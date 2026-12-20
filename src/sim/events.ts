@@ -183,6 +183,7 @@ export interface TraitCredit {
   side: 'home' | 'away';
   /** The player's name as the sheet has it. */
   player: string;
+  playerId?: string;
   trait: string;
   count: number;
 }
@@ -191,6 +192,7 @@ export interface TraitCredit {
 export interface SpecialRecord {
   side: 'home' | 'away';
   player: string;
+  playerId?: string;
   special: import('../data/specials').SpecialId;
   /** The coach called it; else the player called it himself, or a rival's rule did. */
   byCoach: boolean;
