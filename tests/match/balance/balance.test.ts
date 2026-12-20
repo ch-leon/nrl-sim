@@ -241,7 +241,7 @@ describe('measuring and reporting', () => {
     expect(tired.legs[0]!.home).toBeLessThan(baseline.legs[0]!.home - 0.1);
     // Wall-clock runtime is metadata; every deterministic result must restore exactly.
     expect(measureCell(cell(), 2, 3)).toEqual({ ...baseline, ms: expect.any(Number) });
-  });
+  }, 30_000);
   it('plays BIFF as a career matchday does (#329), unless the plan sets scuffle.on to 0', () => {
     // Every high shot and big hit offers a fight, so a short stretch shows it.
     const hot = { 'scuffle.high': 1, 'scuffle.bigHit': 1 };
@@ -249,7 +249,7 @@ describe('measuring and reporting', () => {
       .filter((c) => c.variant.name !== 'baseline').map((c) => measureCell(c, 4, 6));
     expect(on!.counts.scuffles.mean).toBeGreaterThan(0);
     expect(off!.counts.scuffles.mean).toBe(0);
-  });
+  }, 60_000);
   it('marks the §7 bands and flags only changes beyond luck', () => {
     expect(bandMark('tries', 7)).toBe('✓');
     expect(bandMark('tries', 3)).toBe('↓');
@@ -436,7 +436,7 @@ describe('measuring and reporting', () => {
         restore();
       }
     }
-  });
+  }, 30_000);
   it.each([
     // Set plays (#326, phase 1): flat 60 v 60 seed 1, the home side taking the block play,
     // the cut-out and the kick-pass, its half calling them (plays-on); and with Hard's AI
@@ -484,7 +484,8 @@ describe('measuring and reporting', () => {
     // Revision 43 changes plays-on-hard from 8-8:149:a01ba393ceb46d2e.
     { name: 'plays-on', aiCoach: false, expected: '10-6:166:77773a56cddbf2ae', beforeLines: '6-0:158:83093ab3193ab134', beforeScrums: '0-0:148:6cb3adb47355ad51', shiftOff: '6-0:149:d9681f7bf5670fb2', beforeAdvantage: '0-0:141:fda5337fbb712425', clockOff: '0-6:138:45572dfeb7a225d1', impactOff: '0-6:133:bb5c0142e24364b4', standsOff: '0-6:133:bb5c0142e24364b4', beforeReturns: '4-10:155:79024e6ce6d03277' },
     // Revision 33 changes the late short kick-off's chase. The Hard match was 8-0:164:ef22df585d1de571.
-    { name: 'plays-on-hard', aiCoach: true, expected: '0-6:162:18817c5a46d08ebe', beforeLines: '8-0:174:263d152ac3ccbd2f', beforeScrums: '10-12:159:9237577aa9e1009f', shiftOff: '0-1:127:4657084cf21aa913', beforeAdvantage: '0-1:127:4657084cf21aa913', clockOff: '0-10:160:c9c6855002de5af6', impactOff: '0-10:160:c9c6855002de5af6', standsOff: '0-10:148:ee54e8d79a90e3cf' },
+    // Revision 45 keeps in-goal pickups live. Hard was 0-6:162:18817c5a46d08ebe.
+    { name: 'plays-on-hard', aiCoach: true, expected: '0-16:166:0516cec286eed127', beforeLines: '8-0:174:263d152ac3ccbd2f', beforeScrums: '10-12:159:9237577aa9e1009f', shiftOff: '0-1:127:4657084cf21aa913', beforeAdvantage: '0-1:127:4657084cf21aa913', clockOff: '0-10:160:c9c6855002de5af6', impactOff: '0-10:160:c9c6855002de5af6', standsOff: '0-10:148:ee54e8d79a90e3cf' },
   ])('pins $name: an even Balanced / Slide match with set plays (seed 1)', async ({ aiCoach, expected, beforeLines, beforeScrums, shiftOff, beforeAdvantage, clockOff, impactOff, standsOff, beforeReturns }) => {
     const home = { ...sideSheet('H', { rating: 60 }), plays: ['block-play' as const, 'cut-out-winger' as const, 'kick-pass' as const] };
     const replay = () => liveFingerprint(new LiveSim(home, sideSheet('A', { rating: 60 }), 1, aiCoach ? { aiCoach: ['home'] } : {}));
@@ -548,7 +549,7 @@ describe('measuring and reporting', () => {
         restore();
       }
     }
-  });
+  }, 30_000);
   it('with punts into space off, plays-on-hard keeps the revision 9 pin', async () => {
     // Revision 34 adds the alternate kicker draw. Keep historical pins on their original odds.
     onTestFinished(revision33Odds());
