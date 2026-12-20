@@ -8,6 +8,7 @@ import './ui/fonts';
 import { BRAND } from './brand';
 import { BootScene } from './scenes/BootScene';
 import { GroundsScene } from './scenes/GroundsScene';
+import { matchSimulationPending } from './systems/matchJobs';
 import { warmInitialGroundsArt } from './art/grounds/initialArt';
 import { MatchScene } from './scenes/MatchScene';
 import { IndividualChallengeScene, bindIndividualChallengeGame } from './scenes/IndividualChallengeScene';
@@ -322,6 +323,11 @@ async function boot(): Promise<void> {
   window.removeEventListener('pageshow', restoreTitle);
   enableAutosave();
 
+  // Finish installing the career and its save handlers as one operation. Let
+  // the new loading stage paint before Phaser, the dock and the league picker
+  // start competing for the same frame. No controls are live during the gap.
+  if (loading.element.isConnected && !document.hidden) await nextFrame();
+
   registerGameSystems();
   initMatchReport({ onReason: (screen) => nav.open(screen) }); // "Why did I lose?" (#368)
   initBoardUi();
@@ -331,7 +337,7 @@ async function boot(): Promise<void> {
   stopGroundsWarmup?.();
   const g = new Phaser.Game(config);
   game = g;
-  const holdFirstClubBackdrop = firstClubBackdrop(g);
+  const holdFirstClubBackdrop = firstClubBackdrop(g, matchSimulationPending);
   bindIndividualChallengeGame(g);
   // The iPhone app's lock-screen match ticker (docs/specs/ios.md §3). The build folds the
   // test to false for the web and Android, so their bundles carry none of it.

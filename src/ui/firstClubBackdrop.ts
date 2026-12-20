@@ -5,6 +5,9 @@
 import type Phaser from 'phaser';
 
 const BACKDROP_INTERVAL_MS = 500;
+// Keep the uncovered grounds moving while a result is pending. A tap, pan
+// or the end of the job gets the very next frame, including between weeks.
+const SIMULATION_INTERVAL_MS = 150;
 
 /** A scene can be active while its first visible frame is still being built. */
 function hasGroundsFrame(game: Phaser.Game): boolean {
@@ -25,7 +28,7 @@ export function onFirstGroundsFrame(game: Phaser.Game, ready: () => void): void 
   game.events.once('destroy', stop);
 }
 
-export function firstClubBackdrop(game: Phaser.Game): () => () => void {
+export function firstClubBackdrop(game: Phaser.Game, pending?: () => boolean): () => () => void {
   let holds = 0;
   let disposed = false;
   let restore: (() => void) | undefined;
@@ -34,20 +37,25 @@ export function firstClubBackdrop(game: Phaser.Game): () => () => void {
     restore?.();
     restore = undefined;
   };
+  const waiting = (): boolean => !!pending?.() && game.scene.isActive('Grounds')
+    && !game.scene.isActive('Match') && !game.scene.isActive('IndividualChallenge')
+    && !game.input.pointers.some(pointer => pointer.isDown);
   const attached = (): void => {
-    if (!holds || restore || !game.loop.running || game.isPaused || !hasGroundsFrame(game)) return;
+    if ((!holds && !waiting()) || restore || !game.loop.running || game.isPaused || !hasGroundsFrame(game)) return;
     const grounds = game.scene.getScene('Grounds');
     game.events.off('postrender', attached);
     const clock = game.loop;
     const original = clock.callback;
-    let due = performance.now() + BACKDROP_INTERVAL_MS;
+    const interval = (): number => holds ? BACKDROP_INTERVAL_MS : SIMULATION_INTERVAL_MS;
+    let due = performance.now() + interval();
     const invalidate = (): void => { due = -Infinity; };
     // The public TimeStep callback normally invokes Game.step. Keep its order,
     // timestamps and ordinary Phaser lifecycle intact; allow at least two real
     // steps/second even while the DOM is holding the view (including destruction).
     const background: typeof original = (time, delta) => {
-      if (time < due) return;
-      due = time + BACKDROP_INTERVAL_MS;
+      if (!holds && !waiting()) stop();
+      else if (time < due) return;
+      due = time + interval();
       original.call(clock, time, delta);
     };
     clock.callback = background;
@@ -58,6 +66,8 @@ export function firstClubBackdrop(game: Phaser.Game): () => () => void {
     window.addEventListener('pageshow', invalidate);
     document.addEventListener('visibilitychange', invalidate);
     game.canvas.addEventListener('webglcontextrestored', invalidate);
+    game.canvas.addEventListener('pointerdown', invalidate);
+    game.canvas.addEventListener('wheel', invalidate);
     restore = () => {
       // Do not replace a callback another owner installed or start a stopped clock.
       if (clock.callback === background) clock.callback = original;
@@ -68,9 +78,20 @@ export function firstClubBackdrop(game: Phaser.Game): () => () => void {
       window.removeEventListener('pageshow', invalidate);
       document.removeEventListener('visibilitychange', invalidate);
       game.canvas.removeEventListener('webglcontextrestored', invalidate);
+      game.canvas.removeEventListener('pointerdown', invalidate);
+      game.canvas.removeEventListener('wheel', invalidate);
     };
   };
-  game.events.once('destroy', () => { disposed = true; holds = 0; stop(); });
+  // Reuse the same clock owner for both cases. A job can finish or fail
+  // without another state event, so the callback also checks before skipping.
+  const checkWork = (): void => { if (!restore && !holds) attached(); };
+  if (pending) game.events.on('postrender', checkWork);
+  game.events.once('destroy', () => {
+    disposed = true;
+    holds = 0;
+    game.events.off('postrender', checkWork);
+    stop();
+  });
   return () => {
     if (disposed) return () => {};
     if (++holds === 1 && !restore) {

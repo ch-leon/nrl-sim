@@ -9,16 +9,17 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function rig() {
+function rig(pending?: () => boolean) {
   const original = vi.fn((_t: number, _d: number) => {});
   const groundsEvents = new EventEmitter();
   const g = {
     loop: { running: true, callback: original as typeof original | ((t: number, d: number) => void) },
+    input: { pointers: [{ isDown: false }] },
     isPaused: false, events: new EventEmitter(), scale: new EventEmitter(), canvas: new EventTarget(),
-    scene: { isActive: () => true, getScene: () => ({ events: groundsEvents, cameras: { main: { renderList: list } } }) },
+    scene: { isActive: (name: string) => name === 'Grounds', getScene: () => ({ events: groundsEvents, cameras: { main: { renderList: list } } }) },
   };
   const list: number[] = [];
-  const hold = firstClubBackdrop(g as unknown as Phaser.Game);
+  const hold = firstClubBackdrop(g as unknown as Phaser.Game, pending);
   return { g, list, groundsEvents, hold, original, paint: () => g.events.emit('postrender') };
 }
 
@@ -96,4 +97,46 @@ it('hands off loading only on a populated grounds render and cleans up on destru
   paint();
   expect(ready).toHaveBeenCalledOnce();
   expect(g.events.listenerCount('postrender')).toBe(0);
+});
+
+it('samples the grounds only during a pending simulation and restores on the first free frame', () => {
+  let pending = false;
+  const { g, list, original, paint } = rig(() => pending);
+  list.push(1);
+  paint();
+  expect(g.loop.callback).toBe(original);
+  pending = true;
+  paint();
+  const t = performance.now() + 1;
+  g.loop.callback(t, 16);
+  expect(original).not.toHaveBeenCalled();
+  g.loop.callback(t + 151, 16);
+  expect(original).toHaveBeenCalledOnce();
+  g.canvas.dispatchEvent(new Event('pointerdown'));
+  g.loop.callback(t + 160, 16);
+  expect(original).toHaveBeenCalledTimes(2);
+  pending = false;
+  g.loop.callback(t + 170, 16);
+  expect(original).toHaveBeenCalledTimes(3);
+  expect(g.loop.callback).toBe(original);
+  g.events.emit('destroy');
+  expect(g.events.listenerCount('postrender')).toBe(0);
+});
+
+it('leaves a live match, a contest and an active drag at full rate', () => {
+  const { g, list, original, paint } = rig(() => true);
+  list.push(1);
+  for (const scene of ['Match', 'IndividualChallenge']) {
+    g.scene.isActive = name => name === 'Grounds' || name === scene;
+    paint();
+    expect(g.loop.callback).toBe(original);
+  }
+  g.scene.isActive = name => name === 'Grounds';
+  paint();
+  expect(g.loop.callback).not.toBe(original);
+  g.input.pointers[0]!.isDown = true;
+  g.loop.callback(performance.now(), 16);
+  expect(g.loop.callback).toBe(original);
+  paint();
+  expect(g.loop.callback).toBe(original);
 });

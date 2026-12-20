@@ -2,6 +2,14 @@
 
 [Delivery plan](../plans/2026-12-chibi-art-and-animation.md) · [Tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393) · [Candidate 819cc1bf](https://github.com/ch-leon/nrl-sim/commit/819cc1bf)
 
+## Startup pauses and match processing · 20 December 2026
+
+Use `2c733176` as the baseline for this part of [PR #1671](https://github.com/ch-leon/nrl-sim/pull/1671). The loader can repaint between installing the save handlers and building the controls. The resource strip, inbox and card tray use the browser’s size reports where available. Check both dock positions, large text and a pending decision, including a resize. Check that the receipt still reserves space as soon as it appears.
+
+A skipped match records the ball position and clock for its events without building a full player snapshot. During a pending match calculation the idle grounds draw at most once per 150 ms. The next frame can respond to a pointer or scroll, and normal drawing resumes when the job finishes or fails. Try a drag during calculation and check that a live match, an individual challenge and the weekly payout still play normally. Neither the simulation clock nor the match playback rate changes.
+
+Run the Start-to-grounds and Week 14-to-16 checks below in alternating pairs on the same machine, one browser at a time. Compare the textures and the complete settled game state. Report total elapsed time separately from the longest task. The multi-week menu is available in the QA build only. The regular game shares the worker with Skip. See [#1626](https://github.com/ch-leon/nrl-sim/issues/1626) for the measurements and outstanding phone checks.
+
 ## Loading feedback and the Week 16 stop · 20 December 2026
 
 Compare [PR #1671](https://github.com/ch-leon/nrl-sim/pull/1671) with `a69b2f36` for [#1626](https://github.com/ch-leon/nrl-sim/issues/1626). The Start timing includes the coach confirming a league and dismissing the welcome card. The loading screen covers only preparation. Check the moving footy, the static reduced-motion view, a rejected save returning to recovery, and an ordinary Continue showing real turf when the loader leaves.
