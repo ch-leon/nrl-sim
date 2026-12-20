@@ -8,6 +8,8 @@ import { commitment, publishedCap } from '../../systems/cap';
 import { captureCardSession, openingCardView, type CardFaceView } from '../../systems/cardWeek';
 import { foundingPartnerships } from '../../systems/foundingPartnerships';
 import { partnershipHint } from '../foundingPartnerships';
+import { derbyWarning } from '../../systems/silverCityTrial';
+import { derbyTrial } from '../derbyTrial';
 import { fmtMoney } from '../../utils/money';
 import { cardAction, cardFacts, cardProblem, cardWeekPlayer, ensureCardStyles } from '../cardWeek';
 import { revealCards } from '../cardMotion';
@@ -115,6 +117,8 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
     label.textContent = 'New club · Pack';
     heading.textContent = 'Founding pack';
     const all = revealed >= pack.length;
+    const warning = !revealed && derbyWarning(state, derbyTrial('warning'));
+    if (warning) scroll.append(el('p', { class: 'nrl-opening-derby', text: warning, attrs: { 'data-derby-warning': '' } }));
     const skip = button('Skip', () => { revealed = pack.length; show('pack'); });
     const revealAll = cardAction('Reveal all', () => {
       revealed = pack.length;
