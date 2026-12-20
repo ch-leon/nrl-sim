@@ -178,8 +178,8 @@ page: download it (a zip), unzip it, and drag the `.aab` into the Play Console r
   tagged one shows `0.1.0` again (Play accepts that; only versionCode must rise). A
   suffixed tag such as `v1.1.0-rc.1` fails the run and builds nothing.
 - **Capacitor or build-config changes.** PRs that only bump `@capacitor/*` in
-  `package.json`, or change `vite.config.ts` / `scripts/obfuscate-dist.mjs`, don't run the
-  Android check. Before merging, check out the PR branch locally and follow [Locally](#locally)
+  `package.json`, or change `vite.config.ts`, don't run the Android check (a PR that changes
+  `scripts/obfuscate-dist.mjs` does, #1708). Before merging, check out the PR branch locally and follow [Locally](#locally)
   to build the debug APK. Then run `./android/gradlew -p android bundleRelease` without
   upload-key environment variables or Gradle signing properties configured to check the
   unsigned bundle. These local checks do not publish either build.
