@@ -26,6 +26,14 @@ const native = process.env.NRL_NATIVE === '1';
 // NRL_PLATFORM without NRL_NATIVE=1 throws, by design: a web build can't be labelled an app.
 const platform = platformFromEnv(process.env);
 const matchPreview = resolveMatchPreview(process.env.NRL_MATCH_PREVIEW_LENGTH);
+// Set before Vite loads .env files and snapshots import.meta.env (including whole-object reads).
+const closedTest = native && process.env.NRL_CLOSED_TEST === '1';
+if (closedTest) {
+  Object.assign(process.env, {
+    VITE_POSTHOG_KEY: '', VITE_COMMERCIAL: '0', VITE_WEB_CHECKOUT_URL: '',
+    VITE_RELEASE: '1', VITE_DEV_SETTINGS: '0',
+  });
+}
 const base = native ? '/' : (process.env.BASE_PATH ?? '/');
 
 // Build label (N7, GitHub #181): the date and the short SHA of the commit being
@@ -75,6 +83,12 @@ export default defineConfig(({ command }) => ({
   // No source maps in any build (the APK must not ship them, #89); this is Vite's
   // default, set here so the native build can never regress it.
   build: {
+    // Keep the browser targets previously used by both web and native builds.
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+    // Retain the previous Rollup handling of Phaser's conditional requires.
+    commonjsOptions: { strictRequires: 'auto' },
+    // Vite 7 strips inline notices by default; distribute dependency notices with every build.
+    license: { fileName: 'licenses.md' },
     sourcemap: false,
     // The iOS app's Capacitor plugins (src/core/storage/capacitorFiles.ts and the
     // plugins' web fallbacks it pulls in) get a `capacitor-` name, so the PWA precache
@@ -82,6 +96,7 @@ export default defineConfig(({ command }) => ({
     rollupOptions: { output: { chunkFileNames: (chunk) => capacitorChunk(chunk) ? 'assets/capacitor-[name]-[hash].js' : 'assets/[name]-[hash].js' } },
   },
   define: {
+    __NRL_CLOSED_TEST__: JSON.stringify(closedTest),
     __NRL_BUILD__: JSON.stringify(BUILD_LABEL),
     // #89: src/fx/pwa.ts skips service-worker registration in the native app.
     __NRL_NATIVE__: JSON.stringify(native),
