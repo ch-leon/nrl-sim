@@ -512,9 +512,9 @@ parks the match. Tap [**Resume match**](../src/ui/hud.ts) to continue. A held we
 Export during a hold writes this week's week-start save plus the live-match record,
 never the half-ticked week, and refuses when that save is missing or from another week
 (`downloadSave`). Deleting the slot or starting a new game in it drops the record.
-A successful import retires the previous match writer and installs the file's
-record or clears the slot's record when the file has no match. The page keeps its
-slot lease until it exits.
+A successful import installs the file's record or clears the slot's record when
+the file has no match. The outgoing career loses permission to write to that slot,
+including during a queued kick-off. The page keeps its slot lease until it exits.
 
 Live-match compatibility (#524) is separate from career `SAVE_VERSION`
 and the build SHA. `systems/matchEngineIdentity.ts` owns the explicit revision:

@@ -15,7 +15,7 @@
 import { stateInstallation, type Fixture, type GameState } from '../core/state';
 import { isScuffleRecord, type ScuffleRecord } from '../match/league/scuffle';
 import { type ControlInput, isControlInput } from '../match/league/controls';
-import { getActiveSlot } from '../core/save';
+import { careerReplacedInSlot, getActiveSlot } from '../core/save';
 import { browserStorage, careerNamespace, inCareerNamespace, type StorageLike } from '../core/storage/local';
 import { canWriteSlot } from '../core/storage/writerSession';
 import { liveMatchKey } from '../core/storageKeys';
@@ -269,27 +269,22 @@ export function clearLiveMatch(slot: number = getActiveSlot()): void {
   }
 }
 
-let matchWriter: { slot: number; namespace: string | null } | undefined;
+let matchWriter: symbol | undefined;
 
 /** Progress and deferred cleanup belong to the career that kicked off the match. */
 export function openLiveMatchWriter() {
   const slot = getActiveSlot();
   const namespace = careerNamespace();
   const installation = stateInstallation();
-  const writer = { slot, namespace };
+  const writer = Symbol();
   matchWriter = writer;
   const current = () => matchWriter === writer && slot === getActiveSlot()
-    && namespace === careerNamespace() && installation === stateInstallation();
+    && namespace === careerNamespace() && installation === stateInstallation() && !careerReplacedInSlot(slot, namespace);
   return {
     current,
     write: (record: LiveMatchRecord) => current() && writeLiveMatch(record, slot),
     clear: () => { if (current()) clearLiveMatch(slot); },
   };
-}
-
-/** The incoming career now owns the slot. The page keeps its lease until it exits. */
-export function retireLiveMatchWriter(slot: number, namespace: string | null): void {
-  if (matchWriter?.slot === slot && matchWriter.namespace === namespace) matchWriter = undefined;
 }
 
 /**

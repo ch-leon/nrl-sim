@@ -475,19 +475,47 @@ describe('export and import during a held week', () => {
     Reflect.deleteProperty(globalThis, 'localStorage');
   });
 
-  function watchLeagueMatch(): Events['match:started'] {
+  function loadLeagueMatchWeek(): void {
     const raw = readFileSync('tests/fixtures/saves/league-career/v32-au-week-6.json', 'utf8');
     const loaded = importSave(raw);
     if (!loaded.ok) throw new Error(loaded.message);
     loadState(loaded.state);
     registerPlayerMatchSystem();
+  }
+
+  function watchLeagueMatch(kickoff: () => void = advanceWeek): Events['match:started'] {
     let watched: Events['match:started'] | undefined;
     const stop = bus.on('match:started', match => { watched = match; });
-    try { advanceWeek(); }
+    try { kickoff(); }
     finally { stop(); }
     if (!watched) throw new Error('Expected a watched League match');
     return watched;
   }
+
+  it('keeps a queued kickoff from taking over the imported match before reload', async () => {
+    shareLocalStorage();
+    loadLeagueMatchWeek();
+    let kickoff: (() => void) | undefined;
+    advanceWeek(resume => { kickoff = resume; });
+    expect(kickoff).toBeTypeOf('function');
+    expect(store.get(liveMatchKey(1))).toBeUndefined();
+
+    const original = JSON.parse(store.get(slotKey(1))!);
+    const nrlLiveMatch = { season: original.season, week: original.week, round: 1, homeId: 'imported', awayId: 'rival', seed: 7, calls: [], tick: 800 };
+    const incoming = { ...original, clubName: 'Imported FC', nrlLiveMatch };
+    const installed = await importIntoSlotForPlayer(JSON.stringify(incoming), 1);
+    expect(installed?.clubName).toBe('Imported FC');
+    const outgoing = watchLeagueMatch(kickoff!);
+    expect(store.get(liveMatchKey(1))).toBe(JSON.stringify(nrlLiveMatch));
+    expect(outgoing.live.onProgress!([], 481, [])).toBe(false);
+
+    const loaded = loadCareer(1);
+    if (loaded.status !== 'ok') throw new Error(loaded.status);
+    loadState(loaded.state);
+    const current = watchLeagueMatch();
+    expect(current.live.onProgress!([], 833, [])).toBe(true);
+    expect(readLiveMatch()?.tick).toBe(833);
+  });
 
   it.each([true, false])('retires outgoing writes from a watched match when the replacement has a match: %s', async hasMatch => {
     shareLocalStorage();
@@ -495,6 +523,7 @@ describe('export and import during a held week', () => {
     expect(await acquireSlotWriterSession(1, null)).toBe('acquired');
     const page = fakePage();
     off = enableAutosave({ doc: page.doc, win: page.win });
+    loadLeagueMatchWeek();
     const watched = watchLeagueMatch();
     const progress = watched.live.onProgress!;
     expect(progress([], 25, [])).toBe(true);
@@ -534,6 +563,7 @@ describe('export and import during a held week', () => {
     shareLocalStorage();
     const page = fakePage();
     off = enableAutosave({ doc: page.doc, win: page.win });
+    loadLeagueMatchWeek();
     const progress = watchLeagueMatch().live.onProgress!;
     expect(progress([], 25, [])).toBe(true);
     const original = store.get(slotKey(1))!;
