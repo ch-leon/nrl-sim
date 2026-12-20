@@ -13,7 +13,7 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
 // open sheet's header row. In a match it clears the scoreboard and the controls.
 // WebKit on Linux reports zero safe-area insets, so the iPhone's are simulated
 // through the --nrl-safe-* properties the UI reads env() into (src/ui/dom.ts).
-export const SCREEN_RUNS = (process.env.E2E_SCREEN_SIZES ?? '844x390@47,0,47,21 667x375 956x330').split(/\s+/).filter(Boolean).map((s) => {
+export const SCREEN_RUNS = (process.env.E2E_SCREEN_SIZES ?? '844x390@47,0,47,21 667x375 956x330 956x440@62,0,62,21').split(/\s+/).filter(Boolean).map((s) => {
   const [size, insets] = s.split('@');
   const [w, h] = size.split('x').map(Number);
   const [l, t, r, b] = (insets ?? '0,0,0,0').split(',').map(Number);
@@ -350,11 +350,11 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     for (const b of document.querySelectorAll('.nrl-modal-backdrop:not(.nrl-screen-backdrop)')) b.remove();
   }).then(() => page.keyboard.press('Escape'));
 
-  const setInsets = () => page.evaluate((s) => {
+  const setInsets = (insets = safe) => page.evaluate((s) => {
     const st = document.documentElement.style;
     st.setProperty('--nrl-safe-l', `${s.l}px`); st.setProperty('--nrl-safe-t', `${s.t}px`);
     st.setProperty('--nrl-safe-r', `${s.r}px`); st.setProperty('--nrl-safe-b', `${s.b}px`);
-  }, safe);
+  }, insets);
   // Club names and swatches must be reachable on the Club step, with starting
   // options clear of the notch on the Start step.
   await step('title-setup', async () => {
@@ -500,17 +500,20 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       const s = window.__nrlState();
       const { kicker, captain } = s.lineup;
       const id = s.lineup.starters.find((id) => id && id !== kicker && id !== captain
-        && s.squad.some((p) => p.id === id && p.deal?.endSeason > s.season));
+        && s.squad.some((p) => p.id === id && p.deal));
+      const player = s.squad.find((p) => p.id === id);
+      const endSeason = player?.deal?.endSeason;
+      if (player) player.deal.endSeason = s.season + 1;
       const money = s.money;
       s.money = 0; // The long deal blocks Renew and the budget blocks Release.
-      return { id, money, kicker, captain };
+      return { id, money, kicker, captain, endSeason };
     });
     const notice = { kind: 'info', text: 'Mick put The Moon Boot in the kit bag. The wearer can run stat drills while he is injured.' };
     const toast = page.locator('.nrl-toast', { hasText: notice.text });
     const panel = page.locator('.nrl-player-modal .nrl-player-panel');
     const goalKicker = page.locator('[data-player-role="kicker"]');
     try {
-      if (!fixture.id) return ['no starter under a deal that runs past this season'];
+      if (!fixture.id) return ['no non-kicker, non-captain starter with a deal'];
       await page.evaluate((n) => window.__nrlNotify(n), notice);
       await page.locator('.nrl-squad-list.nrl-toast-reserve').waitFor();
       await tap(`.nrl-squad-list [data-player-open="${fixture.id}"] .nrl-row-name`);
@@ -546,8 +549,10 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       await toast.tap();
       return problems;
     } finally {
-      await page.evaluate(({ money, kicker, captain }) => {
+      await page.evaluate(({ id, money, kicker, captain, endSeason }) => {
         const s = window.__nrlState();
+        const player = s.squad.find((p) => p.id === id);
+        if (player?.deal) player.deal.endSeason = endSeason;
         s.money = money;
         Object.assign(s.lineup, { kicker, captain });
         // Role changes save immediately. Save the restored fixture at the page checkpoint.
@@ -610,7 +615,13 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       await page.locator(spec.rows).first().scrollIntoViewIfNeeded().catch(() => {});
       // The ⚙ menu's screens (the Guide) belong to no tab (#1377): none is marked.
       const problems = await check(rec, spec, spec.gear ? null : spec.id);
-      if (spec.more) problems.push(...await scrollCueProblems(page, spec.more));
+      if (spec.more) {
+        // The shortest layouts scroll the whole ladder column. When there is a little more
+        // height, only the table scrolls and the heading and footer stay put.
+        const sel = spec.id === 'ladder' && await page.locator(spec.more).evaluate((el) => getComputedStyle(el).overflowY !== 'auto')
+          ? `${spec.more} .nrl-ladder-scroll` : spec.more;
+        problems.push(...await scrollCueProblems(page, sel));
+      }
       return problems;
     });
   }
@@ -752,6 +763,8 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
   // #538: the temporary Potential line also fits a phone on its side, without a redesign.
   await step('popup-player-potential-667x375', async () => {
     await page.setViewportSize({ width: 667, height: 375 });
+    // This probe switches to the narrow, non-notched phone used by the 667px suite.
+    await setInsets({ l: 0, r: 0, t: 0, b: 0 });
     await page.waitForTimeout(250);
     await tap('[data-player-tab="record"]'); // Potential is on the Record tab (Leon, 18 Nov)
     return page.evaluate(() => {
@@ -768,6 +781,7 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     });
   });
   await page.setViewportSize({ width: W, height: H });
+  await setInsets();
   await page.waitForTimeout(250);
   // The kit designer: CLUB's Kit & colours tile (it was a button on Squad).
   await step('popup-kit', async (rec) => {
@@ -1108,6 +1122,24 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       exit: '.nrl-mo-ft [data-back-to-club]', primary: ['.nrl-mo-ft [data-report]'] }, null)).map((p) => `full time: ${p}`);
     if (!(await page.locator('.nrl-mo-ft .nrl-rp-tag').count())) out.push('full time: no WIN / LOSS / DRAW tag');
     await page.screenshot({ path: join(OUT, 'full-time-card.png') });
+    // #1713: both club names read whole, at the 24-character limit too (one with no space to
+    // break at), and the card still fits unscrolled. The names go back after.
+    out.push(...await page.evaluate(() => {
+      const clubs = [...document.querySelectorAll('.nrl-mo-ft .nrl-ft-club')];
+      const card = document.querySelector('.nrl-mo-ft .nrl-ft-card');
+      const was = clubs.map((c) => c.textContent);
+      const problems = [];
+      for (const names of [was, ['Wollongbar Wanderers RLF\u00a0★', 'Supercalifragilisticexpi']]) {
+        clubs.forEach((c, i) => { c.textContent = names[i]; });
+        for (const c of clubs) {
+          if (c.scrollWidth > c.clientWidth + 1 || c.scrollHeight > c.clientHeight + 1) problems.push(`full time: "${c.textContent}" is cut`);
+          if (getComputedStyle(c).textOverflow === 'ellipsis') problems.push(`full time: "${c.textContent}" can end in an ellipsis`);
+        }
+        if (card.scrollHeight > card.clientHeight + 1) problems.push(`full time: the card scrolls with "${names.join('" v "')}"`);
+      }
+      clubs.forEach((c, i) => { c.textContent = was[i]; });
+      return problems;
+    }));
     await page.locator('.nrl-mo-ft [data-report]').tap();
     await page.waitForSelector('.nrl-report', { timeout: 5000 });
     out.push(...await check(rec, { box: '.nrl-report-modal', rows: '.nrl-rp-team, .nrl-report-potm', card: '.nrl-rp-head', exit: '.nrl-report-modal [data-back-to-club]' }, null));
