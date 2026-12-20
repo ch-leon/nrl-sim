@@ -160,15 +160,15 @@ describe('the parts on the page', () => {
     expect(no).toHaveBeenCalledOnce();
   });
 
-  it('covers the underlying screen and restores its focused control on cancel', () => {
+  it.each([true, false])('restores the opener after keyboard or touch cancellation (focused: %s)', focused => {
     const trigger = document.createElement('button');
     const restore = vi.spyOn(trigger, 'focus');
     const sheet = openScreen(el('div', {}, trigger));
     const alreadyInert = el('div', { attrs: { inert: '' } });
     getRoot().appendChild(alreadyInert);
-    Object.defineProperty(document, 'activeElement', { value: trigger });
+    Object.defineProperty(document, 'activeElement', { value: focused ? trigger : document.body });
     const onCancel = vi.fn();
-    const backdrop = node(confirmDialog({ title: 'Buy?', line: 'It costs $40k.', cancel: 'Cancel', confirm: 'Buy', onConfirm: vi.fn(), onCancel }));
+    const backdrop = node(confirmDialog({ ...(focused ? {} : { returnFocus: trigger }), title: 'Buy?', line: 'It costs $40k.', cancel: 'Cancel', confirm: 'Buy', onConfirm: vi.fn(), onCancel }));
     expect(sheet.hasAttribute('inert')).toBe(true);
     expect(backdrop.hasAttribute('inert')).toBe(false);
 
