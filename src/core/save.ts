@@ -75,6 +75,7 @@ export const SLOT_COUNT = 3;
 
 let injectedStorage: StorageLike | null = null;
 let activeStore: LocalSaveStore | null = null;
+const replacedCareers = new Map<string | null, Map<number, number>>();
 // Boundary approvals are scoped to the actual namespaced store and exact bytes.
 // Autosave never validates nested input during a tick. An externally changed
 // occupied slot must be reopened through load/import before it can be written.
@@ -93,7 +94,7 @@ export function __setStorage(s: StorageLike | null): void {
   injectedStorage = s;
   approvedOriginals = new WeakMap();
   pendingLeagueSave = undefined;
-  slotImported = false; // a fresh storage is a fresh page
+  replacedCareers.clear();
 }
 
 /**
@@ -756,9 +757,16 @@ function parseSave(text: string): MigrateResult { return decodeSave(text).result
 
 let activeSlot = 1;
 
-/** Set when an import replaces the active slot: save() writes nothing after it until
- *  enableAutosave starts a game again (in the browser, after the reload). */
-let slotImported = false;
+/** An outgoing installation cannot save or start a new match writer for a slot an import owns. */
+export function careerReplacedInSlot(slot = activeSlot, namespace = careerNamespace()): boolean {
+  return replacedCareers.get(namespace)?.get(slot) === stateInstallation();
+}
+
+function recordCareerReplacement(slot: number, namespace: string | null, installation: number): void {
+  let slots = replacedCareers.get(namespace);
+  if (!slots) replacedCareers.set(namespace, slots = new Map());
+  slots.set(slot, installation);
+}
 
 export function getActiveSlot(): number {
   return activeSlot;
@@ -1111,7 +1119,7 @@ function activeSaveProblem(): string | null {
   if (weekHeld() || leagueIntervalSaveHeld()) return 'Finish the current week, then try again.';
   const failed = failedIntervalProblem();
   if (failed) return failed;
-  if (slotImported) return 'Saving is paused while the imported career opens.';
+  if (careerReplacedInSlot()) return 'Saving is paused while the imported career opens.';
   if (savesLocked) return 'Saving is locked for this career.';
   if (stateInstallation() && awaitingCampReplay(getState())) return 'Resume the saved match before saving.';
   return null;
@@ -1153,7 +1161,7 @@ export function saveForQuit(): QuitSaveResult {
   if (!canWriteSlot(slot, namespace))
     return { kind: 'blocked', message: 'Close the other tab using this career, then try again.' };
   const current = (): boolean => activeSlot === slot && careerNamespace() === namespace &&
-    stateInstallation() === installation && !slotImported && !savesLocked && canWriteSlot(slot, namespace);
+    stateInstallation() === installation && !careerReplacedInSlot(slot, namespace) && !savesLocked && canWriteSlot(slot, namespace);
   const failure = { kind: 'blocked', message: 'Your changes are still open. Check your storage, then try again.' } as const;
   const blocked = activeSaveProblem();
   try {
@@ -2065,6 +2073,7 @@ function prepareSaveImport(text: string, slot: number, leaseValid: () => boolean
         const options = {verifyPayload: true, current, replace: true, classicArchive, parkedMatch: peeled.live ? JSON.stringify(peeled.live) : null};
         if (!persistSlot(store,slot,installed.state,expectedOriginal,options))
           return {ok: false, message: 'Could not save the career and its match. Check storage and retry the import.'};
+        recordCareerReplacement(slot, namespace, installation);
         forgetCoachMilestones(store, slot);
         return installed;
       }
@@ -2074,6 +2083,7 @@ function prepareSaveImport(text: string, slot: number, leaseValid: () => boolean
       } else {
         clearLiveMatch(slot);
       }
+      recordCareerReplacement(slot, namespace, installation);
       return installed;
     },
   };
@@ -2121,9 +2131,6 @@ function reportImportedSave(res: ImportResult, slot: number): GameState | null {
     if (res.message) bus.emit('ui:notify', { text: res.message === CLASSIC_RETIRED_TEXT ? CLASSIC_RETIRED_TEXT : `Import failed: ${res.message}`, kind: 'danger' });
     return null;
   }
-  // The import now owns the active slot: this page's game must not save over it on
-  // the way to the title screen (Settings → Import save reloads; #295's checker).
-  if (slot === activeSlot) slotImported = true;
   bus.emit('ui:notify', { text: res.repairs.length ? res.repairs[0]!.notification : `Save imported into slot ${slot}`, kind: 'success' });
   return res.state;
 }
@@ -2158,7 +2165,6 @@ export function enableAutosave(page: PageEvents = {
   ...(typeof document !== 'undefined' ? { doc: document } : {}),
   ...(typeof window !== 'undefined' ? { win: window } : {}),
 }): () => void {
-  slotImported = false;
   // A protected settlement may already have saved the week. Phones can also send
   // both hidden and pagehide. Check ownership before skipping identical bytes.
   const saveIfDifferent = (): void => saveActiveSlot(getState(), true);
