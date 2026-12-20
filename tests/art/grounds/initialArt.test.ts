@@ -14,7 +14,7 @@ it('uploads a completed warm texture and publishes the painted floor once', () =
   const slices: IdleRequestCallback[] = [];
   const draws = vi.fn();
   const painted: object[] = [];
-  vi.stubGlobal('requestIdleCallback', (fn: IdleRequestCallback) => slices.push(fn));
+  vi.useFakeTimers();
   vi.stubGlobal('document', { createElement: () => {
     const canvas = { width: 0, height: 0, getContext: () => ({
       canvas, drawImage: draws,
@@ -23,7 +23,7 @@ it('uploads a completed warm texture and publishes the painted floor once', () =
     }) };
     return canvas;
   } });
-  vi.useFakeTimers();
+  vi.stubGlobal('requestIdleCallback', (fn: IdleRequestCallback) => slices.push(fn));
   const cancel = warmInitialGroundsArt();
   expect(slices).toHaveLength(0);
   vi.runOnlyPendingTimers();
@@ -51,8 +51,8 @@ it('uploads a completed warm texture and publishes the painted floor once', () =
 
 it('stops incomplete work and lets the scene paint the original texture', () => {
   const slices: IdleRequestCallback[] = [];
-  vi.stubGlobal('requestIdleCallback', (fn: IdleRequestCallback) => slices.push(fn));
   vi.useFakeTimers();
+  vi.stubGlobal('requestIdleCallback', (fn: IdleRequestCallback) => slices.push(fn));
   const cancel = warmInitialGroundsArt();
   expect(slices).toHaveLength(0);
   vi.runOnlyPendingTimers();
