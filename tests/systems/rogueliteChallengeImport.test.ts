@@ -39,7 +39,7 @@ afterEach(() => {
 it('cannot replace a personal club or award progress from a weekly challenge file', async () => {
   const personal = await prepareLeagueCareer({ seed: 811, clubName: 'Home club', difficulty: 'normal' });
   const state = await local();
-  const file = JSON.stringify({ ...state, version: 62, roguelite: { ...state.roguelite!, weeklyChallenge: weekly } });
+  const file = JSON.stringify({ ...state, version: 65, roguelite: { ...state.roguelite!, weeklyChallenge: weekly } });
   loadState(personal);
   expect(writeSlot(1, personal, null, true)).toBe(true);
   __flushSaveMeta(); // Finish the personal club's pending metadata before measuring the import.
@@ -58,7 +58,7 @@ it('directs a weekly file to the challenge build even if a slot is free', async 
   const state = await local();
   const before = new Map(storage.map);
   for (const weeklyChallenge of [weekly, null]) {
-    const file = JSON.stringify({ ...state, version: 62, roguelite: { ...state.roguelite!, weeklyChallenge } });
+    const file = JSON.stringify({ ...state, version: 65, roguelite: { ...state.roguelite!, weeklyChallenge } });
     expect(importSave(file)).toMatchObject({ ok: false, message: expect.stringMatching(/challenge build/i) });
     expect(installImportedSave(file, 2).ok).toBe(false);
     expect(storage.map).toEqual(before);
@@ -80,7 +80,7 @@ it('rejects a mismatched weekly marker even in an empty slot and on a direct wri
 it('still imports the same unversioned Local club without a weekly identity', async () => {
   const state = await local();
   expect(state.roguelite!.deckVersion).toBeUndefined();
-  const file = JSON.stringify({ ...state, version: 62 });
+  const file = JSON.stringify({ ...state, version: 65 });
   const inline = vi.fn();
   expect(await importIntoSlotForPlayer(file, 2, inline)).toBeTruthy();
   expect(inline).not.toHaveBeenCalled();

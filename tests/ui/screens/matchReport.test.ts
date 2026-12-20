@@ -12,7 +12,7 @@ import { competitionHonours } from '../../../src/systems/competitionRewards';
 import { matchCashQuote } from '../../../src/data/financeRules';
 import { closeModal } from '../../../src/ui/dom';
 import { stubDocument, type StubNode } from '../stubDom';
-import { BONUS_TRY_MARK, openMatchReport, readMatchReportIncome, buildMatchReport, countUpValue, fullTimeStats, initials, injuryChip, ladderMove, planChangeLines, planChangesSummary, resultHeadline, shortName } from '../../../src/ui/screens/matchReport';
+import { BONUS_TRY_MARK, openMatchReport, readMatchReportIncome, buildMatchReport, countUpValue, fullTimeStats, initials, injuryChip, ladderMove, planChangeLines, planChangesSummary, resultHeadline } from '../../../src/ui/screens/matchReport';
 import { fmtPotmLine, fmtPotmShort } from '../../../src/ui/screens/potm';
 import { playerOfTheMatch } from '../../../src/systems/stats';
 import { summaryLines } from '../../../src/match/view/commentary';
@@ -150,12 +150,12 @@ describe('match report (N9.5)', () => {
 
   it('lists the injured with their weeks, the calls that paid off, and short names over the numbers', () => {
     const hurt: MatchResult = { ...result, injuries: [{ teamId: 'rival-gulls', playerName: 'Gulls 7', weeks: 3 }, { teamId: 'player', playerName: 'Live Test FC 2', weeks: 1 }], calls: { made: [5, 0], paid: [2, 0] } };
-    const rep = buildMatchReport(hurt, fixture, names, null);
+    const rep = buildMatchReport(hurt, fixture, { ...names, 'rival-gulls': 'Geelong Gulls' }, null);
     expect(rep.away.injuries).toEqual(['Gulls 7 (3 weeks)']);
     expect(rep.home.injuries).toEqual(['Live Test FC 2 (1 week)']);
     expect(rep.rows.find((x) => x.label === 'Calls paid off')).toMatchObject({ home: '2/5', away: '0/0' });
     expect(buildMatchReport(result, fixture, names, null).rows.some((x) => x.label === 'Calls paid off')).toBe(result.calls !== undefined);
-    expect(shortName('Launceston Larrikins')).toBe('Larrikins');
+    expect(rep.away.short).toBe('Gulls');
     expect(rep.home.short).toBe('Live Test FC');
     const same = buildMatchReport(result, fixture, { player: 'Brisbane Larrikins', 'rival-gulls': 'Launceston Larrikins' }, null);
     expect([same.home.short, same.away.short]).toEqual(['Brisbane Larrikins', 'Launceston Larrikins']);
@@ -415,3 +415,54 @@ describe('named sponsors on the match report (#1020)', () => {
   });
 });
 
+
+describe('What won it (#1585)', () => {
+  const base = runMatch(sheet('player', 'Live Test FC'), sheet('rival-gulls', 'Gulls'), { seed: 11 });
+  const { whatWon: _none, ...plain } = base;
+  const won: NonNullable<MatchResult['whatWon']> = {
+    traits: [{ side: 'home', player: 'Live Test FC 1', trait: 'Dancing Feet I', count: 6 }],
+    specials: [
+      { side: 'home', player: 'Live Test FC 7', special: 'posts-charge', byCoach: true, cameOff: true },
+      { side: 'away', player: 'Gulls 7', special: 'posts-charge', byCoach: false, cameOff: true },
+    ],
+  };
+  const sheets = { home: sheet('player', 'Live Test FC'), away: sheet('rival-gulls', 'Gulls') };
+  const open = (result: MatchResult, withSheets = true): StubNode => {
+    stubDocument();
+    return openMatchReport(buildMatchReport(result, fixture, names, null, [], undefined, undefined, withSheets ? sheets : undefined)) as unknown as StubNode;
+  };
+
+  it('has no section, not an empty one, when nothing was credited and nothing came off', () => {
+    expect(buildMatchReport(plain, fixture, names, null).whatWon).toBeUndefined();
+    const modal = open(plain);
+    try {
+      expect(modal.querySelector('[data-what-won-it]')).toBeNull();
+      expect(modal.words()).not.toContain('What won it');
+      expect(modal.words()).not.toContain('What cost it');
+    } finally { closeModal(); vi.unstubAllGlobals(); }
+  });
+
+  it('shows the coach’s special, then the top trait, and the rival’s special as What cost it', () => {
+    const r = buildMatchReport({ ...base, whatWon: won }, fixture, names, null, [], undefined, undefined, sheets);
+    expect(r.whatWon!.won.map((x) => x.kind)).toEqual(['special', 'trait']);
+    expect(r.whatWon!.cost).toHaveLength(1);
+    const modal = open({ ...base, whatWon: won });
+    try {
+      const text = modal.querySelector('[data-what-won-it]')!.words();
+      expect(text).toContain('What won it');
+      expect(text).toContain('Came off · your call');
+      expect(text.indexOf('Posts charge')).toBeLessThan(text.indexOf('Dancing Feet I'));
+      expect(text).toContain('What cost it');
+      expect(text.indexOf('What cost it')).toBeGreaterThan(text.indexOf('Fired 6 times'));
+      // After the lessons and before the two sides.
+      const all = modal.words();
+      expect(all.indexOf('What won it')).toBeLessThan(all.indexOf(`${r.home.name} ★`));
+    } finally { closeModal(); vi.unstubAllGlobals(); }
+  });
+
+  it('is the same with no kick-off sheets held, only without the faces', () => {
+    const a = buildMatchReport({ ...base, whatWon: won }, fixture, names, null, [], undefined, undefined, sheets).whatWon!;
+    const b = buildMatchReport({ ...base, whatWon: won }, fixture, names, null).whatWon!;
+    expect(b.won.map((x) => [x.name, x.verdict, x.line])).toEqual(a.won.map((x) => [x.name, x.verdict, x.line]));
+  });
+});
