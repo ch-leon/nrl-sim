@@ -112,6 +112,24 @@ export async function runCardTray(browser) {
         await inPlay.locator('.nrl-screen-x').tap();
       }
     }
+    const inPlayButton = tray.locator('[data-tray-in-play]');
+    await inPlayButton.focus();
+    await page.keyboard.press('Enter');
+    await inPlay.waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForSelector('html.nrl-rotate-on');
+    const closeInPlay = inPlay.getByRole('button', { name: 'Close', exact: true });
+    await closeInPlay.focus();
+    await page.keyboard.press('Enter');
+    const prompt = page.locator('.nrl-rotate');
+    await prompt.waitFor();
+    await page.waitForFunction(() => document.activeElement?.matches('.nrl-rotate'), null, { timeout: 2000 });
+    await inPlayButton.evaluate(button => button.focus());
+    assert.equal(await prompt.evaluate(node => node === document.activeElement), true);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await prompt.waitFor({ state: 'hidden' });
+    assert.equal(await inPlayButton.evaluate(node => node === document.activeElement), true);
+    console.log('ok keyboard focus moves to the rotate prompt on closing In play and returns to its opener when turned sideways');
     console.log('ok Card Week tray clears the dock and lineup at both landscape phone sizes and all three text sizes');
     return 0;
   } catch (error) {
