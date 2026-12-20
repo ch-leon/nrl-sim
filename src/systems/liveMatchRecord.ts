@@ -12,7 +12,7 @@
 // and plan change, when the page hides, every LIVE_MATCH_SAVE_SECONDS of match
 // time, and on Save & exit, so a compatible kill that never fires pagehide loses at most
 // that much. Kept next to the save slot and cleared at full time.
-import type { Fixture, GameState } from '../core/state';
+import { stateInstallation, type Fixture, type GameState } from '../core/state';
 import { isScuffleRecord, type ScuffleRecord } from '../match/league/scuffle';
 import { type ControlInput, isControlInput } from '../match/league/controls';
 import { getActiveSlot } from '../core/save';
@@ -267,6 +267,29 @@ export function clearLiveMatch(slot: number = getActiveSlot()): void {
   } catch {
     // nothing to clear
   }
+}
+
+let matchWriter: { slot: number; namespace: string | null } | undefined;
+
+/** Progress and deferred cleanup belong to the career that kicked off the match. */
+export function openLiveMatchWriter() {
+  const slot = getActiveSlot();
+  const namespace = careerNamespace();
+  const installation = stateInstallation();
+  const writer = { slot, namespace };
+  matchWriter = writer;
+  const current = () => matchWriter === writer && slot === getActiveSlot()
+    && namespace === careerNamespace() && installation === stateInstallation();
+  return {
+    current,
+    write: (record: LiveMatchRecord) => current() && writeLiveMatch(record, slot),
+    clear: () => { if (current()) clearLiveMatch(slot); },
+  };
+}
+
+/** The incoming career now owns the slot. The page keeps its lease until it exits. */
+export function retireLiveMatchWriter(slot: number, namespace: string | null): void {
+  if (matchWriter?.slot === slot && matchWriter.namespace === namespace) matchWriter = undefined;
 }
 
 /**
