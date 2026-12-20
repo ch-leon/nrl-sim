@@ -56,6 +56,7 @@ import { currentCareerMode } from '../labs/coordinateSwitch';
 import { watchLogoTaps } from '../labs/logoUnlock';
 import { careerNamespace } from '../core/storage/local';
 import { acquireSlotWriterSession, releaseSlotWriterSession, slotWriterLocksSupported, withSlotWriter } from '../core/storage/writerSession';
+import { reloadApp } from './back';
 
 export type TitleChoice = {
   prologue?: Prologue;
@@ -548,7 +549,7 @@ export function showPlaytestRetry(root: HTMLElement, busy: boolean): void {
  * player's choice, after making that slot active so load()/save() target it,
  * then removes itself.
  */
-export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleChoice> {
+export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: number; message: string }): Promise<TitleChoice> {
   initReleaseNotes();
   startTitleMusic();
   return new Promise<TitleChoice>((resolve) => {
@@ -688,11 +689,20 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       // The card's one button: Continue on a season, New club where there is none to continue
       // (a retired Classic career sharing its slot with League data is never continued, #819).
       if (s.status === 'ok' && !s.classic) {
-        const cont = mkButton(isPrimary ? 'Continue ▸' : 'Continue', `data-nrl-continue-${s.slot}`, lead);
+        const retry = typeof error === 'object' && error.retrySlot === s.slot ? error : undefined;
+        const label = retry ? 'Reload to retry' : isPrimary ? 'Continue ▸' : 'Continue';
+        const cont = mkButton(label, `data-nrl-continue-${s.slot}`, lead);
         cont.addEventListener('click', () => {
-          if (renderedGeneration === slotScreenGeneration) void finish(s.slot, { mode: 'continue' });
+          if (renderedGeneration !== slotScreenGeneration) return;
+          if (retry) reloadApp(); // A fresh page can retry a failed module import.
+          else void finish(s.slot, { mode: 'continue' });
         });
         card.appendChild(cont);
+        if (retry) {
+          const notice = mk('div', 'nrl-title-retry', retry.message);
+          notice.setAttribute('role', 'alert');
+          card.appendChild(notice);
+        }
       } else if (s.status !== 'future') {
         const newBtn = mkButton(isPrimary ? 'New club ▸' : 'New club', `data-nrl-new-${s.slot}`, lead);
         newBtn.addEventListener('click', newClub);
@@ -1409,7 +1419,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
     const renderTitle = (retired: boolean): void => {
       const inspection = inspectTitle();
       const { summaries } = inspection;
-      if (error) showSlots(error, 'danger', inspection);
+      if (error) showSlots(typeof error === 'string' ? error : undefined, 'danger', inspection);
       else if (retired) showSlots(CLASSIC_RETIRED_TEXT, 'info', inspection);
       else if (commercialEnabled() && typeof location !== 'undefined' && location.hash === '#replay-prologue') {
         history.replaceState(null, '', location.pathname + location.search);
