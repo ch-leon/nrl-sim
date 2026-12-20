@@ -629,8 +629,8 @@ interface ModalOptions {
   dismissible?: boolean;
   closeOnEscape?: boolean;
   initialFocus?: HTMLElement;
-  /** Disable when onRemove chooses its own return focus. */
-  restoreFocus?: boolean;
+  /** Return to this opener, or the active element by default. Use false if onRemove owns focus. */
+  restoreFocus?: HTMLElement | false | undefined;
 }
 
 const TAB_STOPS = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
@@ -727,14 +727,14 @@ export function openModal(
   if (opts.fullScreen) {
     closeModal();
     const root = getRoot();
-    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousFocus = opts.restoreFocus ?? (document.activeElement as HTMLElement | null);
     openModalEl = content;
     openModalRemoved = opts.onRemove ?? null;
     root.appendChild(content);
     const uncover = coverModalBackground(root, content, true);
     releaseModalFocus = () => {
       uncover();
-      if (opts.restoreFocus !== false && previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+      if (previousFocus && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
     };
     emitDialogChange();
     return content;
@@ -780,7 +780,7 @@ export function openModal(
   openModalEl = backdrop;
   openModalRemoved = opts.onRemove ?? null;
   const root = getRoot();
-  const previousFocus = document.activeElement as HTMLElement | null;
+  const previousFocus = opts.restoreFocus ?? (document.activeElement as HTMLElement | null);
   root.appendChild(backdrop);
   if (!opts.region && !opts.floating) {
     const uncover = coverModalBackground(root, backdrop, false);
@@ -788,7 +788,7 @@ export function openModal(
     releaseModalFocus = () => {
       stopKeys();
       uncover();
-      if (opts.restoreFocus !== false && previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+      if (previousFocus && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
     };
   }
   emitDialogChange();

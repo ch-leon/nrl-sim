@@ -205,6 +205,8 @@ export function disableWithReason(b: HTMLButtonElement, why: string, line?: HTML
 
 /** A confirm dialog's words and what its buttons do. */
 export interface ConfirmIn {
+  /** Some browsers leave focus on the page when a button is tapped. */
+  returnFocus?: HTMLElement;
   title: string;
   /** One line under the title. */
   line: string;
@@ -239,7 +241,7 @@ export function confirmDialog(c: ConfirmIn): HTMLElement {
     el('p', { class: 'nrl-confirm-line', text: c.line }),
     el('div', { class: 'nrl-confirm-actions' }, no, yes));
   return openModal(body, {
-    class: 'nrl-confirm-modal', initialFocus: no, closeOnEscape: true,
+    class: 'nrl-confirm-modal', initialFocus: no, closeOnEscape: true, restoreFocus: c.returnFocus,
     onRemove: () => { if (!answered) { answered = true; c.onCancel?.(); } },
   });
 }
