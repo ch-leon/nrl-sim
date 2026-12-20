@@ -11,11 +11,13 @@ import { careerActionClock, currentRound, inTrials } from '../../core/season';
 import { bus } from '../../core/events';
 import { getState, FINANCE_LINES, type FinanceLine, type GameState, type SeasonFinance } from '../../core/state';
 import {
-  weeklyWages, weeklyUpkeep, weeklyOverhead, weeklyIncome, groundCapacity, homeGate, nextStandGate, financeNet,
+  weeklyWages, weeklyUpkeep, weeklyOverhead, weeklyIncome, groundCapacity, homeGate, nextStandGate, financeNet, fixtureCashQuote,
   classifyReason, stampMovement, type StandProjection,
 } from '../../systems/economy';
 import { runwayWeeks } from '../../systems/runway';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
+import { captureCapUpgradePreview, confirmCapUpgrade } from '../../systems/capUpgrade';
+import { confirmDialog } from '../parts';
 import { capTotals, contractActionView } from '../../systems/cap';
 import { SEASON_ROUNDS, WEEKS_PER_SEASON } from '../../config';
 import { fmtMoney, fmtMoneyShort } from '../../utils/money';
@@ -45,12 +47,17 @@ export interface FinanceSummary {
   upkeepWeekly: number;
   /** Legacy running-cost estimate. */
   overheadWeekly: number;
-  /** Sponsor Board part of weeklyIncome. */
+  /** Sponsor income is paid per played match and not projected here: always 0. */
   sponsorWeekly: number;
-  /** Reputation grant part of weeklyIncome. */
-  grantWeekly: number;
-  /** Passive weekly income (weeklyIncome = sponsor + grant). */
+  /** Passive weekly income (weeklyIncome): retired, always 0. */
   incomeWeekly: number;
+  /**
+   * Match payments averaged over the weeks left in the season (#1643): every
+   * remaining fixture's payment (the match base, a quarter of it for a trial,
+   * booked to the books' `grant` line) ÷ weeks left, as gateWeekly does for the
+   * home gates. 0 with no match left.
+   */
+  matchPaymentWeekly: number;
   /**
    * Home gates averaged over the weeks left in the season: the projected gate ×
    * home games left ÷ weeks left (QA: without it the run-rate showed a burn and
@@ -102,7 +109,6 @@ export function financeSummary(state: GameState): FinanceSummary {
   const overheadWeekly = weeklyOverhead(state);
   const incomeWeekly = weeklyIncome(state);
   const sponsorWeekly = 0; // Sponsor income belongs to played matches, never the weekly projection.
-  const grantWeekly = incomeWeekly - sponsorWeekly;
 
   const league = leagueSeasonView(state);
   const upcoming = league ? futureHomeFixtures(state) : null;
@@ -128,6 +134,7 @@ export function financeSummary(state: GameState): FinanceSummary {
   const nextStand = nextFixture ? nextStandGate({ ...state, week: nextView?.slot ?? nextFixture.round }, nextFixture) : null;
 
   const gateWeekly = averageGateWeekly(state, nextHome?.projectedGate ?? 0);
+  const matchPaymentWeekly = averageMatchPaymentWeekly(state);
   // Salaries, upkeep and overhead no longer leave the bank. Cash net is income only.
   const burnWeekly = 0;
   const weeksToFloor = null;
@@ -144,10 +151,10 @@ export function financeSummary(state: GameState): FinanceSummary {
     upkeepWeekly,
     overheadWeekly,
     sponsorWeekly,
-    grantWeekly,
     incomeWeekly,
+    matchPaymentWeekly,
     gateWeekly,
-    netWeekly: incomeWeekly + gateWeekly,
+    netWeekly: incomeWeekly + matchPaymentWeekly + gateWeekly,
     burnWeekly,
     runwayWeeks: runwayWeeks(state),
     weeksToFloor,
@@ -167,10 +174,36 @@ export function financeSummary(state: GameState): FinanceSummary {
  * divides by the weeks left in the regular season, or in the finals once there.
  */
 function futureHomeFixtures(state: GameState) {
+  return futureClubFixtures(state).filter(f => f.fixture.homeId === state.clubId && !f.fixture.neutral);
+}
+
+/** The club's scheduled League-career fixtures from this week on, home, away and neutral. */
+function futureClubFixtures(state: GameState) {
   const view = leagueSeasonView(state);
   if (!view || view.choiceRequired || view.calendar.status !== 'active') return [];
   return view.fixtures.filter(f => f.status === 'scheduled' && ['scheduled', 'active'].includes(f.instance.status)
-    && f.slot !== null && f.slot >= state.week && f.fixture.homeId === state.clubId && !f.fixture.neutral);
+    && f.slot !== null && f.slot >= state.week && (f.fixture.homeId === state.clubId || f.fixture.awayId === state.clubId));
+}
+
+/**
+ * The season's remaining match payments spread over its remaining weeks
+ * (#1643), over the same fixtures and weeks as averageGateWeekly. Each fixture's
+ * payment is matchIncome's own quote (fixtureCashQuote), so a trial pays its
+ * quarter and a tier change moves it.
+ */
+export function averageMatchPaymentWeekly(state: GameState): number {
+  const view = leagueSeasonView(state);
+  if (view) {
+    const pay = futureClubFixtures(state).reduce((sum, f) => sum + fixtureCashQuote(state, f.bridge).base, 0);
+    return Math.round(pay / Math.max(1, view.calendar.slots.length - state.week + 1));
+  }
+  const left = state.league.fixtures.filter((f) => (f.homeId === state.clubId || f.awayId === state.clubId)
+    && !f.result && f.round >= currentRound(state));
+  const pay = left.reduce((sum, f) => sum + fixtureCashQuote(state, f).base, 0);
+  if (pay <= 0) return 0;
+  if (inTrials(state)) return Math.round(pay / (SEASON_ROUNDS + 3 - state.preseason!));
+  const end = state.week <= SEASON_ROUNDS ? SEASON_ROUNDS : WEEKS_PER_SEASON;
+  return Math.round(pay / Math.max(1, end - state.week + 1));
 }
 
 export function averageGateWeekly(state: GameState, projectedGate: number): number {
@@ -203,7 +236,7 @@ export interface LedgerWeek {
   upkeep: number;
   /** Negative: the club's running costs for the week (N12.3). */
   overhead: number;
-  /** Sponsor + grant income for the week. */
+  /** Sponsor income and match payments (the books' `grant` line) for the week. */
   income: number;
   /** Gate receipts for the week. */
   gate: number;
@@ -285,7 +318,7 @@ export function initFinanceLedger(ledger: FinanceLedger = financeLedger): () => 
 
 /** What each line of the books is called on the screen. */
 export const FINANCE_LINE_LABELS: Record<FinanceLine, string> = {
-  wages: 'Wages', upkeep: 'Upkeep', overhead: 'Running costs', sponsor: 'Sponsor', grant: 'Grant', gate: 'Gates', prize: 'Prize money',
+  wages: 'Wages', upkeep: 'Upkeep', overhead: 'Running costs', sponsor: 'Sponsor', grant: 'Match payments', gate: 'Gates', prize: 'Prize money',
   boardGrant: 'Board grants', events: 'Events', transfers: 'Transfers', contracts: 'Contracts', facilities: 'Facilities', other: 'Other',
 };
 
@@ -495,7 +528,7 @@ function buildThisWeek(s: FinanceSummary): HTMLElement {
     lineItem('Next season', s.capNext, { signed: false }),
     ...(s.protectedExcess > 0 ? [lineItem('Protected over cap', s.protectedExcess, { signed: false })] : []),
     lineItem('Sponsor', s.sponsorWeekly),
-    lineItem('Grant', s.grantWeekly),
+    lineItem('Match payments (avg/wk)', s.matchPaymentWeekly),
     lineItem('Home gates (avg/wk)', s.gateWeekly));
   // Where the seven do not fit (a hint over the sheet, Larger text), the foot fades: a line hidden whole made the Net look wrong (#610).
   hintScroll(lines);
@@ -574,7 +607,25 @@ function buildLedger(ledgerRows: LedgerWeek[]): HTMLElement {
   return ledger;
 }
 
-/** The left column (3j): net weekly, the next home gate, and the way to Contracts. */
+function capUpgradeRow(): HTMLElement {
+  const quote = captureCapUpgradePreview();
+  if (!quote.ok) return el('span', { class: 'nrl-finance-note', text: quote.message });
+
+  const p = quote.preview;
+  const buy = button('Buy', () => confirmDialog({
+    title: `Raise the salary cap to ${fmtMoney(p.nextCap)}?`,
+    line: `Pay ${fmtMoney(p.price)} once. Club cash ${fmtMoney(p.cash)} → ${fmtMoney(p.cashAfter)}.`,
+    cancel: 'Cancel', confirm: 'Buy',
+    onConfirm: () => {
+      const result = confirmCapUpgrade(p);
+      if (!result.ok) bus.emit('ui:notify', { text: result.message, kind: 'info' });
+    },
+  }), { class: 'nrl-btn-primary' });
+  return el('div', { class: 'nrl-finance-upgrade' },
+    el('span', { class: 'nrl-finance-note' }, `${fmtMoney(p.cap)} → ${fmtMoney(p.nextCap)}`,
+      el('br'), `Price ${fmtMoney(p.price)}`), buy);
+}
+
 function buildKeyTiles(state: GameState, s: FinanceSummary): HTMLElement {
   const clock = careerActionClock(state);
   const nextLabel = clock.structural ? `Season ${clock.season + 1}` : 'Next season';
@@ -582,6 +633,7 @@ function buildKeyTiles(state: GameState, s: FinanceSummary): HTMLElement {
     ? `${nextLabel} ${fmtMoney(s.capNext)} · ${fmtMoney(s.protectedExcess)} protected`
     : `${nextLabel} ${fmtMoney(s.capNext)}`;
   const net = keyTile(clock.structural ? `Salary cap · season ${clock.season}` : 'Salary cap', `${fmtMoney(s.capCurrent)} / ${fmtMoney(s.cap)}`, capNote, s.capCurrent > s.cap ? 'nrl-finance-losing' : 'nrl-finance-making');
+  net.append(capUpgradeRow());
   const gate = s.nextHome
     ? keyTile(`Next home gate · ${s.nextHome.dateLabel ? `${s.nextHome.dateLabel} · ${s.nextHome.stageLabel}` : s.nextHome.round <= 0 ? `trial ${s.nextHome.round + 2}` : s.nextHome.round > SEASON_ROUNDS ? 'final' : `R${s.nextHome.round}`}`, fmtMoney(s.nextHome.projectedGate), fmtCrowd(s.nextHome))
     : keyTile('Next home gate', 'None left', `${groundCapacity(state).toLocaleString('en-US')} seats`);
@@ -657,6 +709,8 @@ export const FINANCE_CSS = `
 .nrl-finance-losing .nrl-finance-big { font-size: 1.375rem; color: var(--nrl-neg); }
 .nrl-finance-note { font-size: 0.75rem; color: var(--nrl-text-2); }
 .nrl-finance-warn .nrl-finance-note { color: var(--nrl-neg); }
+.nrl-finance-upgrade { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
+.nrl-finance-upgrade .nrl-btn { min-height: 44px; padding: 0 10px; }
 .nrl-finance-stand { color: var(--nrl-accent); }
 button.nrl-finance-contracts {
   pointer-events: auto; cursor: pointer; border: 0; color: var(--nrl-text); text-align: left;
@@ -705,13 +759,14 @@ button.nrl-finance-contracts.nrl-finance-contracts-due { box-shadow: inset 0 0 0
 .nrl-btn.nrl-finance-past { margin-top: 8px; min-height: 36px; font-size: 0.875rem; }
 @media (pointer: coarse) { .nrl-btn.nrl-finance-past { min-height: 44px; } }
 /* A narrow phone (667px): a slimmer left column. */
-@media (max-width: 700px) { .nrl-screen.nrl-finance { grid-template-columns: 210px minmax(0, 1fr); gap: 12px; } }
+@media (max-width: 700px) { .nrl-screen.nrl-finance { grid-template-columns: min(232px, 37vw) minmax(0, 1fr); gap: 12px; } }
 /* A short landscape phone: tighter tiles, so all three fit without scrolling. */
 @media (max-height: 400px) {
-  .nrl-finance-keys { gap: 5px; }
+  .nrl-finance-keys { gap: 4px; }
   .nrl-finance-keys > .nrl-screen-title { line-height: 26px; }
-  .nrl-finance-tile { padding: 6px 10px; }
-  .nrl-finance-big, .nrl-finance-making .nrl-finance-big, .nrl-finance-losing .nrl-finance-big { font-size: 1.1875rem; line-height: 1.2; }
+  .nrl-finance-tile { padding: 4px 8px; }
+  .nrl-finance-tile .nrl-label { letter-spacing: 0.06em; }
+  .nrl-finance-big, .nrl-finance-making .nrl-finance-big, .nrl-finance-losing .nrl-finance-big { font-size: 1.0625rem; line-height: 1.2; }
   .nrl-finance-note { line-height: 1.3; }
   /* THIS WEEK's seven lines in its 180px (844×390; 171px over an iPhone's home bar): at 28 the last,
      Home gates, showed 6px of itself (#610). */
@@ -765,8 +820,8 @@ button.nrl-finance-contracts.nrl-finance-contracts-due { box-shadow: inset 0 0 0
 /* Keep the right-hand contract actions clear of renewal notices on short phones. */
 @media (min-width: 500px) and (max-height: 340px) {
   #ui-root:has(> [data-screen-key="contracts"]) > .nrl-toast-lane[data-lane="dock"] {
-    left: calc(12px + var(--nrl-safe-l));
-    width: min(24rem, calc(100vw - 10rem - var(--nrl-safe-l) - var(--nrl-safe-r)));
+    left: calc(12px + var(--nrl-safe-l) + var(--nrl-rail-w, 0px));
+    width: min(24rem, calc(100vw - 10rem - var(--nrl-safe-l) - var(--nrl-safe-r) - var(--nrl-rail-w, 0px)));
     transform: none;
     justify-content: flex-start;
   }

@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, BOOST, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, boostFonts, scrolls, fitsOrScrolls, openNav, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, BOOST, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, boostFonts, scrolls, fitsOrScrolls, openNav, setupStep, toGrounds } from '../common.mjs';
 
 // ── One size ─────────────────────────────────────────────────────────────────
 export async function runSize(browser, W, H) {
@@ -79,8 +79,9 @@ export async function runSize(browser, W, H) {
     await tap('.nrl-tutorial-skip');
     await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
   });
-  // A sheet has no ✕ (Broadcast Quiet): its way out is the dock's CLUB.
-  const GUIDE = ['.nrl-guide-modal', ['.nrl-guide-replay', '.nrl-nav [data-nav-home]', '.nrl-guide-tab']];
+  // A sheet has no ✕ (Broadcast Quiet). No tab owns the Guide (it is in the ⚙ menu, #1377): on a
+  // phone its way out is a dock tab, so the dock's CLUB must be whole and tappable beside it.
+  const GUIDE = ['.nrl-guide-modal', ['.nrl-guide-replay', '.nrl-nav [data-nav-more]', '.nrl-guide-tab']];
   // #1245: a rejected import can stay cached until a new URL is requested.
   // Fail the built Guide chunk once, then open it normally in the same page.
   if (W === 844 && H === 390 && !process.env.E2E_URL) {
@@ -100,7 +101,7 @@ export async function runSize(browser, W, H) {
   // list on a short screen: that page's row must be whole in the list.
   await step('guide-reopens-on-its-tab', async () => {
     await tap('[data-guide-tab="nines"]');
-    await tap('.nrl-nav [data-nav-home]');
+    await toGrounds(page);
     await page.waitForSelector('[data-guide]', { state: 'detached' });
     await openNav(page, 'help');
     await page.waitForSelector('[data-guide-page="nines"]');
@@ -147,7 +148,9 @@ export async function runSize(browser, W, H) {
     out.push(...await page.evaluate(() => {
       const box = document.querySelector('.nrl-player-modal').getBoundingClientRect();
       const dock = document.querySelector('.nrl-dock').getBoundingClientRect();
-      const problems = box.bottom > dock.top + 1 ? [`the player page runs into the dock (${Math.round(box.bottom)} > ${Math.round(dock.top)})`] : [];
+      // The dock along the bottom or, on a phone on its side, the rail down the left (#1633).
+      const hits = box.left < dock.right - 1 && box.right > dock.left + 1 && box.top < dock.bottom - 1 && box.bottom > dock.top + 1;
+      const problems = hits ? [`the player page runs into the dock (${Math.round(box.bottom)} > ${Math.round(dock.top)}, ${Math.round(box.left)} < ${Math.round(dock.right)})`] : [];
       if (box.top < -1) problems.push(`the player page runs off the top (${Math.round(box.top)})`);
       for (const b of document.querySelectorAll('.nrl-nav .nrl-btn')) {
         const r = b.getBoundingClientRect();

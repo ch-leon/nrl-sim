@@ -90,7 +90,7 @@ Every transition is a thing that physically happens on the field; nothing is imp
   receiver or dart from the ruck.
 - **Support:** two runners hold lines either side of the carrier; wingers stay wide;
   fullback trails.
-- **Defence:** line holds 10 m back from the ruck and re-forms each tackle; two markers
+- **Defence:** the line re-forms 10 m back from the ruck or on its own try line, whichever is closer to the mark. The fullback can cover deeper. Two markers stand
   at the ruck, square with the play-the-ball and one behind the other toward their
   own goal line (1.8 m from the mark, then 1.8 m between markers); line slides with
   the ball; defenders inside `RUSH_M` of the carrier commit;
@@ -129,6 +129,9 @@ Every transition is a thing that physically happens on the field; nothing is imp
   restores its button and resumes the existing match when any other holds release.
   A removed match ignores late replies. Once Skip has a valid result, a failed
   display callback cannot restart the match or repeat its scoring events.
+  *Full-time clock (#1464, 2026-12-13).* Skip's reply carries the live sim's final
+  period and seconds for the score bar. The recorded match result still uses
+  whole event minutes.
   *N15 (2026-10-24):* the view grew layers on the same sim, listed in ARCHITECTURE §6:
   shouts, the kick, the six trait moves, the line-break flash and the big-hit dust, the
   bonus-zone glow, the wrestle bar and the sprint trail. The commentary ticker and the
@@ -250,7 +253,7 @@ or Playmaker); grubbers can roll dead. Restarts: a **set piece** phase (a stoppa
 stopped, interchanges allowed) in which a player walks the ball to the spot and both sides set,
 then a play-the-ball (touch, on the full) or a tap (20 m restart, 40/20); a goal-line drop-out
 is a kick-off from the try line. Bundled into touch on the touchline; held in his own in-goal
-→ drop-out; a defender grounding a kick in his own in-goal → 20 m restart. The missed field goal
+→ drop-out; a defender collecting a kick in his own in-goal can run it out. The missed field goal
 now uses the real 20 m restart. Pop-ups TOUCH, INTO TOUCH!, 40/20!, ON THE FULL!, DEAD BALL,
 DROP-OUT. Report columns `touchFinds`, `fortyTwenties`, `deadBalls`, `kickMetres`. Measured:
 tuning reference §16 (tries between even sides drop about one a match; for Phase 3).

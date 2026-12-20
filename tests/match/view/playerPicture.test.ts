@@ -1,5 +1,8 @@
 // The dummy-pass pictures are found on seeds (1, 2, 6) recorded on the 100m field.
+import '../../helpers/beforeGoldStars';
+import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';
 import { JOG_SPEED, REACT_HOLD_TICKS, STRIDE_METRES, pictureContext, playerPicture, reaction, tiredLevel } from '../../../src/match/view/playerPicture';
 import { FATIGUE } from '../../../src/match/league/fatigue';
@@ -33,6 +36,7 @@ describe('dummy-pass pictures', () => {
   });
   // The scrum exit changes moved seed 1's square dummy to tick 1681. Seed 2 still supplies the bite.
   const showsDummy = (seed: number, start: number, end: number) => {
+    replayBeforeRunningLines();
     const runner = new Runner(n => new LiveSim(labSheet('rival-reapers'), labSheet('rival-crocs'), n), seed);
     runner.seek(start);
     const fake = runner.cur.dummyPass!;
@@ -96,7 +100,7 @@ describe('successful step pictures', () => {
       expect(playerPicture({ ...runner, pose: 'pass' }, runner, 122, null, flip)).toMatchObject({ action: 'pass', possession: false });
     }
   });
-  it('reaches toward the original lane in a live step and when seeking directly into the miss', () => {
+  it('keeps the original lane and the defender’s approach when seeking into a live miss', () => {
     const home = labSheet('rival-reapers'), away = labSheet('rival-wolves');
     const runner = new Runner(seed => new LiveSim(home, away, seed), 34);
     const samePlayer = (s: Snapshot, q: PlayerSnap) => s.players.find(r => r.side === q.side && r.slot === q.slot && r.who === q.who)!;
@@ -131,7 +135,12 @@ describe('successful step pictures', () => {
     expect(d!.step).toMatchObject({ reachX, reachY });
     for (const flip of [1, -1]) {
       const picture = playerPicture(d!, oldDefender, award.tick, award.ball.holder, flip, pictureContext(award, before));
-      expect(picture).toMatchObject({ action: 'wrongFoot', facing: 'side', left: screenHeading(reachX, reachY, flip).x < 0 });
+      expect(d!.miss).toMatchObject({ move: 'step', tick: award.tick });
+      const approach = { headX: d!.miss!.approachX, headY: d!.miss!.approachY };
+      expect(picture).toMatchObject({ action: 'wrongFoot', ...screenPlayerFacing(approach, approach, flip) });
+      const { miss: _miss, ...legacy } = d!;
+      const oldPicture = playerPicture(legacy, oldDefender, award.tick, award.ball.holder, flip, pictureContext(award, before));
+      expect(oldPicture).toMatchObject({ action: 'wrongFoot', facing: 'side', left: screenHeading(reachX, reachY, flip).x < 0 });
     }
     runner.skipUntil(s => s.tick >= award.tick + 5);
     const select = (flip: number) => playerPicture(samePlayer(runner.cur, d!), samePlayer(runner.prev, d!), runner.tick, runner.cur.ball.holder, flip, pictureContext(runner.cur, runner.prev));

@@ -19,7 +19,7 @@ function title() {
     for (const row of root.querySelectorAll('.nrl-title-mode')) row.children[0]!.checked = row.children[0] === target;
     target.change();
   }
-  return { choice, get, choose };
+  return { choice, get, choose, root };
 }
 
 async function start(result: Promise<TitleChoice>) {
@@ -147,18 +147,20 @@ describe('Roguelite in new League careers (#1313)', () => {
 
   it('leaves Card Week and Silver City in Labs and makes the three modes mutually exclusive', async () => {
     __setLabs({ visible: true, on: { 'card-week': true }, hintsSeen: [] });
-    const { choice, choose, get } = title();
+    const { choice, choose, get, root } = title();
     get('nrl-next').click();
     expect(get('nrl-card-week').checked).toBe(false);
-    expect(get('nrl-mick-preset').disabled).toBe(true);
+    // main shows the Silver City presets as buttons (aria-pressed), not a select.
+    const preset = (id: string) => root.querySelector(`[data-nrl-mick-preset="${id}"]`)!;
+    expect(preset('thin').disabled).toBe(true);
     choose('roguelite');
-    const preset = get('nrl-mick-preset');
-    expect(preset.disabled).toBe(false);
-    preset.value = 'thin';
-    preset.change();
+    expect(preset('thin').disabled).toBe(false);
+    preset('thin').click();
+    expect(preset('thin').getAttribute('aria-pressed')).toBe('true');
     choose('card-week');
-    expect(preset.disabled).toBe(true);
-    expect(preset.value).toBe('local');
+    expect(preset('thin').disabled).toBe(true);
+    expect(preset('thin').getAttribute('aria-pressed')).toBe('false');
+    expect(preset('local').getAttribute('aria-pressed')).toBe('true');
     expect(get('starting-local').parentNode!.hidden).toBe(true);
     get('nrl-start').click();
     const regular = await start(choice);

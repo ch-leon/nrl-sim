@@ -1,6 +1,7 @@
 import { applyClubExpense, clubExpenseOptions, type ExpenseOption } from './clubExpenses';
 import { applyPartnerDrill, NO_DRILL_PAIR, partnerDrillPairs, type DrillPair } from './partnerDrills';
-import { recoverWeeklyFatigue } from './weeklyFatigue';
+import { weeklyRecovery } from './weeklyFatigue';
+import { miniMissionTickFact } from './miniMissions/facts';
 import { AU_PACK } from '../content';
 import { UK_NAMES } from '../content/ukNames';
 import { awaitingCampReplay } from './parkedLeagueFixture';
@@ -19,7 +20,7 @@ import { awaitingCampReplay } from './parkedLeagueFixture';
 // to Transfers; cash cards and rerolls book to Events.
 import { getState, setState, stateInstallation, type ActiveCard, type CardHistoryEntry, type CardOffer, type CardStrike, type CardWeekState, type StaffMember, type Fixture, type GameState, type LastMatchImpact, type OfferedCard, type Player, type Position } from '../core/state';
 import { bus } from '../core/events';
-import { registerLeagueRolloverHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
+import { recordLeagueMiniMissionTick, registerLeagueRolloverHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
 import { getActiveSlot, saveIfChanged } from '../core/save';
 import { careerNamespace } from '../core/storage/local';
 import { careerActionClock, elapsedInterval } from '../core/season';
@@ -43,7 +44,7 @@ import { fmtMoney } from '../utils/money';
 import { applyEffects, deckWaitsForLeagueChoice, type Applied } from './events';
 import { capRoomFor, commitment, publishedCap, reconcileProtection, releaseTerms, salaryDemand, signForRestOfSeason, type CapAccount } from './cap';
 import { releasedState } from './freeagency';
-import { effectiveRating, FIT, placeSigning, positionFit } from './lineup';
+import { effectiveRating, FIT, placeSigning, playerFit } from './lineup';
 import { awayPlayerIds, campDisposalProblem } from './playerAssignments';
 import { rosterIntervalProblem } from './playerAssignmentCommit';
 import { admitGeneratedPeople, bookPlayerMovement, closeClubSpell, hasFixedRecruitIntake, openClubSpell } from './playerCareer';
@@ -72,11 +73,6 @@ import { isRogueliteSponsor, ROGUELITE_SPONSORS } from '../data/rogueliteSponsor
 import { sponsorFixtureLine } from './rogueliteSponsors';
 export { recoveryCandidates } from './recoveryCards';
 
-/** Is this a card-week career? */
-export function isCardWeekCareer(state: Pick<GameState, 'cardWeek'>): boolean {
-  return state.cardWeek !== undefined;
-}
-
 // ── Eligibility ──────────────────────────────────────────────────────────────
 
 /**
@@ -100,9 +96,9 @@ export function cardFloorMan(squad: readonly Player[], position: Position): { ra
     }
     return top;
   };
-  const natural = best(squad.filter((p) => p.position === position), overallRating);
+  const natural = best(squad.filter((p) => playerFit(p, position) === FIT.same), overallRating);
   if (natural) return { ...natural, natural: true };
-  const other = best(squad.filter((p) => positionFit(p.position, position) === FIT.related), (p) => effectiveRating(p, position))
+  const other = best(squad.filter((p) => playerFit(p, position) === FIT.related), (p) => effectiveRating(p, position))
     ?? best(squad, (p) => effectiveRating(p, position));
   return other ? { ...other, natural: false } : { rating: 0, man: null, natural: false };
 }
@@ -1636,7 +1632,7 @@ function commit(t: CardTake): boolean {
   setState({
     squad: s.squad, freeAgents: s.freeAgents, playerPopulation: s.playerPopulation, lineup: s.lineup,
     league: s.league, capAccount: s.capAccount, money: s.money, finance: s.finance, staff: s.staff,
-    playbook: s.playbook, boardPatience: s.boardPatience, cardWeek: s.cardWeek!, unlocks: s.unlocks, clubLoop: s.clubLoop,
+    playbook: s.playbook, boardPatience: s.boardPatience, cardWeek: s.cardWeek!, unlocks: s.unlocks, clubLoop: s.clubLoop, miniMissions: s.miniMissions,
     ...(s.roguelite ? { roguelite: s.roguelite } : {}),
     ...(s.facilities !== getState().facilities ? { facilities: s.facilities, rngSeed: s.rngSeed } : {}),
   });
@@ -1804,7 +1800,15 @@ export function pickBlocked(s: GameState): string | null {
 export function registerCardWeekSystem(): void {
   registerTickHook('card-week-recovery', TICK_ORDER.weekStart + 1, () => {
     const state = getState();
-    const recovered = recoverWeeklyFatigue(state);
+    const { state: recovered, clinicLoss, clinicPaused } = weeklyRecovery(state);
+    const run = state.miniMissions.active;
+    if (state.cardWeek && run?.terms.kind === 'councilClinics') {
+      const name = run.terms.people[run.won]?.name;
+      const fact = miniMissionTickFact(run, elapsedInterval(state), 'recovery', clinicPaused ? 'pause' : clinicLoss ? 'clinic' : 'miss',
+        clinicPaused ? `${name} was unavailable for the clinic.`
+          : clinicLoss ? `${name} gave up ${clinicLoss} recovery at the clinic.` : 'No new volunteer gave up recovery.');
+      if (!recordLeagueMiniMissionTick(state, fact)) return;
+    }
     if (recovered !== state) setState({ cardWeek: recovered.cardWeek! });
   }, { trials: true });
   // After results, ladder and morale, before the unlocks and autosave.
