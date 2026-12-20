@@ -149,6 +149,9 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit-scouts-price[hidden] { display: none; }
 @container recruit-head (max-width: 550px) {
   .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { padding-inline: 4px; max-width: 5.25rem; }
+  .nrl-recruit-scouts-price { min-width: 0; max-width: 100%; }
+  .nrl-recruit-scouts-price .nrl-loop-amount { flex-wrap: wrap; justify-content: center; gap: 1px 3px; max-width: 100%; }
+  .nrl-recruit-scouts-price .nrl-loop-label { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .nrl-recruit-tools > [data-sort-menu] { min-width: 44px; font-size: 0.75rem; }
   .nrl-recruit .nrl-recruit-layout > .nrl-btn { padding-inline: 4px; }
   .nrl-recruit-which > .nrl-btn { font-size: 0.75rem; }

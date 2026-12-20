@@ -1875,7 +1875,10 @@ body.nrl-match-active .nrl-update-toast { display: none; }
     transform: none; width: auto; max-width: 600px; margin-inline: auto;
     gap: 6px; flex-wrap: wrap;
   }
-  html:root .nrl-toast-lane:is([data-lane="dock"], [data-lane="top"]) { left: calc(50% + var(--nrl-rail-w) / 2); width: min(30rem, calc(100vw - 2rem - var(--nrl-rail-w))); }
+  html:root .nrl-toast-lane:is([data-lane="dock"], [data-lane="top"]) {
+    left: calc(50% + (var(--nrl-rail-x) - var(--nrl-safe-r)) / 2);
+    width: min(30rem, calc(100vw - 1rem - var(--nrl-rail-x) - var(--nrl-safe-r)));
+  }
   html:root .nrl-toast-lane[data-lane="beside"] { left: calc(var(--nrl-rail-x) + 6px); }
 }
 /* With little height, keep the ordinary Play Week label to two lines. The tabs can scroll
