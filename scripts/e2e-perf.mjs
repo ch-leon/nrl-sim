@@ -106,6 +106,14 @@ const PLAY_WINDOWS = [
  * Console errors a native build is expected to raise in a desktop browser (--native).
  * Each is matched on its text or the failing resource's URL, and counted in the report.
  */
+/**
+ * How long the hand-off may take to show the match controls. The native build's is far
+ * slower here (3-15 s on the hosted runner against under 1 s for the web build; its
+ * Worker chunks keep their string array and each Worker reply is held back ×throttle),
+ * and it has no budget row, so the native run waits longer rather than fail before the
+ * playback it is for.
+ */
+const HANDOFF_TIMEOUT_MS = NATIVE ? 60000 : 15000;
 const NATIVE_EXPECTED_ERRORS = [
   { why: 'a Capacitor plugin with no web version', test: (text) => text.includes('Not implemented on web.') },
   { why: 'the app icon the native build does not ship (/icons/icon-192.png)', test: (_text, url) => /\/icons\/icon-192\.png$/.test(url ?? '') },
@@ -509,14 +517,14 @@ async function run() {
     let selector = '.nrl-dock [data-hud="advance"]';
     for (let i = 0; i < 5; i++) {
       const driverStart = performance.now();
-      const read = await page.evaluate(({ selector, prompts }) => {
+      const read = await page.evaluate(({ selector, prompts, timeoutMs }) => {
         const button = document.querySelector(selector);
         if (!button) throw new Error(`no advance control: ${selector}`);
         const start = performance.now();
         button.click();
         const handler = Math.round(performance.now() - start);
         return new Promise((resolve, reject) => {
-          const timeout = setTimeout(() => reject(new Error('no interactive match controls after the advance')), 15000);
+          const timeout = setTimeout(() => reject(new Error('no interactive match controls after the advance')), timeoutMs);
           function tick() {
             const next = document.querySelector(prompts);
             if (next) {
@@ -535,7 +543,7 @@ async function run() {
           }
           requestAnimationFrame(tick);
         });
-      }, { selector, prompts: ADVANCE_PROMPTS });
+      }, { selector, prompts: ADVANCE_PROMPTS, timeoutMs: HANDOFF_TIMEOUT_MS });
       handlerMax = Math.max(handlerMax, read.handler);
       if (read.prompt) { selector = read.prompt; continue; }
       ready = true;
