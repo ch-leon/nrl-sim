@@ -1846,6 +1846,7 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   html:root .nrl-dock-play { height: auto; flex: 0 0 auto; }
   html:root .nrl-dock-play-group { flex: 1 1 auto; }
   html:root .nrl-dock-play-group > .nrl-btn { min-height: 46px; }
+  html:root .nrl-btn.nrl-hud-stop { flex: 0 0 max(44px, 2.65rem); min-width: 44px; padding: 0 3px; font-size: 0.875rem; letter-spacing: 0.02em; }
   html:root .nrl-dock-advance { flex: 1 1 auto; min-width: 44px; max-width: none; padding: 4px 6px; }
   /* The rail takes a bounded slice of the view. Long Play Week labels wrap instead of widening it. */
   html:root .nrl-dock-advance-label { font-size: 1rem; white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; line-height: 1.05; }
@@ -1868,6 +1869,12 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   html:root .nrl-screen-region { left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r)); top: calc(var(--nrl-hud-h, 0px) + 4px + var(--nrl-safe-t)); bottom: calc(max(4px, var(--nrl-safe-b)) + var(--nrl-tray-h, 0px) + var(--nrl-toast-lift, 0px)); max-width: none; }
   html:root .nrl-dialog-region { left: var(--nrl-rail-w); padding-left: calc(var(--nrl-rail-x) - var(--nrl-rail-w) + 6px); }
   html:root .nrl-nav-sheet { left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r)); bottom: max(4px, var(--nrl-safe-b)); max-height: calc(100dvh - 8px - var(--nrl-safe-t, 0px)); max-width: none; }
+  html:root .nrl-placebar {
+    top: calc(var(--nrl-hud-h, 0px) + 4px + var(--nrl-safe-t));
+    left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r));
+    transform: none; width: auto; max-width: 600px; margin-inline: auto;
+    gap: 6px; flex-wrap: wrap;
+  }
   html:root .nrl-toast-lane:is([data-lane="dock"], [data-lane="top"]) { left: calc(50% + var(--nrl-rail-w) / 2); width: min(30rem, calc(100vw - 2rem - var(--nrl-rail-w))); }
   html:root .nrl-toast-lane[data-lane="beside"] { left: calc(var(--nrl-rail-x) + 6px); }
 }
@@ -1882,6 +1889,8 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   html:root .nrl-dock-advance-arrow { display: none; }
 }
 @media ${RAIL_QUERY} and (max-width: 740px) {
+  html:root .nrl-dock-advance-label { font-size: 0.875rem; }
+  html:root .nrl-dock-advance-sub { white-space: nowrap; text-overflow: ellipsis; }
   html:root .nrl-dock-advance-arrow { display: none; }
   html:root .nrl-btn.nrl-hud-stop { flex: 0 0 44px; min-width: 44px; padding: 0; font-size: 0.875rem; letter-spacing: 0.02em; }
   html:root .nrl-nav-sheet { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1979,12 +1988,15 @@ button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default;
   .nrl-event-card { grid-template-columns: minmax(0, 1fr); padding-right: 4px; }
   .nrl-event-story { padding-right: 44px; }
 }
+/* A full-screen results surface owns the controls until it closes. */
+#ui-root:has(> [data-last-match-impact]) > .nrl-toast-lane { display: none; }
 /* The decisions popup and Advance Week's ask (#338, #345): a region dialog, one card. */
 .nrl-dialog-region .nrl-decisions-modal { width: min(100%, 680px); }
-@media ${RAIL_QUERY} and (min-width: 561px) and (max-width: 740px) {
+@media ${RAIL_QUERY} and (max-width: 740px) {
   /* The rail takes some of the dialog's width. Share the remainder between the story
      and the two choices so the story's last action doesn't get pushed off the foot. */
   .nrl-decisions-modal .nrl-event-card { grid-template-columns: minmax(0, 1fr) minmax(0, 52%); }
+  .nrl-decisions-modal .nrl-event-story { padding-right: 0; }
   .nrl-decisions-modal .nrl-event-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 }
 @media (max-height: 400px) {
@@ -1993,6 +2005,9 @@ button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default;
   .nrl-event-choices .nrl-event-choice { --nrl-cardpart-height: 174px; }
   .nrl-event-choice .nrl-cardpart-art { min-block-size: 28px; }
   .nrl-event-choice .nrl-cardpart-icon { width: 28px; height: 28px; }
+}
+@media ${RAIL_QUERY} and (max-height: 340px) {
+  .nrl-decisions-modal .nrl-event-choice .nrl-cardpart-art { display: none; }
 }
 .nrl-decisions h2, .nrl-ask h2 { margin: 0 0 8px; padding-right: 44px; min-height: 36px; display: flex; align-items: center; }
 .nrl-decisions-count { font-family: var(--nrl-f-num); font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--nrl-muted); margin: 0 0 6px; min-height: 20px; display: flex; align-items: center; }

@@ -221,13 +221,11 @@ export async function runDockTextSize(browser) {
       await confirmStartingLeague(page, press);
       await press('[data-expansion-work]');
       await page.waitForSelector('.nrl-tutorial-skip');
+      // From here we are measuring HTML controls, not the animating grounds. This also
+      // keeps the tablet's larger software-rendered canvas from starving touch events in CI.
+      await page.evaluate(() => window.__nrlGame?.loop.sleep());
       await press('.nrl-tutorial-skip');
       await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
-      // This phase checks the dock's DOM, not the pitch behind it. In the upright mouse windows the game loop is
-      // awake (only a touch phone in portrait is put to sleep), and on a slow CI runner the software-rendered
-      // portrait canvas starves the page: a click then waits out its 15s for the tab to be "stable" (the 390×844
-      // failures on main after #1146, 7 Dec 2026). Sleep the loop, as the touch portrait game does.
-      if (mouse) await page.evaluate(() => window.__nrlGame?.loop.sleep());
       // A contract inside 4 weeks: Squad's dot (#369) shows on the next state change (the text size, below).
       const who = await page.evaluate(() => {
         const s = window.__nrlState();
@@ -243,6 +241,12 @@ export async function runDockTextSize(browser) {
       rec.notes.push(`${who}'s contract ends in 2 weeks`);
       return [];
     });
+    if (!report.steps[0]?.ok) {
+      writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2));
+      await ctx.close();
+      failed++;
+      continue;
+    }
 
     for (const size of ['normal', 'large', 'larger']) {
       await step(`${size}-set`, async (rec) => {

@@ -350,11 +350,11 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     for (const b of document.querySelectorAll('.nrl-modal-backdrop:not(.nrl-screen-backdrop)')) b.remove();
   }).then(() => page.keyboard.press('Escape'));
 
-  const setInsets = () => page.evaluate((s) => {
+  const setInsets = (insets = safe) => page.evaluate((s) => {
     const st = document.documentElement.style;
     st.setProperty('--nrl-safe-l', `${s.l}px`); st.setProperty('--nrl-safe-t', `${s.t}px`);
     st.setProperty('--nrl-safe-r', `${s.r}px`); st.setProperty('--nrl-safe-b', `${s.b}px`);
-  }, safe);
+  }, insets);
   // Club names and swatches must be reachable on the Club step, with starting
   // options clear of the notch on the Start step.
   await step('title-setup', async () => {
@@ -758,6 +758,8 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
   // #538: the temporary Potential line also fits a phone on its side, without a redesign.
   await step('popup-player-potential-667x375', async () => {
     await page.setViewportSize({ width: 667, height: 375 });
+    // This probe switches to the narrow, non-notched phone used by the 667px suite.
+    await setInsets({ l: 0, r: 0, t: 0, b: 0 });
     await page.waitForTimeout(250);
     await tap('[data-player-tab="record"]'); // Potential is on the Record tab (Leon, 18 Nov)
     return page.evaluate(() => {
@@ -774,6 +776,7 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     });
   });
   await page.setViewportSize({ width: W, height: H });
+  await setInsets();
   await page.waitForTimeout(250);
   // The kit designer: CLUB's Kit & colours tile (it was a button on Squad).
   await step('popup-kit', async (rec) => {
