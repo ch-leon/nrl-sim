@@ -46,7 +46,7 @@ export function reviewContractExpiry(state: GameState, players: readonly Player[
     el('div', { class: 'nrl-decisions-actions' }, continueAnyway, reviewButton), status);
   const opener = document.activeElement;
   const releaseBackdrop = holdBackdrop?.();
-  const modal = openModal(content, { closeButton: true, onRemove: () => {
+  const modal = openModal(content, { closeButton: true, restoreFocus: false, onRemove: () => {
     releaseBackdrop?.();
     if (opener?.isConnected && opener instanceof HTMLElement) opener.focus();
   } });

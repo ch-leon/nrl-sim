@@ -234,11 +234,14 @@ export function confirmDialog(c: ConfirmIn): HTMLElement {
   const yes = button(c.confirm, () => answer(c.onConfirm), { class: c.destructive ? 'nrl-btn-danger' : 'nrl-btn-primary' });
   no.setAttribute('data-confirm', 'no');
   yes.setAttribute('data-confirm', 'yes');
-  const body = el('div', { class: 'nrl-confirm', attrs: { role: 'alertdialog', 'aria-label': c.title } },
+  const body = el('div', { class: 'nrl-confirm', attrs: { role: 'alertdialog', 'aria-modal': 'true', 'aria-label': c.title } },
     el('h2', { class: 'nrl-confirm-title', text: c.title }),
     el('p', { class: 'nrl-confirm-line', text: c.line }),
     el('div', { class: 'nrl-confirm-actions' }, no, yes));
-  return openModal(body, { class: 'nrl-confirm-modal', onRemove: () => { if (!answered) { answered = true; c.onCancel?.(); } } });
+  return openModal(body, {
+    class: 'nrl-confirm-modal', initialFocus: no, closeOnEscape: true,
+    onRemove: () => { if (!answered) { answered = true; c.onCancel?.(); } },
+  });
 }
 
 // ── Empty state, locked tile ──────────────────────────────────────────────────────────
