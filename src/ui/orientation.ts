@@ -1,24 +1,20 @@
 // src/ui/orientation.ts — a phone held upright is blocked outside supported card screens.
 //
-// On a touch device in portrait the whole game is covered: the title, every
-// menu and sheet, the match report, the grounds and the live match. The Phaser
-// loop sleeps until the phone is sideways again. iOS Safari will not let a page
-// lock orientation, so the card asks, and where the browser allows it (an
-// installed app, mostly Android) we also ask for a landscape lock. Desktop
-// windows are never blocked, however narrow: the gate and the CSS both need a
-// coarse (touch) pointer.
+// On a touch device in portrait the rotate prompt covers the title, club menus,
+// grounds and live match. Supported card screens can stay open while the Phaser
+// loop sleeps. The card asks the coach to rotate on iOS Safari. Installed apps
+// can also request a landscape lock where the browser allows it. The guard
+// requires a coarse pointer, so narrow desktop windows can still play.
 
 import { BRAND, type Brand } from '../brand';
 import { COLOR_TOKENS as C } from './tokens';
 import { fillWordmark } from './wordmark';
 
-/** A touch device held upright. Shared by the CSS and the JS. */
+/** Media query for a touch device held upright. */
 export const PORTRAIT_QUERY = '(orientation: portrait) and (pointer: coarse)';
 
 /**
- * Whether the game shows ('play') or the rotate card covers it ('rotate').
- * Only a touch device held upright is ever blocked, and then the whole game is.
- * Pure.
+ * Whether a touch device held upright uses the portrait guard ('rotate').
  */
 export function orientationGate(g: { portrait: boolean; coarse: boolean }): 'play' | 'rotate' {
   return g.portrait && g.coarse ? 'rotate' : 'play';
@@ -32,7 +28,7 @@ export function rotateText(brand: Brand = BRAND): string {
   return `In ${brand.name}, the game plays in landscape. Turn your phone sideways to carry on.`;
 }
 
-/** <html> carries this while the rotate card is up. */
+/** <html> carries this while the portrait guard is active. */
 export const ROTATE_ON_CLASS = 'nrl-rotate-on';
 
 type MatchMediaFn = (query: string) => Pick<MediaQueryList, 'matches' | 'addEventListener'>;
@@ -65,11 +61,11 @@ export function watchOrientation(hooks: LandscapeGuardHooks, matchMedia: MatchMe
 
 const STYLE_ID = 'nrl-rotate-styles';
 const ROOT = `html.${ROTATE_ON_CLASS} body`;
-const PICK = '.nrl-card-pick';
+const PORTRAIT_MODAL = ':is(.nrl-card-pick, .nrl-opening, .nrl-impact, .nrl-impact-report)';
 const IN_PLAY = '.nrl-in-play-screen';
-const PICK_OPEN = `:has(#ui-root > ${PICK})`;
+const MODAL_OPEN = `:has(#ui-root > ${PORTRAIT_MODAL})`;
 const IN_PLAY_OPEN = `:not(.nrl-match-active):has(#ui-root > ${IN_PLAY})`;
-const PROMPT_OPEN = `${ROOT}:not(${PICK_OPEN}, ${IN_PLAY_OPEN})`;
+const PROMPT_OPEN = `${ROOT}:not(${MODAL_OPEN}, ${IN_PLAY_OPEN})`;
 
 function ensureRotateStyles(): void {
   if (document.getElementById(STYLE_ID)) return;
@@ -88,8 +84,8 @@ ${PROMPT_OPEN} > .nrl-rotate {
 ${ROOT} > :not(.nrl-rotate, #ui-root),
 ${PROMPT_OPEN} > #ui-root,
 ${PROMPT_OPEN} > #ui-root > *,
-${ROOT}${PICK_OPEN} > #ui-root > :not(${PICK}),
-${ROOT}${IN_PLAY_OPEN}:not(${PICK_OPEN}) > #ui-root > :not(${IN_PLAY}) { visibility: hidden !important; }
+${ROOT}${MODAL_OPEN} > #ui-root > :not(${PORTRAIT_MODAL}),
+${ROOT}${IN_PLAY_OPEN}:not(${MODAL_OPEN}) > #ui-root > :not(${IN_PLAY}) { visibility: hidden !important; }
 /* SuperCOOKED's rotate card (01-more-shared-parts): ink, a 1px edge, the phone outline in white,
    the title in Oswald, the line, and the wordmark at its foot. */
 .nrl-rotate-card {
@@ -132,10 +128,9 @@ export interface LandscapeGuard {
 }
 
 /**
- * Mount the rotate card and pause / resume through the hooks. The loop sleeps,
- * and the card covers the game, whenever a touch device is held upright. Call
- * once at boot, before the title screen. A coarse-pointer device is also asked
- * to lock landscape; that fails on iOS Safari and the failure is ignored.
+ * Mount the rotate card and pause / resume through the hooks. The loop sleeps
+ * whenever a touch device is held upright. Call once at boot, before the title
+ * screen. The landscape lock on coarse-pointer devices is best effort.
  */
 export function initLandscapeGuard(opts: LandscapeGuardOpts): LandscapeGuard {
   ensureRotateStyles();
