@@ -1850,7 +1850,7 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   html:root .nrl-dock-advance { flex: 1 1 auto; min-width: 44px; max-width: none; padding: 4px 6px; }
   /* The rail takes a bounded slice of the view. Long Play Week labels wrap instead of widening it. */
   html:root .nrl-dock-advance-label { font-size: 1rem; white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; line-height: 1.05; }
-  /* The sub-line takes PLAY WEEK's width and ellipsizes; it never widens the rail. */
+  /* The sub-line takes PLAY WEEK's width without widening the rail. */
   html:root .nrl-dock-advance-sub { width: 0; min-width: 100%; max-width: none; }
   /* Where the room beside the rail starts (less its 6px gap). With no rail up (the title, a live
      match) it is the usual 12px in from the left inset. */
@@ -1903,6 +1903,27 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   html:root .nrl-dock-advance-label .nrl-hud-alert {
     position: absolute; width: 1px; height: 1px; min-width: 0; padding: 0; margin: 0;
     overflow: hidden; clip-path: inset(50%);
+  }
+}
+@media ${RAIL_QUERY} and (min-width: 621px) and (max-width: 740px) {
+  /* Give the fixture the full rail below the two 44px targets, rather than
+     splitting the opponent's name in the narrow half beside the arrow. */
+  html:root .nrl-dock-play-group:has([data-rail-fixture]:not([hidden], :empty)) {
+    position: relative;
+    padding-bottom: calc(1.95rem + 4px);
+  }
+  html:root .nrl-dock-play-group .nrl-dock-advance > .nrl-dock-advance-sub[data-rail-fixture]:not([hidden], :empty) {
+    position: absolute;
+    inset-inline: 6px;
+    bottom: 4px;
+    width: auto;
+    min-width: 0;
+    max-height: 2.6em;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    pointer-events: none;
   }
 }
 

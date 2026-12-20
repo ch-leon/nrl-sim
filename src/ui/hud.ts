@@ -448,6 +448,7 @@ export function createHud(opts: HudOpts = {}): Hud {
     const next = answer ? undefined : nextDockMatch(s);
     advanceSub.textContent = answer ? answer.title : risk || playWeekText(s, next);
     advanceSub.toggleAttribute('data-mini-risk', !answer && !!risk);
+    advanceSub.toggleAttribute('data-rail-fixture', !answer && !risk && !!next?.fixture && !playerMatchPending() && !leagueChoiceRequired(s));
     advanceBtn.title = answer ? answerFirstTitle(answer) : [next && matchChipText(s, next)?.label, risk && mission?.title, risk].filter(Boolean).join(' · ');
   }
 

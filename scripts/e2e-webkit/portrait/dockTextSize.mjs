@@ -377,6 +377,7 @@ export async function runDockTextSize(browser) {
           const s = document.querySelector('.nrl-dock-advance-sub');
           s.textContent = sub;
           s.hidden = stop;
+          s.toggleAttribute('data-rail-fixture', label.startsWith('PLAY WEEK'));
           document.querySelector('.nrl-hud-menu-toggle').hidden = stop;
           document.querySelector('.nrl-hud-stop').hidden = !stop;
         }, [label, sub, stop]);
@@ -391,9 +392,18 @@ export async function runDockTextSize(browser) {
           if (!menu || Math.round(menu.width * 100) < 4400 || Math.round(menu.height * 100) < 4400) {
             d.problems.push('PLAY WEEK menu is missing or smaller than 44×44px');
           }
-          const elided = await page.locator('.nrl-dock-advance-sub').evaluate((s) =>
-            s.textContent === 'v Woolloomooloo · away' && s.scrollWidth > s.clientWidth && getComputedStyle(s).textOverflow === 'ellipsis');
-          if (!elided) d.problems.push('the long subtitle does not give up space with an ellipsis');
+          const bounded = await page.locator('.nrl-dock-advance-sub').evaluate((s, rail) => {
+            const css = getComputedStyle(s);
+            if (s.textContent !== 'v Woolloomooloo · away') return false;
+            if (!rail) return s.scrollWidth > s.clientWidth && css.textOverflow === 'ellipsis';
+            const box = s.getBoundingClientRect();
+            const play = s.closest('.nrl-dock-play-group');
+            const controls = play.querySelector('.nrl-dock-advance').getBoundingClientRect();
+            return box.top >= controls.bottom - 0.5 && box.bottom <= play.getBoundingClientRect().bottom
+              && box.width > controls.width && box.height <= 2 * parseFloat(css.lineHeight) + 1
+              && css.webkitLineClamp === '2';
+          }, !mouse);
+          if (!bounded) d.problems.push('the long subtitle is not contained within the available fixture space');
           if (!await page.locator('.nrl-nav [data-screen="office"] .nrl-nav-dot').isVisible()) {
             d.problems.push('the CLUB alert is missing');
           }
