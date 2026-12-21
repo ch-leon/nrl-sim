@@ -84,6 +84,7 @@ What's in the game, with the PR that added each.
 - **Save & quit.** If the game can’t save, your club stays open. Retry the save or keep playing. ([PR #1685](https://github.com/ch-leon/nrl-sim/pull/1685))
 - **Shorter Roguelite stat labels.** Cards show 46.1 → 56.1 instead of long decimal tails. Saves and matches keep their full precision. [#1388](https://github.com/ch-leon/nrl-sim/issues/1388)
 
+- **Same name, separate stats.** Two teammates can share a name without sharing tries, match XP or awards. Curfew Cover, commentary and match reports credit the player who made the play. ([PR #1686](https://github.com/ch-leon/nrl-sim/pull/1686))
 - **Roguelite week summary.** Pick appears only while a new offer still has a choice left. Taking both cards, adopting a Decree or passing from the match result clears the reminder. A partially used offer stays available. [#1383](https://github.com/ch-leon/nrl-sim/issues/1383)
 
 - **Holding a specialist for later.** If a Roguelite recruit falls short of the current squad, the card names the player to beat and shows both ratings. You can keep the offer for a later squad change. [#1304](https://github.com/ch-leon/nrl-sim/issues/1304)
@@ -103,6 +104,7 @@ What's in the game, with the PR that added each.
 - **After a dismissal.** Keyboard focus starts on New club. You can no longer open Squad or another screen behind the dismissal notice. ([PR #1696](https://github.com/ch-leon/nrl-sim/pull/1696))
 - **Prepare for a single match.** Inspect both sides of six new tactical trades, then stage one for the next eligible kick-off. A lost starter or changed tactic can put it on hold. [#1302](https://github.com/ch-leon/nrl-sim/issues/1302)
 
+- **Back from a menu.** On Squad, Back or Escape closes the gear or Sort menu first. Press Back again to leave Squad. ([PR #1697](https://github.com/ch-leon/nrl-sim/pull/1697))
 - **Train a pair.** Choose two eligible players, check their ceilings and see the cost to a mentor before training. Six partner drills can appear in a weekly pick. [#1301](https://github.com/ch-leon/nrl-sim/issues/1301)
 
 - **Turning your phone.** While the rotate message is up, the keyboard can’t change your setup behind it. Turn back to landscape to continue where you were. You can still use the opening pack and library, Card Week picks and hand, In play and signing reviews, and Last match impact and its report while holding the phone upright. ([PR #1698](https://github.com/ch-leon/nrl-sim/pull/1698))
