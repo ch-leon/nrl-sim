@@ -38,12 +38,14 @@ full version; `CLAUDE.md` only points here.
    never in a commit (`CLAUDE.md`, **Screenshots**).
 5. **Play-test.** Leon gets the live build link (https://ch-leon.github.io/nrl-sim/)
    and one line on what to try. Bugs he finds are batched into one fix-up PR.
-6. **Merge.** The PM bot merges PRs that are green and checker-approved
-   without waiting for Leon. Require `CHECKER VERDICT: APPROVE` for the current
-   PR head with the review evidence in step 3. A fresh same-provider review
-   qualifies under that fallback. A stale approval never qualifies. Tell Leon
-   only if a merge breaks something. Post one short update and stay quiet when
-   nothing changed.
+6. **Merge.** An authorised agent or maintainer can merge without waiting
+   for Leon once the current PR head has passed all CI and QA checks in step 4
+   and has an independent `CHECKER VERDICT: APPROVE` with the evidence in step 3.
+   A fresh same-provider review qualifies under that fallback. No specific bot
+   or provider is required. Check the head again at merge time. If it changed,
+   repeat review and checks. Respect explicit holds and unresolved blockers.
+   Tell Leon only if a merge breaks something. Post one short update and stay
+   quiet when nothing changed.
 7. **Release.** A merge to `main` goes to the dev site (https://nrl-sim-dev.pages.dev)
    by itself. Prod (https://play.straightcooked.com, also https://nrl-sim.pages.dev) only changes when a plain `vX.Y.Z` tag
    is pushed from `main`, and only when Leon says a build is locked in: agents never
