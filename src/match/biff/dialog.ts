@@ -84,7 +84,6 @@ export function showBiff(opts: Options): BiffHandle {
   document.body.append(ring);
   ring.oncancel = e => { e.preventDefault(); pause(!paused); };
   ring.oncontextmenu = e => e.preventDefault();
-  const view = pitch(ring.querySelector<HTMLCanvasElement>('.ground')!, kits);
   let mode:Mode = 'intro';
   let paused = false, closed = false;
   let elapsed = 0, ending = 0, freeze = 0;
@@ -367,6 +366,7 @@ export function showBiff(opts: Options): BiffHandle {
   setMode('intro');
   start.autofocus = true;
   const closeDialog = showLandscapeDialog(ring, resetInput);
+  const view = pitch(ring.querySelector<HTMLCanvasElement>('.ground')!, kits);
   frame = requestAnimationFrame(loop);
   return {close};
 }
