@@ -129,6 +129,19 @@ export interface LandscapeGuard {
 }
 
 let landscapeFocus: HTMLElement | null = null;
+const landscapeDialogs = new Map<HTMLDialogElement, (() => void) | undefined>();
+
+/** Keep a match dialog's contents and state while removing its native modal block in portrait. */
+export function showLandscapeDialog(dialog: HTMLDialogElement, onSuspend?: () => void): () => void {
+  const opener = document.activeElement;
+  landscapeDialogs.set(dialog, onSuspend);
+  if (!document.documentElement.classList.contains(ROTATE_ON_CLASS)) dialog.showModal();
+  return () => {
+    if (!landscapeDialogs.delete(dialog)) return;
+    dialog.close();
+    if (opener instanceof HTMLElement && opener.isConnected) restoreFocusWhenUncovered(opener);
+  };
+}
 
 /** Return focus to an opener after closing its screen, waiting for landscape if covered. */
 export function restoreFocusWhenUncovered(opener: HTMLElement): void {
@@ -194,10 +207,19 @@ export function initLandscapeGuard(opts: LandscapeGuardOpts): LandscapeGuard {
     const blocked = gate === 'rotate';
     const html = document.documentElement;
     if (blocked !== html.classList.contains(ROTATE_ON_CLASS)) {
-      if (blocked) landscapeFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const active = document.activeElement;
+      if (blocked) landscapeFocus = active instanceof HTMLElement ? active : null;
       html.classList.toggle(ROTATE_ON_CLASS, blocked);
+      for (const [dialog, onSuspend] of landscapeDialogs) {
+        if (blocked) {
+          // Hiding a native modal leaves the rest of the document inert until it closes.
+          dialog.close();
+          onSuspend?.();
+        } else {
+          dialog.showModal();
+        }
+      }
       if (!blocked) {
-        const active = document.activeElement;
         if (landscapeFocus?.isConnected && (card.contains(active) || active === document.body)) {
           landscapeFocus.focus({ preventScroll: true });
         }
