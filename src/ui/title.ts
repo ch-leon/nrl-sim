@@ -56,6 +56,7 @@ import { currentCareerMode } from '../labs/coordinateSwitch';
 import { watchLogoTaps } from '../labs/logoUnlock';
 import { careerNamespace } from '../core/storage/local';
 import { acquireSlotWriterSession, releaseSlotWriterSession, slotWriterLocksSupported, withSlotWriter } from '../core/storage/writerSession';
+import { reloadApp } from './back';
 
 export type TitleChoice = {
   prologue?: Prologue;
@@ -147,15 +148,28 @@ ${MOTION_CSS}
 .nrl-title-main-loading { align-items: center; gap: 14px; }
 .nrl-title-main-loading h1 { font-size: min(4.75rem, 13vw); }
 .nrl-title-main-loading .nrl-title-parent :is(.nrl-parent-lead, .nrl-wordmark-accent) { font-size: 0.8125rem; }
-/* No percentage: the work says nothing of how far along it is, so the bar runs without one. */
-.nrl-title-bar { position: relative; width: min(280px, 70vw); height: 4px; margin-top: 18px; border-radius: 2px; background: ${C.raised}; overflow: hidden; }
-.nrl-title-bar-run { position: absolute; inset: 0; background: linear-gradient(90deg, transparent 0 40%, ${C.accent} 40% 56%, transparent 56% 100%);
-  background-size: 250% 100%; background-position: 50% 0; }
+/* Above the dock, below modal and rotation controls. Move a ball along the rail
+   using transforms so the compositor can keep moving it during setup tasks. */
+[data-nrl-league-loading] { z-index: 60; }
+.nrl-title-bar { position: relative; width: min(280px, 70vw); height: 24px; margin-top: 4px; }
+.nrl-title-bar::before { content: ''; position: absolute; inset: 10px 0; border-radius: 2px; background: ${C.raised}; }
+.nrl-title-bar-run { position: absolute; inset: 0; display: grid; place-items: center; }
+.nrl-title-bar-run::before { content: ''; position: absolute; width: 38%; height: 4px;
+  background: linear-gradient(90deg, transparent, ${C.accent} 40% 60%, transparent); }
+.nrl-title-bar-run::after { content: ''; width: 24px; height: 15px; transform: rotate(-28deg);
+  border-radius: 66% 34% 66% 34% / 60% 40% 60% 40%; box-shadow: 0 0 0 2px ${C.ink};
+  background: linear-gradient(${C.navy}, ${C.navy}) center / 7px 2px no-repeat,
+    linear-gradient(90deg, ${C.accent} 0 21%, ${C.text} 21% 79%, ${C.accent} 79%); }
 @media (prefers-reduced-motion: no-preference) {
-  .nrl-title-bar-run { animation: nrl-title-run calc(var(--nrl-dur-sheet) * 8) linear infinite; }
+  .nrl-title-bar-run { animation: nrl-title-run calc(var(--nrl-dur-sheet) * 6) var(--nrl-ease-in-out) infinite alternate; }
+  .nrl-title-bar-run::after { animation: nrl-title-spin calc(var(--nrl-dur-sheet) * 4) linear infinite; }
 }
-@keyframes nrl-title-run { from { background-position: 100% 0; } to { background-position: 0% 0; } }
-.nrl-title-doing { margin: 0; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 0.6875rem; letter-spacing: 0.16em;
+@keyframes nrl-title-run {
+  from { transform: translateX(max(-40%, var(--nrl-rise) * -10)); }
+  to { transform: translateX(min(40%, var(--nrl-rise) * 10)); }
+}
+@keyframes nrl-title-spin { from { transform: rotate(-28deg); } to { transform: rotate(332deg); } }
+.nrl-title-doing { margin: 0; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 0.8125rem; letter-spacing: 0.1em;
   text-transform: uppercase; color: ${C.text2}; }
 .nrl-title-tip { margin: 12px 0 0; max-width: 40rem; text-align: center; font-size: 0.8125rem; line-height: 1.4; color: ${C.muted}; }
 .nrl-title-tip b { font-weight: 600; color: ${C.text}; }
@@ -497,7 +511,7 @@ export function loadingTip(now = Date.now()): string {
  * parent line, a bar that runs (the set-up reports no progress, so it shows none), what it is
  * doing, and a tip at the foot.
  */
-export function showLeagueLoading(root: HTMLElement): HTMLElement {
+export function showLeagueLoading(root: HTMLElement, mode: TitleChoice['mode'] = 'new') {
   const overlay = mk('div', 'nrl-title');
   overlay.setAttribute('data-nrl-league-loading', '');
   overlay.setAttribute('role', 'status');
@@ -508,10 +522,12 @@ export function showLeagueLoading(root: HTMLElement): HTMLElement {
   for (const e of titleHeading()) main.appendChild(e);
   const bar = mk('div', 'nrl-title-bar');
   bar.setAttribute('role', 'progressbar');
-  bar.setAttribute('aria-label', 'Preparing your leagues');
+  bar.setAttribute('aria-labelledby', 'nrl-loading-stage');
   bar.appendChild(mk('span', 'nrl-title-bar-run'));
   main.appendChild(bar);
-  main.appendChild(mk('p', 'nrl-title-doing', 'Preparing your leagues…'));
+  const stage = mk('p', 'nrl-title-doing', mode === 'new' ? 'Preparing your leagues…' : 'Opening your club…');
+  stage.setAttribute('id', 'nrl-loading-stage');
+  main.appendChild(stage);
   overlay.appendChild(main);
   const hint = loadingTip();
   if (hint) {
@@ -521,7 +537,11 @@ export function showLeagueLoading(root: HTMLElement): HTMLElement {
     overlay.appendChild(tip);
   }
   root.appendChild(overlay);
-  return overlay;
+  return {
+    element: overlay,
+    grounds: () => { stage.textContent = 'Preparing your grounds…'; },
+    remove: () => overlay.remove(),
+  };
 }
 
 // The developer preset always uses playtest slot 1. A retry must re-read
@@ -548,7 +568,7 @@ export function showPlaytestRetry(root: HTMLElement, busy: boolean): void {
  * player's choice, after making that slot active so load()/save() target it,
  * then removes itself.
  */
-export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleChoice> {
+export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: number; message: string }): Promise<TitleChoice> {
   initReleaseNotes();
   startTitleMusic();
   return new Promise<TitleChoice>((resolve) => {
@@ -688,11 +708,27 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       // The card's one button: Continue on a season, New club where there is none to continue
       // (a retired Classic career sharing its slot with League data is never continued, #819).
       if (s.status === 'ok' && !s.classic) {
-        const cont = mkButton(isPrimary ? 'Continue ▸' : 'Continue', `data-nrl-continue-${s.slot}`, lead);
+        const retry = s.pack === 'uk' && typeof error === 'object' && error.retrySlot === s.slot ? error : undefined;
+        const label = retry ? 'Reload to retry' : isPrimary ? 'Continue ▸' : 'Continue';
+        const cont = mkButton(label, `data-nrl-continue-${s.slot}`, lead);
         cont.addEventListener('click', () => {
-          if (renderedGeneration === slotScreenGeneration) void finish(s.slot, { mode: 'continue' });
+          if (renderedGeneration !== slotScreenGeneration) return;
+          // Another tab may have replaced this career since the retry card was painted.
+          if (retry) {
+            const { result } = capturePlayerSlot(s.slot);
+            if (result.status === 'ok' && result.state.pack === 'uk') {
+              reloadApp(); // A fresh page can retry a failed module import.
+              return;
+            }
+          }
+          void finish(s.slot, { mode: 'continue' });
         });
         card.appendChild(cont);
+        if (retry) {
+          const notice = mk('div', 'nrl-title-retry', retry.message);
+          notice.setAttribute('role', 'alert');
+          card.appendChild(notice);
+        }
       } else if (s.status !== 'future') {
         const newBtn = mkButton(isPrimary ? 'New club ▸' : 'New club', `data-nrl-new-${s.slot}`, lead);
         newBtn.addEventListener('click', newClub);
@@ -1409,7 +1445,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
     const renderTitle = (retired: boolean): void => {
       const inspection = inspectTitle();
       const { summaries } = inspection;
-      if (error) showSlots(error, 'danger', inspection);
+      if (error) showSlots(typeof error === 'string' ? error : undefined, 'danger', inspection);
       else if (retired) showSlots(CLASSIC_RETIRED_TEXT, 'info', inspection);
       else if (commercialEnabled() && typeof location !== 'undefined' && location.hash === '#replay-prologue') {
         history.replaceState(null, '', location.pathname + location.search);
