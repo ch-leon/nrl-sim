@@ -17,17 +17,20 @@ full version; `CLAUDE.md` only points here.
    unresolved decisions and external requirements. Mark unknowns explicitly.
    Say "none found" only after checking. Link blocking issues in GitHub when possible.
    Recheck before building, including issues Leon opened directly.
-2. **Build.** Orca, direct local sessions and cloud sessions share this process.
+2. **Build.** Use Codex, Claude Code or Cursor according to availability.
+   Orca is an optional app for organising workspaces and agent chats.
+   Direct local and cloud sessions follow the same process.
    Check for an existing owner or branch before starting. Fetch the latest main
    and use a separate worktree or isolated cloud checkout per change. Keep main
    clean. Continue existing work on its agreed branch. One writer at a time per
    branch, one change per PR. Big refactors run alone.
 3. **Check.** Prefer a different AI provider. When unavailable, use a fresh
    independent session with the same provider. Never self-approve or resume the
-   builder's conversation for review. Give the checker the issue, requirements,
-   current PR diff and test evidence. The checker independently inspects the
-   change, reports problems without editing and records the provider, independent
-   session, reviewed commit and verdict on the PR. Recheck after new commits.
+   builder's conversation for review. The checker must have had no role in
+   implementation. Compare the final diff and test evidence against the issue's
+   “done when” criteria. Report findings without editing. Record the provider,
+   model if known, confirmation of a separate session, reviewed commit SHA and
+   verdict on the PR. Explain any same-provider fallback. Recheck new commits.
    If no independent session is available, leave review pending.
 4. **Prove.** CI must be green: `check`, the `webkit (<group>)` shards and the
    `webkit` aggregate on the PR, plus the QA workflow (nightly, or run on demand).
@@ -36,9 +39,11 @@ full version; `CLAUDE.md` only points here.
 5. **Play-test.** Leon gets the live build link (https://ch-leon.github.io/nrl-sim/)
    and one line on what to try. Bugs he finds are batched into one fix-up PR.
 6. **Merge.** The PM bot merges PRs that are green and checker-approved
-   ("CHECKER VERDICT: APPROVE" from an independent checker) without waiting for
-   Leon, and tells Leon only if a merge breaks something. Post one short update,
-   and stay quiet when nothing changed.
+   without waiting for Leon. Require `CHECKER VERDICT: APPROVE` for the current
+   PR head with the review evidence in step 3. A fresh same-provider review
+   qualifies under that fallback. A stale approval never qualifies. Tell Leon
+   only if a merge breaks something. Post one short update and stay quiet when
+   nothing changed.
 7. **Release.** A merge to `main` goes to the dev site (https://nrl-sim-dev.pages.dev)
    by itself. Prod (https://play.straightcooked.com, also https://nrl-sim.pages.dev) only changes when a plain `vX.Y.Z` tag
    is pushed from `main`, and only when Leon says a build is locked in: agents never
