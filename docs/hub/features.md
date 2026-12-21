@@ -71,6 +71,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Import during a match.** Replace a career from the pause menu and the incoming club keeps its own match progress. ([PR #1684](https://github.com/ch-leon/nrl-sim/pull/1684))
 - **Side navigation on every landscape phone and tablet.** The week, club tabs and Play Week sit down the left in the browser and in the native apps, including on narrow phones and at Large and Larger text. The rail stays slim on narrow screens, the week menu opens beside it, and the sheets use the height the bottom bar used to take. Desktop keeps the bottom dock.
 - **Club names read in full at full time.** The full-time card no longer cuts long club names short ("CAVEHOLE CRUSH…"). Each name wraps onto a second or third line beside the score, a little smaller on a short phone, and the card still fits without scrolling at 844×390 and 568×320, at Larger text too. [#1713](https://github.com/ch-leon/nrl-sim/issues/1713)
 - **Native Settings.** Open the studio privacy policy or support page before starting a career or while playing. The optional native closed test keeps the whole career free and disables analytics and developer settings.
@@ -93,6 +94,7 @@ What's in the game, with the PR that added each.
 - **Updating with two clubs open.** Reloading a new version in one tab leaves the other tab’s match running. You can update that tab after full time. ([PR #1694](https://github.com/ch-leon/nrl-sim/pull/1694))
 - **Start Roguelite from New club.** Choose Roguelite on the Start screen, open eight cards and play a Local or unlocked Academy career. Save slots show which runs are Roguelite. Management stays selected for every fresh setup. [#1313](https://github.com/ch-leon/nrl-sim/issues/1313)
 
+- **UK careers offline.** Opening a UK career online stores its league pack for offline play. If the pack is missing, the title screen offers a retry and keeps other careers available. ([PR #1695](https://github.com/ch-leon/nrl-sim/pull/1695))
 - **Six ways to fund a club.** Compare the full cost, contribution and amount due for facilities, plays and player deals, or back a veteran to start. The new Roguelite catalogue now contains 120 definitions across all sources. [#1303](https://github.com/ch-leon/nrl-sim/issues/1303)
 
 - **Prepare for a single match.** Inspect both sides of six new tactical trades, then stage one for the next eligible kick-off. A lost starter or changed tactic can put it on hold. [#1302](https://github.com/ch-leon/nrl-sim/issues/1302)
