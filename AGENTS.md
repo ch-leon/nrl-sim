@@ -11,13 +11,24 @@ full version; `CLAUDE.md` only points here.
 ## Development process
 
 1. **Issues.** Work comes in as GitHub issues, each with a plain "done when" line.
-   Leon sometimes opens issues himself straight from a Claude planning session.
-   Treat those like any other issue and pick them up from the issue list.
-2. **Build.** Any of Cursor cloud agents, Claude Code or Codex, whichever has usage
-   left (the split shifts with usage). One change per PR. Big refactors run alone.
-3. **Check.** Always a different tool from the one that built it. The checker
-   reviews against the issue's "done when" line and the diff, and lists problems
-   rather than rewriting.
+   Before filing, check current main, related issues, open and merged PRs and
+   affected systems for overlap, dependencies and blockers. Include **Depends on**,
+   **Blocked by** and **Blocks** with links and what must happen first. Include
+   unresolved decisions and external requirements. Mark unknowns explicitly.
+   Say "none found" only after checking. Link blocking issues in GitHub when possible.
+   Recheck before building, including issues Leon opened directly.
+2. **Build.** Orca, direct local sessions and cloud sessions share this process.
+   Check for an existing owner or branch before starting. Fetch the latest main
+   and use a separate worktree or isolated cloud checkout per change. Keep main
+   clean. Continue existing work on its agreed branch. One writer at a time per
+   branch, one change per PR. Big refactors run alone.
+3. **Check.** Prefer a different AI provider. When unavailable, use a fresh
+   independent session with the same provider. Never self-approve or resume the
+   builder's conversation for review. Give the checker the issue, requirements,
+   current PR diff and test evidence. The checker independently inspects the
+   change, reports problems without editing and records the provider, independent
+   session, reviewed commit and verdict on the PR. Recheck after new commits.
+   If no independent session is available, leave review pending.
 4. **Prove.** CI must be green: `check`, the `webkit (<group>)` shards and the
    `webkit` aggregate on the PR, plus the QA workflow (nightly, or run on demand).
    Nothing is done on an agent's say-so. Screenshots go in the PR or the CI artifact,
@@ -43,6 +54,19 @@ status and evidence. Keep open questions visible in the spec or roadmap.
 Save playtest findings and delivery evidence in the PR or the relevant
 `docs/status/` report. Follow the [project maintenance guide](docs/project/maintenance.md)
 for scheduled reviews, release evidence and work that needs Leon's decision.
+
+## Switching tools or closing a workspace
+
+Keep decisions in the repo and progress on the GitHub issue or PR. Before a
+handover, push the intended commits to the task branch and record the branch,
+commit, finished work, evidence, blockers and next action. Confirm the receiving
+session can access that revision before handing over writing. Keep private files
+and unrelated changes out of uploads. Check what the provider will transfer.
+Orca is optional. Use GitHub to resume work from any supported environment.
+
+Before removing a worktree, check for active sessions, uncommitted or untracked
+work, local-only commits and changes missing from main, including after squash
+merges. Preserve uncertain or unmerged work and confirm before discarding it.
 
 ## Checks
 
