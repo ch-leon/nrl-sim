@@ -58,6 +58,10 @@ and big-moment animation work follow that release and phone play-test.
   Its visual offset returns to zero within four ticks. Ground position,
   lift, spin, camera and outcome still come from the match. Rebuild the
   contact point from the recorded kick when seeking straight into it.
+- Every kick shares one swing (`src/labs/art/trial/swing.ts`, #1618): gather,
+  load, drop, contact, drive, extend and step down. The support boot is fixed and
+  the hips stay just ahead of it, within 6 px, throughout. Punt, grubber, drop kick and
+  goal kick differ only in their key poses; the strike points stay in `strike.ts`.
 - Only an awarded scorer who still holds the ball uses the trial finish
   (#1424). At the award, replay the last carry or catch using the stored
   distance and catch tick. Turn into the in-goal, roll the oval flat under
@@ -150,7 +154,12 @@ and big-moment animation work follow that release and phone play-test.
   half a cycle behind, so beats 2 and 5 are flight with both boots off the turf.
   The far arm pumps against the near leg and the near arm against the far leg; a
   carry keeps the ball tucked while the far arm swings. Standing players breathe
-  over two frames (the chest rises a pixel). Proportions, palette and the 44×40
+  over two frames (the chest rises a pixel). In the 88 px art a man standing out
+  of the play also makes small movements on his own clock
+  (`src/labs/art/trial/standing.ts`, #1724): ten shared pictures, the full set only
+  while the ball is dead, and just a weight shift or a look from 15 m away while it
+  is live. Only the side without the ball points, so no arm reads as a call for a
+  pass (#672). Proportions, palette and the 44×40
   frame are unchanged. Run and carry pictures key on the stride alone and idle on
   its two breaths, so the busiest five seconds of seed 11 request 465 distinct
   frames, inside the 512-frame cache (407 before the jogging frames).
