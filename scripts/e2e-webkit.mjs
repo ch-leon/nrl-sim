@@ -83,6 +83,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //   npm run e2e:webkit -- --sponsors-only          (#1023 Club ▸ Sponsors: no board, two sit-downs, signed, reload, match report; #1014 the two gear sponsors; #1062 taking a sign down)
 //   npm run e2e:webkit -- --lab-replay-only        (#1406 seed-1 wrap and restart)
 //   npm run e2e:webkit -- --grounds-only            (#1721 grandstand levels, with pictures)
+//   npm run e2e:webkit -- --match-weather-only     (#1613 rain and wind, Reduce Motion on and off mid-match)
 //   npm run e2e:webkit -- --try-shot-only          (#1568 the camera on a try scorer, Play on; saves a clip)
 //   npm run e2e:webkit -- --recruit-sign-bar-only (#1744 Sign whole with long player lines and a notice up)
 //   npm run e2e:webkit -- --squad-dialog-only      (#1235 player-dialog ownership and focus)
@@ -107,6 +108,7 @@ import { runPortrait } from './e2e-webkit/portrait/portrait.mjs';
 import { runPauseSettings } from './e2e-webkit/match/pauseSettings.mjs';
 import { runScrums } from './e2e-webkit/match/scrums.mjs';
 import { runLabReplay } from './e2e-webkit/match/labReplay.mjs';
+import { runMatchWeather } from './e2e-webkit/match/matchWeather.mjs';
 import { runTryShot } from './e2e-webkit/match/tryShot.mjs';
 import { runCornerScrumLab } from './e2e-webkit/match/cornerScrumLab.mjs';
 import { runRecruit, runRecruitTutorial } from './e2e-webkit/screens/recruit.mjs';
@@ -182,6 +184,7 @@ const SECTIONS = [
   ['runPauseSettings', (b) => runPauseSettings(b)],
   ['runScrums', (b) => runScrums(b)],
   ['runLabReplay', (b) => runLabReplay(b)],
+  ['runMatchWeather', (b) => runMatchWeather(b)],
   ['runTryShot', (b) => runTryShot(b)],
   ['runCornerScrumLab', (b) => runCornerScrumLab(b)],
   ['runTutorialWalk', async (b) => { let f = 0; for (const run of WALK_RUNS) f += await runTutorialWalk(b, run); return f; }],
@@ -222,7 +225,7 @@ const SECTIONS = [
 const GROUPS = {
   match: [
     'runDecisionsTraits', 'runCardTray', 'runExpansionIntro', 'runSponsorCards', 'runPlaytest',
-    'runPauseSettings', 'runScrums', 'runLabReplay', 'runTryShot', 'runCornerScrumLab', 'runTutorialWalk', 'runSquadDialog',
+    'runPauseSettings', 'runScrums', 'runLabReplay', 'runMatchWeather', 'runTryShot', 'runCornerScrumLab', 'runTutorialWalk', 'runSquadDialog',
     'runBuildCards', 'runClubSetup', 'runCoachName', 'runCoachCalls', 'runLabsControls',
     'runPlaybook', 'runMatchPlays', 'runGrandFinalWeek',
   ],
@@ -287,6 +290,7 @@ const CALLS_ONLY = argv.includes('--coach-calls-only');
 const PLAYBOOK_ONLY = argv.includes('--playbook-only');
 const PLAYS_ONLY = argv.includes('--match-plays-only');
 const LAB_REPLAY_ONLY = argv.includes('--lab-replay-only');
+const MATCH_WEATHER_ONLY = argv.includes('--match-weather-only');
 const TRY_SHOT_ONLY = argv.includes('--try-shot-only');
 const SCRUMS_ONLY = argv.includes('--scrums-only');
 const DEV_ONLY = argv.includes('--dev-settings-only');
@@ -343,6 +347,8 @@ const plan = PROLOGUE_ONLY
   ? [['runCoachCalls', (b) => runCoachCalls(b, [[667, 375], [844, 390]])]]
   : LAB_REPLAY_ONLY
   ? SECTIONS.filter(([n]) => n === 'runLabReplay')
+  : MATCH_WEATHER_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runMatchWeather')
   : TRY_SHOT_ONLY
   ? SECTIONS.filter(([n]) => n === 'runTryShot')
   : SCRUMS_ONLY
