@@ -6,6 +6,7 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **22 December 2026 · Approved (Leon); size awaiting lab sign-off.** Morale counts on match day. Each player's own morale moves his Handling and Footy IQ, never his speed or strength, sized so a happy squad (70) wins about 3 or 4 more matches in 100 than a neutral one. It replaces a morale modifier the live sim never read. Card Week leaves it out, because its cards were balanced without it; whether it should join is open. [Tuning and evidence](../../../specs/BAK-208-tuning.md#morale-in-the-match)
 - **21 December 2026 · Approved (Leon).** [Independent review when only one provider is available](independent-session-review.md).
 
 - **20 December 2026 · Approved.** Native closed-testing builds are cut from `main` with a build switch (`NRL_CLOSED_TEST=1`, the `closed_test` input of the Play bundle workflow). The switch keeps the game free and turns off analytics, error reporting and Developer settings, and the run fails if the analytics client is in the bundle. Normal builds are unchanged with it off. Build 8 was cut from an unmerged branch; this puts the switch on `main`. [Play bundle](../../../android-test-build.md#play-store-bundle-closed-testing)
