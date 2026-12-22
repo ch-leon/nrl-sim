@@ -29,7 +29,7 @@ import { mix, noise2, shade } from '../pixel';
 import { FIELD_LONG, FIELD_WIDE, IN_GOAL_DEPTH, TEN_METRES, bonusZoneGrid } from '../../scenes/matchField';
 import { Canvas3D, isoProject, isoUnproject, noiseTile, sampleTile, whiteTile, type NoiseTile, type P3 } from './iso3d';
 import { drawText, textWidth } from './font';
-import { paintSurrounds, surroundGround, type StadiumFootprint } from './surrounds';
+import { layParkland, paintSurrounds, surroundGround, type StadiumFootprint } from './surrounds';
 import type { Kit } from './kit';
 import type { StadiumSigns } from '../../content/pack';
 import { activeVocab, onPackChange } from '../../content';
@@ -411,9 +411,13 @@ function paintGround(cv: Canvas3D): void {
   const shadowMix = (c: number): number => mix(c, PAL.shadow, 0.28);
   const hw = 32;
   const hh = 16;
+  layParkland(buf, tex.outside);
   for (let y = 0; y < buf.h; y++) {
     const b = (y + cv.oy + 0.5) / hh;
-    for (let x = 0; x < buf.w; x++) {
+    // Beyond the two streets there is only the grass laid above: gy falls as x grows.
+    const xAt = (gy: number): number => Math.floor((b - 2 * gy) * hw - 0.5 - cv.ox + cv.offsetX);
+    const end = Math.min(buf.w, xAt(outside.far) + 2);
+    for (let x = Math.max(0, xAt(outside.near)); x < end; x++) {
       const a = (x + cv.ox + 0.5 - cv.offsetX) / hw;
       const gx = (a + b) / 2;
       const gy = (b - a) / 2;
@@ -432,7 +436,8 @@ function paintGround(cv: Canvas3D): void {
       } else if (gx >= X0 && gx <= X1 && gy >= Y0 && gy <= Y1) {
         c = concourseColor(gx, gy);
       } else {
-        c = outside(gx, gy, x, y);
+        c = outside.color(gx, gy, x, y);
+        if (c < 0) continue;
       }
       const i = (y * buf.w + x) * 4;
       d[i] = (c >> 16) & 0xff;

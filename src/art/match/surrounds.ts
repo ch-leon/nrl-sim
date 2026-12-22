@@ -102,11 +102,41 @@ function builtUp(l: Layout, gx: number, gy: number, pad: number): boolean {
 
 // ── Ground ──────────────────────────────────────────────────────────────────
 
-/** The colour of the ground outside the concourse. `x`, `y` are buffer pixels, for the grain. */
-export type GroundColor = (gx: number, gy: number, x: number, y: number) => number;
+/** The grass tile's size: a power of two each way, so rows of it tile across the picture. */
+const TURF_W = 512;
+const TURF_H = 256;
 
-/** The ground's painter for a stadium: roads, bays, paving and grass, flat and cheap (it runs for every pixel). */
-export function surroundGround(f: StadiumFootprint, clump: NoiseTile): GroundColor {
+/**
+ * Lay parkland over the whole buffer, a copied row at a time. The ground pass then only
+ * has to look at the pixels between the two streets (surroundGround's `near` and `far`).
+ */
+export function layParkland(buf: PixelBuffer, clump: NoiseTile): void {
+  const turf = new PixelBuffer(TURF_W, TURF_H);
+  for (let y = 0; y < TURF_H; y++) {
+    for (let x = 0; x < TURF_W; x++) {
+      const n = sampleTile(clump, x >> 1, y);
+      turf.set(x, y, n < 0.36 ? GRASS[0] : n > 0.66 ? GRASS[2] : GRASS[1]);
+    }
+  }
+  for (let y = 0; y < buf.h; y++) {
+    const row = (y % TURF_H) * TURF_W * 4;
+    for (let x = 0; x < buf.w; x += TURF_W) {
+      buf.data.set(turf.data.subarray(row, row + Math.min(TURF_W, buf.w - x) * 4), (y * buf.w + x) * 4);
+    }
+  }
+}
+
+/** What is painted over the parkland. */
+export interface SurroundGround {
+  /** The colour at a grid point outside the concourse, or -1 for grass. `x`, `y` are buffer pixels, for the grain. */
+  color(gx: number, gy: number, x: number, y: number): number;
+  /** The gy range that holds everything but grass. */
+  near: number;
+  far: number;
+}
+
+/** The ground's painter for a stadium: roads, bays and paving, flat and cheap. */
+export function surroundGround(f: StadiumFootprint, clump: NoiseTile): SurroundGround {
   const l = layoutFor(f);
   const { park, drive, path, paveX, paveY } = l;
   const pathX0 = f.hillFar - 0.6;
@@ -127,27 +157,33 @@ export function surroundGround(f: StadiumFootprint, clump: NoiseTile): GroundCol
     return sampleTile(clump, x, y) > 0.62 ? ASPHALT_WORN : ASPHALT;
   };
 
-  return (gx, gy, x, y) => {
-    if (gy >= l.street[0] && gy <= l.street[1]) return road(gy - l.street[0], gx, x, y);
-    if (gy >= l.back[0] && gy <= l.back[1]) return road(gy - l.back[0], gx, x, y);
-    if (gx >= park.x0 && gx <= park.x1) {
-      if (gy >= park.y0 && gy <= park.y1) return bays(gx, gy, x, y);
-      if (gx >= drive[0] && gx <= drive[1] && gy > park.y1 && gy < l.street[0]) return ASPHALT;
-      if (gy > park.y0 - 0.07 && gy < park.y1 + 0.07) return KERB;
+  const [street0, street1] = l.street;
+  const [back0, back1] = l.back;
+  const [path0, path1] = path;
+
+  const color = (gx: number, gy: number, x: number, y: number): number => {
+    if (gy > street1 || gy < back0) return -1;
+    if (gy >= street0) return road(gy - street0, gx, x, y);
+    if (gy <= back1) return road(gy - back0, gx, x, y);
+    if (gx < pathX0) {
+      if (gx <= path0 || gx >= path1) return -1;
+      return sampleTile(clump, x + 31, y + 7) > 0.55 ? GRAVEL_DARK : GRAVEL;
     }
-    const near = gy > f.y1 && gy < paveY && gx > pathX0 && gx < paveX;
-    const end = gx > f.x1 && gx < paveX && gy > f.y0 && gy < paveY;
-    if (near || end) {
+    if (gx >= park.x0) {
+      if (gx > park.x1) return -1;
+      if (gy >= park.y0 && gy <= park.y1) return bays(gx, gy, x, y);
+      if (gx >= drive[0] && gx <= drive[1] && gy > park.y1) return ASPHALT;
+      return gy > park.y0 - 0.07 && gy < park.y1 + 0.07 ? KERB : -1;
+    }
+    // The footpath round the near touchline and the near dead-ball end.
+    if (gx < paveX && gy < paveY && (gy > f.y1 || (gx > f.x1 && gy > f.y0))) {
       const sx = gx * 1.5 - Math.floor(gx * 1.5);
       const sy = gy * 1.5 - Math.floor(gy * 1.5);
       return sx < 0.05 || sy < 0.05 ? PAVING_SEAM : PAVING;
     }
-    if (gx > path[0] && gx < path[1] && gy > l.back[1] && gy < l.street[0]) {
-      return sampleTile(clump, x + 31, y + 7) > 0.55 ? GRAVEL_DARK : GRAVEL;
-    }
-    const n = sampleTile(clump, x >> 1, y);
-    return n < 0.36 ? GRASS[0] : n > 0.66 ? GRASS[2] : GRASS[1];
+    return -1;
   };
+  return { color, near: street1, far: back0 };
 }
 
 // ── Trees and cars ──────────────────────────────────────────────────────────
