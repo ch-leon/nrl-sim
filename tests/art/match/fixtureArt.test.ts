@@ -41,7 +41,7 @@ describe('fixture art (N10.5)', () => {
   it("paints the same pixels as the scene's painters", () => {
     sameChunks(art.bg, chunkLayer('match-bg', paintBackground(offsetX, kits.home, kits.away)));
     sameChunks(art.fg, chunkLayer('match-fg', paintForeground(offsetX, kits.home, kits.away)));
-    sameAtlas(art.crowd, buildCrowdAtlas(crowdShirts(kits.home, kits.away)));
+    for (const view of ['front', 'back'] as const) sameAtlas(art.crowd[view], buildCrowdAtlas(crowdShirts(kits.home, kits.away), view));
   });
 
   it("survives a Worker's transfer: cloned with its buffers moved, then revived", () => {
@@ -52,7 +52,8 @@ describe('fixture art (N10.5)', () => {
     expect(back.bg[0]!.buf).toBeInstanceOf(PixelBuffer);
     sameChunks(back.bg, art.bg);
     sameChunks(back.fg, art.fg);
-    sameAtlas(back.crowd, art.crowd);
+    sameAtlas(back.crowd.front, art.crowd.front);
+    sameAtlas(back.crowd.back, art.crowd.back);
     expect(back.key).toBe(art.key);
   });
 
