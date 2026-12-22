@@ -705,8 +705,18 @@ export const BUILD_CSS = `
   .nrl-build-card-slot .nrl-cardpart { --nrl-cardpart-height: 188px; }
 }
 @media (max-height: 400px) {
-  .nrl-build-card-slot .nrl-cardpart { --nrl-cardpart-height: 164px; }
-  .nrl-build-card-slot .nrl-cardpart { --nrl-cardpart-picture: 70px; }
+  .nrl-build-card-slot .nrl-cardpart { --nrl-cardpart-height: 164px; --nrl-cardpart-picture: 70px; }
+  /* A whole card has to fit above the selection bar, or the tutorial can't ring it. The level
+     goes on the band, and "One only" is dropped: every building is, and the description says so. */
+  .nrl-build-card-slot .nrl-cardpart-caption {
+    position: absolute; inset-block-start: 0; inset-inline-end: 0; block-size: 22px; padding: 0 8px; background: none; border: 0;
+  }
+  .nrl-build-card-slot .nrl-cardpart-caption > .nrl-cardpart-tag { display: none; }
+  .nrl-build-card-slot .nrl-cardpart:is([data-built], :not([data-state])) .nrl-cardpart-pips > span { border-color: var(--nrl-ink); background: none; }
+  .nrl-build-card-slot .nrl-cardpart:is([data-built], :not([data-state])) .nrl-cardpart-pips > [data-pip="on"] { background: var(--nrl-ink); }
+}
+@media (max-height: 350px) {
+  .nrl-build-card-slot .nrl-cardpart { --nrl-cardpart-picture: 52px; }
 }
 .nrl-build-bar[hidden] { display: none; }
 .nrl-build-bar {
