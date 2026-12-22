@@ -6,10 +6,10 @@ import { join } from 'node:path';
 import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, setupStep } from '../common.mjs';
 
 /**
- * A new career takes its seed from the clock, and about one first match in twelve has no try.
- * This one has five, at both ends. If a sim change leaves it short, pick another seed.
+ * The new career's seed. Its first match has a try at the left, then two at the right. About one match in
+ * a hundred has no try at all, so a career left to the clock fails this check by luck.
  */
-const CAREER_SEED = 19;
+const CAREER = 552345057;
 
 /** In the page: find the next try with a second copy of the match (at the end wanted, if given), and play up to just before it. */
 function toNextTry({ before, end }) {
@@ -78,8 +78,7 @@ export async function runTryShot(browser) {
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     const check = (ok, what) => { if (!ok) problems.push(what); };
     try {
-      // Hold the wall clock at the seed through setup. Timers keep running, and it is let go before play.
-      await page.clock.setFixedTime(CAREER_SEED);
+      await page.clock.setFixedTime(new Date(CAREER)); // the same club and the same match every run
       await page.goto(BASE);
       await setupStep(page);
       await page.locator('[data-nrl-start]').tap();
@@ -102,7 +101,7 @@ export async function runTryShot(browser) {
       let end = null;
       for (const nth of ['first', 'other-end']) {
         const next = await page.evaluate(toNextTry, { before: 40, end: end && (end === 'left' ? 'right' : 'left') });
-        if (next === null) { check(nth !== 'first', `no try in the match on career seed ${CAREER_SEED}`); log(`try-shot ${W}x${H}: no later try at the other end in this match`); break; }
+        if (next === null) { check(nth !== 'first', `no try in the match on career seed ${CAREER}`); log(`try-shot ${W}x${H}: no later try at the other end in this match`); break; }
         end = next.end;
         for (const age of [6, 18, 26, 34, 42]) {
           await page.waitForFunction((t) => window.__shot.at(-1)?.tick >= t, next.award + age);
