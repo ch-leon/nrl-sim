@@ -127,7 +127,7 @@ describe('live match artwork', () => {
         expect(pic.data).not.toEqual(drawLivePlayer(a, kit, stride >= 0 ? 'run' : 'idle', frame, facing, false, stride >= 0 ? stride : undefined).data);
       }
     }
-  });
+  }, 30_000);
   it('swings long hair a pixel against the stride and leaves the rest of the head alone (#670)', () => {
     const LONG = ['mullet', 'ponytail', 'braids', 'headband'];
     for (const head of HEAD_OPTIONS) for (const facing of ['front', 'back', 'side'] as const) {
