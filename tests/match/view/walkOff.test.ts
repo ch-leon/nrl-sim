@@ -22,7 +22,7 @@ import { applyTuning } from '../../../src/match/league/tuning';
 import type { PlayerPicture } from '../../../src/match/view/playerPicture';
 import type { Snapshot } from '../../../src/match/core/snapshot';
 import seed15Whistle from '../../fixtures/seed15-whistle.json';
-import { BreakClock, CAPTAIN_SLOT, FT_BEAT_MIN_MS, FT_GONE, FT_FADE, FT_REACT, RESTART_FADE, HT_FADE, TUNNEL, breakMan, breakScene, fullTimeBeat, whistleFrame, whistlePicture } from '../../../src/match/view/walkOff';
+import { BreakClock, CAPTAIN_SLOT, FT_BEAT, FT_BEAT_MIN_MS, FT_GONE, FT_FADE, FT_REACT, RESTART_FADE, HT_FADE, TUNNEL, breakMan, breakScene, fullTimeBeat, whistleFrame, whistlePicture } from '../../../src/match/view/walkOff';
 
 interface Drawn { x: number; y: number; alpha: number; visible: boolean }
 function surface() {
@@ -350,8 +350,8 @@ describe('the beat before the full-time card (#1728)', () => {
     }
   });
 
-  it('lasts as long as the reactions at the speed being watched, never under the shortest beat', () => {
-    expect(fullTimeBeat(1)).toBe(FT_REACT * 50);
+  it('ends well inside the reactions at the speed being watched, never under the shortest beat', () => {
+    expect(FT_REACT).toBeGreaterThanOrEqual(FT_BEAT * 1.5);
     expect(fullTimeBeat(1)).toBe(2000);
     expect(fullTimeBeat(2)).toBe(1000);
     expect(fullTimeBeat(8)).toBe(FT_BEAT_MIN_MS);

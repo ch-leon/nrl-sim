@@ -488,8 +488,11 @@ function closeWithMatch(node: HTMLElement, also?: () => void): void {
   if (node.parentNode) watch.observe(node.parentNode, { childList: true });
 }
 
-/** Keep the full-time card out of sight for `ms`, or until a tap, a key or Back asks for it (#1728). Returns the way to end it. */
-function holdForBeat(wrap: HTMLElement, ms: number, open: () => void): () => void {
+/** For this long (ms) after the beat a tap still lands on nothing: the second of a quick double tap, or one meant to end the beat just as it ended. */
+const THROUGH_TAIL_MS = 400;
+
+/** Keep the full-time card out of sight for `ms`, or until a tap, a key or Back asks for it (#1728). Returns the way to end it; `gone` when the match has closed with it. */
+function holdForBeat(wrap: HTMLElement, ms: number, open: () => void): (gone?: boolean) => void {
   wrap.setAttribute('data-beat', '');
   // It takes the whole screen, so the tap that ends the beat cannot land on the card's own buttons.
   const through = button('', open, { class: 'nrl-ft-through' });
@@ -503,12 +506,17 @@ function holdForBeat(wrap: HTMLElement, ms: number, open: () => void): () => voi
   document.addEventListener('keydown', onKey);
   const offBack = setBackLayer(wrap, open);
   const timer = setTimeout(open, ms);
-  return () => {
+  let tail: ReturnType<typeof setTimeout> | undefined;
+  return (gone = false) => {
     clearTimeout(timer);
+    clearTimeout(tail);
     offBack();
     document.removeEventListener('keydown', onKey);
-    through.remove();
     wrap.removeAttribute('data-beat');
+    if (gone) { through.remove(); return; }
+    through.setAttribute('aria-hidden', 'true');
+    through.tabIndex = -1;
+    tail = setTimeout(() => through.remove(), THROUGH_TAIL_MS);
   };
 }
 
@@ -667,7 +675,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     });
   }
   // The card's own entrance: its score counts up, a final's moment plays and the ladder follows.
-  let endBeat: (() => void) | undefined;
+  let endBeat: ((gone?: boolean) => void) | undefined;
   const open = (): void => {
     if (opened) return;
     opened = true;
@@ -684,7 +692,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   else open();
   closeWithMatch(wrap, () => {
     opened = true;
-    endBeat?.();
+    endBeat?.(true);
     mission?.off();
     offWeek?.();
     offState?.();

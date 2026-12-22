@@ -171,18 +171,21 @@ describe('full-time ladder presentation', () => {
       expect(inBeat(card)).toBe(true);
       vi.advanceTimersByTime(1);
       expect(inBeat(card)).toBe(false);
-      expect(card.querySelector('.nrl-ft-through')).toBeNull();
       vi.advanceTimersByTime(motion.scoreLead - 1);
       expect(card.querySelector('.nrl-ft-ladder')).toBeNull();
       vi.advanceTimersByTime(1);
       expect(card.querySelector('.nrl-ft-ladder')).toBeTruthy();
     });
 
-    it('goes straight to the card on a tap, once', () => {
+    it('goes straight to the card on a tap, and keeps the second of a double tap off its buttons', () => {
       const card = showScoreCard(2000);
       vi.advanceTimersByTime(300);
       card.querySelector<HTMLElement>('.nrl-ft-through')!.click();
       expect(inBeat(card)).toBe(false);
+      vi.advanceTimersByTime(350);
+      card.querySelector<HTMLElement>('.nrl-ft-through')!.click(); // still over the card
+      vi.advanceTimersByTime(50);
+      expect(card.querySelector('.nrl-ft-through')).toBeNull();
       vi.advanceTimersByTime(5000);
       expect(card.querySelector('[data-back-to-club]')).toBeTruthy();
     });

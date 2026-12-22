@@ -19,10 +19,12 @@ import type { Frame } from './kickLayer';
 export const TUNNEL = { x: FIELD_LENGTH / 2, y: FIELD_WIDTH + 6, sideM: 3 } as const;
 /** Walking pace off the field, metres a tick (2.4 m/s). */
 export const WALK_M = 0.12;
-/** Full time: ticks of celebration or dejection on the spot before they walk (the card waits for them, `fullTimeBeat`); when they start to fade, and are gone. */
-export const FT_REACT = 40;
-export const FT_FADE = 116;
-export const FT_GONE = 156;
+/** Full time: ticks of celebration or dejection on the spot before they walk; when they start to fade, and are gone. */
+export const FT_REACT = 60;
+export const FT_FADE = 136;
+export const FT_GONE = 176;
+/** Ticks of the reactions the full-time card waits for (`fullTimeBeat`). Well inside them: a slow device's frame clock runs ahead of the real time the card keeps. */
+export const FT_BEAT = 40;
 /** The card never opens sooner than this after a watched whistle (real ms), however fast the match was playing. */
 export const FT_BEAT_MIN_MS = 500;
 /** Half-time: they walk from the whistle and are gone by the end of the sim's break; this many ticks of fade. */
@@ -105,7 +107,7 @@ export function whistleFrame(s: Snapshot, world: (p: { x: number; y: number }) =
 
 /** Real ms the full-time card leaves the pitch in view at this playing speed (#1728): the reactions, two seconds at ×1. */
 export function fullTimeBeat(speed: number): number {
-  return Math.max(FT_BEAT_MIN_MS, FT_REACT * TICK_MS / Math.max(1, speed));
+  return Math.max(FT_BEAT_MIN_MS, FT_BEAT * TICK_MS / Math.max(1, speed));
 }
 
 /**

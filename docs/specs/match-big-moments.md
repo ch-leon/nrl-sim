@@ -223,16 +223,18 @@ where each man is drawn and fades him; the sim's positions are untouched.
   of it, and fade over the last 20 ticks of the sim's break (`halfTimeTicks`, 60). The
   second half's kick-off fades them in on their spots over 8 ticks, so nobody is seen
   where the sim puts them for the restart.
-- **Full time:** for 40 ticks the winners celebrate on the spot, each his own way
+- **Full time:** for 60 ticks the winners celebrate on the spot, each his own way
   (`fistPump`, `celebrate` or `point`, from his identity), and the losers stand hands on
   hips or hands on head (#667's poses); then everyone walks off, the losers in the spent
-  trudge (#666), fading from 116 to 156 ticks. A draw has no reactions. A man still holding
+  trudge (#666), fading from 136 to 176 ticks. A draw has no reactions. A man still holding
   the ball puts it down.
 - **The beat before the full-time card (#1728):** the result is final, and saved, at the
-  whistle. Only the card waits. `match:finished` carries `beatMs` (`fullTimeBeat`): the 40
-  ticks at the speed being watched (key moments' slower pace included), so 2 s at 1×, 1 s at
-  2× and never under 0.5 s. A tap anywhere, Enter, Space, Escape or Back opens the card at
-  once. The final's moment, the score count-up and the ladder start when the card opens.
+  whistle. Only the card waits. `match:finished` carries `beatMs` (`fullTimeBeat`): 40 of the
+  60 ticks at the speed being watched (key moments' slower pace included), so 2 s at 1×, 1 s
+  at 2× and never under 0.5 s. The reactions outlast it because a slow device's frame clock
+  runs ahead of real time. A tap anywhere, Enter, Space, Escape or Back opens the card at
+  once. For 0.4 s after it opens taps land on nothing, so a double tap cannot leave. The
+  final's moment, the score count-up and the ladder start when the card opens.
 - **The camera for it:** `whistleFrame` finds the spot with the most winners (up to five) and
   some losers (up to three), clear of the score bug and nearest the ball on a tie. If the
   match's own zoom cannot hold three winners and two losers it stands one step further out.

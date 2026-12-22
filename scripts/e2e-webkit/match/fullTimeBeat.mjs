@@ -9,6 +9,9 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
 const WON = ['celebrate', 'fistPump', 'point'];
 const LOST = ['handsOnHead', 'handsOnHips', 'armsFolded'];
 
+/** The new career's seed. Its first match is decided, so there are winners and losers to look for. */
+const CAREER = 552321272;
+
 /** In the page: play up to just before the whistle (or to mid-match, to Skip from), and note each frame what is on screen. */
 function toTheWhistle(skip) {
   const s = window.__nrlGame.scene.getScene('Match'), pb = s.playback;
@@ -32,7 +35,9 @@ function toTheWhistle(skip) {
     const men = [];
     for (const side of ['home', 'away']) s.players[side].forEach((a, slot) => {
       const x = ((a.sprite.x - left) * cam.zoom) / density, y = ((a.groundY - 24 - top) * cam.zoom) / density;
-      if (a.sprite.visible && a.sprite.alpha > 0.9 && x > 20 && x < innerWidth - 20 && y > 70 && y < innerHeight - 10) men.push({ side, doing: doing[`${side}/${slot}`] });
+      const man = pb.runner.cur.players.find((q) => q.side === side && q.slot === slot);
+      // A sin-binned man sits it out with his arms folded, whoever won.
+      if (man && !man.binned && !man.absent && a.sprite.visible && a.sprite.alpha > 0.9 && x > 20 && x < innerWidth - 20 && y > 70 && y < innerHeight - 10) men.push({ side, doing: doing[`${side}/${slot}`] });
     });
     const card = document.querySelector('.nrl-ft-card');
     window.__whistle.push({ at: performance.now(), over: pb.finishEmitted, card: !!card && card.getClientRects().length > 0, men });
@@ -48,6 +53,7 @@ function week() {
 }
 
 async function toTheMatch(page) {
+  await page.clock.setFixedTime(new Date(CAREER)); // the same club and the same match every run
   await page.goto(BASE);
   await setupStep(page);
   await page.locator('[data-nrl-start]').tap();
@@ -83,11 +89,25 @@ export async function runFullTimeBeat(browser) {
       await page.evaluate(toTheWhistle, how === 'skipped');
       await page.waitForFunction(() => window.__whistle.some((r) => r.over), null, { polling: 16 });
       let stored;
-      if (how === 'tapped') { await page.waitForTimeout(200); await page.touchscreen.tap(W / 2, H / 2); }
+      if (how === 'tapped') {
+        // A quick double tap where Back to club is about to be: the first opens the card, the second must not press it.
+        const at = await page.evaluate(() => {
+          const wrap = document.querySelector('.nrl-mo-ft');
+          wrap.removeAttribute('data-beat');
+          const b = wrap.querySelector('[data-back-to-club]').getBoundingClientRect();
+          wrap.setAttribute('data-beat', '');
+          return [b.left + b.width / 2, b.top + b.height / 2];
+        });
+        await page.waitForTimeout(200);
+        await page.touchscreen.tap(...at);
+        await page.waitForTimeout(80);
+        await page.touchscreen.tap(...at);
+      }
       if (how === 'watched') { await page.waitForTimeout(700); await page.screenshot({ path: join(OUT, 'beat.png') }); }
       if (how === 'closed') { await page.waitForTimeout(700); stored = await ctx.storageState(); check(!(await page.locator('.nrl-ft-card').isVisible()), 'the save was read after the card had opened'); }
       await page.locator('.nrl-mo-ft [data-back-to-club]').waitFor();
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(900);
+      check(await page.locator('.nrl-ft-card').isVisible(), 'the card did not stay up');
       await page.screenshot({ path: join(OUT, 'card.png') });
       const { rows, score } = await page.evaluate(() => {
         const s = window.__nrlGame.scene.getScene('Match').playback;
@@ -98,9 +118,9 @@ export async function runFullTimeBeat(browser) {
       if (how === 'watched' || how === 'closed') check(wait > 1700 && wait < 3500, `the card opened ${wait} ms after the whistle`);
       if (how === 'tapped') check(wait < 1500, `the card opened ${wait} ms after the whistle, with a tap at 200`);
       if (how === 'skipped') check(wait < 150, `the card opened ${wait} ms after a Skip`);
-      // Both sides are there to see and reacting: just before the card, or behind it after a Skip. (They walk off as the card opens.)
+      // Both sides are there to see and reacting: just before the card, or behind it once the camera is there after a tap or a Skip.
       const winner = score.home === score.away ? null : score.home > score.away ? 'home' : 'away';
-      const last = rows[how === 'skipped' ? card + 5 : Math.max(over + 1, rows.findIndex((r) => r.at > rows[card].at - 300))].men;
+      const last = rows[how === 'skipped' || how === 'tapped' ? rows.length - 1 : Math.max(over + 1, rows.findIndex((r) => r.at > rows[card].at - 300))].men;
       const won = last.filter((m) => m.side === winner), lost = last.filter((m) => m.side !== winner);
       if (winner) {
         check(won.length >= 3 && won.every((m) => WON.includes(m.doing)), `the winners in view are doing ${won.map((m) => m.doing).join(', ') || 'nothing: none are in view'}`);
@@ -113,6 +133,7 @@ export async function runFullTimeBeat(browser) {
         again = await browser.newContext({ ...phone, storageState: stored });
         await again.addInitScript(closeWeekSummary);
         const reopened = await again.newPage();
+        await reopened.clock.setFixedTime(new Date(CAREER));
         reopened.on('pageerror', (e) => problems.push(`pageerror after reopening: ${e.message}`));
         await reopened.goto(BASE);
         await reopened.locator('[data-nrl-continue-1]').tap();
