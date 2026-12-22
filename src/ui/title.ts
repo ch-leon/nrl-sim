@@ -139,7 +139,7 @@ ${MOTION_CSS}
 .nrl-title-scene[data-ready] ~ .nrl-title-build { color: ${C.text2}; }
 .nrl-title-scene[data-ready] ~ .nrl-title-main :is(h1, h2, .nrl-title-parent, .nrl-title-label, .nrl-title-slottag, .nrl-title-swatch-why, .nrl-title-btn-text, .nrl-title-veteran, .nrl-title-build),
 .nrl-title-scene[data-ready] ~ .nrl-title-build { text-shadow: 0 0 2px ${C.ink}, 0 0 4px ${C.ink}, 0 0 8px ${C.ink}; }
-@media (prefers-reduced-motion: no-preference) { .nrl-title-scene { transition: opacity 400ms ease-out; } }
+@media (prefers-reduced-motion: no-preference) { .nrl-title-scene { transition: opacity var(--nrl-dur-sheet) var(--nrl-ease-out); } }
 /* Controls, as in the game's sheet (#604): no browser tap box, no long-press selection or callout, no double-tap zoom. */
 .nrl-title, .nrl-title * { -webkit-tap-highlight-color: transparent; }
 .nrl-title :is(button, label) { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
