@@ -84,6 +84,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //   npm run e2e:webkit -- --lab-replay-only        (#1406 seed-1 wrap and restart)
 //   npm run e2e:webkit -- --grounds-only            (#1721 grandstand levels, with pictures)
 //   npm run e2e:webkit -- --try-shot-only          (#1568 the camera on a try scorer, Play on; saves a clip)
+//   npm run e2e:webkit -- --recruit-sign-bar-only (#1744 Sign whole with long player lines and a notice up)
 //   npm run e2e:webkit -- --squad-dialog-only      (#1235 player-dialog ownership and focus)
 //   npm run e2e:webkit -- --size 956x330           (or E2E_SIZES="956x330 844x390")
 //   WEBKIT_PATH=/path/to/pw_run.sh npm run e2e:webkit
@@ -111,6 +112,7 @@ import { runCornerScrumLab } from './e2e-webkit/match/cornerScrumLab.mjs';
 import { runRecruit, runRecruitTutorial } from './e2e-webkit/screens/recruit.mjs';
 import { runBuildCards } from './e2e-webkit/screens/buildCards.mjs';
 import { runRecruitCards } from './e2e-webkit/screens/recruitCards.mjs';
+import { runRecruitSignBar } from './e2e-webkit/screens/recruitSignBar.mjs';
 import { runSquadCards, runSquadDialog } from './e2e-webkit/screens/squadCards.mjs';
 import { SCREEN_RUNS, runScreens, runLongNames } from './e2e-webkit/screens/screens.mjs';
 import { WALK_RUNS, runTutorialWalk } from './e2e-webkit/match/tutorialWalk.mjs';
@@ -186,6 +188,7 @@ const SECTIONS = [
   ['runRecruit', (b) => runRecruit(b)],
   ['runRecruitTutorial', (b) => runRecruitTutorial(b)],
   ['runRecruitCards', (b) => runRecruitCards(b)],
+  ['runRecruitSignBar', (b) => runRecruitSignBar(b)],
   ['runSquadCards', (b) => runSquadCards(b)],
   ['runSquadDialog', (b) => runSquadDialog(b)],
   ['runBuildCards', (b) => runBuildCards(b)],
@@ -232,7 +235,7 @@ const GROUPS = {
     'runWhatsNew',
     'runCardMotion', 'runCardWeek', 'runCardPlayReview', 'runRogueliteOpening', 'runLeagueSelection',
     'runOpenCupEntry', 'runWeekStart', 'runDrills', 'runKitBag', 'runSupporters',
-    'runSponsors', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runFlow',
+    'runSponsors', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runRecruitSignBar', 'runFlow',
     'runDifficulty',
   ],
   portrait: [
@@ -289,12 +292,13 @@ const SCRUMS_ONLY = argv.includes('--scrums-only');
 const DEV_ONLY = argv.includes('--dev-settings-only');
 const SQUAD_DIALOG_ONLY = argv.includes('--squad-dialog-only');
 const GROUNDS_ONLY = argv.includes('--grounds-only');
+const SIGN_BAR_ONLY = argv.includes('--recruit-sign-bar-only');
 const GROUP = argv.includes('--group') ? argv[argv.indexOf('--group') + 1] : null;
 if (argv.includes('--group') && !GROUPS[GROUP]) {
   console.error(`bad --group "${GROUP ?? ''}": want one of ${Object.keys(GROUPS).join(', ')}`);
   process.exit(2);
 }
-if (GROUP && (PROLOGUE_ONLY || ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY || LAB_REPLAY_ONLY || TRY_SHOT_ONLY || GROUNDS_ONLY)) {
+if (GROUP && (PROLOGUE_ONLY || ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY || SIGN_BAR_ONLY || LAB_REPLAY_ONLY || TRY_SHOT_ONLY || GROUNDS_ONLY)) {
   console.error('--group does not combine with a dedicated --*-only option');
   process.exit(2);
 }
@@ -307,6 +311,8 @@ const plan = PROLOGUE_ONLY
   ? SECTIONS.filter(([n]) => n === 'runGrounds')
   : SQUAD_DIALOG_ONLY
   ? SECTIONS.filter(([n]) => n === 'runSquadDialog')
+  : SIGN_BAR_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runRecruitSignBar')
   : CARDS_ONLY
   ? SECTIONS.filter(([n]) => ['runCardWeek', 'runCardTray', 'runCardPlayReview'].includes(n))
   : EVENTS_ONLY
