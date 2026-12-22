@@ -97,8 +97,8 @@ export class GroundsOccasion {
     this.lastTime = timeMs;
     // A new club's squad waits by the gate until its coach can see it leave: the welcome
     // screen slows the grounds behind it but does not stop them.
-    const waiting = this.elapsed < 1 && expansionIntroOpen();
-    if (!this.motion?.matches && !waiting) this.elapsed += deltaMs / 1000;
+    const waiting = () => this.elapsed < 1 && expansionIntroOpen();
+    if (!this.motion?.matches && !waiting()) this.elapsed += deltaMs / 1000;
     this.animate(this.motion?.matches ? 0 : this.elapsed);
   }
 
