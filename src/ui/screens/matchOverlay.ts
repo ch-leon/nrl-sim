@@ -1813,7 +1813,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       }
       if (playOnBtn) return;
       playOnBtn = button('Play on ▸', onTap, { class: 'nrl-mo-playon' });
-      playOnBtn.setAttribute('aria-label', 'Play on to the conversion');
+      playOnBtn.setAttribute('aria-label', 'Play on past the celebration');
       root.append(playOnBtn);
     },
     noteReplayBlock(ms: number): void {

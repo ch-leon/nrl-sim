@@ -34,7 +34,7 @@ const FRONT_M = 6;
 /**
  * Each slot's own place round a scorer at the left end, as an angle from the camera's side
  * (positive is towards the near touchline). It follows the side of him the sim walks that slot to
- * (live/positioning.ts) and never changes during a try, so nobody swaps sides or meets another.
+ * (live/positioning.ts) and never changes during a try, so nobody swaps sides. Two mates can still pass close on the way in.
  */
 function placeOf(slot: number): number {
   const deg = Math.PI / 180;

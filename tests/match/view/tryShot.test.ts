@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
 import { FRAME_MARGIN } from '../../../src/match/view/kickLayer';
-import { SHOT_HALF_W, SHOT_IN, SHOT_OUT, SHOT_PACE, SHOT_UP, SHOT_ZOOM_STEPS, shotFrame, shotHeld, shotPace, tryShot } from '../../../src/match/view/tryShot';
+import { SHOT_HALF_W, SHOT_IN, SHOT_OUT, SHOT_PACE, SHOT_UP, SHOT_ZOOM_STEPS, shotFrame, shotHeld, shotMargin, shotPace, tryShot } from '../../../src/match/view/tryShot';
 import { MOB_IN, MOB_HOLD, MOB_OPEN, tryScene } from '../../../src/match/view/tryMob';
 import { LIVE } from '../../../src/match/league/live/knobs';
 import { LiveSim } from '../../../src/match/league/live';
@@ -53,20 +53,23 @@ describe('the shot (#1568)', () => {
     for (let a = 0; a < LIVE.tryTicks; a++) expect(Math.abs(shotPace(a + 1) - shotPace(a))).toBeLessThan(0.15);
   });
 
-  it.each([[844, 390, 2], [667, 375, 2], [844, 390, 1.5], [1280, 800, 1]])('holds the whole man clear of the overlay at %i×%i, density %s', (w, h, density) => {
+  it.each([[844, 390, 2], [667, 375, 2], [568, 320, 2, 1], [844, 390, 1.5], [390, 844, 2], [1280, 800, 1]])('holds the whole man clear of the overlay at %i×%i, density %s', (w, h, density, steps = SHOT_ZOOM_STEPS) => {
     const base = zoomForBeat(ZOOM_DEFAULT, { width: w, height: h }, density);
     const view = { width: w * density, height: h * density };
     const feet = { x: 500, y: 300 };
     const f = shotFrame(feet, view, base, density);
     expect(Number.isInteger(f.zoom)).toBe(true);
-    expect(f.zoom).toBe(base + SHOT_ZOOM_STEPS);
+    expect(f.zoom).toBe(base + steps);
     const css = (x: number, y: number) => [((x - f.cx) * f.zoom + view.width / 2) / density, ((y - f.cy) * f.zoom + view.height / 2) / density] as const;
     const [left, top] = css(feet.x - SHOT_HALF_W, feet.y - SHOT_UP);
     const [right, foot] = css(feet.x + SHOT_HALF_W, feet.y);
     expect(left).toBeGreaterThanOrEqual(FRAME_MARGIN.left);
-    expect(right).toBeLessThanOrEqual(w - FRAME_MARGIN.right);
+    expect(right).toBeLessThanOrEqual(w - shotMargin(w, h).right);
     expect(top).toBeGreaterThanOrEqual(FRAME_MARGIN.top);
     expect(foot).toBeLessThanOrEqual(h - FRAME_MARGIN.bottom);
+    // A short landscape phone has the Replay chip beside him: 16 px in, a line up to 36vw, 48 px of padding and countdown.
+    if (h <= 450) expect(left).toBeGreaterThanOrEqual(16 + Math.min(0.36 * w, 300) + 48);
+    expect(shotMargin(w, h).left).toBeGreaterThanOrEqual(FRAME_MARGIN.left);
   });
 });
 

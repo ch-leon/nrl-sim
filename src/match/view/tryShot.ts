@@ -6,7 +6,8 @@
 // scores nothing never has a shot: only the awarded man carries `tryTick`. Screen only:
 // the sim's ticks and result are the same for a seed.
 import type { Side, Snapshot } from '../core/snapshot';
-import { kickFrame, type Frame, type WorldPt } from './kickLayer';
+import { screenDensity } from '../../world/viewport';
+import { FRAME_MARGIN, kickFrame, type Frame, type FrameMargin, type WorldPt } from './kickLayer';
 
 /** Ticks after the award: the camera moves in as he gets to his feet, and lets go once his reaction is over, before the conversion's positions (LIVE.tryTicks, 50). */
 export const SHOT_IN = 13;
@@ -51,10 +52,22 @@ export function shotPace(age: number): number {
   return 1 - (1 - SHOT_PACE) * (ramp(PACE_IN) - ramp(PACE_OUT));
 }
 
+/**
+ * Screen px kept clear of him (`w`, `h` in CSS px). On a short landscape phone the Replay chip
+ * sits at his height on the left and Play on at the right (matchOverlay.ts), so he stands
+ * between them: the chip's line wraps at 36vw or 14rem (300 px holds that at Larger text), with
+ * its edge, padding and countdown round it. Elsewhere the chip is above him, and a kick's margins do.
+ */
+export function shotMargin(w: number, h: number): FrameMargin {
+  return w > h && h <= 450 ? { ...FRAME_MARGIN, left: Math.min(0.36 * w, 300) + 72, right: 112 } : FRAME_MARGIN;
+}
+
 /** The frame that holds the whole man, boots to raised hands, in the band the overlay leaves clear. `feet` is where he is drawn. */
-export function shotFrame(feet: WorldPt, view: { width: number; height: number }, base: number, density?: number): Frame {
+export function shotFrame(feet: WorldPt, view: { width: number; height: number }, base: number, density = screenDensity()): Frame {
+  // His middle comes first: kickFrame keeps the first point well inside the band.
   return kickFrame([
+    { x: feet.x, y: feet.y - SHOT_UP / 2 },
     { x: feet.x - SHOT_HALF_W, y: feet.y - SHOT_UP },
     { x: feet.x + SHOT_HALF_W, y: feet.y },
-  ], view, base + SHOT_ZOOM_STEPS, density);
+  ], view, base + SHOT_ZOOM_STEPS, density, shotMargin(view.width / density, view.height / density));
 }

@@ -115,6 +115,7 @@ that scores nothing never has a shot.
 | --- | --- | --- |
 | On him | ticks 13 to 46 after the award | the grounding (0–10) keeps its framing; back out before the conversion at 50 |
 | Zoom | two whole steps in from the match's (`SHOT_ZOOM_STEPS`), one fewer where he would not fit | he is held whole, hands up, in the band the overlay leaves clear |
+| Across | on a short landscape phone, between the Replay chip at its widest and Play on (`shotMargin`) | the chip sits at his height there, and covered him at 667 × 375 |
 | Pace | ×0.6 through the reaction (`SHOT_PACE`), at 1× with key moments on | about 4 seconds from award to conversion, up from 2.9 |
 | Speeds | no extra time above 1×; no shot above ×2 on screen | fast-forward stays fast |
 | Reduced motion | no shot; the reaction still gets its extra time | |
