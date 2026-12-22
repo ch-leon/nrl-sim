@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+import { buildKit } from '../../src/art/match/kit';
+import { personAtlas, personKey, personLook } from '../../src/art/grounds/people';
+import { CAP_PANELS, CUTS, cutOf, EYES, MARKS, NOSES, type Cut } from '../../src/art/prototype/details';
+import { appearanceFor, type Facing, type Head } from '../../src/art/prototype/player';
+import { CAPTAIN_ID, OPENING_CATALOGUE } from '../../src/content/career/playerCatalogue';
+import { profileAppearanceKey } from '../../src/data/playerAppearance';
+import { drawCarry } from '../../src/labs/art/chibi/carry';
+import { head } from '../../src/labs/art/chibi/head';
+import type { ChibiLook } from '../../src/labs/art/chibi/identity';
+import { ink, palette, type PixelBuffer } from '../../src/labs/art/chibi/ink';
+import { reduce } from '../../src/labs/art/chibi/scale';
+
+const kit = buildKit(0x263f73, 0xe43146, 'v');
+const views = ['front', 'side', 'back'] as const;
+const plain: ChibiLook = {
+  skin: 0xf3c9a0, hair: 0x473022, head: 'short', beard: false, jaw: 'round', features: 'soft', restingMouth: 'smile',
+  build: 'athletic', tape: false, boots: 0xf3eee0, stature: 0,
+};
+const draw = (look: ChibiLook, facing: Facing = 'front', sway = 0) => head(look, palette(look, kit), facing, sway);
+const atMatchSize = (look: ChibiLook, facing: Facing) => reduce(draw(look, facing), 2);
+const haircuts = Object.entries(CUTS).flatMap(([style, cuts]) =>
+  [undefined, ...cuts].map(cut => ({ head: style as Head, ...(cut ? { cut: cut as Cut } : {}) })));
+const name = (look: { head: Head; cut?: Cut }) => look.cut ?? look.head;
+
+/** Pixels a viewer could tell apart. */
+function changed(one: PixelBuffer, two: PixelBuffer) {
+  let n = 0;
+  for (let i = 0; i < one.data.length; i += 4) {
+    const step = [0, 1, 2].reduce((sum, k) => sum + Math.abs(one.data[i + k]! - two.data[i + k]!), 0);
+    if (one.data[i + 3] !== two.data[i + 3] || step > 36) n++;
+  }
+  return n;
+}
+
+/** The original braids, which Mick wears, have always brushed the left edge. They stay as they are. */
+const fitted = haircuts.filter(look => name(look) !== 'braids');
+
+/** Every drawing ends in the dark outline. Any other colour on the border was cut off. */
+function cutOff(b: PixelBuffer) {
+  const lost: string[] = [];
+  for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
+    if (x && y && x < b.w - 1 && y < b.h - 1) continue;
+    const p = b.get(x, y);
+    if (p.alpha && p.color !== ink) lost.push(`${x},${y}`);
+  }
+  return lost;
+}
+
+describe('face, hair and headwear details (#1616)', () => {
+  it('tells every cut apart at match size from the front, side and back, on light and dark skin', () => {
+    for (const [skin, hair] of [[0xf3c9a0, 0xdcca9a], [0xe5b283, 0x473022], [0x6d4334, 0x211b20]] as const) {
+      for (const facing of views) {
+        const drawn = haircuts.map(cut => atMatchSize({ ...plain, ...cut, skin, hair }, facing));
+        drawn.forEach((one, i) => drawn.slice(i + 1).forEach((two, j) => {
+          const pair = `${name(haircuts[i]!)} and ${name(haircuts[i + j + 1]!)}, ${facing}, skin ${skin.toString(16)}`;
+          expect(changed(one, two), pair).toBeGreaterThan(40);
+        }));
+      }
+    }
+  });
+
+  it('carries clippered hair below a band, so the back of the head is not a blank face', () => {
+    for (const [skin, hair] of [[0xe5b283, 0x211b20], [0x6d4334, 0x211b20]] as const) {
+      for (const cut of haircuts.filter(look => look.cut)) {
+        const look: ChibiLook = { ...plain, ...cut, skin, hair, headwear: { kind: 'band', color: 0x2b2f3a } };
+        const c = palette(look, kit), b = draw(look, 'back');
+        const apart = (one: number, two: number) =>
+          [16, 8, 0].reduce((sum, k) => sum + Math.abs((one >> k & 255) - (two >> k & 255)), 0);
+        // A faint tint still looks bare. Count anything nearer to skin than a third of the way to the hair.
+        const faint = apart(c.skin[2], c.hair[1]) / 3;
+        let shown = 0;
+        for (let y = 33; y < 42; y++) for (let x = 14; x < 40; x++) if (apart(b.get(x, y).color, c.skin[2]) < faint) shown++;
+        // Shaved lines and partings show some skin.
+        expect(shown / (9 * 26), `${name(cut)}, skin ${skin.toString(16)}`).toBeLessThan(.3);
+      }
+    }
+  });
+
+  it('fits every cut and headwear combination inside the head, with hair swinging both ways', () => {
+    const wear = [undefined, { kind: 'band', color: 0xb35244 }, { kind: 'tape', color: 0xebdfc9 }] as const;
+    for (const facing of views) for (const sway of [-3, 0, 3]) {
+      for (const cut of fitted) for (const headwear of wear) {
+        const look: ChibiLook = { ...plain, ...cut, beard: true, mark: 'ear', nose: 'long', ...(headwear ? { headwear } : {}) };
+        expect(cutOff(draw(look, facing, sway)), `${name(cut)} ${headwear?.kind ?? 'bare'} ${facing} ${sway}`).toEqual([]);
+      }
+      for (const capPanel of CAP_PANELS) for (const capHair of [undefined, 'mullet', 'braids'] as const) {
+        const look: ChibiLook = { ...plain, head: 'headgear', headwear: { kind: 'cap', color: 0x953f52 }, capPanel,
+          capAccent: 0xe2b44a, ...(capHair ? { capHair } : {}) };
+        expect(cutOff(draw(look, facing, sway)), `cap ${capPanel} ${capHair ?? 'tucked'} ${facing} ${sway}`).toEqual([]);
+      }
+    }
+  });
+
+  it('keeps the tallest and widest players inside the match frame', () => {
+    for (const cut of haircuts) for (const build of ['lean', 'stocky'] as const) for (const facing of views) {
+      const { pixels } = drawCarry({ ...plain, ...cut, build, stature: 2 }, { kit, resolution: 88, facing });
+      expect(cutOff(pixels), `${name(cut)} ${build} ${facing}`).toEqual([]);
+    }
+  });
+
+  it('changes the face for each pair of eyes, nose, mark and beard', () => {
+    const faces: Partial<ChibiLook>[] = [
+      ...EYES.slice(1).map(eyes => ({ eyes })), ...NOSES.slice(1).map(nose => ({ nose })), ...MARKS.map(mark => ({ mark })),
+      { iris: [0x2f6790, 0x86c8e6] }, { beard: true }, { beard: true, whiskers: 'goatee' }, { beard: true, whiskers: 'chops' },
+      { facialHair: 'moustache' }, { facialHair: 'moustache', whiskers: 'handlebar' },
+    ];
+    for (const facing of ['front', 'side'] as const) {
+      const seen = [{}, ...faces].map(face => Buffer.from(draw({ ...plain, ...face }, facing).data).toString('base64'));
+      expect(new Set(seen).size, facing).toBe(faces.length + 1);
+    }
+  });
+
+  it('leaves at least a hundred clear pixels between any two squad mates’ faces, with names hidden', () => {
+    const looks = OPENING_CATALOGUE.map(p => appearanceFor(profileAppearanceKey(p.id), p.position));
+    const faces = looks.map(look => atMatchSize(look, 'front'));
+    for (let squad = 0; squad + 17 <= faces.length; squad += 17) {
+      for (let i = squad; i < squad + 17; i++) for (let j = i + 1; j < squad + 17; j++) {
+        expect(changed(faces[i]!, faces[j]!), `${OPENING_CATALOGUE[i]!.name} and ${OPENING_CATALOGUE[j]!.name}`).toBeGreaterThan(100);
+      }
+    }
+  });
+
+  it('gives every option to someone in the opening catalogue', () => {
+    const looks = OPENING_CATALOGUE.map(p => appearanceFor(profileAppearanceKey(p.id), p.position));
+    expect(new Set(looks.map(look => look.cut).filter(Boolean))).toEqual(new Set(Object.values(CUTS).flat()));
+    expect(new Set(looks.map(look => look.eyes).filter(Boolean))).toEqual(new Set(EYES));
+    expect(new Set(looks.map(look => look.nose).filter(Boolean))).toEqual(new Set(NOSES));
+    expect(new Set(looks.map(look => look.mark).filter(Boolean))).toEqual(new Set(MARKS));
+    expect(new Set(looks.map(look => look.capPanel).filter(Boolean))).toEqual(new Set(CAP_PANELS));
+  });
+
+  it('keeps Mick Barrow’s title-screen face', () => {
+    const mick = appearanceFor(profileAppearanceKey(CAPTAIN_ID), 'prop');
+    for (const detail of ['cut', 'eyes', 'iris', 'nose', 'mark', 'whiskers', 'capHair'] as const) expect(mick[detail]).toBeUndefined();
+  });
+
+  it('drops the cut when the haircut changes, and never touches the four reference players', () => {
+    expect(cutOf({ head: 'curls', cut: 'afro' })).toBe('afro');
+    expect(cutOf({ head: 'short', cut: 'afro' })).toBeUndefined();
+    expect(draw({ ...plain, cut: 'afro' }).data).toEqual(draw(plain).data);
+    for (const facing of views) {
+      const reference: ChibiLook = { ...plain, head: 'curls', reference: true };
+      expect(draw({ ...reference, cut: 'afro', eyes: 'heavy', nose: 'bent', mark: 'ear' }, facing).data).toEqual(draw(reference, facing).data);
+    }
+  });
+
+  it('carries each cut around the grounds in its own atlas', () => {
+    const base = personLook('player', 'grounds', kit);
+    const { headwear: _, cut: __, facialHair: ___, whiskers: ____, capHair: _____, ...bare } = base.player!;
+    const people = haircuts.map(cut => ({ ...base, player: { ...bare, beard: false, ...cut } }));
+    expect(new Set(people.map(personKey)).size).toBe(haircuts.length);
+    expect(new Set(people.map(p => Buffer.from(personAtlas(p).data).toString('base64'))).size).toBe(haircuts.length);
+  });
+});

@@ -31,7 +31,7 @@ const STAFF = {
 /** Stable player appearance or one of a bounded set of staff and fan looks. */
 export function personLook(role: PersonKind, key: string, kit: Kit): PersonLook {
   if (role === 'player') {
-    const { skin, hair, head, beard, facialHair, headwear, boots } = appearanceFor(key);
+    const { skin, hair, head, beard, facialHair, headwear, boots, cut, whiskers, capHair } = appearanceFor(key);
     return {
       role, skin, hair,
       shirt: kit.jersey,
@@ -41,6 +41,7 @@ export function personLook(role: PersonKind, key: string, kit: Kit): PersonLook 
       legsShade: kit.shortsShade,
       player: {
         head, beard, boots, ...(facialHair ? { facialHair } : {}), ...(headwear ? { headwear } : {}),
+        ...(cut ? { cut } : {}), ...(whiskers ? { whiskers } : {}), ...(capHair ? { capHair } : {}),
         pattern: kit.pattern, sock: kit.sock, sockHoop: kit.sockHoop,
       },
     };
@@ -80,7 +81,7 @@ export function personKey(look: PersonLook): string {
   const p = look.player;
   return ['life', look.role, look.supporter ?? '', ...palette, ...(p ? [
     p.head, p.beard ? 'beard' : 'shaven', p.facialHair ?? 'clean', p.headwear?.kind ?? 'bare',
-    p.headwear ? h(p.headwear.color) : 'none', p.pattern, h(p.sock), h(p.sockHoop), h(p.boots),
+    p.headwear ? h(p.headwear.color) : 'none', p.cut ?? 'plain', p.whiskers ?? 'full', p.capHair ?? 'tucked', p.pattern, h(p.sock), h(p.sockHoop), h(p.boots),
   ] : [])].join('-');
 }
 
