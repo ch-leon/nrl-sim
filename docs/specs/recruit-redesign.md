@@ -77,6 +77,7 @@ When a card is selected, the bar replaces the dock (as today's Cards view does).
   - `Fee · from cash` `$22,050`, with the Scout Office discount under it.
   - `Wage · on the cap` `$24,500`, with `cap room after $7,000` under it.
 - **Buttons:** `Player page`, then `Sign ▸` (primary).
+- **Beside the rail** the bar takes at most about a third of the sheet. Its lines and amounts wrap and scroll in a box on the left; the buttons stay whole on the right, whatever the text length, text size or notice at the foot ([#1744](https://github.com/ch-leon/nrl-sim/issues/1744)).
 
 **6. The signing motion** (`docs/design/cards/69-motion-recruit-sign.html`)
 - Sign ▸ rechecks and signs on the tap in every motion setting, with Undo available immediately. Leaving Recruit or reloading during the animation keeps the signing. [#1439](https://github.com/ch-leon/nrl-sim/issues/1439)
