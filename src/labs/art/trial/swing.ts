@@ -13,6 +13,13 @@ type Swing = readonly [Key, Key, Key, Key, Key, Key, Key];
 
 // The support boot stays under the hips as the knee leads the swing, and the
 // toe reaches its highest point after the ball clears.
+// Gather, load and drop for a ball met on the half-volley. A goal kick's first three
+// beats belong to the goal routine, so the tee only borrows these to fill its table.
+const HALF_VOLLEY: readonly [Key, Key, Key] = [
+  [75, 101,   7,   6, 93, 120,  82, 136,   6],
+  [70, 104,  14,  15, 76, 124,  54, 117,  48],
+  [70, 105,  19,  23, 84, 125,  61, 120,  42],
+];
 const SWINGS: Record<Strike, Swing> = {
   kick: [
     [75, 100,   6,   5, 94, 119,  83, 135,   8],
@@ -35,9 +42,7 @@ const SWINGS: Record<Strike, Swing> = {
   ],
   // Meet it on the half-volley, then lift through with the chest up.
   dropKick: [
-    [75, 101,   7,   6, 93, 120,  82, 136,   6],
-    [70, 104,  14,  15, 76, 124,  54, 117,  48],
-    [70, 105,  19,  23, 84, 125,  61, 120,  42],
+    ...HALF_VOLLEY,
     [75, 102,  10,  16, 99, 117,   0,   0, -14],
     [78, 100,  -1,   4, 102, 110, 111, 120, -18],
     [79,  99,  -6,  -6, 104, 101, 120, 105, -22],
@@ -45,9 +50,7 @@ const SWINGS: Record<Strike, Swing> = {
   ],
   // The run-up has already loaded the leg. Keep the head down through contact.
   teeKick: [
-    [75, 101,   7,   6, 93, 120,  82, 136,   6],
-    [70, 104,  14,  15, 76, 124,  54, 117,  48],
-    [72, 104,  14,  20, 87, 118,  55, 119,  43],
+    ...HALF_VOLLEY,
     [76, 102,  11,  19, 100, 117,   0,   0, -14],
     [79,  99,  -3,   8, 103, 108, 114, 116, -20],
     [81,  98,  -8,  -6, 105,  99, 122, 101, -23],

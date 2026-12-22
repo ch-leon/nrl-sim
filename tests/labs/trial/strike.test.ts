@@ -98,11 +98,11 @@ describe('trial kick at the boot', () => {
       const look = { ...player.look, stature };
       const beats = [0, 1, 2, 3, 3, 4, 4].map((frame, i) => kickBeat({ ...picture(action, frame, left), facing }, kicker, 27 + i));
       const poses = beats.map(p => matchPose(look, p, 0));
-      const support = poses[3]!.far.ankle;
+      const support: [number, number] = [62, 4 * FOOT - 10]; // planted on the turf
       for (const q of poses.slice(first)) {
         expect(q.far.ankle).toEqual(support);
         expect(q.far.angle).toBe(0);
-        // The hips never leave the space between the boots, and the support knee bends the way a knee does.
+        // The hips stay just ahead of the planted boot, and the support knee bends the way a knee does.
         expect(q.hip[0] - support[0]).toBeGreaterThan(0);
         expect(q.hip[0] - support[0]).toBeLessThan(24);
         expect(q.far.knee[0]).toBeGreaterThan((q.far.hip[0] + support[0]) / 2);
@@ -123,10 +123,28 @@ describe('trial kick at the boot', () => {
     }
   });
 
-  it('keeps a grubber low and lets the other kicks swing high', () => {
-    const top = (action: Strike) => Math.min(...[{ frame: 3, followThrough: true as const }, { frame: 4 }]
-      .map(beat => matchPose(player.look, { ...picture(action, 4), ...beat }, 0).near.ankle[1]));
-    for (const action of ['kick', 'dropKick', 'teeKick'] as const) expect(top(action)).toBeLessThan(top('grubberKick') - 15);
+  it.each([['an ordinary kick', 35], ['a goal kick or a tap punt', 38]] as const)('sets the boot down once, on the last beat of %s', (_, untilTick) => {
+    const kicker: PlayerSnap = { who: 'A', slot: 0, side: 'home', ...from, pose: 'kick', headX: 1, speed: 0,
+      kick: { kind: 'punt', strikeTick: 30, startedTick: 27, untilTick } };
+    for (const action of ['kick', 'grubberKick', 'dropKick', 'teeKick'] as const) {
+      const down: number[] = [];
+      for (let tick = 30; tick < untilTick; tick++) {
+        const frame = Math.min(5, Math.floor(3 + (tick - 30) * 2 / (untilTick - 31))); // as playerPicture counts it
+        if (kickBeat(picture(action, frame), kicker, tick).kickLanding) down.push(tick);
+      }
+      expect(down).toEqual([untilTick - 2]);
+    }
+  });
+
+  it('keeps a grubber low, arms and all, and lets the other kicks swing high', () => {
+    const through = (action: Strike) => [{ frame: 3, followThrough: true as const }, { frame: 4 }]
+      .map(beat => matchPose(player.look, { ...picture(action, 4), ...beat }, 0));
+    const top = (action: Strike) => Math.min(...through(action).map(q => q.near.ankle[1]));
+    const hands = (action: Strike) => Math.min(...through(action).flatMap(q => [q.carry.wrist[1], q.free.wrist[1]]));
+    for (const action of ['kick', 'dropKick', 'teeKick'] as const) {
+      expect(top(action)).toBeLessThan(top('grubberKick') - 15);
+      expect(hands(action)).toBeLessThan(hands('grubberKick') - 15);
+    }
   });
 
   it('runs in and plants without moving the ball on the tee or replaying the strike', () => {
