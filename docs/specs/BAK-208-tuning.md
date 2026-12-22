@@ -2365,6 +2365,9 @@ style fit, set plays, the captain and the rival's read of the nine are unchanged
 sit at 50. **Card Week leaves morale out**, because its cards were balanced without it.
 Engine revision 47 → 48.
 
+The prologue's Grand Final reads it too (`src/prologue/week.ts`): going on the radio puts the
+Reapers at 57, and without that choice they stay at 50 and play as before.
+
 | Knob | File | Value | Effect |
 |---|---|---|---|
 | `morale.swing` | `src/data/morale.ts` | 0.15 | Share of Handling and Footy IQ gained at morale 100 and lost at 0. At 70, a 60 plays as 64; at 30, as 56. 0 turns it off. |

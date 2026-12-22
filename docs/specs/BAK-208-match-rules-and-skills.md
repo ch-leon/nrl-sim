@@ -60,6 +60,11 @@ poses.
 Derived (not stored): **Footwork** = (Speed + Skill) / 2 for steps; **Defence** =
 (Strength + Footy IQ) / 2 for tackles; **Boot** = (Skill + Footy IQ) / 2 for kicks.
 
+**Morale moves two of them.** Each man's own morale at kick-off raises or lowers his Handling
+and Footy IQ for that match, by up to 15% either way and by nothing at 50. His Speed, Strength,
+Stamina and Kicking are his own. Card Week leaves it out. The numbers and evidence are in
+[Morale in the match](BAK-208-tuning.md#morale-in-the-match).
+
 ## 3. Traits (special skills) — rare, levelled — *implemented in C (#97)*
 
 A trait is a special skill with a level **I, II or III**. Traits are rare: of generated
@@ -1193,7 +1198,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #1584 | Specials 5/6: tiers on screen, Gold rival stars, The Go-Fasters. Trait levels I, II and III show as Common, Rare and Gold (the card design's frames) on trait chips, player cards, gear cards, the rival squad table and the special's card; no rule reads the tier. A rival club of strength 70 or more gives its best player one trait at III, from the club seed, saved with him. Rivals call their specials by rule (specials.ai.on 1). The Lineup lists both sheets' specials. The Go-Fasters (Gold, lends Jets III) is won with a played Open Cup final. Engine revision 44 to 45. Runs 20261219-094300-standard, 20261219-094905-specials-rival-rows: rival specials add about +3 points of win rate to a strong rival against a weaker side. Tuning: Specials | §3 Traits, §5 Signature play |
 | #1585 | Specials 6/6: the match report's "What won it" (a special that came off, the trait credited most often) and "What cost it" (a rival's special that came off). A tally off the sim's own events (`MatchResult.whatWon`, in memory only): no dice, no new knob, the recorded events unchanged | §5 Signature play |
 | #1630 | Caught short: after a quick play-the-ball, a defender still short of the 10 m line as the ball is played is easier to bust (`live.shortLineBust` 0.6 × how far short) until the next tackle. The play after a quick ruck: 6.2 → 7.9 m, 7.7% → 15.2% line breaks; 4.15 → 4.21 tries a match. Engine revision 44 → 45. Awaiting Leon's sign-off on the numbers. Tuning §3 | §8.1 |
-| Morale | Each player's own morale moves his Handling and Footy IQ by up to 15% either way, after the rating spread. Nothing at 50. Card Week leaves it out. Engine revision 47 → 48 — *awaiting lab sign-off* (`#lab?hmor=30`). Tuning: Morale in the match | §3 |
+| Morale | Each player's own morale moves his Handling and Footy IQ by up to 15% either way, after the rating spread. Nothing at 50. Card Week leaves it out. Engine revision 47 → 48 — *awaiting lab sign-off* (`#lab?hmor=30`). Tuning: Morale in the match | §2 |
 
 Then BAK-207 Phase 2 (full match, scoring, halves) and Phase 3 (balance).
 
