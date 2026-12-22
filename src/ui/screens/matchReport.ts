@@ -1011,7 +1011,7 @@ export const REPORT_CSS = `
 /* The beat before the card (#1728): the pitch in full view, the whole of it a way through. */
 .nrl-mo-ft[data-beat] { background: none; }
 .nrl-mo-ft[data-beat] .nrl-ft-card { display: none; }
-.nrl-ft-through { position: absolute; inset: 0; padding: 0; border: 0; background: none; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+.nrl-ft-through { position: absolute; inset: 0; padding: 0; border: 0; background: none; pointer-events: auto; }
 .nrl-ft-card {
   width: min(560px, 100%); max-height: 100%; overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px;
   padding: 18px 22px; border-radius: 18px; background: var(--nrl-navy); box-shadow: inset 0 0 0 1px var(--nrl-line), 0 12px 40px rgba(0, 0, 0, 0.45);
