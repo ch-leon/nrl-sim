@@ -85,7 +85,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //   npm run e2e:webkit -- --grounds-only            (#1721 grandstand levels, with pictures)
 //   npm run e2e:webkit -- --try-shot-only          (#1568 the camera on a try scorer, Play on; saves a clip)
 //   npm run e2e:webkit -- --full-time-beat-only    (#1728 the pitch before the full-time card: watched, tapped, skipped, closed)
-//   npm run e2e:webkit -- --recruit-sign-bar-only (#1744 Sign whole with long player lines and a notice up)
+//   npm run e2e:webkit -- --recruit-sign-bar-only (#1744, #1747 Sign whole with long player lines and a notice or the Undo up)
 //   npm run e2e:webkit -- --squad-dialog-only      (#1235 player-dialog ownership and focus)
 //   npm run e2e:webkit -- --size 956x330           (or E2E_SIZES="956x330 844x390")
 //   WEBKIT_PATH=/path/to/pw_run.sh npm run e2e:webkit
