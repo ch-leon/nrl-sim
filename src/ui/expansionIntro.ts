@@ -33,7 +33,7 @@ export function showExpansionIntro(): Promise<void> {
             el('h1', { text: EXPANSION_COPY.title, attrs: { id: 'nrl-expansion-title' } }),
             el('span', { class: 'nrl-expansion-club nrl-name-wrap', text: state.clubName })),
           el('div', { class: 'nrl-expansion-actions' }, skip, work)),
-        el('div', { class: 'nrl-expansion-lines' }, ...expansionIntroLines(state, goals).map((text) => coachLine(text)))));
+        el('div', { class: 'nrl-expansion-lines' }, ...expansionIntroLines(state, goals).map((text, i) => coachLine(text, { mood: i ? 'straight' : 'pleased' })))));
     mount(card);
     work.focus();
   });

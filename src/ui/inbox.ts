@@ -11,7 +11,7 @@ import { currentRound } from '../core/season';
 // inbox: "Needs you" first (one row for the decisions waiting, which opens the
 // popup), then the news, so the feed below always has the screen.
 
-import { coachLine } from './coachVoice';
+import { coachLine, newsMood } from './coachVoice';
 import { bus, type Events } from '../core/events';
 import { getState, stateInstallation } from '../core/state';
 import { MISSIONS } from '../data/missions';
@@ -250,7 +250,7 @@ export function openInboxScreen(inbox: NewsInbox = newsInbox): HTMLElement {
       for (const item of g.items) {
         const row = el('div', {
           class: `nrl-news-item nrl-news-${item.kind}`,
-        }, item.from === 'coach' ? coachLine(item.text) : item.text);
+        }, item.from === 'coach' ? coachLine(item.text, { mood: newsMood(item.kind) }) : item.text);
         if (item.screen) row.append(button('Contracts', () => bus.emit('ui:openScreen', { id: item.screen! })));
         if (item.miniMissionKey && item.miniMissionInstallation === stateInstallation()) {
           const run = findMiniMission(getState(), item.miniMissionKey);
