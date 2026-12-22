@@ -90,6 +90,45 @@ describe('trial kick at the boot', () => {
     });
   });
 
+  it.each(['kick', 'grubberKick', 'dropKick', 'teeKick'] as const)('keeps the %s balanced over the planted boot and sets the foot down after it', action => {
+    const kicker: PlayerSnap = { who: 'A', slot: 0, side: 'home', ...from, pose: 'kick', headX: 1, speed: 0,
+      kick: { kind: 'punt', strikeTick: 30, startedTick: 27, untilTick: 35 } };
+    const first = action === 'teeKick' ? 3 : 0;
+    for (const stature of [-1, 0, 1]) for (const facing of ['front', 'back'] as const) for (const left of [false, true]) {
+      const look = { ...player.look, stature };
+      const beats = [0, 1, 2, 3, 3, 4, 4].map((frame, i) => kickBeat({ ...picture(action, frame, left), facing }, kicker, 27 + i));
+      const poses = beats.map(p => matchPose(look, p, 0));
+      const support = poses[3]!.far.ankle;
+      for (const q of poses.slice(first)) {
+        expect(q.far.ankle).toEqual(support);
+        expect(q.far.angle).toBe(0);
+        // The hips never leave the space between the boots, and the support knee bends the way a knee does.
+        expect(q.hip[0] - support[0]).toBeGreaterThan(0);
+        expect(q.hip[0] - support[0]).toBeLessThan(24);
+        expect(q.far.knee[0]).toBeGreaterThan((q.far.hip[0] + support[0]) / 2);
+        for (const leg of [q.near, q.far]) for (const [a, b] of [[leg.hip, leg.knee], [leg.knee, leg.ankle]] as const) {
+          expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeLessThan(31);
+        }
+      }
+      const [, , , contact, drive, extend, land] = poses;
+      // Up through the ball, highest after it has gone, then down next to the support boot.
+      expect(drive!.near.ankle[1]).toBeLessThan(contact!.near.ankle[1]);
+      expect(extend!.near.ankle[0]).toBeGreaterThan(drive!.near.ankle[0]);
+      expect(land!.near.ankle[1]).toBeGreaterThan(extend!.near.ankle[1]);
+      expect(land!.near.ankle[1]).toBeGreaterThan(4 * FOOT - 22);
+      // The body straightens out of the strike rather than freezing over the ball.
+      expect(contact!.tilt!).toBeGreaterThan(extend!.tilt!);
+      expect(new Set(poses.slice(3).map(q => q.carry.wrist.join())).size).toBe(4);
+      expect(new Set(beats.slice(3).map(p => frameKey(player, p, 0, 88))).size).toBe(4);
+    }
+  });
+
+  it('keeps a grubber low and lets the other kicks swing high', () => {
+    const top = (action: Strike) => Math.min(...[{ frame: 3, followThrough: true as const }, { frame: 4 }]
+      .map(beat => matchPose(player.look, { ...picture(action, 4), ...beat }, 0).near.ankle[1]));
+    for (const action of ['kick', 'dropKick', 'teeKick'] as const) expect(top(action)).toBeLessThan(top('grubberKick') - 15);
+  });
+
   it('runs in and plants without moving the ball on the tee or replaying the strike', () => {
     const p: PlayerSnap = { who: 'A', slot: 0, side: 'home', ...from, pose: 'idle', headX: 1, speed: 0,
       goalKick: { readyTick: 100, strikeTick: 130, toward: 1 } };
