@@ -69,11 +69,10 @@ describe('the break rule’s table (N13.5)', () => {
 describe('the late lead is reachable at every match length', () => {
   // A minute knob of 12 never fired once halves went to 2:30 (a33f879e): the
   // match ends near minute 5. `elapsed` is a share of regulation time instead.
-  // Each length starts at the first seed with a late try: at 2 × 7 minutes seeds 1 and 2 have none.
-  it.each([{ halfMinutes: 2.5, from: 1 }, { halfMinutes: 7, from: 3 }])('tells the rule how far through regulation time the break is (2 × $halfMinutes minutes)', ({ halfMinutes, from }) => {
+  it.each([2.5, 7])('tells the rule how far through regulation time the break is (2 × %d minutes)', (halfMinutes) => {
     const length: MatchLength = { halves: 2, halfMinutes };
     const seen: { at: string; minute: number; elapsed: number }[] = [];
-    for (let seed = from; seed < 40 && !seen.some((f) => f.elapsed >= BREAKS.tightenFromShare); seed++) {
+    for (let seed = 1; seed < 40 && !seen.some((f) => f.elapsed >= BREAKS.tightenFromShare); seed++) {
       const sim = new LiveSim(H, A, seed, { length, breakRuleSides: ['home'], breakRule: (f) => { seen.push(f); return null; } });
       while (!sim.finished) sim.step();
     }

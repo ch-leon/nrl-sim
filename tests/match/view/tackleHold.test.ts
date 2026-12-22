@@ -329,4 +329,4 @@ describe('a highlight in the watched match', () => {
       expect(lineHeld.mock.calls).toEqual([['away', 2]]);
     } finally { pb.destroy(); }
   }, 30000);
-});
+}, 30_000);

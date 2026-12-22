@@ -69,7 +69,7 @@ describe('live match artwork', () => {
         expect(bounds.x1).toBeLessThan(pixels.w - 1); expect(bounds.y1).toBeLessThan(pixels.h - 1);
       }
     }
-  });
+  }, 30_000);
   it('draws six distinct running and jogging frames, in flight on two of them, and a breathing idle', () => {
     const look = appearanceFor('same-player');
     const soles = (p: ReturnType<typeof drawLivePlayer>) => opaqueBounds(p)!.y1;

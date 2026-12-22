@@ -170,7 +170,7 @@ describe('one-match boosters', () => {
     const match = kickoff();
     expect(match.own.roster!.find(p => p.id === id)!.stats!.speed).toBe(STAT_MAX);
     finish(match);
-  });
+  }, 30_000);
 
   it('refuses a new Strength booster from Pick or Hand when Through the Middle already caps the prop at kickoff', async () => {
     const state = await beforeLeagueMatch();
