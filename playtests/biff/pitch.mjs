@@ -1,6 +1,9 @@
-import { buildKit } from '../../src/art/match/kit';
-import { drawPrototypePlayer, appearanceFor } from '../../src/art/prototype/player';
-import { drawText, textWidth } from '../../src/art/match/font';
+import { buildKit } from 'game/art/match/kit';
+import { drawCarry } from 'game/labs/art/chibi/carry';
+import { matchPose } from 'game/labs/art/trial/pose';
+import { drawBust } from 'game/labs/art/chibi/portrait';
+import { appearanceFor } from 'game/art/prototype/player';
+import { drawText, textWidth } from 'game/art/match/font';
 import { clinchPose, mid, soles } from './poses.mjs';
 import { clinchLayer } from './clinch.mjs';
 
@@ -120,53 +123,75 @@ function stadium(w, h) {
   box(ctx, 0, 110, w, 1, '#fff6c2a8');
   box(ctx, 0, 172, w, 3, '#fff6c289');
   for (let x = 0; x < w; x += 15) box(ctx, x, 130, 6, 1, '#fff6c275');
+  // Keep the faces readable against the far stand and light the centre of the pitch.
+  const shade = ctx.createLinearGradient(0, 44, 0, 121);
+  shade.addColorStop(0, '#0b122000');
+  shade.addColorStop(.5, '#0b122070');
+  shade.addColorStop(.78, '#0b12206b');
+  shade.addColorStop(1, '#0b122000');
+  box(ctx, 0, 44, w, 77, shade);
+  const spot = ctx.createRadialGradient(w / 2, h * .75, 0, w / 2, h * .75, w * .53);
+  spot.addColorStop(0, '#d6ff802b');
+  spot.addColorStop(1, '#050f2638');
+  box(ctx, 0, 104, w, h - 104, spot);
   return canvas;
+}
+
+export function portrait(canvas, profile, side) {
+  const bust = drawBust(profile, kits[side], side ? 'closed' : 'smirk');
+  canvas.width = bust.w;
+  canvas.height = bust.h;
+  canvas.getContext('2d').putImageData(new ImageData(bust.data, bust.w, bust.h), 0, 0);
+}
+
+function matchSprite(key, look, kit, action) {
+  if (!looks.has(key)) {
+    const facing = action === 'down' ? 'side' : 'front';
+    const pose = matchPose(look, { action, facing, frame: 0, strideFrame: -1, left: false, possession: false }, 0);
+    if (action === 'handsOnHead') pose.mouth = 'parted';
+    const resolution = action === 'down' ? 176 : 88;
+    looks.set(key, sprite(drawCarry(look, { pose, kit, resolution, facing, possession: false }).pixels));
+  }
+  return looks.get(key);
 }
 
 function spectator(index, side) {
   const key = 'fan' + index + side;
-  if (!looks.has(key)) {
-    const look = appearanceFor(key);
-    const pose = index === 0 ? 'idle' : index % 2 ? 'wrap' : 'catch';
-    const kit = index === 0 ? refereeKit : kits[side];
-    looks.set(key, sprite(drawPrototypePlayer(look, kit, pose, 0)));
-  }
-  return looks.get(key);
+  if (looks.has(key)) return looks.get(key);
+  const action = ['idle', 'handsOnHead', 'armsFolded', 'call', 'handsOnHips', 'call'][index];
+  return matchSprite(key, appearanceFor(key), index === 0 ? refereeKit : kits[side], action);
 }
 
-// Use the match ground pose once the pair lets go.
-
 function grounded(profile, side) {
-  const key = 'ground' + profile.name + side;
-  if (!looks.has(key)) {
-    const look = { ...profile, boots: 0x24243a, build: 'stocky' };
-    looks.set(key, sprite(drawPrototypePlayer(look, kits[side], 'ground', 0)));
-  }
-  return looks.get(key);
+  return matchSprite('ground' + profile.name + side, profile, kits[side], 'down');
 }
 
 export function pitch(canvas) {
   const ctx = canvas.getContext('2d');
   const paint = clinchLayer(kits);
   let background;
+  const narrow = matchMedia('(max-aspect-ratio: 23/20)');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function resize() {
     const ratio = canvas.clientWidth / canvas.clientHeight;
-    canvas.height = Math.max(200, Math.round(154 / ratio));
-    canvas.width = Math.round(canvas.height * ratio);
-    background = stadium(canvas.width, canvas.height);
+    const h = Math.max(200, Math.round(154 / ratio));
+    const w = Math.round(h * ratio);
+    background = stadium(w, h);
+    canvas.width = w * 2;
+    canvas.height = h * 2;
+    ctx.scale(2, 2);
     ctx.imageSmoothingEnabled = false;
   }
   resize();
   new ResizeObserver(resize).observe(canvas);
 
   return (f, mode, now, ending, elapsed) => {
-    const w = canvas.width, h = canvas.height, center = w / 2;
+    const w = background.width, h = background.height, center = w / 2;
     const menu = mode === 'menu';
-    const portrait = w < h * 1.15;
+    const portrait = narrow.matches;
     const play = !menu && !f.result;
     const zoom = reduced || menu ? 0 : Math.min(1, elapsed / .37) * Math.max(0, 1 - ending * 2.7);
-    const feet = Math.round(h * (portrait ? .665 : .745 + zoom * .062));
+    const feet = Math.round(h * (portrait ? (menu ? .715 : .665) : .745 + zoom * .062));
     const scale = Math.min(w / (66 - zoom * 5), h / (portrait ? 122 - zoom * 11 : 87 - zoom * 10));
     const effect = f.effect;
     const age = effect ? effect.age + ending : Infinity;
@@ -179,24 +204,28 @@ export function pitch(canvas) {
     ctx.translate(shake, 0);
     const crowdY = portrait ? feet - 26 : 119;
     const shift = Math.min(1, ending * 2.2);
+    // Reserve one sideline spot for the official and keep the portrait crop clear.
+    const refSlot = Math.min(4, Math.floor((center - 72) / 24));
     for (let side = 0; side < 2; side++) {
       const dir = side ? 1 : -1;
       for (let i = 1; i < 6; i++) {
-        const x = Math.round(center + dir * (42 + i * 23));
+        const x = Math.round(center + dir * (57 + i * 24));
+        if (x < 15 || x > w - 15 || (side && i === refSlot)) continue;
         const y = crowdY + i * 3;
         ellipse(ctx, x, y, 11, 2, '#1025326e');
         ctx.save();
         const cheer = big && !reduced && age < .45 ? Math.sin(age * 7) * (i % 3 + 2) : 0;
         ctx.translate(x, y + (reduced ? 0 : Math.round(Math.sin(i * 6 + now * 8 + side * 2) - cheer)));
         ctx.scale(-dir, 1);
-        ctx.drawImage(spectator(i, side), -19, -35);
+        ctx.globalAlpha = .82;
+        ctx.drawImage(spectator(i, side), -19, -37, 44, 42);
         ctx.restore();
       }
     }
-    const refX = center + (1 - shift) * Math.min(116, w * .4);
-    const refY = crowdY + shift * (feet - crowdY - 3);
-    ctx.drawImage(spectator(0, 0), Math.round(refX - 19 - shift * 10), Math.round(refY - 35 - shift * 16), 44 + shift * 22, 40 + shift * 18);
-const players = [f.you, f.cpu];
+    const refX = center + (1 - shift) * (refSlot < 1 ? center + 24 : 57 + refSlot * 24);
+    const refY = crowdY + (1 - shift) * 12 + shift * (feet - crowdY - 3);
+    ctx.drawImage(spectator(0, 0), Math.round(refX - 19 - shift * 10), Math.round(refY - 37 - shift * 18), 44 + shift * 22, 42 + shift * 21);
+    const players = [f.you, f.cpu];
     const reach = mode === 'ready' && !reduced ? Math.min(1, elapsed / .36) : 1;
     const pair = clinchPose(f, reduced ? 0 : now, ending, reach);
     const unit = scale / 2;
@@ -207,7 +236,7 @@ const players = [f.you, f.cpu];
     }
     const drawPair = (only = null) => {
       const frame = paint(players, pair, reach >= .95 && !f.result, only);
-      ctx.drawImage(frame, base, top, frame.width * unit, frame.height * unit);
+      ctx.drawImage(frame, base, top, frame.width * unit / 2, frame.height * unit / 2);
     };
     const down = players.findIndex(p => !p.balance);
     if (down < 0) drawPair();
@@ -221,7 +250,7 @@ const players = [f.you, f.cpu];
         const bounce = reduced ? 0 : Math.max(0, 1 - (ending - .26) / .17);
         ctx.translate(center - body.dir * 5, feet - Math.sin(bounce * Math.PI) * 4);
         ctx.scale(-body.dir * size, size);
-        ctx.drawImage(grounded(players[down].profile, down), 0, -35);
+        ctx.drawImage(grounded(players[down].profile, down), 0, -37, 44, 42);
       } else {
         const fall = ending / .26;
         ctx.translate(x + body.dir * scale * 10 * fall, feet);

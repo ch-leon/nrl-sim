@@ -1,5 +1,10 @@
 import { attack, blocking, chargeTime, createFight, fighters, step } from './fight.mjs';
-import { pitch } from './pitch.mjs';
+import { COLOR_TOKENS } from 'game/ui/tokens';
+import { pitch, portrait } from './pitch.mjs';
+
+for (const [token, value] of Object.entries(COLOR_TOKENS)) {
+  document.documentElement.style.setProperty('--nrl-' + token, value);
+}
 
 const get = id => document.getElementById(id);
 const draw = pitch(get('ground'));
@@ -49,6 +54,7 @@ function select() {
   ending = 0;
   for (const [id, index] of [['home', home], ['away', away]]) {
     const profile = fighters[index];
+    portrait(get(id).querySelector('canvas'), profile, id === 'home' ? 0 : 1);
     get(id).querySelector('strong').textContent = profile.name;
     get(id).querySelector('.profile').textContent = profile.role + ' · ' + profile.style;
   }

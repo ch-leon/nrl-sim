@@ -1,7 +1,10 @@
 export const fighters = [
-  { name: 'Rico', role: 'Five-eighth', style: 'Quick hands', speed: 1.16, power: .89, head: 'headband', hair: 0x352039, skin: 0xc87c50 },
-  { name: 'Tank', role: 'Prop', style: 'Big hitter', speed: .91, power: 1.17, head: 'mullet', hair: 0x773224, skin: 0xffb879, beard: true },
-  { name: 'Sonny', role: 'Lock', style: 'All-rounder', speed: 1, power: 1.04, head: 'curls', hair: 0x291b2d, skin: 0x9e543a },
+  { name: 'Rico', role: 'Five-eighth', style: 'Quick hands', speed: 1.16, power: .89, head: 'headband', hair: 0x16141c, skin: 0xb97a4e,
+    build: 'lean', boots: 0xf6f5fd, tape: true, noseTape: true, cheekTape: true, legTape: true },
+  { name: 'Tank', role: 'Prop', style: 'Big hitter', speed: .91, power: 1.17, head: 'mullet', hair: 0x3a2416, skin: 0xf3c9a0,
+    build: 'stocky', boots: 0x293449, tape: true, beard: true, jaw: 'broad', features: 'strong' },
+  { name: 'Sonny', role: 'Lock', style: 'All-rounder', speed: 1, power: 1.04, head: 'curls', hair: 0x16141c, skin: 0x8a5636,
+    build: 'athletic', boots: 0xf5bf39, tape: true, jaw: 'square', features: 'fine' },
 ];
 export const duration = 10;
 export const chargeTime = .34;
