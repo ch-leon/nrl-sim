@@ -1,7 +1,7 @@
 import { PixelBuffer, mix, shade } from '../pixel';
 import type { HeadLook } from '../prototype/head';
 import { cutOf, type Cut, type FaceDetails } from '../prototype/details';
-import { complexion } from '../../labs/art/chibi/ink';
+import { complexion, dye } from '../../labs/art/chibi/ink';
 import { littleHead } from '../../labs/art/chibi/mini';
 import { CHAR_W } from './figure';
 import { OUTLINE } from './palette';
@@ -53,7 +53,7 @@ const CUT_FRONT: Record<Cut, readonly string[]> = {
   // A neat side part, combed over to the right.
   parted: [
     '...............',
-    '.....ddd.ddd...',
+    '.....ddddddd...',
     '...ddbbsbBBBdd.',
     '..dbBBbsbBBBBBd',
     '.dBBbbbbsBBBBBd',
@@ -64,7 +64,7 @@ const CUT_FRONT: Record<Cut, readonly string[]> = {
   // Parted in the middle, falling either side of the face.
   curtains: [
     '...............',
-    '.....ddd.ddd...',
+    '.....ddddddd...',
     '...ddbBBsBBBdd.',
     '..dbBBhBsBBbbBd',
     '.dBBbbBBsBBbbBd',
@@ -317,6 +317,18 @@ const CUT_BACK: Record<Cut, readonly string[]> = {
   ],
 };
 
+/** The headband or ear tape, drawn last as `littleHead` draws it, so a cut never paints over it. */
+function paintGear(out: PixelBuffer, look: HeadLook, front: boolean): void {
+  const gear = look.headwear;
+  if (!gear || gear.kind === 'cap') return;
+  const [edge, shade, colour, shine] = dye(gear.color);
+  out.sprite(['....hhhhhhh', 'cccchcccccc', 'cddd.......'], { h: shine, c: colour, d: shade }, 3, 4);
+  out.fillRect(2, 6, 4, 1, colour);
+  if (gear.kind === 'tape') {
+    out.sprite(['.ccc.', 'chhcd', 'chccd', 'dccd.'], { h: shine, c: colour, d: edge }, front ? 1 : 11, 7);
+  }
+}
+
 /** The finer cut, whiskers and loose hair under a scrum cap (#1616), at the grounds' scale. */
 function paintDetails(out: PixelBuffer, look: HeadLook & FaceDetails, front: boolean): void {
   if ((look as { reference?: boolean }).reference) return;
@@ -331,7 +343,8 @@ function paintDetails(out: PixelBuffer, look: HeadLook & FaceDetails, front: boo
     const lifted = [mix(hair[1]!, c.skin[2]!, 0.25), mix(hair[2]!, c.skin[3]!, 0.2)];
     const palette: Record<string, number> = {
       o: OUTLINE, d: hair[0]!, b: hair[1]!, B: hair[2]!, h: hair[3]!,
-      k: lifted[0]!, K: lifted[1]!,
+      k: lifted[0]!,
+      K: lifted[1]!,
       S: c.skin[1]!, s: c.skin[2]!, L: c.skin[3]!, H: c.skin[4]!,
     };
     if (front) out.sprite(CUT_FRONT[cut], palette, 1, 0);
@@ -342,7 +355,6 @@ function paintDetails(out: PixelBuffer, look: HeadLook & FaceDetails, front: boo
       out.sprite(CUT_BACK[cut], palette, 1, 6);
     }
   }
-
   // Long hair that hangs out from under a scrum cap.
   if (cap && look.capHair === 'mullet') {
     if (front) out.sprite(['dbb', 'dbd', 'dbd', 'bBd', 'dbd'], { d: edge, b: lo, B: mid }, 1, 7);
@@ -359,22 +371,27 @@ function paintDetails(out: PixelBuffer, look: HeadLook & FaceDetails, front: boo
     }
   }
 
+  paintGear(out, look, front);
   if (!front) return;
-  // A shape within the beard or moustache.
+  // A shape within the beard or moustache. The beard sits at x4–14, rows 11–14, and the moustache at x7–13, rows 11–12.
+  // Only beard pixels turn back to skin. The mouth and the outlines drawn over the beard stay.
+  const beardColours = new Set<number>([lo, mid, mix(lo, c.skin[3]!, 0.45), mix(mid, c.skin[3]!, 0.45)]);
+  const skinAt = (x: number, y: number) => {
+    const p = out.get(x, y);
+    if (p.alpha && beardColours.has(p.color)) put(x, y, c.skin[2]!);
+  };
   if (look.beard && look.whiskers === 'goatee') {
-    for (const [x, y] of [[3, 11], [4, 12], [12, 11], [11, 12], [3, 12], [12, 12]] as const) {
-      const p = out.get(x, y);
-      if (p.alpha && (p.color === lo || p.color === mid || p.color === edge)) put(x, y, c.skin[2]!);
-    }
+    // Keep the chin, lose the sides.
+    for (const [x, y] of [[4, 11], [5, 11], [13, 11], [14, 11], [5, 12], [6, 12], [13, 12], [6, 13], [7, 13], [13, 13]] as const) skinAt(x, y);
   } else if (look.beard && look.whiskers === 'chops') {
-    for (let x = 6; x <= 10; x++) for (const y of [12, 13]) {
-      const p = out.get(x, y);
-      if (p.alpha && (p.color === lo || p.color === mid || p.color === edge)) put(x, y, c.skin[2]!);
-    }
+    // Keep the sideburns, lose the chin.
+    for (let x = 6; x <= 13; x++) skinAt(x, 12);
+    for (let x = 6; x <= 12; x++) skinAt(x, 13);
+    for (let x = 8; x <= 11; x++) skinAt(x, 14);
   }
   if (!look.beard && look.facialHair === 'moustache' && look.whiskers === 'handlebar') {
-    put(5, 12, mid);
-    put(11, 12, mid);
+    put(6, 12, mid);
+    put(14, 12, mid);
   }
 }
 
@@ -384,7 +401,11 @@ function paintDetails(out: PixelBuffer, look: HeadLook & FaceDetails, front: boo
  */
 export function groundsHead(look: HeadLook & FaceDetails, front: boolean, blink: boolean, cap?: PeakedCap): PixelBuffer {
   const out = new PixelBuffer(CHAR_W, 16);
-  out.blit(littleHead(look, complexion(look), front ? 'front' : 'back', blink), 1);
+  // A topknot replaces the ponytail, as it does in the match, so the tail and its tie are never drawn.
+  const base = !(look as { reference?: boolean }).reference && look.headwear?.kind !== 'cap' && cutOf(look) === 'topknot'
+    ? { ...look, head: 'short' as const }
+    : look;
+  out.blit(littleHead(base, complexion(look), front ? 'front' : 'back', blink), 1);
   if (!cap) paintDetails(out, look, front);
   if (cap) {
     // A cap sits a row lower than hair, with its peak over the brow.

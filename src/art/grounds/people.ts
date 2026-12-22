@@ -9,7 +9,7 @@ import {
 } from './figure';
 import { managerHead } from './manager';
 import type { HeadLook } from '../prototype/head';
-import type { FaceDetails } from '../prototype/details';
+import { cutOf, type FaceDetails } from '../prototype/details';
 import { groundsHead } from './playerHead';
 
 export type PersonKind = Exclude<FigureLook['role'], 'manager'>;
@@ -92,9 +92,8 @@ export function personKey(look: PersonLook): string {
   return ['life', look.role, look.supporter ?? '', ...palette, ...(p ? [
     p.head, p.jaw ?? 'demo', p.beard ? 'beard' : 'shaven', p.facialHair ?? 'clean', p.features ?? 'even',
     p.hairTie === undefined ? 'none' : h(p.hairTie), p.headwear?.kind ?? 'bare',
-    p.headwear ? h(p.headwear.color) : 'none', p.cut ?? 'plain', p.eyes ?? 'eyes', p.iris ? p.iris.map(h).join('') : 'brown',
-    p.nose ?? 'nose', p.mark ?? 'clear', p.whiskers ?? 'full', p.capPanel ?? 'panel', p.capAccent === undefined ? 'accent' : h(p.capAccent),
-    p.capHair ?? 'tucked', p.bandStripe ? 'striped' : 'band', p.pattern, h(p.sock), h(p.sockHoop), h(p.boots),
+    p.headwear ? h(p.headwear.color) : 'none', p.headwear?.kind === 'cap' ? 'plain' : cutOf(p) ?? 'plain', p.whiskers ?? 'full',
+    p.headwear?.kind === 'cap' ? p.capHair ?? 'tucked' : 'tucked', p.pattern, h(p.sock), h(p.sockHoop), h(p.boots),
   ] : [])].join('-');
 }
 

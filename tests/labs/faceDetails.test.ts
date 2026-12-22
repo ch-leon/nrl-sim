@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildKit } from '../../src/art/match/kit';
-import { personAtlas, personKey, personLook } from '../../src/art/grounds/people';
+import { personAtlas, personHead, personKey, personLook, type PersonLook } from '../../src/art/grounds/people';
 import { CAP_PANELS, CUTS, cutOf, EYES, MARKS, NOSES, type Cut } from '../../src/art/prototype/details';
 import { appearanceFor, type Facing, type Head } from '../../src/art/prototype/player';
 import { CAPTAIN_ID, OPENING_CATALOGUE } from '../../src/content/career/playerCatalogue';
@@ -151,5 +151,80 @@ describe('face, hair and headwear details (#1616)', () => {
     const people = haircuts.map(cut => ({ ...base, player: { ...bare, beard: false, ...cut } }));
     expect(new Set(people.map(personKey)).size).toBe(haircuts.length);
     expect(new Set(people.map(p => Buffer.from(personAtlas(p).data).toString('base64'))).size).toBe(haircuts.length);
+  });
+
+  describe('the grounds heads after the club grounds took the match head', () => {
+    const head = (key: string, front: boolean, edit: (p: NonNullable<PersonLook['player']>) => void = () => {}) => {
+      const look = personLook('player', key, kit);
+      edit(look.player!);
+      return personHead(look, front, false);
+    };
+    const colours = (b: PixelBuffer) => {
+      const set = new Set<number>();
+      for (let i = 0; i < b.data.length; i += 4) if (b.data[i + 3]) set.add((b.data[i]! << 16) | (b.data[i + 1]! << 8) | b.data[i + 2]!);
+      return set;
+    };
+
+    it.each([
+      ['a headband', 'profile-art-v1:v1-local-017'],
+      ['ear tape', 'profile-art-v1:v1-local-019'],
+    ])('keeps %s on show when the player also has a finer cut', (_name, key) => {
+      const gear = appearanceFor(key).headwear!;
+      expect(cutOf(appearanceFor(key))).toBeDefined();
+      for (const front of [true, false]) {
+        const withCut = head(key, front);
+        const withoutCut = head(key, front, p => { delete p.cut; });
+        // The band or tape is drawn over the cut, so its colour shows either way.
+        expect(colours(withCut).has(gear.color)).toBe(true);
+        let gearPixels = 0, kept = 0;
+        for (let y = 0; y < withCut.h; y++) for (let x = 0; x < withCut.w; x++) {
+          if (withoutCut.get(x, y).color !== gear.color || !withoutCut.get(x, y).alpha) continue;
+          gearPixels++;
+          if (withCut.get(x, y).color === gear.color) kept++;
+        }
+        expect(gearPixels).toBeGreaterThan(4);
+        expect(kept).toBe(gearPixels);
+      }
+    });
+
+    it('drops the ponytail tail and its tie for a topknot, as the match does', () => {
+      const key = 'profile-art-v1:v1-local-001';
+      expect(cutOf(appearanceFor(key))).toBe('topknot');
+      const tie = appearanceFor(key).hairTie!;
+      for (const front of [true, false]) {
+        const knot = head(key, front);
+        for (let y = 6; y <= 13; y++) for (const x of [0, 1]) expect(knot.get(x, y).alpha, `${front} ${x},${y}`).toBe(0);
+        expect(colours(knot).has(tie)).toBe(false);
+        // The same player without the cut still wears the ponytail.
+        expect(colours(head(key, front, p => { delete p.cut; })).has(tie)).toBe(true);
+      }
+    });
+
+    it('shapes a goatee, chops and a handlebar on the face of the small head', () => {
+      const goatee = 'profile-art-v1:v1-local-004', chops = 'profile-art-v1:v1-local-032', bar = 'grounds-4';
+      const full = head(goatee, true, p => { delete p.whiskers; });
+      const goat = head(goatee, true);
+      const skin = (b: PixelBuffer, x: number, y: number) => b.get(x, y).color;
+      // The goatee loses the beard on the cheeks but keeps the chin, and leaves the jaw outline alone.
+      expect(skin(goat, 5, 12)).not.toBe(skin(full, 5, 12));
+      expect(skin(goat, 13, 12)).not.toBe(skin(full, 13, 12));
+      expect(skin(goat, 9, 14)).toBe(skin(full, 9, 14));
+      expect(skin(goat, 3, 12)).toBe(skin(full, 3, 12));
+
+      const fullChops = head(chops, true, p => { delete p.whiskers; });
+      const side = head(chops, true);
+      // Chops keep the sideburns and lose the chin.
+      expect(skin(side, 5, 12)).toBe(skin(fullChops, 5, 12));
+      expect(skin(side, 9, 14)).not.toBe(skin(fullChops, 9, 14));
+      expect(skin(side, 6, 13)).not.toBe(skin(fullChops, 6, 13));
+
+      const plain = head(bar, true, p => { delete p.whiskers; });
+      const handle = head(bar, true);
+      let diff: [number, number][] = [];
+      for (let y = 0; y < plain.h; y++) for (let x = 0; x < plain.w; x++) {
+        if (plain.get(x, y).color !== handle.get(x, y).color) diff.push([x, y]);
+      }
+      expect(diff).toEqual([[6, 12], [14, 12]]);
+    });
   });
 });
