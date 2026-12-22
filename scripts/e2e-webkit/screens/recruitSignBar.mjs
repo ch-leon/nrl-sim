@@ -54,7 +54,7 @@ const barProblems = (page) => page.evaluate(([screen, bar, buttons]) => {
       if (r.right > box.right + 0.5 || r.left < box.left - 0.5) out.push(`${e.className} runs out of the bar`);
     }
   }
-  document.querySelector(`${bar} .nrl-recruit-signbar-info`).scrollTop = 0;
+  document.querySelector(`${bar} .nrl-recruit-signbar-info`)?.scrollTo(0, 0);
   return out;
 }, [SCREEN, BAR, [PAGE, SIGN]]);
 

@@ -250,7 +250,7 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit-signbar-actions .nrl-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 44px; padding: 0 14px; }
 @media ${RAIL_QUERY} {
   .nrl-recruit-amount { padding: 0 12px 0 0; border-left: 0; border-right: 1px solid var(--nrl-line); }
-  .nrl-recruit-amount-under { max-width: 7.5rem; }
+  .nrl-recruit-amount-under { max-width: 8rem; } /* "cap room after $158,900" on one line */
   .nrl-recruit-signbar-actions { flex: 0 0 auto; flex-wrap: nowrap; align-items: center; }
   /* A refusal ("OVER CAP · $500 short of room") wraps in its button rather than squeeze the words out. */
   .nrl-recruit-signbar-actions .nrl-recruit-sign { max-width: 11rem; padding-block: 4px; white-space: normal; }
