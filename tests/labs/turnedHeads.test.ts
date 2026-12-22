@@ -58,10 +58,17 @@ describe('60 × 64 player heads (#1401)', () => {
       expect(Math.max(...xs)).toBeLessThan(b.w * .35);
     }
     // The ropes cover the neck: no skin shows between the tie and the ear.
-    const [pale, dark] = [0xf3c9a0, 0x6d4334].map(skin => head({ ...seed, skin, head: 'braids', hairTie: tie }, home, 'back'));
-    let bare = 0;
-    for (let y = 26; y < 58; y++) for (let x = 10; x < 38; x++) if (pale.get(x, y).color !== dark.get(x, y).color) bare++;
-    expect(bare).toBe(0);
+    const bare = (cut: ChibiLook['head']) => {
+      const [pale, dark] = [0xf3c9a0, 0x6d4334].map(skin => {
+        const look: ChibiLook = { ...seed, skin, head: cut, hairTie: tie };
+        return head(look, palette(look, buildKit(0x263f73, 0xe43146, 'v')), 'back');
+      });
+      let n = 0;
+      for (let y = 26; y < 58; y++) for (let x = 10; x < 38; x++) if (pale.get(x, y).color !== dark.get(x, y).color) n++;
+      return n;
+    };
+    expect(bare('bald')).toBeGreaterThan(400); // the count does see skin
+    expect(bare('braids')).toBe(0);
   });
 
   it('keeps the wearer’s cap, band, ear wrap or hair ties when the shirt changes', () => {
