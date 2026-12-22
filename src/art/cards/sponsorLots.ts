@@ -14,7 +14,7 @@ const LAMP = 0xfff3b0;
 const TAR = 0x59606c;
 
 /** Pixel lettering on a lit wall or sign, centred between u0 and u1 with its top at z. */
-export function wallText(l: IsoPainter, text: string, u0: number, u1: number, v: number, z: number, ink: number): void {
+function wallText(l: IsoPainter, text: string, u0: number, u1: number, v: number, z: number, ink: number): void {
   const rows = Array.from({ length: 5 }, () => Array<string>(textWidth(text)).fill('.'));
   drawText(text, (x, y) => { rows[y]![x] = 'x'; });
   decalV(l, rows.map(row => row.join('')), { x: ink }, Math.round((u0 + u1 - textWidth(text)) / 2), v, z);
@@ -36,7 +36,7 @@ export function tarmac(lot: Lot, u0: number, v0: number, u1: number, v1: number)
 }
 
 /** Striped canvas awning along a lit wall. */
-export function awning(l: IsoPainter, u0: number, u1: number, v: number, z: number, a: number, b: number): void {
+function awning(l: IsoPainter, u0: number, u1: number, v: number, z: number, a: number, b: number): void {
   const stripe = (u: number) => (pmod(Math.floor((u - u0) / 4), 2) ? b : a);
   slope(l, [[u0, v, z], [u1, v, z], [u1, v + 7, z - 3], [u0, v + 7, z - 3]], a,
     (_u, at, _z, along) => (at < v + 2 ? mix(stripe(along), WHITE, 0.25) : stripe(along)), 'u');

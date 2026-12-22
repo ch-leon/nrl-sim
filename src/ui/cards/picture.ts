@@ -15,7 +15,7 @@ export interface CardPicture {
 
 /** Enlarge pixel art before the browser fits it to the frame, so its edges stay sharp. */
 const ART_SCALE = 2;
-/** Paint for this long in one go, then let the screen draw and take taps. */
+/** Start no new picture after this long, so the screen can draw and take taps between them. */
 const SLICE_MS = 6;
 
 const painted = new Map<string, { version: string; art: HTMLCanvasElement }>();
@@ -63,18 +63,22 @@ function schedule(): void {
 function paintWaiting(): void {
   scheduled = false;
   const started = performance.now();
-  while (waiting.length && performance.now() - started < SLICE_MS) {
-    const { canvas, picture } = waiting.shift()!;
-    // The screen closed or redrew its cards. A redrawn card has its own place in the queue.
-    if (!canvas.isConnected) continue;
-    let art = ready(picture) ?? null;
-    if (!art) {
-      art = picture.paint();
-      if (art) painted.set(picture.slot, { version: picture.version, art });
+  try {
+    while (waiting.length && performance.now() - started < SLICE_MS) {
+      const { canvas, picture } = waiting.shift()!;
+      // The screen closed or redrew its cards. A redrawn card has its own place in the queue.
+      if (!canvas.isConnected) continue;
+      let art = ready(picture) ?? null;
+      if (!art) {
+        art = picture.paint();
+        if (art) painted.set(picture.slot, { version: picture.version, art });
+      }
+      if (art) show(canvas, art);
     }
-    if (art) show(canvas, art);
+  } finally {
+    // One picture that fails must not leave the rest of the screen blank.
+    if (waiting.length) schedule();
   }
-  if (waiting.length) schedule();
 }
 
 export function pictureCanvas(picture: CardPicture): HTMLCanvasElement {

@@ -117,6 +117,16 @@ describe('a card picture', () => {
     expect(frame()).toBe(0);
   });
 
+  it('that fails, or has no canvas to paint on, does not hold up the others', () => {
+    const [broken, none, fine] = ['broken', 'none', 'fine'].map(id => picture(`test:${id}`, '1', 20)) as [CardPicture, CardPicture, CardPicture];
+    broken.paint = () => { throw new Error('no canvas'); };
+    none.paint = () => null;
+    const [first, second, third] = [broken, none, fine].map(art => open({ ...facility, picture: art })) as [Canvas, Canvas, Canvas];
+    expect(frame).toThrow('no canvas');
+    while (frame());
+    expect([first, second, third].map(canvas => canvas.hasAttribute('data-painted'))).toEqual([false, false, true]);
+  });
+
   it('is skipped when the screen closes first', () => {
     const art = picture('test:closed');
     const canvas = open({ ...facility, picture: art });
