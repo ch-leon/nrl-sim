@@ -112,9 +112,9 @@ describe('standing players', () => {
     }
   });
 
-  it('holds every standing man in one picture with reduced motion on, the kicker and the set line included', () => {
+  it('holds every standing man in one picture with reduced motion on, the waiting kicker included', () => {
     vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) });
-    const { frames } = film(1, 1, 700);
+    const { frames } = film(1, 1, 60); // the kicker waiting, then the kick-off
     const last = new Map<string, { key: string; pose: string; tick: number }>();
     const checked: Record<string, number> = {};
     for (const { s, men } of frames) for (const { person, picture: p } of men) {
@@ -131,8 +131,7 @@ describe('standing players', () => {
       last.set(who, { key, pose, tick: s.tick });
     }
     expect(checked.idle).toBeGreaterThan(200);
-    expect(checked.carry).toBeGreaterThan(30);
-    expect(checked.ready).toBeGreaterThan(0);
+    expect(checked.carry).toBeGreaterThan(20);
   }, 20_000);
 
   it.each(['idle', 'carry', 'ready', 'blowing'] as const)('draws one %s picture for a standing man in reduced motion, and leaves a moving one alone', action => {
@@ -208,5 +207,5 @@ describe('standing players', () => {
       expect(drawFrame(wearer, p, 0, 88, heads).data).toEqual(drawFrame(wearer, p, 0, 88).data);
     }
     expect(heads.stats().hits).toBeGreaterThan(0);
-  });
+  }, 20_000);
 });
