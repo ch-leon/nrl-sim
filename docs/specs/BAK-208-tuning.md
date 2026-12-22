@@ -2390,6 +2390,11 @@ fades as morale drifts to 50, and winning feeds morale (+4 a win, a fifth of the
 each week). A long winning run settles near 68, or near 90 with a level III Canteen and Coach's
 Office.
 
+**Over whole careers** (`npm run soak -- --managed-only --difficulties normal --seasons 3 --seeds 10`,
+with and without `--tune morale.swing=0`, 720 matches each): the club won 61.5% with morale on and
+61.9% with it off, ±2.6 on the difference. By season, on v off: 61.7% v 57.5%, 62.5% v 70.8%,
+60.4% v 57.5%. No sign of winning feeding on itself; an edge of a point or two would not show here.
+
 Watch it in the lab: `#lab?hmor=30&amor=70`, or the mood pickers. Tests:
 `tests/match/league/morale.test.ts`, `tests/systems/lossReasons.test.ts`.
 
