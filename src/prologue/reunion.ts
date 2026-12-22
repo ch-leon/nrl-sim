@@ -46,6 +46,7 @@ export function followReunionNews(): () => void {
     shown = reunion.id;
     bus.emit('ui:notify', {
       text: `${reunion.contest} · ${reunion.fixture}. ${reunion.line}`, from: 'coach', kind: 'info', quiet: true,
+      ...(reunion.champion ? { mood: 'pleased' as const } : {}),
     });
   };
   check();

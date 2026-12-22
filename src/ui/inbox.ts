@@ -35,6 +35,7 @@ export interface NewsItem {
   /** Monotonic id; never reused, so it orders messages even across wraps. */
   seq: number;
   from?: 'coach';
+  mood?: Events['ui:notify']['mood'];
   /** Durable route for contract warnings after their toast expires. */
   screen?: string;
   missionOffer?: NonNullable<Events['ui:notify']['missionOffer']> & { installation: number };
@@ -146,9 +147,9 @@ function currentStamp(): NewsStamp {
  * season/week. Call once from main.ts. Returns the unsubscribe.
  */
 export function initNewsInbox(inbox: NewsInbox = newsInbox): () => void {
-  return bus.on('ui:notify', ({ text, kind, from, action, missionOffer, miniMissionKey }) => {
+  return bus.on('ui:notify', ({ text, kind, from, mood, action, missionOffer, miniMissionKey }) => {
     inbox.push({
-      text, kind, ...(from ? { from } : {}), ...(action?.screen ? { screen: action.screen } : {}),
+      text, kind, ...(from ? { from } : {}), ...(mood ? { mood } : {}), ...(action?.screen ? { screen: action.screen } : {}),
       ...(missionOffer ? { missionOffer: { ...missionOffer, installation: stateInstallation() } } : {}),
       ...(miniMissionKey ? { miniMissionKey, miniMissionInstallation: stateInstallation() } : {}),
       ...currentStamp(),
@@ -250,7 +251,7 @@ export function openInboxScreen(inbox: NewsInbox = newsInbox): HTMLElement {
       for (const item of g.items) {
         const row = el('div', {
           class: `nrl-news-item nrl-news-${item.kind}`,
-        }, item.from === 'coach' ? coachLine(item.text, { mood: newsMood(item.kind) }) : item.text);
+        }, item.from === 'coach' ? coachLine(item.text, { mood: item.mood ?? newsMood(item.kind) }) : item.text);
         if (item.screen) row.append(button('Contracts', () => bus.emit('ui:openScreen', { id: item.screen! })));
         if (item.miniMissionKey && item.miniMissionInstallation === stateInstallation()) {
           const run = findMiniMission(getState(), item.miniMissionKey);

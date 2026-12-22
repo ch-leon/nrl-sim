@@ -70,7 +70,7 @@ export const EVENT_COMMENTS: Readonly<Record<string, string>> = {
 
 /** His face for a card (#1726). He says the rest of them with a straight one. */
 export const EVENT_MOODS: Readonly<Record<string, CoachMood>> = {
-  billboardSponsor: 'pleased', tvFeature: 'pleased', fanDay: 'pleased', veteranMentor: 'pleased', merchDeal: 'pleased',
+  billboardSponsor: 'pleased', fanDay: 'pleased', veteranMentor: 'pleased', merchDeal: 'pleased',
   councilClinics: 'pleased', shortsSponsor: 'pleased', foodTruck: 'pleased',
   homesick: 'worried', radioGaffe: 'worried', stormDamage: 'worried', unhappyTalk: 'worried', pressSpray: 'worried',
   sponsorJitters: 'worried', captainFuming: 'worried', missedCurfew: 'worried', baliTrip: 'worried', baliHangover: 'worried',
