@@ -5,7 +5,7 @@ import { setKitDesign } from '../../../src/art/match/kit';
 import { resolveKits } from '../../../src/art/match/kitClash';
 import { clearGroundCache, paintBackground, paintForeground, warmGround } from '../../../src/art/match/stadium';
 import { buildCrowdAtlas, crowdShirts } from '../../../src/art/match/crowd';
-import { chunkLayer, fixtureArtBuffers, fixtureArtKey, LAYER_CHUNK, paintFixtureArt, reviveFixtureArt, type LayerChunk } from '../../../src/art/match/fixtureArt';
+import { chunkLayer, fixtureArtBuffers, fixtureArtKey, fixtureArtPieces, LAYER_CHUNK, paintFixtureArt, reviveFixtureArt, type LayerChunk } from '../../../src/art/match/fixtureArt';
 import { PixelBuffer } from '../../../src/art/pixel';
 import { fieldOffsetX } from '../../../src/scenes/matchField';
 
@@ -54,6 +54,11 @@ describe('fixture art (N10.5)', () => {
     sameChunks(back.fg, art.fg);
     sameAtlas(back.crowd.front, art.crowd.front);
     sameAtlas(back.crowd.back, art.crowd.back);
+    // Both go up ahead of the match, and only the fans facing the camera carry flags.
+    expect(fixtureArtPieces(art).slice(-2)).toEqual([art.crowd.front, art.crowd.back]);
+    const flags = (a: { frames: { name: string }[] }): number => a.frames.filter((f) => /flag/.test(f.name)).length;
+    expect(flags(art.crowd.front)).toBeGreaterThan(0);
+    expect(flags(art.crowd.back)).toBe(0);
     expect(back.key).toBe(art.key);
   });
 

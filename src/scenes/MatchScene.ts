@@ -85,12 +85,10 @@ import type { BallMotion, LiveView } from '../match/view/liveView';
 import type { Runner } from '../match/core/engine';
 import {
   CAST,
-  CROWD_BASE,
-  CROWD_FW,
-  FLAG_HAND_X,
-  FLAG_HAND_Y,
   POSE_FRAME,
-  POSE_LIFT,
+  poseLift,
+  fanSpot,
+  flagSpot,
   crowdFrameName,
   crowdPose,
   flagFrameName,
@@ -1021,15 +1019,12 @@ export class MatchScene extends Phaser.Scene {
     for (const { seat, w } of seats) {
       const member = memberForSeat(seat);
       const blitter = seat.view === 'front' ? far : near;
-      // Bobs sit on the atlas's own finer grid: FAN_PX to a world pixel.
-      const x = Math.round(w.x - CROWD_FW / 2);
-      const y = Math.round(w.y - CROWD_BASE);
-      const bob = blitter.create(x * FAN_PX, y * FAN_PX, crowdFrameName(member, 0));
+      const spot = fanSpot(w);
+      const bob = blitter.create(spot.x, spot.y, crowdFrameName(member, 0));
       bob.setFlipX(flipForSeat(seat));
       // A flag is held up from his hand, in front of him and behind the row in front.
-      const flag = seat.flag
-        ? blitter.create((x + CROWD_FW - 4 - FLAG_HAND_X) * FAN_PX, (y + CROWD_BASE - 10 - FLAG_HAND_Y) * FAN_PX, flagFrameName(0))
-        : undefined;
+      const pole = flagSpot(spot);
+      const flag = seat.flag ? blitter.create(pole.x, pole.y, flagFrameName(0)) : undefined;
       this.crowdBobs.push({ bob, seat, member, side: shirtSide(CAST[member]!.shirt), y: bob.y, ...(flag ? { flag, flagY: flag.y } : {}) });
     }
     this.crowdReduced = reducedMotion();
@@ -1122,7 +1117,7 @@ export class MatchScene extends Phaser.Scene {
     const homeFlags = this.mood.home >= 0.5;
     for (const c of this.crowdBobs) {
       const pose = crowdPose(c.seat.r, c.side, this.crowdTick, this.mood, c.seat.along ?? -1);
-      const lift = POSE_LIFT[pose] * FAN_PX;
+      const lift = poseLift(pose);
       c.bob.setFrame(crowdFrameName(c.member, POSE_FRAME[pose]));
       c.bob.y = c.y - lift;
       if (c.flag) {
@@ -1130,7 +1125,7 @@ export class MatchScene extends Phaser.Scene {
         const waving = homeFlags || (this.mood.wave !== undefined && pose === 3);
         const frame = waving ? (this.crowdReduced ? 2 : 1 + ((this.crowdTick + Math.floor(c.seat.r * 7)) % 3)) : 0;
         c.flag.setFrame(flagFrameName(frame));
-        c.flag.y = c.flagY! - (waving ? Math.max(lift, POSE_LIFT[2] * FAN_PX) : lift);
+        c.flag.y = c.flagY! - (waving ? Math.max(lift, poseLift(2)) : lift);
       }
     }
   }

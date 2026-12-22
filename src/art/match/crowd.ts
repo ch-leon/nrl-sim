@@ -42,6 +42,9 @@ export const POSE_FRAME: Record<CrowdPose, CrowdFrame> = { 0: 0, 1: 0, 2: 1, 3: 
 /** Pixels a pose lifts the whole figure off its seat (negative: slumped into it). */
 export const POSE_LIFT: Record<CrowdPose, number> = { 0: 0, 1: 1, 2: 3, 3: 6, 4: 3, 5: -1, 6: 0, 7: 4, 8: 4 };
 
+/** How far a pose lifts a fan off his seat, in the atlas's texels (FAN_PX to a world pixel). */
+export const poseLift = (pose: CrowdPose): number => POSE_LIFT[pose] * FAN_PX;
+
 const NEUTRALS = [0xf2f0ea, 0x8c8a96, 0x3d5d9c, 0x2c2a33] as const;
 
 /** Shirt palette for a fixture: [homeJ, homeT, awayJ, awayT, ...neutrals]. */
@@ -96,8 +99,18 @@ export function drawSpectator(shirt: number, who: number, view: CrowdView, frame
 export const FLAG_W = 38;
 export const FLAG_H = 50;
 /** The pole's foot (where the fan's hand holds it) inside a flag frame. */
-export const FLAG_HAND_X = 3;
-export const FLAG_HAND_Y = 48;
+const FLAG_HAND_X = 3;
+const FLAG_HAND_Y = 48;
+
+/** Where the top left of a fan's frame goes, in texels, for a seat at world (x, y): his waist on the seat. */
+export function fanSpot(seat: { x: number; y: number }): { x: number; y: number } {
+  return { x: Math.round(seat.x - CROWD_FW / 2) * FAN_PX, y: Math.round(seat.y - CROWD_BASE) * FAN_PX };
+}
+
+/** Where the flag of a fan at `spot` goes, in texels: its pole in his hand. */
+export function flagSpot(spot: { x: number; y: number }): { x: number; y: number } {
+  return { x: spot.x + (CROWD_FW - 4 - FLAG_HAND_X) * FAN_PX, y: spot.y + (CROWD_BASE - 10 - FLAG_HAND_Y) * FAN_PX };
+}
 /** The cloth flying: twice a fan's width. */
 const CLOTH_W = 32;
 const CLOTH_H = 19;

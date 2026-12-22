@@ -10,6 +10,9 @@ import {
   FLAG_FRAMES,
   POSE_FRAME,
   POSE_LIFT,
+  fanSpot,
+  flagSpot,
+  poseLift,
   WAVE_BAND,
   drawFlag,
   cheerShare,
@@ -35,6 +38,17 @@ const home = kitFromColors(['#f4d03f', '#1a1a2e'], 'player');
 const away = kitFromColors(['#8e1c1c', '#f2c14e'], 'rival-reapers');
 
 describe('crowd', () => {
+  it('seats, lifts and flags are placed in the finer texels, waist on the seat and pole in the hand', () => {
+    const at = fanSpot({ x: 100, y: 60 });
+    expect(at).toEqual({ x: 92 * FAN_PX, y: 35 * FAN_PX });
+    // Seats 10 world pixels apart are 10 world pixels apart on the ground, whatever the art's detail.
+    const next = fanSpot({ x: 110, y: 70 });
+    expect([(next.x - at.x) / FAN_PX, (next.y - at.y) / FAN_PX]).toEqual([10, 10]);
+    for (const [pose, lift] of Object.entries(POSE_LIFT)) expect(poseLift(Number(pose) as 0) / FAN_PX).toBe(lift);
+    const pole = flagSpot(at);
+    expect([(pole.x - at.x) / FAN_PX, (pole.y - at.y) / FAN_PX]).toEqual([9, -33]);
+  });
+
   it('shirts include both teams’ jersey and trim colours', () => {
     const s = crowdShirts(home, away);
     expect(s.slice(0, 4)).toEqual([home.jersey, home.trim, away.jersey, away.trim]);
