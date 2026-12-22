@@ -488,15 +488,15 @@ function closeWithMatch(node: HTMLElement, also?: () => void): void {
   if (node.parentNode) watch.observe(node.parentNode, { childList: true });
 }
 
-/** For this long (ms) after the beat a tap still lands on nothing: the second of a quick double tap, or one meant to end the beat just as it ended. */
+/** For this long (ms) after the beat a tap, a key or Back still does nothing: the second of a quick double tap, or one meant to end the beat just as it ended. */
 const THROUGH_TAIL_MS = 400;
 
 /** Keep the full-time card out of sight for `ms`, or until a tap, a key or Back asks for it (#1728). Returns the way to end it; `gone` when the match has closed with it. */
 function holdForBeat(wrap: HTMLElement, ms: number, open: () => void): (gone?: boolean) => void {
   wrap.setAttribute('data-beat', '');
   // It takes the whole screen, so the tap that ends the beat cannot land on the card's own buttons.
-  const through = button('', open, { class: 'nrl-ft-through' });
-  through.setAttribute('aria-label', 'See the result');
+  // Not an .nrl-btn: that fills on hover and press, and would hide the pitch behind it.
+  const through = el('button', { class: 'nrl-ft-through', onClick: open, attrs: { type: 'button', 'aria-label': 'See the result' } });
   wrap.append(through);
   const onKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Escape') return;
@@ -510,13 +510,16 @@ function holdForBeat(wrap: HTMLElement, ms: number, open: () => void): (gone?: b
   return (gone = false) => {
     clearTimeout(timer);
     clearTimeout(tail);
-    offBack();
-    document.removeEventListener('keydown', onKey);
+    const letGo = (): void => {
+      offBack();
+      document.removeEventListener('keydown', onKey);
+      through.remove();
+    };
     wrap.removeAttribute('data-beat');
-    if (gone) { through.remove(); return; }
+    if (gone) { letGo(); return; }
     through.setAttribute('aria-hidden', 'true');
     through.tabIndex = -1;
-    tail = setTimeout(() => through.remove(), THROUGH_TAIL_MS);
+    tail = setTimeout(letGo, THROUGH_TAIL_MS);
   };
 }
 
@@ -1008,7 +1011,7 @@ export const REPORT_CSS = `
 /* The beat before the card (#1728): the pitch in full view, the whole of it a way through. */
 .nrl-mo-ft[data-beat] { background: none; }
 .nrl-mo-ft[data-beat] .nrl-ft-card { display: none; }
-.nrl-btn.nrl-ft-through, .nrl-btn.nrl-ft-through:active { position: absolute; inset: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none; }
+.nrl-ft-through { position: absolute; inset: 0; padding: 0; border: 0; background: none; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
 .nrl-ft-card {
   width: min(560px, 100%); max-height: 100%; overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px;
   padding: 18px 22px; border-radius: 18px; background: var(--nrl-navy); box-shadow: inset 0 0 0 1px var(--nrl-line), 0 12px 40px rgba(0, 0, 0, 0.45);

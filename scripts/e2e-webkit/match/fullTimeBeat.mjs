@@ -71,14 +71,14 @@ async function toTheMatch(page) {
 
 export async function runFullTimeBeat(browser) {
   let failed = 0;
-  for (const [W, H, how] of [[844, 390, 'watched'], [667, 375, 'closed'], [667, 375, 'tapped'], [844, 390, 'skipped']]) {
+  for (const [W, H, how] of [[844, 390, 'watched'], [667, 375, 'closed'], [667, 375, 'tapped'], [844, 390, 'skipped'], [1280, 720, 'mouse']]) {
     const OUT = join(OUT_ROOT, 'webkit', `full-time-beat-${how}`);
     rmSync(OUT, { recursive: true, force: true });
     mkdirSync(OUT, { recursive: true });
     const phone = { viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: IPHONE_UA };
-    const ctx = await browser.newContext(phone);
+    let ctx = await browser.newContext(phone);
     await ctx.addInitScript(closeWeekSummary);
-    const page = await ctx.newPage();
+    let page = await ctx.newPage();
     page.setDefaultTimeout(30000);
     const problems = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
@@ -86,9 +86,41 @@ export async function runFullTimeBeat(browser) {
     let again;
     try {
       await toTheMatch(page);
+      if (how === 'mouse') {
+        // The saved match carried on at a desktop: a mouse over the pitch, and hover styles a touch screen never shows.
+        const parked = await ctx.storageState();
+        await ctx.close();
+        ctx = await browser.newContext({ viewport: { width: W, height: H }, storageState: parked });
+        await ctx.addInitScript(closeWeekSummary);
+        page = await ctx.newPage();
+        page.setDefaultTimeout(30000);
+        page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+        await page.clock.setFixedTime(new Date(CAREER));
+        await page.goto(BASE);
+        await page.locator('[data-nrl-continue-1]').click();
+        await page.waitForSelector('.nrl-mo-controls');
+      }
       await page.evaluate(toTheWhistle, how === 'skipped');
       await page.waitForFunction(() => window.__whistle.some((r) => r.over), null, { polling: 16 });
       let stored;
+      if (how === 'mouse') {
+        check(await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches), 'this browser has no hover to check');
+        const over = () => page.evaluate(([x, y]) => {
+          const at = document.elementFromPoint(x, y);
+          return { through: at.matches('.nrl-ft-through:hover'), fill: getComputedStyle(at).backgroundColor };
+        }, [W / 2, H / 2]);
+        await page.mouse.move(W / 2, H / 2);
+        await page.waitForTimeout(500);
+        const beat = await over();
+        await page.screenshot({ path: join(OUT, 'beat.png') });
+        await page.mouse.down();
+        await page.waitForTimeout(100);
+        const pressed = await over();
+        await page.mouse.up();
+        for (const [when, seen] of [['under the pointer', beat], ['under a press', pressed]]) {
+          check(seen.through && seen.fill === 'rgba(0, 0, 0, 0)', `${when} the pitch is covered in ${seen.fill}`);
+        }
+      }
       if (how === 'tapped') {
         // A quick double tap where Back to club is about to be: the first opens the card, the second must not press it.
         const at = await page.evaluate(() => {
@@ -116,11 +148,11 @@ export async function runFullTimeBeat(browser) {
       const over = rows.findIndex((r) => r.over), card = rows.findIndex((r) => r.card);
       const wait = Math.round(rows[card].at - rows[over].at);
       if (how === 'watched' || how === 'closed') check(wait > 1700 && wait < 3500, `the card opened ${wait} ms after the whistle`);
-      if (how === 'tapped') check(wait < 1500, `the card opened ${wait} ms after the whistle, with a tap at 200`);
+      if (how === 'tapped' || how === 'mouse') check(wait < 1500, `the card opened ${wait} ms after the whistle, ended early`);
       if (how === 'skipped') check(wait < 150, `the card opened ${wait} ms after a Skip`);
       // Both sides are there to see and reacting: just before the card, or behind it once the camera is there after a tap or a Skip.
       const winner = score.home === score.away ? null : score.home > score.away ? 'home' : 'away';
-      const last = rows[how === 'skipped' || how === 'tapped' ? rows.length - 1 : Math.max(over + 1, rows.findIndex((r) => r.at > rows[card].at - 300))].men;
+      const last = rows[how !== 'watched' && how !== 'closed' ? rows.length - 1 : Math.max(over + 1, rows.findIndex((r) => r.at > rows[card].at - 300))].men;
       const won = last.filter((m) => m.side === winner), lost = last.filter((m) => m.side !== winner);
       if (winner) {
         check(won.length >= 3 && won.every((m) => WON.includes(m.doing)), `the winners in view are doing ${won.map((m) => m.doing).join(', ') || 'nothing: none are in view'}`);

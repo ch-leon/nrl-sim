@@ -233,7 +233,7 @@ where each man is drawn and fades him; the sim's positions are untouched.
   60 ticks at the speed being watched (key moments' slower pace included), so 2 s at 1×, 1 s
   at 2× and never under 0.5 s. The reactions outlast it because a slow device's frame clock
   runs ahead of real time. A tap anywhere, Enter, Space, Escape or Back opens the card at
-  once. For 0.4 s after it opens taps land on nothing, so a double tap cannot leave. The
+  once. For 0.4 s after it opens they do nothing more, so a double tap cannot leave. The
   final's moment, the score count-up and the ladder start when the card opens.
 - **The camera for it:** `whistleFrame` finds the spot with the most winners (up to five) and
   some losers (up to three), clear of the score bug and nearest the ball on a tie. If the
