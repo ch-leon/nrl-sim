@@ -6,6 +6,7 @@ import { head } from '../../src/labs/art/chibi/head';
 import { palette, type PixelBuffer } from '../../src/labs/art/chibi/ink';
 import type { ChibiLook } from '../../src/labs/art/chibi/identity';
 import { littleHead } from '../../src/labs/art/chibi/mini';
+import { reduce } from '../../src/labs/art/chibi/scale';
 
 const seed: ChibiLook = { ...appearanceFor('demo-792', 'halfback'), head: 'short', beard: false };
 const home = palette(seed, buildKit(0x263f73, 0xe43146, 'v'), 0xf6f5fd);
@@ -20,6 +21,42 @@ describe('60 × 64 player heads (#1401)', () => {
       expect(views.every(view => view.w === 60 && view.h === 64
         && view.data.filter((n, i) => i % 4 === 3 && n).length > 500)).toBe(true);
       expect(distinct(views)).toBe(HEAD_OPTIONS.length);
+    }
+  });
+
+  it('tells all eleven hairstyles apart from behind at match size, on light and dark skin and hair (#1719)', () => {
+    const kit = buildKit(0x263f73, 0xe43146, 'v');
+    for (const skin of [0xf3c9a0, 0x6d4334]) for (const hair of [0x211b20, 0xdcca9a, 0x85828e]) {
+      const views = HEAD_OPTIONS.map(option => {
+        const look: ChibiLook = { ...seed, head: option, skin, hair, jaw: 'round' };
+        delete look.headwear;
+        delete look.facialHair;
+        return reduce(head(look, palette(look, kit), 'back'), 2);
+      });
+      views.forEach((one, i) => views.slice(i + 1).forEach((two, j) => {
+        let changed = 0;
+        for (let y = 0; y < one.h; y++) for (let x = 0; x < one.w; x++) {
+          const p = one.get(x, y), q = two.get(x, y);
+          const step = [16, 8, 0].reduce((sum, bits) => sum + Math.abs((p.color >> bits & 255) - (q.color >> bits & 255)), 0);
+          if (p.alpha !== q.alpha || step > 36) changed++;
+        }
+        const pair = `${HEAD_OPTIONS[i]} and ${HEAD_OPTIONS[i + j + 1]}, skin ${skin.toString(16)}, hair ${hair.toString(16)}`;
+        // The head covers about 700 of the 960 pixels.
+        expect(changed, pair).toBeGreaterThan(100);
+      }));
+    }
+  });
+
+  it('ties the braids once at the nape, never in a row across the back of the head (#1719)', () => {
+    const tie = 0x3f908d;
+    for (const draw of [head, littleHead]) {
+      const b = draw({ ...seed, head: 'braids', hairTie: tie }, home, 'back');
+      const xs: number[] = [], ys: number[] = [];
+      for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (b.get(x, y).color === tie) { xs.push(x); ys.push(y); }
+      expect(xs.length).toBeGreaterThan(2);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(b.w / 4);
+      expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(b.h / 8);
+      expect(Math.min(...ys)).toBeGreaterThan(b.h * .6);
     }
   });
 
