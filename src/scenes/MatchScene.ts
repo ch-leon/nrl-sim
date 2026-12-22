@@ -50,6 +50,7 @@ import {
   type PlaybackBall,
   type PlaybackSpeed,
 } from '../match/view/livePlayback';
+import { SHOT_HALF_W, SHOT_UP, shotFrame, type TryShot } from '../match/view/tryShot';
 import { KICK_BACK_PER_S, KICK_OUT_PER_S, KICK_PAN_MAX_PX_PER_MS, KICK_RETURN_MS, FRAME_MARGIN, cameraFrame, kickFrame, type Frame } from '../match/view/kickLayer';
 import { NINES } from '../match/league/rules';
 import { ON_FIELD, SET_TACKLES } from '../config';
@@ -84,21 +85,21 @@ import { lightingForFixture, type Lighting } from '../art/match/atmosphere';
 import type { BallMotion, LiveView } from '../match/view/liveView';
 import type { Runner } from '../match/core/engine';
 import {
-  CROWD_BASE,
-  CROWD_FW,
-  FLAG_HAND_X,
-  FLAG_HAND_Y,
+  CAST,
   POSE_FRAME,
-  POSE_LIFT,
+  poseLift,
+  fanSpot,
+  flagSpot,
   crowdFrameName,
   crowdPose,
   flagFrameName,
   flipForSeat,
-  lookForSeat,
-  shirtForSeat,
+  memberForSeat,
   shirtSide,
   type CrowdMood,
 } from '../art/match/crowd';
+import { FAN_PX } from '../art/match/fans';
+import { fineBlitter } from './fineBlitter';
 import { reducedMotion } from '../match/view/impact';
 import { isoProject } from '../art/match/iso3d';
 import { MatchArtRegistry } from './matchArt';
@@ -150,6 +151,9 @@ const DEPTH_FG = 50_000;
 const DEPTH_TAG = 73_000;
 const DEPTH_CROWD_FRONT = 60_000;
 
+/** How thin a post goes while it stands across a celebrating scorer (#1568), and how long it takes to (a full fade, ms). */
+const POST_CLEAR_ALPHA = 0.3;
+const POST_CLEAR_MS = 300;
 /** Default match zoom (#17), as authored; viewZoom turns a beat's zoom into a whole
  *  number of canvas px per art px for the screen (see world/readability). */
 const MATCH_ZOOM = ZOOM_DEFAULT;
@@ -340,7 +344,7 @@ export class MatchScene extends Phaser.Scene {
   protected backBtn: HTMLButtonElement | null = null;
 
   // Crowd.
-  private crowdBobs: { bob: Phaser.GameObjects.Bob; seat: CrowdSeat; shirt: number; look: number; side: 'home' | 'away' | null; y: number; flag?: Phaser.GameObjects.Bob; flagY?: number }[] = [];
+  private crowdBobs: { bob: Phaser.GameObjects.Bob; seat: CrowdSeat; member: number; side: 'home' | 'away' | null; y: number; flag?: Phaser.GameObjects.Bob; flagY?: number }[] = [];
   private crowdTick = 0;
   private mood: CrowdMood = { home: 0, away: 0 };
   private moodUntil = { home: 0, away: 0 };
@@ -380,6 +384,10 @@ export class MatchScene extends Phaser.Scene {
   private autoZoom: number | null = MATCH_ZOOM;
   /** A kick in the air: where the camera holds and at what zoom (N15.3), or null to follow the ball. */
   private kickFrame: Frame | null = null;
+  /** The frame is a try scorer's celebration (#1568). */
+  private shotOn = false;
+  /** The uprights and crossbars. */
+  private posts: Phaser.GameObjects.Image[] = [];
   /** Until this loop time the camera eases back from a kick's framing at the quick rate; whether it is doing so this frame. */
   private kickBackUntil = 0;
   private kickBack = false;
@@ -522,7 +530,7 @@ export class MatchScene extends Phaser.Scene {
     const lighting = lightingForFixture(this.fixture, season);
     const props = this.art.props('match', kits.home, lighting);
     this.spawnPosts(props.upright, props.crossbar);
-    this.spawnCrowd(this.art.crowd('match-crowd', art.crowd));
+    this.spawnCrowd(this.art.crowd('match-crowd-front', art.crowd.front), this.art.crowd('match-crowd-back', art.crowd.back));
 
     // Players + ball.
     // The live actors use small reusable textures and a bounded cache of approved character frames.
@@ -753,8 +761,16 @@ export class MatchScene extends Phaser.Scene {
     const kick = judges ? kickFrame(judges, viewport, this.zoomTarget)
       : this.playback?.kickFraming(viewport, this.zoomTarget) ?? null;
     // A pinch or a wheel has the camera: a kick does not pan it off the ball (note 10).
-    this.kickFrame = cameraFrame(replayFrame, kick, this.autoZoom === null);
-    if (this.kickFrame) this.kickBackUntil = time + KICK_RETURN_MS;
+    // A try's celebration (#1568): in on the scorer where he is drawn. It steps in and out like a close-up (#627), with no slow drift back.
+    const scored = this.celebration;
+    const scorer = scored && this.players[scored.side][scored.slot];
+    const feet = scorer ? { x: scorer.sprite.x, y: scorer.groundY } : null;
+    const shot = feet && shotFrame(feet, viewport, this.viewZoom(ZOOM_DEFAULT));
+    this.kickFrame = cameraFrame(replayFrame, shot ?? kick, this.autoZoom === null);
+    this.shotOn = shot !== null && this.kickFrame === shot;
+    this.clearPosts(this.shotOn ? feet : null, delta);
+    if (this.shotOn) this.kickBackUntil = 0;
+    else if (this.kickFrame) this.kickBackUntil = time + KICK_RETURN_MS;
     this.kickBack = !this.kickFrame && time < this.kickBackUntil;
     // The coach's badge and tray follow the play a few times a second (#73), and at once
     // when the ball changes hands on screen (#348): at ×8 a sixth of a second is two seconds of play.
@@ -828,6 +844,11 @@ export class MatchScene extends Phaser.Scene {
     const bandTop = FRAME_MARGIN.top * screenDensity();
     if (trayTop <= bandTop) return null;
     return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, shiftY: (bandTop + trayTop) / 2 - cam.height / 2 };
+  }
+
+  /** The try scorer to close in on, when the match on screen has one (#1568). */
+  protected get celebration(): TryShot | null {
+    return this.playback?.celebration ?? null;
   }
 
   /** How fast the match is playing (1, 2, 4…): the follow keeps pace with it. */
@@ -975,7 +996,8 @@ export class MatchScene extends Phaser.Scene {
         this.handZoomAt = this.time.now;
       } else {
         const kf = this.kickFrame;
-        if (kf || this.kickBack) cam.setZoom(easeZoom(cam.zoom, kf ? kf.zoom : this.zoomTarget, delta, kf ? KICK_OUT_PER_S : KICK_BACK_PER_S));
+        if (kf && this.shotOn) cam.setZoom(stepZoom(cam.zoom, kf.zoom, delta));
+        else if (kf || this.kickBack) cam.setZoom(easeZoom(cam.zoom, kf ? kf.zoom : this.zoomTarget, delta, kf ? KICK_OUT_PER_S : KICK_BACK_PER_S));
         else cam.setZoom(stepZoom(cam.zoom, this.zoomTarget, delta));
         this.autoZoom = cam.zoom;
       }
@@ -991,41 +1013,52 @@ export class MatchScene extends Phaser.Scene {
 
   // ── Stadium pieces ─────────────────────────────────────────────────────────
   private spawnPosts(uprightKey: string, crossbarKey: string): void {
+    this.posts = [];
     for (const gx of POST_GX) {
       const a = isoProject(gx, POST_GY[0], 0, this.offsetX);
       const b = isoProject(gx, POST_GY[1], 0, this.offsetX);
       for (const p of [a, b]) {
-        this.add
+        this.posts.push(this.add
           .image(p.x, p.y, uprightKey)
           .setOrigin((Math.floor(UPRIGHT_W / 2) + 0.5) / UPRIGHT_W, (UPRIGHT_H - 1) / UPRIGHT_H)
-          .setDepth(p.y + 1);
+          .setDepth(p.y + 1));
       }
       // Crossbar: its A end pinned to upright A at crossbar height; sorts at the
       // midpoint between the two uprights' bases.
-      this.add
+      this.posts.push(this.add
         .image(a.x - CROSSBAR_AX + 0.5, a.y - CROSSBAR_Z - CROSSBAR_AY, crossbarKey)
         .setOrigin(0, 0)
-        .setDepth((a.y + b.y) / 2 + 1);
+        .setDepth((a.y + b.y) / 2 + 1));
     }
   }
 
-  private spawnCrowd(atlas: string): void {
-    const back = this.add.blitter(0, 0, atlas).setDepth(DEPTH_CROWD_BACK);
-    const front = this.add.blitter(0, 0, atlas).setDepth(DEPTH_CROWD_FRONT);
+  /** A try under the posts (#1568): an upright or crossbar standing across the scorer thins out while the camera is on him, then comes back. */
+  private clearPosts(him: { x: number; y: number } | null, delta: number): void {
+    for (const post of this.posts) {
+      const { left, right, top, bottom } = post.getBounds();
+      const over = him !== null && post.depth > him.y && left < him.x + SHOT_HALF_W / 2 && right > him.x - SHOT_HALF_W / 2 && top < him.y && bottom > him.y - SHOT_UP;
+      const to = over ? POST_CLEAR_ALPHA : 1;
+      if (post.alpha !== to) post.setAlpha(stepZoom(post.alpha, to, delta, POST_CLEAR_MS));
+    }
+  }
+
+  /** Seat the crowd: faces in the stands beyond the field, backs on the terraces in front of it. */
+  private spawnCrowd(faces: string, backs: string): void {
+    const far = fineBlitter(this, faces, FAN_PX).setDepth(DEPTH_CROWD_BACK);
+    const near = fineBlitter(this, backs, FAN_PX).setDepth(DEPTH_CROWD_FRONT);
     const seats = crowdSeats(this.ground)
       .map((seat) => ({ seat, w: isoProject(seat.gx, seat.gy, seat.z, this.offsetX) }))
       .sort((p, q) => p.w.y - q.w.y); // bobs draw in insertion order → y-sorted
     for (const { seat, w } of seats) {
-      const shirt = shirtForSeat(seat);
-      const look = lookForSeat(seat);
-      const blitter = seat.layer === 'back' ? back : front;
-      const x = Math.round(w.x - Math.floor(CROWD_FW / 2));
-      const y = Math.round(w.y - CROWD_BASE);
-      const bob = blitter.create(x, y, crowdFrameName(shirt, look, seat.view, 0));
+      const member = memberForSeat(seat);
+      const blitter = seat.view === 'front' ? far : near;
+      const spot = fanSpot(w);
+      const bob = blitter.create(spot.x, spot.y, crowdFrameName(member, 0));
       bob.setFlipX(flipForSeat(seat));
       // A flag is held up from his hand, in front of him and behind the row in front.
-      const flag = seat.flag ? blitter.create(x + CROWD_FW - 4 - FLAG_HAND_X, y + CROWD_BASE - 10 - FLAG_HAND_Y, flagFrameName(0)) : undefined;
-      this.crowdBobs.push({ bob, seat, shirt, look, side: shirtSide(shirt), y, ...(flag ? { flag, flagY: flag.y } : {}) });
+      const pole = flagSpot(spot);
+      const flag = seat.flag ? blitter.create(pole.x, pole.y, flagFrameName(0)) : undefined;
+      this.crowdBobs.push({ bob, seat, member, side: shirtSide(CAST[member]!.shirt), y: bob.y, ...(flag ? { flag, flagY: flag.y } : {}) });
     }
     this.crowdReduced = reducedMotion();
     this.time.addEvent({ delay: CROWD_TICK_MS, loop: true, callback: () => this.animateCrowd() });
@@ -1117,15 +1150,15 @@ export class MatchScene extends Phaser.Scene {
     const homeFlags = this.mood.home >= 0.5;
     for (const c of this.crowdBobs) {
       const pose = crowdPose(c.seat.r, c.side, this.crowdTick, this.mood, c.seat.along ?? -1);
-      const lift = POSE_LIFT[pose];
-      c.bob.setFrame(crowdFrameName(c.shirt, c.look, c.seat.view, POSE_FRAME[pose]));
+      const lift = poseLift(pose);
+      c.bob.setFrame(crowdFrameName(c.member, POSE_FRAME[pose]));
       c.bob.y = c.y - lift;
       if (c.flag) {
         // Furled until the home side scores; then flown, the fan on his feet.
         const waving = homeFlags || (this.mood.wave !== undefined && pose === 3);
         const frame = waving ? (this.crowdReduced ? 2 : 1 + ((this.crowdTick + Math.floor(c.seat.r * 7)) % 3)) : 0;
         c.flag.setFrame(flagFrameName(frame));
-        c.flag.y = c.flagY! - (waving ? Math.max(lift, POSE_LIFT[2]) : lift);
+        c.flag.y = c.flagY! - (waving ? Math.max(lift, poseLift(2)) : lift);
       }
     }
   }

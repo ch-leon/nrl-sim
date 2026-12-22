@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-21
+Last updated: 2026-12-22
 
 What's in the game, with the PR that added each.
 
@@ -71,12 +71,24 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Kicks with some balance behind them.** On grubbers, drop kicks and shots at goal the kicker now leans over the ball, swings through with his arms and sets the boot down again, the way punts already did. A grubber stays low to the grass. Where the ball goes hasn't changed. [#1618](https://github.com/ch-leon/nrl-sim/issues/1618)
+- **Standing players have some life.** Before a kick-off, penalty or conversion, players shift their weight, look across for the ball, shake out their arms, put their hands on their hips or point out a team-mate, each in their own time. Tired players go hands on hips more often. While the ball is live, only those well away from it move, and only a little. With reduced motion on they stand still. [#1724](https://github.com/ch-leon/nrl-sim/issues/1724)
+- **See who scored, and what he does about it.** After a try the camera moves in on the scorer as he gets up and stays with him through his celebration, about four seconds in all at 1×. His mates pull up beside and behind him instead of standing in front, and a goal post in the way fades. Tap Play on to go straight to the conversion. Faster speeds take no extra time, and with reduced motion on the camera stays back. [#1568](https://github.com/ch-leon/nrl-sim/issues/1568)
 - **Cleaner tries.** A defender beaten on the way to the line now finishes his fall, stumble or empty wrap and gets up in view instead of snapping upright as the try is given. The scorer keeps one ring under his feet from the dive to the end of the celebration. [#1720](https://github.com/ch-leon/nrl-sim/issues/1720)
+- **Your club on the title screen.** The title shows a corner of the ground under lights, with the captain and six players from the club you played last, in its colours. With no saves it shows the opening club. New Club has the same ground, darker and without players, and its crowd and stands follow the colours you pick. The picture is still for now; which version to animate is open. [#1723](https://github.com/ch-leon/nrl-sim/issues/1723)
+- **Haircuts you can pick from behind.** Every haircut has its own shape and neckline when a player faces away, and black or dark brown hair shows its strands. Braids hang in ropes over the collar, so the captain's back on the New Club screen no longer looks like a second face. Faces and side views have not changed. [#1719](https://github.com/ch-leon/nrl-sim/issues/1719)
 - **Import during a match.** Replace a career from the pause menu and the incoming club keeps its own match progress. ([PR #1684](https://github.com/ch-leon/nrl-sim/pull/1684))
+<<<<<<< HEAD
 - **Mick Dorney has a proper portrait.** The football manager is drawn with the same painters and in the same frame as the players: navy cap, grey hair, gold polo. He looks pleased, worried or straight to suit what he is saying in the introduction, tutorial, inbox, decisions, week summary and prologue. On the shortest phones the week summary no longer cuts off his line. [#1726](https://github.com/ch-leon/nrl-sim/issues/1726)
+=======
+- **Tidier club grounds.** The boundary fence and the trees now pass behind the grandstand at every level. On fully upgraded buildings the light poles stand either side, clear of the doors and signs. ([#1721](https://github.com/ch-leon/nrl-sim/issues/1721))
+>>>>>>> origin/main
 - **Side navigation on every landscape phone and tablet.** The week, club tabs and Play Week sit down the left in the browser and in the native apps, including on narrow phones and at Large and Larger text. The rail stays slim on narrow screens, the week menu opens beside it, and the sheets use the height the bottom bar used to take. Desktop keeps the bottom dock.
 - **Club names read in full at full time.** The full-time card no longer cuts long club names short ("CAVEHOLE CRUSH…"). Each name wraps onto a second or third line beside the score, a little smaller on a short phone, and the card still fits without scrolling at 844×390 and 568×320, at Larger text too. [#1713](https://github.com/ch-leon/nrl-sim/issues/1713)
+- **Sign stays in reach on a short phone.** In Recruit, a long name or a notice at the foot no longer pushes **Sign** out of the bar under the cards. Player page and Sign keep their place on the right at every text size. The fee and wage come first on the left, and the player's lines after them, scrolling when they don't fit. [#1744](https://github.com/ch-leon/nrl-sim/issues/1744)
 - **Native Settings.** Open the studio privacy policy or support page before starting a career or while playing. The optional native closed test keeps the whole career free and disables analytics and developer settings.
+- **A town outside the match-day ground.** Past the terraces there is now a street, a full car park and parkland with the club grounds' own trees, in place of the flat green blobs. It stays duller than the crowd and the pitch in every light, and a small ground shows more of it. [#1725](https://github.com/ch-leon/nrl-sim/issues/1725)
+- **Supporters drawn like the players.** The stands and the hill are filled with the same style of faces as the field: caps, beanies, bucket hats, scarves, beards, braids and a few kids, in both clubs' colours. They smile when their side is on top, hold a scarf overhead for a try, gape at a high ball and put their hands on their heads when it goes wrong. They are toned down so the play still stands out. [#1617](https://github.com/ch-leon/nrl-sim/issues/1617)
 - **Smoother live matches with the 88 px players.** Running players reuse more of their cached frames, so a live match repaints far fewer of them each second. A planted boot now steps on a 2 px grid and can sit up to a pixel from its exact turf point. [#1708](https://github.com/ch-leon/nrl-sim/issues/1708)
 - **Smoother live matches in the Android and iPhone apps.** The app's code is no longer scrambled in a way that slowed the match screen. On a throttled phone-sized test a live match went from about 40 to about 90 frames a second. Not yet measured on a real phone. [#1708](https://github.com/ch-leon/nrl-sim/issues/1708)
 - **Roguelite after dismissal.** See how many opening cards are safe, inspect the names and retry any missing saves before picking a new club. [#1466](https://github.com/ch-leon/nrl-sim/issues/1466)
