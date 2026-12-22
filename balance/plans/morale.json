@@ -1,6 +1,6 @@
 {
   "name": "morale",
-  "description": "What a squad's morale is worth between even sides (60 v 60). Every man on the tracked side sits at the named morale and every man on the other at 50, both ways round. Morale moves Handling and Footy IQ by morale.swing at the extremes, after the rating spread. The even row is the control. Doubling the swing shows whether the shipped size is too small to feel.",
+  "description": "What a squad's morale is worth between even sides (60 v 60). Every man on the tracked side sits at the named morale and every man on the other at 50, both ways round. Morale moves Handling and Footy IQ by morale.swing at the extremes, after the rating spread. The even row is the control. The variants bracket the shipped 0.15.",
   "seeds": 600,
   "scenarios": [
     { "name": "even heads 50 v 50", "home": { "rating": 60 }, "away": { "rating": 60 }, "track": "home", "bothWays": true },
@@ -8,5 +8,5 @@
     { "name": "happy 70 v 50", "home": { "rating": 60, "morale": 70 }, "away": { "rating": 60 }, "track": "home", "bothWays": true },
     { "name": "flying 90 v 50", "home": { "rating": 60, "morale": 90 }, "away": { "rating": 60 }, "track": "home", "bothWays": true }
   ],
-  "variants": [{ "name": "swing 0.2", "tuning": { "morale.swing": 0.2 } }]
+  "sweep": { "morale.swing": [0.1, 0.2] }
 }

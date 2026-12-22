@@ -28,6 +28,7 @@ import { traitsWithGear } from '../../systems/gear';
 import { activeMiniMission, miniMissionComparison, miniMissionLink, miniMissionPending } from '../miniMission';
 import { curfewLabels } from '../../systems/miniMissions/curfew';
 import { PROGRESSION, MORALE, SQUAD_CAP } from '../../config';
+import { moralePoints } from '../../match/league/morale';
 import { renewEarly, renewalRefusal, sellPlayer } from '../../systems/contracts';
 import { releasePlayer, signingFee, signingFeeBasis } from '../../systems/freeagency';
 import { capRoomFor, releaseTerms, renewalAsk, salaryDemand, contractActionView, activeSalary } from '../../systems/cap';
@@ -108,7 +109,8 @@ export interface PlayerPageModel {
   unspent?: number;
   /** The season his deal ends, when he has a signed one. */
   endSeason?: number | null;
-  morale: { value: number; word: string; reasons: string[] };
+  /** `match`: what it does to his stats in a match, for your own players (never in Card Week, which plays without it). */
+  morale: { value: number; word: string; reasons: string[]; match: string | null };
   /** "Fit" or "Out 3 weeks". */
   fitness: string;
   /** Fitness as a %, as the Squad table shows it ({@link fitnessPct}). */
@@ -138,6 +140,14 @@ const STAT_LABELS: readonly [keyof PlayerStats, string][] = [
 /** Morale in a word: 70+ happy, 50+ content, 30+ unsettled, else unhappy. */
 export function moraleWord(m: number): string {
   return m >= 70 ? 'Happy' : m >= 50 ? 'Content' : m >= 30 ? 'Unsettled' : 'Unhappy';
+}
+
+/** What his morale does in a match, in words: "+4 Handling, +4 Footy IQ in matches", or null when it moves nothing. */
+export function moraleMatchText(p: Pick<Player, 'morale' | 'stats'>): string | null {
+  const { handling, footyIQ } = moralePoints(p);
+  const part = (n: number, stat: string): string[] => (n === 0 ? [] : [`${n > 0 ? '+' : '−'}${Math.abs(n)} ${stat}`]);
+  const parts = [...part(handling, 'Handling'), ...part(footyIQ, activePack().vocab.iqStat)];
+  return parts.length ? `${parts.join(', ')} in matches` : null;
 }
 
 /** Injury risk in a word, by thirds of the 1–100 range. */
@@ -328,7 +338,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
     stars: playerStars(p),
     unspent: squad ? p.unspentPoints ?? 0 : 0,
     endSeason: ctx.kind === 'freeAgent' ? null : (queuedDeal ? null : p.deal?.endSeason ?? null),
-    morale: { value: p.morale, word: moraleWord(p.morale), reasons: squad ? moraleReasons(p) : [] },
+    morale: { value: p.morale, word: moraleWord(p.morale), reasons: squad ? moraleReasons(p) : [], match: squad && !state.cardWeek ? moraleMatchText(p) : null },
     fitness: p.injuredWeeks > 0 ? `Out ${weeksText(p.injuredWeeks)}` : (p.suspendedWeeks ?? 0) > 0 ? `Banned ${weeksText(p.suspendedWeeks ?? 0)}` : 'Fit',
     injured: p.injuredWeeks > 0 || (p.suspendedWeeks ?? 0) > 0,
     fitnessPct: fitnessPct(p),
@@ -931,7 +941,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       if (deals) foot = el('div', { class: 'nrl-player-foot nrl-player-deal-foot' }, ...(shut.length ? [whyLines(shut)] : []), deals);
     } else {
       // Record: what the first view leaves out, all still here (SuperCOOKED 35, "moved off the page").
-      const moraleText = `${m.morale.word} (${m.morale.value})${m.morale.reasons.length ? ' · ' + m.morale.reasons.join(', ') : ''}`;
+      const moraleText = `${m.morale.word} (${m.morale.value})${m.morale.match ? ` · ${m.morale.match}` : ''}${m.morale.reasons.length ? ' · ' + m.morale.reasons.join(', ') : ''}`;
       const block = state.miniMissions.conditioning?.find(r => r.player.id === p.id);
       const signing = learned && state.miniMissions.results.find(r => r.terms.runKey === learned.runKey);
       const first = signing && formerClubStart(state,signing);

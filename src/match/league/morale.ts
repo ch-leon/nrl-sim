@@ -10,7 +10,7 @@ import type { RosterEntry, TeamSheet } from '../../sim/events';
 
 export const MORALE_EFFECT = {
   /** Share of Handling and Footy IQ gained at morale 100 and lost at 0; 0 turns morale off in the match. */
-  swing: 0.1,
+  swing: 0.15,
 };
 
 /** The stats morale moves. */
