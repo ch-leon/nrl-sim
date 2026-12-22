@@ -23,6 +23,8 @@ export const STANDING = {
   stillSpeed: .05,
   /** A man's own clock: ticks from one gesture to the next, the shortest and the spread between men. */
   every: 40, spread: 25,
+  /** When the ball goes dead the men start their clocks over this many ticks. */
+  settle: 22,
   /** Points only at a team-mate this near and far (m). */
   mateM: [4, 25] as readonly [number, number],
 } as const;
@@ -58,13 +60,21 @@ function mate(p: PitchPicture, player: PlayerSnap, s: Snapshot, screenDir: numbe
   });
 }
 
+/** Standing pictures that only breathe, bounce, heave or nod. */
+const LOOPS: ReadonlySet<PitchPicture['action']> = new Set(['idle', 'carry', 'ready', 'blowing', 'handsOnHead', 'handsOnHips', 'armsFolded']);
+
+/** Reduced motion: anyone on his feet and going nowhere holds one picture, with the ball or without it. */
+function held(p: PitchPicture): PitchPicture {
+  if (!LOOPS.has(p.action) || (p.strideFrame ?? -1) >= 0) return p;
+  const { blink: _blink, breathe: _breathe, ...still } = p;
+  // The line coming up as the ball clears the ruck (ready, frame 2) is play, not fidgeting.
+  return { ...still, frame: p.action === 'ready' && p.frame === 2 ? 2 : 0 };
+}
+
 export function standing(p: PitchPicture, player: PlayerSnap, previous: PlayerSnap | undefined, s: Snapshot,
   screenDir: number, reduced: boolean): PitchPicture {
+  if (reduced) return held(p);
   if (p.action !== 'idle' || p.possession) return p;
-  if (reduced) {
-    const { blink: _, ...still } = p;
-    return { ...still, frame: 0 };
-  }
   if (p.stop || p.lookUp || p.movement || p.turn || player.kick || player.goalKick || player.binned) return p;
   if (player.speed > STANDING.stillSpeed || (previous?.speed ?? 0) > STANDING.stillSpeed) return p;
   const kind = s.phase?.kind ?? '';
@@ -79,9 +89,12 @@ export function standing(p: PitchPicture, player: PlayerSnap, previous: PlayerSn
   const who = `${player.side}/${player.slot}/${p.who}`;
   const own = hashString(who) >>> 7;
   const every = STANDING.every + own % STANDING.spread;
-  const clock = s.tick + (own >>> 5) % every;
+  // A dead ball starts everyone's clock, each man a little after the last, so nobody
+  // joins a gesture halfway. Live phases come and go too fast for that: he keeps his own time.
+  const clock = dead ? s.tick - s.phase!.since - (own >>> 5) % STANDING.settle : s.tick + (own >>> 5) % every;
+  if (clock < 0) return p;
   const age = clock % every;
-  const roll = hashString(`${Math.floor(clock / every)}/${who}`) >>> 7;
+  const roll = hashString(`${Math.floor(clock / every)}/${dead ? s.phase!.since : ''}/${who}`) >>> 7;
   const choices = !dead ? QUIET : p.tired ? WEARY : DEAD;
   let gesture = choices[roll % choices.length]!;
   // An arm out from the side with the ball could be read as a call for it (#672).
@@ -130,7 +143,7 @@ export function standPose(q: CarryPose, p: PitchPicture) {
     return;
   }
   if (stand === 'shakeIn' || stand === 'shakeOut') {
-    // Loose wrists flick out from hanging arms, one tick up and the next down.
+    // Loose wrists flick out from hanging arms, three ticks in and three out.
     const out = stand === 'shakeOut';
     q.neck = sum(q.neck, 0, out ? 0 : 2);
     bend(near, sum(near.shoulder, out ? -15 : -7, out ? 25 : 31), out ? -5 : -3);

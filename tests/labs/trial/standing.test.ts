@@ -1,5 +1,5 @@
 // tests/labs/trial/standing.test.ts — the small movements of a man standing out of the play (#1724).
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ default: { Scenes: { Events: { SHUTDOWN: 'shutdown' } } } }));
 import { buildKit } from '../../../src/art/match/kit';
 import { appearanceFor } from '../../../src/art/prototype/player';
@@ -43,6 +43,8 @@ function film(seed: number, from: number, to: number) {
 }
 const opening = film(1, 1, 700);
 
+afterEach(() => { vi.unstubAllGlobals(); });
+
 const near = (s: Snapshot, p: PlayerSnap) => Math.hypot(s.ball.x - p.x, s.ball.y - p.y);
 
 describe('standing players', () => {
@@ -69,7 +71,7 @@ describe('standing players', () => {
       expect(picture.possession).toBe(false);
       if (STANDING.dead.includes(s.phase!.kind)) continue;
       quiet++;
-      expect(near(s, person)).toBeGreaterThanOrEqual(STANDING.quietM);
+      expect(near(s, person)).toBeGreaterThanOrEqual(15);
       expect(['nearFoot', 'farFoot', 'lookAhead', 'lookBehind']).toContain(picture.stand);
       expect(s.ball.flight).toBeUndefined();
     }
@@ -110,15 +112,64 @@ describe('standing players', () => {
     }
   });
 
-  it('keeps a standing man still in reduced motion', () => {
-    const s = opening.shots[20]!;
-    const p = s.players.find(q => q.slot === 3)!;
-    const keys = new Set<string>();
-    for (let tick = 1; tick < 200; tick++) {
-      const picture = { ...idle, frame: Math.floor(tick / 14) % 2, ...(tick % 87 < 2 ? { blink: true as const } : {}) };
-      keys.add(frameKey(wearer, standing(picture, p, p, { ...s, tick }, 1, true), 0, 88));
+  it('holds every standing man in one picture with reduced motion on, the kicker and the set line included', () => {
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) });
+    const { frames } = film(1, 1, 700);
+    const last = new Map<string, { key: string; pose: string; tick: number }>();
+    const checked: Record<string, number> = {};
+    for (const { s, men } of frames) for (const { person, picture: p } of men) {
+      expect(p.stand).toBeUndefined();
+      if ((p.strideFrame ?? -1) >= 0 || !['idle', 'carry', 'ready', 'blowing'].includes(p.action) || p.stop) continue;
+      if (p.action === 'ready' && p.frame === 2) continue; // coming up out of the crouch
+      const who = `${person.side}/${person.slot}`;
+      const pose = [p.action, p.facing, p.left, p.possession, p.tired, p.lookUp].join();
+      const key = frameKey(wearer, p, 0, 88), before = last.get(who);
+      if (before?.tick === s.tick - 1 && before.pose === pose) {
+        expect(key).toBe(before.key);
+        checked[p.action] = (checked[p.action] ?? 0) + 1;
+      }
+      last.set(who, { key, pose, tick: s.tick });
     }
-    expect(keys.size).toBe(1);
+    expect(checked.idle).toBeGreaterThan(200);
+    expect(checked.carry).toBeGreaterThan(30);
+    expect(checked.ready).toBeGreaterThan(0);
+  }, 20_000);
+
+  it.each(['idle', 'carry', 'ready', 'blowing'] as const)('draws one %s picture for a standing man in reduced motion, and leaves a moving one alone', action => {
+    const s = opening.shots[20]!, man = s.players[0]!;
+    const show = (extra: Partial<PitchPicture>) => standing({ ...idle, action, possession: action === 'carry', ...extra }, man, man, s, 1, true);
+    const keys = [0, 1].flatMap(frame => [{}, { breathe: true }, { blink: true }]
+      .map(extra => frameKey(wearer, show({ frame, ...extra } as Partial<PitchPicture>), 0, 88)));
+    expect(new Set(keys).size).toBe(1);
+    const moving = { ...idle, action, frame: 1, strideFrame: 3 };
+    expect(standing(moving, man, man, s, 1, true)).toBe(moving);
+  });
+
+  it('starts a gesture from its beginning when the ball goes dead, however the clock stood', () => {
+    const s = opening.shots[20]!;
+    const man = { ...s.players.find(q => q.side === 'away')!, speed: 0 };
+    for (let slot = 0; slot < 9; slot++) for (const since of [1, 517, 3834]) {
+      const p = { ...man, slot };
+      const shown = Array.from({ length: 60 }, (_, i) =>
+        standing(idle, p, p, { ...s, tick: since + i, phase: { kind: 'penalty', since } }, 1, false).stand);
+      const first = shown.findIndex(Boolean);
+      expect(first).toBeLessThan(22);
+      expect(['hips', 'point']).not.toContain(shown[first]); // these two are raised first
+      expect(shown.slice(first, first + 16).every(Boolean)).toBe(true);
+    }
+  });
+
+  it('looks the right way when the pitch is mirrored', () => {
+    const s = opening.shots[20]!;
+    const p = { ...s.players.find(q => q.side === 'away')!, speed: 0, x: s.ball.x + 10, y: s.ball.y };
+    let looks = 0;
+    for (const dir of [1, -1]) for (let tick = 1; tick < 1500; tick++) {
+      const { stand } = standing(idle, p, p, { ...s, tick }, dir, false);
+      if (stand !== 'lookAhead' && stand !== 'lookBehind') continue;
+      looks++;
+      expect(stand === 'lookAhead').toBe(screenHeading(-10, 0, dir).x > 0);
+    }
+    expect(looks).toBeGreaterThan(40);
   });
 
   it('ends the gesture as soon as he moves, kicks, or a kick-off is in the air', () => {
@@ -136,15 +187,17 @@ describe('standing players', () => {
   it('keeps both boots planted and draws each movement differently from every side', () => {
     for (const facing of ['front', 'back', 'side'] as const) {
       const base = matchPose(look, { ...idle, facing }, 0);
-      const pictures = new Set<string>();
+      const pictures = new Set<string>(), keys = new Set<string>();
       for (const stand of [undefined, ...STANDS]) {
         if (facing === 'side' && stand === 'lookAhead') continue; // already in profile
         const p: PitchPicture = { ...idle, facing, ...(stand ? { stand } : {}) };
         const q = matchPose(look, p, 0);
         expect([q.near.ankle, q.far.ankle]).toEqual([base.near.ankle, base.far.ankle]);
+        keys.add(frameKey(wearer, p, 0, 88));
         pictures.add(Buffer.from(drawFrame(wearer, p, 0, 88).data).toString('base64'));
       }
       expect(pictures.size).toBe(facing === 'side' ? STANDS.length : STANDS.length + 1);
+      expect(keys.size).toBe(pictures.size);
     }
   });
 
