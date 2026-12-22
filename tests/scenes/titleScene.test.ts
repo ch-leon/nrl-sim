@@ -1,6 +1,7 @@
 // #1723: the picture behind the title: whose club it shows, and that the title never depends on it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hexToInt } from '../../src/art/pixel';
+import { hexToInt, PixelBuffer } from '../../src/art/pixel';
+import { setTitlePlayerArt } from '../../src/art/titleTeam';
 import { kitFromColors } from '../../src/art/match/kit';
 import { paintTitleGround, TITLE_H, TITLE_W } from '../../src/art/match/titleGround';
 import { titlePlayer } from '../../src/labs/art/trial/titlePlayer';
@@ -10,7 +11,7 @@ import { writeSlot } from '../../src/core/save';
 import { PLAYER_ID } from '../../src/systems/fixtures';
 import { clearFixtureArt, titleGround } from '../../src/scenes/matchArtAhead';
 import { fieldOffsetX } from '../../src/scenes/matchField';
-import { titleClub } from '../../src/scenes/titleScene';
+import { mountTitleScene, titleClub } from '../../src/scenes/titleScene';
 import { setTitleArt, type TitleScene } from '../../src/ui/titleArt';
 import { showTitleFlow } from '../../src/ui/title';
 import { stubLocalStorage } from '../commercial/memStorage';
@@ -75,6 +76,81 @@ describe('the ground on the title', () => {
     expect(posted).toBe(0);
     expect(await titleGround(kits, () => true)).toBeNull();
     expect(posted).toBe(1);
+  });
+});
+
+describe('the picture going up', () => {
+  /** What reached the two canvases on the page, and each player drawn. */
+  let log: string[] = [];
+  let requests: { jersey: number; reply: () => void; fail: () => void }[] = [];
+  const body = () => document.body as unknown as StubNode;
+  const mount = () => {
+    const scene = mountTitleScene(document.body);
+    return { scene, node: body().children[0]! };
+  };
+  const asks = (n: number) => vi.waitFor(() => expect(requests).toHaveLength(n), 5000);
+
+  beforeEach(() => {
+    stubDocument();
+    log = [];
+    requests = [];
+    vi.stubGlobal('ImageData', class { constructor(readonly data: Uint8ClampedArray) {} });
+    const make = document.createElement;
+    vi.stubGlobal('document', Object.assign(document, { createElement: (tag: string) => {
+      const node = make(tag) as unknown as StubNode;
+      const put = (what: string) => () => { if (node.className) log.push(`${node.className} ${what}`); };
+      return Object.assign(node, { getContext: () => ({ putImageData: put('put'), drawImage: put('draw'), clearRect() {}, beginPath() {}, ellipse() {}, fill() {} }) });
+    } }));
+    setTitlePlayerArt(() => { log.push('player'); return new PixelBuffer(2, 2); });
+    g.window ??= {};
+    g.Worker = class {
+      onmessage: ((e: unknown) => void) | null = null;
+      onerror: (() => void) | null = null;
+      postMessage(m: { kits: { home: { jersey: number } } }): void {
+        const still = new PixelBuffer(2, 2);
+        requests.push({ jersey: m.kits.home.jersey, reply: () => this.onmessage?.({ data: still }), fail: () => this.onerror?.() });
+      }
+      terminate(): void {}
+    };
+  });
+  afterEach(() => { setTitlePlayerArt(); delete g.Worker; delete g.window; clearFixtureArt(); vi.unstubAllGlobals(); });
+
+  it('shows once the ground and all seven players are done, both in one go', async () => {
+    const { scene, node } = mount();
+    scene.slots();
+    await asks(1);
+    expect(node.hasAttribute('data-ready')).toBe(false);
+    requests[0]!.reply();
+    await vi.waitFor(() => expect(node.hasAttribute('data-ready')).toBe(true), 5000);
+    expect(node.getAttribute('data-view')).toBe('slots');
+    expect(log).toEqual([...Array<string>(7).fill('player'), 'nrl-title-ground put', 'nrl-title-team draw']);
+  });
+
+  it('drops a picture that was overtaken', async () => {
+    const { scene, node } = mount();
+    scene.slots();
+    await asks(1);
+    scene.setup(['#8e44ad', '#ffffff']);
+    requests[0]!.reply();
+    await asks(2);
+    expect(log).toEqual([]);
+    expect(requests[1]!.jersey).toBe(hexToInt('#8e44ad'));
+    requests[1]!.reply();
+    await vi.waitFor(() => expect(node.hasAttribute('data-ready')).toBe(true), 5000);
+    expect(node.getAttribute('data-view')).toBe('setup');
+    expect(log).toEqual(['nrl-title-ground put']);
+  });
+
+  it('goes back to the plain background when the ground can’t be painted', async () => {
+    const { scene, node } = mount();
+    scene.setup(DEFAULT_PLAYER_COLORS);
+    await asks(1);
+    requests[0]!.reply();
+    await vi.waitFor(() => expect(node.hasAttribute('data-ready')).toBe(true), 5000);
+    scene.setup(['#8e44ad', '#ffffff']);
+    await asks(2);
+    requests[1]!.fail();
+    await vi.waitFor(() => expect(node.hasAttribute('data-ready')).toBe(false), 5000);
   });
 });
 

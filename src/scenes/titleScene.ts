@@ -80,18 +80,18 @@ function pixels(buf: PixelBuffer): ImageData {
   return new ImageData(new Uint8ClampedArray(buf.data), buf.w, buf.h);
 }
 
-/** Draw the line-up, back men first, a man at a time. False if it was overtaken. */
-async function drawTeam(on: HTMLCanvasElement, club: TitleClub, wanted: () => boolean): Promise<boolean> {
+/** Draw the line-up, back men first, a man at a time. Null if it was overtaken. */
+async function drawTeam(club: TitleClub, wanted: () => boolean): Promise<HTMLCanvasElement | null> {
   const paint = titlePlayerArt();
-  const sheet = canvas('', on.width, on.height);
+  const sheet = canvas('', TITLE_W * SCALE, TEAM_H * SCALE);
   const ctx = sheet.getContext('2d');
-  if (!ctx) return false;
+  if (!ctx) return null;
   const order = club.team.map((_, i) => i).sort((a, b) => Math.abs(b - MIDDLE) - Math.abs(a - MIDDLE));
   for (const i of paint ? order : []) {
     await whenIdle();
-    if (!wanted()) return false;
+    if (!wanted()) return null;
     const x = (CAPTAIN_X + (i - MIDDLE) * STEP_X) * SCALE;
-    const foot = on.height - (CAPTAIN_FOOT + Math.abs(i - MIDDLE) * STEP_BACK) * SCALE;
+    const foot = sheet.height - (CAPTAIN_FOOT + Math.abs(i - MIDDLE) * STEP_BACK) * SCALE;
     ctx.fillStyle = 'rgba(8, 14, 20, 0.45)';
     ctx.beginPath();
     ctx.ellipse(x + 4, foot, 20, 6, 0, 0, Math.PI * 2);
@@ -101,10 +101,7 @@ async function drawTeam(on: HTMLCanvasElement, club: TitleClub, wanted: () => bo
     frame.getContext('2d')?.putImageData(pixels(man), 0, 0);
     ctx.drawImage(frame, x - FRAME_X, foot - FRAME_FOOT);
   }
-  const target = on.getContext('2d');
-  target?.clearRect(0, 0, on.width, on.height);
-  target?.drawImage(sheet, 0, 0);
-  return true;
+  return sheet;
 }
 
 export const mountTitleScene: TitleArt = (overlay) => {
@@ -127,16 +124,21 @@ export const mountTitleScene: TitleArt = (overlay) => {
       if (!wanted()) return;
       const club = look();
       const colours = JSON.stringify(club.home);
-      if (groundFor !== colours) {
-        const still = await titleGround({ home: club.home, away: club.away }, wanted);
-        if (!wanted()) return;
-        if (!still) return scene.removeAttribute('data-ready');
+      const still = groundFor === colours ? undefined : await titleGround({ home: club.home, away: club.away }, wanted);
+      if (!wanted()) return;
+      if (still === null) return scene.removeAttribute('data-ready');
+      const names = colours + club.team.map((p) => p.id ?? p.name).join();
+      const line = view === 'slots' && teamFor !== names ? await drawTeam(club, wanted) : undefined;
+      if (line === null || !wanted()) return;
+      // Both at once: a new club's players never stand on the last one's ground.
+      if (still) {
         ground.getContext('2d')?.putImageData(pixels(still), 0, 0);
         groundFor = colours;
       }
-      const names = colours + club.team.map((p) => p.id ?? p.name).join();
-      if (view === 'slots' && teamFor !== names) {
-        if (!await drawTeam(team, club, wanted)) return;
+      if (line) {
+        const on = team.getContext('2d');
+        on?.clearRect(0, 0, team.width, team.height);
+        on?.drawImage(line, 0, 0);
         teamFor = names;
       }
       scene.setAttribute('data-view', view);
@@ -148,7 +150,6 @@ export const mountTitleScene: TitleArt = (overlay) => {
   return {
     slots(career) {
       setupFor = '';
-      // Leaving New Club, its darker shade must not outlast it.
       show('slots', () => titleClub(career));
     },
     setup(colors) {
