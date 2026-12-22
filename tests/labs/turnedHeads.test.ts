@@ -47,17 +47,21 @@ describe('60 × 64 player heads (#1401)', () => {
     }
   });
 
-  it('ties the braids once at the nape, never in a row across the back of the head (#1719)', () => {
+  it('leaves nothing on the back of a braided head that reads as a mouth or a chin (#1719)', () => {
     const tie = 0x3f908d;
     for (const draw of [head, littleHead]) {
       const b = draw({ ...seed, head: 'braids', hairTie: tie }, home, 'back');
-      const xs: number[] = [], ys: number[] = [];
-      for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (b.get(x, y).color === tie) { xs.push(x); ys.push(y); }
+      const xs: number[] = [];
+      for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (b.get(x, y).color === tie) xs.push(x);
       expect(xs.length).toBeGreaterThan(2);
-      expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(b.w / 4);
-      expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(b.h / 8);
-      expect(Math.min(...ys)).toBeGreaterThan(b.h * .6);
+      // One tie on the outside braid. A row of beads was teeth, and a tie in the middle was a mouth.
+      expect(Math.max(...xs)).toBeLessThan(b.w * .35);
     }
+    // The ropes cover the neck: no skin shows between the tie and the ear.
+    const [pale, dark] = [0xf3c9a0, 0x6d4334].map(skin => head({ ...seed, skin, head: 'braids', hairTie: tie }, home, 'back'));
+    let bare = 0;
+    for (let y = 26; y < 58; y++) for (let x = 10; x < 38; x++) if (pale.get(x, y).color !== dark.get(x, y).color) bare++;
+    expect(bare).toBe(0);
   });
 
   it('keeps the wearer’s cap, band, ear wrap or hair ties when the shirt changes', () => {

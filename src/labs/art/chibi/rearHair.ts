@@ -161,38 +161,24 @@ export function rearHair(b: PixelBuffer, a: ChibiLook, c: Colour, sway: number) 
   }
 
   if (style === 'braids') {
-    // Ropes cover the scalp and run down to one low tie. Bare partings or a row
-    // of beads leave light patches here, and those read as eyes and teeth.
-    g(lo, edge, 4, 24, 20, 18, 46, 18, 52, 24, 50, 32, 44, 34, 43, 41, 38, 47, 31, 51, 20, 51, 13, 47, 7, 41, 4, 33);
-    const ropes = [
-      [5, 27, 9, 38, 20, 49], [11, 25, 14, 37, 22, 49], [18, 24, 19, 36, 24, 49], [25, 23, 25, 36, 25, 49],
-      [32, 23, 31, 36, 27, 49], [39, 24, 37, 36, 29, 49], [46, 27, 42, 38, 31, 49],
-    ];
-    const along = ([x0, y0, x1, y1, x2, y2]: number[], t: number) => {
-      const q = 1 - t;
-      return [Math.round(q * q * x0 + 2 * q * t * x1 + t * t * x2), Math.round(q * q * y0 + 2 * q * t * y1 + t * t * y2)];
-    };
-    for (const [n, rope] of ropes.entries()) {
+    // Ropes hang straight from the crown past the collar, the full width of the neck.
+    // Bare skin beside them, a gathered tail or a central tie turns them into a bearded face.
+    const ends = [54, 58, 61, 59, 62, 58, 53];
+    g(lo, edge, 4, 24, 20, 18, 46, 18, 52, 24, 51, 34, 48, 44, 47, 53, 39, 59, 16, 59, 9, 55, 6, 46, 3, 34);
+    for (const [n, end] of ends.entries()) {
+      const top = 25 - Math.round(Math.sin(n / 6 * Math.PI) * 4);
+      const at = (y: number) => {
+        const t = (y - top) / (end - top);
+        return Math.round(6 + n * 6.6 + (3 - n) * .7 * t + drift * Math.max(0, t - .6) * 2);
+      };
+      l(lo, at(48) + 1, 48, at(end) + 1, end);
+      r(edge, at(end), end, 4);
       // Each knot steps down the rope. Neighbours are offset by half a knot.
-      for (let k = 0; k < 6; k++) {
-        const t = (k + (n % 2 ? 0.75 : 0.25)) / 6;
-        const [x, y] = along(rope, t), wide = t < 0.7 ? 4 : 2;
-        r(mid, x - 1, y - 1, wide, 3);
-        r(hi, x - 1, y - 1, Math.max(1, wide - 2));
+      for (let y = top + (n % 2 ? 3 : 0); y < end - 1; y += 6) {
+        r(mid, at(y), y, 4, Math.min(4, end - y));
+        r(hi, at(y), y, 3, 2);
       }
-      const next = ropes[n + 1];
-      if (next) {
-        const seam = rope.map((v, i) => (v + next[i]) / 2 + (i % 2 ? 0 : 0.5));
-        for (let t = 0; t < 0.95; t += 0.1) l(edge, ...along(seam, t), ...along(seam, Math.min(1, t + 0.1)));
-      }
+      if (n < ends.length - 1) for (let y = top; y < end - 2; y++) r(edge, at(y) + 5, y, 1);
     }
-    // The ends hang below the tie.
-    g(lo, edge, 20, 50, 31, 50, 33, 55, 32 + drift, 60, 29 + drift, 58, 27 + drift, 63, 24 + drift, 59, 21 + drift, 62,
-      19 + drift, 58, 18, 54);
-    l(mid, 22, 53, 21 + drift, 59);
-    l(mid, 26, 53, 27 + drift, 60);
-    l(mid, 30, 53, 31 + drift, 58);
-    l(edge, 24, 53, 24 + drift, 58);
-    l(edge, 28, 53, 29 + drift, 57);
   }
 }

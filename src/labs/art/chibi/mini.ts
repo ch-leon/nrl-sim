@@ -259,6 +259,7 @@ export function littleHead(a: ChibiLook, c: Colour, facing: Facing = 'front', bl
     b.sprite(lowerNape[a.jaw ?? 'round'], neck, 0, 14);
     if (cut === 'mullet' || cut === 'braids' && a.reference) {
       b.sprite(['dbBbbBbbBbbd','dbdbBbbdbBbd','.bbdbbbBbbd.','.dbbdbbdbbd.', '..dbbdbdbd..'], palette, 1, 9);
+      if (cut === 'braids') for (const x of [3,6,9]) b.set(x, 11, a.hairTie ?? cloth[2]);
     }
     if (cut === 'braids' && !a.reference) b.fillRect(2, 10, 3, 1, a.hairTie ?? cloth[2]);
     if (cut === 'headgear') b.sprite(['dbBdbBdbBdbBd','dbBdbBdbBdbhd','dbBdbBdbBdbBd','.dbdbbdbbdbd.', '..ddddddddd..'], palette, 1, 8);
