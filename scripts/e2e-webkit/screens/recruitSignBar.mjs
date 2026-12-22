@@ -17,7 +17,7 @@ const PAGE = `${BAR} .nrl-btn-outline`;
 const barProblems = (page) => page.evaluate(([screen, bar, buttons]) => {
   const out = [];
   const box = document.querySelector(bar).getBoundingClientRect();
-  const sheet = document.querySelector(`${screen} .nrl-screen`)?.getBoundingClientRect() ?? document.querySelector(screen).getBoundingClientRect();
+  const sheet = document.querySelector(screen).getBoundingClientRect();
   const toast = document.querySelector('.nrl-toast')?.getBoundingClientRect();
   const say = (r) => `${Math.round(r.top)}–${Math.round(r.bottom)}`;
   if (!toast?.height) out.push('no notice is up');
@@ -38,6 +38,13 @@ const barProblems = (page) => page.evaluate(([screen, bar, buttons]) => {
       if (!hit || !e.contains(hit)) out.push(`${sel} at ${Math.round(y)}: a tap hits ${hit?.className || hit?.tagName}`);
     }
   }
+  // What he costs is on show before anything is scrolled, whenever he can be signed.
+  if (!document.querySelector(`${bar} .nrl-recruit-sign`).disabled) {
+    for (const e of document.querySelectorAll(`${bar} .nrl-recruit-amount > strong`)) {
+      const r = e.getBoundingClientRect();
+      if (r.top < box.top || r.bottom > box.bottom) out.push(`${e.parentElement.textContent} (${say(r)}) starts out of view in the bar (${say(box)})`);
+    }
+  }
   // Every line can be read: whole in its box, or scrolled to there.
   for (const e of document.querySelectorAll(`${bar} :is(.nrl-recruit-signbar-name, .nrl-recruit-signbar-fit, .nrl-recruit-amount)`)) {
     for (const [end, block] of [['top', 'start'], ['bottom', 'end']]) {
@@ -47,7 +54,7 @@ const barProblems = (page) => page.evaluate(([screen, bar, buttons]) => {
       if (r.right > box.right + 0.5 || r.left < box.left - 0.5) out.push(`${e.className} runs out of the bar`);
     }
   }
-  for (const e of document.querySelectorAll(`${bar}, ${bar} *`)) e.scrollTop = 0;
+  document.querySelector(`${bar} .nrl-recruit-signbar-info`).scrollTop = 0;
   return out;
 }, [SCREEN, BAR, [PAGE, SIGN]]);
 
