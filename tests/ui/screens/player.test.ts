@@ -233,10 +233,12 @@ describe('playerPageModel', () => {
 
   it('says what morale does to him in a match, for your own players outside Card Week', () => {
     const p = getState().squad[0]!;
-    const man = (morale: number) => ({ ...p, morale, stats: { ...p.stats, handling: 60, footyIQ: 60 } });
+    const man = (morale: number) => ({ ...p, position: 'winger' as const, morale, stats: { ...p.stats, handling: 60, footyIQ: 60 } });
     expect(moraleMatchText(man(30))).toBe(`−4 Handling, −4 ${activePack().vocab.iqStat} in matches`);
     expect(moraleMatchText(man(70))).toBe(`+4 Handling, +4 ${activePack().vocab.iqStat} in matches`);
     expect(moraleMatchText(man(50))).toBeNull();
+    // A prop's Handling is not on his page, so neither is what morale does to it.
+    expect(moraleMatchText({ ...man(30), position: 'prop' })).toBe(`−4 ${activePack().vocab.iqStat} in matches`);
     const cranky = man(30);
     expect(playerPageModel(cranky, { kind: 'squad' }, getState()).morale.match).toBe(moraleMatchText(cranky));
     expect(playerPageModel(cranky, { kind: 'freeAgent' }, getState()).morale.match).toBeNull();

@@ -142,11 +142,12 @@ export function moraleWord(m: number): string {
   return m >= 70 ? 'Happy' : m >= 50 ? 'Content' : m >= 30 ? 'Unsettled' : 'Unhappy';
 }
 
-/** What his morale does in a match, in words: "+4 Handling, +4 Footy IQ in matches", or null when it moves nothing. */
-export function moraleMatchText(p: Pick<Player, 'morale' | 'stats'>): string | null {
+/** What his morale does in a match to the stats his page shows: "+4 Handling, +4 Footy IQ in matches", or null when it moves none. */
+export function moraleMatchText(p: Pick<Player, 'morale' | 'stats' | 'position'>): string | null {
   const { handling, footyIQ } = moralePoints(p);
+  const shown = shownStats(p.position);
   const part = (n: number, stat: string): string[] => (n === 0 ? [] : [`${n > 0 ? '+' : '−'}${Math.abs(n)} ${stat}`]);
-  const parts = [...part(handling, 'Handling'), ...part(footyIQ, activePack().vocab.iqStat)];
+  const parts = [...(shown.includes('handling') ? part(handling, 'Handling') : []), ...part(footyIQ, activePack().vocab.iqStat)];
   return parts.length ? `${parts.join(', ')} in matches` : null;
 }
 
