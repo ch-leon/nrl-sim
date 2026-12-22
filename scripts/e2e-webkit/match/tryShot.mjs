@@ -5,6 +5,12 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, setupStep } from '../common.mjs';
 
+/**
+ * A new career takes its seed from the clock, and about one first match in twelve has no try.
+ * This one has five, at both ends. If a sim change leaves it short, pick another seed.
+ */
+const CAREER_SEED = 19;
+
 /** In the page: find the next try with a second copy of the match (at the end wanted, if given), and play up to just before it. */
 function toNextTry({ before, end }) {
   const pb = window.__nrlGame.scene.getScene('Match').playback;
@@ -72,12 +78,15 @@ export async function runTryShot(browser) {
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     const check = (ok, what) => { if (!ok) problems.push(what); };
     try {
+      // Hold the wall clock at the seed through setup. Timers keep running, and it is let go before play.
+      await page.clock.setFixedTime(CAREER_SEED);
       await page.goto(BASE);
       await setupStep(page);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
       await page.locator('.nrl-tutorial-skip').tap();
+      await page.clock.setSystemTime(Date.now());
       // No prompts: this is about the picture, whoever scores.
       await page.evaluate(() => { const s = window.__nrlState().settings; s.coachCalls = false; });
       await page.locator('.nrl-dock [data-hud="advance"]').tap();
@@ -93,7 +102,7 @@ export async function runTryShot(browser) {
       let end = null;
       for (const nth of ['first', 'other-end']) {
         const next = await page.evaluate(toNextTry, { before: 40, end: end && (end === 'left' ? 'right' : 'left') });
-        if (next === null) { check(nth !== 'first', 'no try in this match'); log(`try-shot ${W}x${H}: no later try at the other end in this match`); break; }
+        if (next === null) { check(nth !== 'first', `no try in the match on career seed ${CAREER_SEED}`); log(`try-shot ${W}x${H}: no later try at the other end in this match`); break; }
         end = next.end;
         for (const age of [6, 18, 26, 34, 42]) {
           await page.waitForFunction((t) => window.__shot.at(-1)?.tick >= t, next.award + age);
