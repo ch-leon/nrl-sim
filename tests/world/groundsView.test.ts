@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CLUB_PITCH, FACILITY_PLOTS, PITCH_COACH, PITCH_KEEPER, PITCH_PASS_PAIR, PITCH_PHYSIO, PLOT_SIZE, TRAINING_KIT, PITCH_DRILL_LANES } from '../../src/data/grounds';
+import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
+import { facilityArt, facilityOrigin } from '../../src/art/grounds/facilities';
 import { gridToScreen } from '../../src/world/iso';
 import { densityFor } from '../../src/world/viewport';
-import { MIN_OPENING_SCALE, openingFocus, openingZoom } from '../../src/world/groundsView';
+import { BUILDING_ROOM, MIN_OPENING_SCALE, openingFocus, openingZoom } from '../../src/world/groundsView';
 
 // A phone's clear view in art px: the screen less the side navigation and the top strip.
 const PHONE = { width: 844 - 156, height: 390 - 32 };
@@ -35,11 +37,30 @@ describe('the opening view of the grounds (#1727)', () => {
     expect(FACILITY_PLOTS.filter(plot => shows(view, focus, middle(plot))).length).toBeGreaterThanOrEqual(2);
   });
 
-  it.each([['844 × 390', PHONE], ['667 × 375', SMALL_PHONE]])('brings any single building into view at %s', (_, view) => {
+  it.each([['844 × 390', PHONE], ['667 × 375', SMALL_PHONE]])('brings the whole of any single building into view at %s', (_, view) => {
     for (const plot of FACILITY_PLOTS) {
       for (const departing of [false, true]) {
         const focus = openingFocus(view, [plot], departing);
-        expect(shows(view, focus, middle(plot)), `${plot.x},${plot.y}`).toBe(true);
+        const { x, y } = middle(plot);
+        const at = gridToScreen(x, y);
+        expect(Math.abs(at.x - focus.x) + BUILDING_ROOM.side, `${plot.x},${plot.y}`).toBeLessThanOrEqual(view.width / 2);
+        expect(focus.y - at.y + BUILDING_ROOM.up, `${plot.x},${plot.y}`).toBeLessThanOrEqual(view.height / 2);
+        expect(at.y - focus.y + BUILDING_ROOM.down, `${plot.x},${plot.y}`).toBeLessThanOrEqual(view.height / 2);
+      }
+    }
+  });
+
+  it('leaves room for every building at every level', () => {
+    for (const defId of Object.keys(FACILITY_CATALOG) as FacilityDefId[]) {
+      if (defId === 'grandstand') continue;
+      const { w, h } = FACILITY_CATALOG[defId].footprint;
+      for (const level of [1, 2, 3] as const) {
+        const { buf } = facilityArt(defId, level);
+        const origin = facilityOrigin({ w, h }, buf.h);
+        const top = gridToScreen(0, 0).y - gridToScreen(PLOT_SIZE / 2, PLOT_SIZE / 2).y - origin.y * buf.h;
+        expect(-top, `${defId} ${level}`).toBeLessThan(BUILDING_ROOM.up);
+        expect(top + buf.h, `${defId} ${level}`).toBeLessThan(BUILDING_ROOM.down);
+        expect(buf.w / 2, `${defId} ${level}`).toBeLessThan(BUILDING_ROOM.side);
       }
     }
   });

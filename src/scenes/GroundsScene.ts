@@ -8,7 +8,7 @@ import { CLUB_POST_ANCHOR, CLUB_STAND_ANCHOR, CLUB_STAND_DEPTH, clubPitchArt, cl
 import { ballBagArt, eskyArt, hurdlesArt, tackleBagsArt } from '../art/grounds/trainingKit';
 import { openingFocus, openingZoom } from '../world/groundsView';
 import { screenDensity } from '../world/viewport';
-import { HUD_INSET_VAR, NAV_INSET_VAR, RAIL_INSET_VAR } from '../ui/dom';
+import { HUD_INSET_VAR, NAV_INSET_VAR, RAIL_INSET_VAR, publishInsets } from '../ui/dom';
 import { plotMarkerArt, stadiumMarkerArt } from '../art/grounds/markers';
 import { clearInitialGroundsArt, takeInitialGroundsFloor, uploadInitialGroundsTexture } from '../art/grounds/initialArt';
 import { entranceStamps, floorContext, floorStamps, FLOOR_HEIGHT, FLOOR_LEFT, FLOOR_TOP, FLOOR_WIDTH, paintFloorStamp } from '../art/grounds/floor';
@@ -748,6 +748,8 @@ export class GroundsScene extends Phaser.Scene {
     cam.setZoom(zoom);
 
     // Centre on what the coach should see first, in the part of the screen the HUD leaves clear.
+    // Back from a match, the HUD has only just reappeared.
+    publishInsets();
     const { rail, hud, nav } = this.hudInsets(zoom);
     const state = getState();
     const focus = openingFocus(

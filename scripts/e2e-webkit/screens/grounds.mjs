@@ -1,11 +1,12 @@
 // The club grounds. On a phone they open close in, on people, an empty plot and (once there is
-// one) a building, and the tutorial's first build lands where the coach can see it (#1727). At
-// each grandstand level nothing beyond the far fence draws over the stand (#1721). Leaves a
-// picture of a new club, of one with every building at level 3, and of each stand.
+// one) a building, the same again back from a match, and the tutorial's first build lands where
+// the coach can see it (#1727). At each grandstand level nothing beyond the far fence draws over
+// the stand (#1721). Leaves pictures of a new club, of one with every building at level 3, of the
+// return from a match and of each stand.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, confirmStartingLeague, IPHONE_UA, OUT_ROOT, setupStep } from '../common.mjs';
+import { advanceOnce, BASE, closeWeekSummary, confirmStartingLeague, IPHONE_UA, leaveFullTimeForClub, OUT_ROOT, setupStep } from '../common.mjs';
 
 /** What the opening view shows clear of the side navigation and the top strip. */
 function openingView(page) {
@@ -59,6 +60,12 @@ async function openingAt(browser, out, [width, height]) {
     assert.ok(fresh.people >= 3, `${name}: ${fresh.people} people in a new club's opening view`);
     assert.ok(fresh.markers >= 1, `${name}: no empty plot in a new club's opening view`);
 
+    // The squad waits to board until the coach has read the welcome screen.
+    const clock = () => page.evaluate(() => window.__nrlGame.scene.getScene('Grounds').life.occasion.elapsed);
+    const before = await clock();
+    await page.waitForTimeout(1200);
+    assert.equal(await clock(), before, `${name}: the week's scene ran on behind the welcome screen`);
+
     // The tutorial's first building.
     await page.locator('[data-expansion-work]').tap();
     await page.locator('.nrl-nav-sheet button:has-text("Build")').first().tap();
@@ -98,10 +105,41 @@ async function openingAt(browser, out, [width, height]) {
   } finally { await ctx.close(); }
 }
 
+/** Back from a match the navigation has only just returned: the club's one building must clear it. */
+async function afterMatch(browser, out) {
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2,
+    hasTouch: true, isMobile: true, userAgent: IPHONE_UA, serviceWorkers: 'block' });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(30000);
+  await page.addInitScript(closeWeekSummary);
+  try {
+    await page.goto(BASE);
+    await setupStep(page, 2);
+    await page.locator('[data-nrl-start]').tap();
+    await confirmStartingLeague(page);
+    await page.locator('[data-expansion-work]').tap();
+    await page.locator('.nrl-tutorial-skip').tap();
+    await page.evaluate(() => { window.__nrlState().facilities = [{ id: 'gym', defId: 'teamGym', level: 3, x: 5, y: 13 }]; });
+    let played = false;
+    for (let i = 0; i < 8 && !played; i++) played = await advanceOnce(page) === 'match';
+    assert.ok(played, 'no match to come back from');
+    await page.locator('.nrl-mo-controls [data-pause]').tap();
+    await page.locator('.nrl-mo-sheet [data-skip]').tap();
+    await leaveFullTimeForClub(page);
+    await page.waitForFunction(() => window.__nrlGame.scene.isActive('Grounds'));
+    await page.waitForTimeout(600);
+    const view = await openingView(page);
+    await page.screenshot({ path: join(out, 'after-match.png') });
+    checkOpening(view, 'after a match');
+    assert.equal(view.buildings, 1, "after a match: the club's only building is behind the navigation");
+    console.log('ok grounds: opening view after a match');
+  } finally { await ctx.close(); }
+}
+
 export async function runGrounds(browser) {
   const out = join(OUT_ROOT, 'webkit', 'grounds');
   mkdirSync(out, { recursive: true });
-  await Promise.all([[844, 390], [667, 375]].map(size => openingAt(browser, out, size)));
+  await Promise.all([...[[844, 390], [667, 375]].map(size => openingAt(browser, out, size)), afterMatch(browser, out)]);
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2,
     hasTouch: true, isMobile: true, userAgent: IPHONE_UA, serviceWorkers: 'block' });
   const page = await ctx.newPage();
