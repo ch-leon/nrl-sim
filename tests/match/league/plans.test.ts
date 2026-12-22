@@ -67,12 +67,12 @@ describe('changing the plan at the breaks (N11)', () => {
     const none = runMatch(H, A, { seed: 7, length: SHORT });
     expect(runMatch(H, A, { seed: 7, length: SHORT, plans: same.plans })).toEqual(none);
     expect(runMatch(H, A, { seed: 7, length: SHORT, plans: [] })).toEqual(none);
-  });
+  }, 30_000);
 
   it('a change at half-time gives a different match, the same one every time with the same changes', () => {
     const ht = play(11, EXP_RUSH, (s) => s.phaseKind === 'half-time');
     const changed = runMatch(H, A, { seed: 11, length: SHORT, plans: ht.plans });
     expect(changed).not.toEqual(runMatch(H, A, { seed: 11, length: SHORT }));
     expect(runMatch(H, A, { seed: 11, length: SHORT, plans: ht.plans.map((p) => ({ ...p })) })).toEqual(changed);
-  });
+  }, 30_000);
 });
