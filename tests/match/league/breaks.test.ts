@@ -69,18 +69,18 @@ describe('the break rule’s table (N13.5)', () => {
 describe('the late lead is reachable at every match length', () => {
   // A minute knob of 12 never fired once halves went to 2:30 (a33f879e): the
   // match ends near minute 5. `elapsed` is a share of regulation time instead.
-  it('tells the rule how far through regulation time the break is', () => {
-    for (const length of [{ halves: 2, halfMinutes: 2.5 }, { halves: 2, halfMinutes: 7 }] as MatchLength[]) {
-      const seen: { at: string; minute: number; elapsed: number }[] = [];
-      for (let seed = 1; seed < 40 && !seen.some((f) => f.elapsed >= BREAKS.tightenFromShare); seed++) {
-        const sim = new LiveSim(H, A, seed, { length, breakRuleSides: ['home'], breakRule: (f) => { seen.push(f); return null; } });
-        while (!sim.finished) sim.step();
-      }
-      const half = seen.find((f) => f.at === 'half-time')!;
-      expect(half.elapsed).toBeCloseTo(0.5, 1);
-      expect(seen.some((f) => f.at === 'try' && f.elapsed >= BREAKS.tightenFromShare && f.elapsed <= 1.2)).toBe(true);
-      for (const f of seen) expect(f.elapsed).toBeCloseTo(f.minute / (length.halves * length.halfMinutes), 0);
+  // Each length starts at the first seed with a late try: at 2 × 7 minutes seeds 1 and 2 have none.
+  it.each([{ halfMinutes: 2.5, from: 1 }, { halfMinutes: 7, from: 3 }])('tells the rule how far through regulation time the break is (2 × $halfMinutes minutes)', ({ halfMinutes, from }) => {
+    const length: MatchLength = { halves: 2, halfMinutes };
+    const seen: { at: string; minute: number; elapsed: number }[] = [];
+    for (let seed = from; seed < 40 && !seen.some((f) => f.elapsed >= BREAKS.tightenFromShare); seed++) {
+      const sim = new LiveSim(H, A, seed, { length, breakRuleSides: ['home'], breakRule: (f) => { seen.push(f); return null; } });
+      while (!sim.finished) sim.step();
     }
+    const half = seen.find((f) => f.at === 'half-time')!;
+    expect(half.elapsed).toBeCloseTo(0.5, 1);
+    expect(seen.some((f) => f.at === 'try' && f.elapsed >= BREAKS.tightenFromShare && f.elapsed <= 1.2)).toBe(true);
+    for (const f of seen) expect(f.elapsed).toBeCloseTo(f.minute / (length.halves * length.halfMinutes), 0);
   });
 
   it('a big lead tightens a rival late in a 2 × 2:30 match', () => {

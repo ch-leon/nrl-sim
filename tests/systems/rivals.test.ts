@@ -526,7 +526,7 @@ describe('the weekly hook (Wave 3 task 04)', () => {
 });
 
 describe('five-season headless league', () => {
-  it('keeps rival strength in the band and squads in their limits, crowns different champions, makes funded signings within the persistent supply, and the pool stays healthy', () => {
+  it('keeps rival strength in the band and squads in their limits, crowns different champions, makes funded signings within the persistent supply, and the pool stays healthy', async () => {
     createNewGame('Five FC', 2026);
     initLeague(getState());
     registerFixturesSystem();
@@ -544,36 +544,36 @@ describe('five-season headless league', () => {
     let signings = 0;
     let rolloverMs = 0;
     const poolSizes: number[] = [];
-    withFastForward(() => {
-      for (let i = 0; i < 5 * WEEKS_PER_SEASON; i++) {
-        const before = rivalIds();
-        const rollover = getState().week === WEEKS_PER_SEASON;
-        // A final the club itself plays is a live match (a few hundred ms). The
-        // budget below is the other final weeks: the rival grand final, the
-        // rollover and the season hooks. N13's preset retune puts this seed in
-        // the season-1 grand final, which it used to miss.
-        const playing = getState().league.fixtures.some((f) => f.round === getState().week && !f.result && (f.homeId === PLAYER_ID || f.awayId === PLAYER_ID));
-        const t0 = performance.now();
-        advanceWeek();
-        if (rollover && !playing) rolloverMs = Math.max(rolloverMs, performance.now() - t0);
-        const s = getState();
-        expect(s.freeAgents.length).toBeGreaterThan(0);
-        expect(validatePlayerPopulation(s)).toBeNull();
-        for (const c of s.league.clubs) {
-          if (c.id === PLAYER_ID) continue;
-          expect(c.strength).toBeGreaterThanOrEqual(STRENGTH_MIN);
-          expect(c.strength).toBeLessThanOrEqual(STRENGTH_MAX);
-          expect(c.squad!.length).toBeGreaterThanOrEqual(SQUAD_MIN);
-          expect(c.squad!.length).toBeLessThanOrEqual(RIVAL_SQUAD_MAX);
-        }
-        // Wave 3 task 04: the pool stays healthy: never empty, never piling up.
-        const signable = s.freeAgents.filter((p) => !p.junior).length;
-        poolSizes.push(signable);
-        expect(signable).toBeGreaterThan(0);
-        expect(s.freeAgents.length).toBeLessThanOrEqual(3 * FREE_AGENT_POOL_SIZE);
-        if (!rollover) for (const id of rivalIds()) if (!before.has(id)) signings++;
+    for (let i = 0; i < 5 * WEEKS_PER_SEASON; i++) {
+      const before = rivalIds();
+      const rollover = getState().week === WEEKS_PER_SEASON;
+      // A final the club itself plays is a live match (a few hundred ms). The
+      // budget below is the other final weeks: the rival grand final, the
+      // rollover and the season hooks. N13's preset retune puts this seed in
+      // the season-1 grand final, which it used to miss.
+      const playing = getState().league.fixtures.some((f) => f.round === getState().week && !f.result && (f.homeId === PLAYER_ID || f.awayId === PLAYER_ID));
+      const t0 = performance.now();
+      withFastForward(advanceWeek);
+      if (rollover && !playing) rolloverMs = Math.max(rolloverMs, performance.now() - t0);
+      const s = getState();
+      expect(s.freeAgents.length).toBeGreaterThan(0);
+      expect(validatePlayerPopulation(s)).toBeNull();
+      for (const c of s.league.clubs) {
+        if (c.id === PLAYER_ID) continue;
+        expect(c.strength).toBeGreaterThanOrEqual(STRENGTH_MIN);
+        expect(c.strength).toBeLessThanOrEqual(STRENGTH_MAX);
+        expect(c.squad!.length).toBeGreaterThanOrEqual(SQUAD_MIN);
+        expect(c.squad!.length).toBeLessThanOrEqual(RIVAL_SQUAD_MAX);
       }
-    });
+      // Wave 3 task 04: the pool stays healthy: never empty, never piling up.
+      const signable = s.freeAgents.filter((p) => !p.junior).length;
+      poolSizes.push(signable);
+      expect(signable).toBeGreaterThan(0);
+      expect(s.freeAgents.length).toBeLessThanOrEqual(3 * FREE_AGENT_POOL_SIZE);
+      if (!rollover) for (const id of rivalIds()) if (!before.has(id)) signings++;
+      // Let the worker answer the runner between weeks: the five seasons are one long stretch of matches.
+      await new Promise((resolve) => setImmediate(resolve));
+    }
     expect(getState().season).toBe(6);
     // The league anchor (#143): the rival mean stays near LEAGUE.MEAN at the end of five seasons.
     expect(Math.abs(rivalMeanStrength(getState().league.clubs) - RIVAL_LEAGUE_MEAN)).toBeLessThanOrEqual(3);
@@ -590,5 +590,6 @@ describe('five-season headless league', () => {
     // A final week the club does not play: the rival grand final, rollover and every season hook.
     expect(rolloverMs).toBeGreaterThan(0);
     expect(rolloverMs).toBeLessThan(100);
-  }, 60_000);
+    // About 120 of the club's own matches, played in full: 45 to 82 s on a GitHub runner.
+  }, 240_000);
 });
