@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hexToInt, PixelBuffer } from '../../src/art/pixel';
 import { setTitlePlayerArt } from '../../src/art/titleTeam';
 import { kitFromColors } from '../../src/art/match/kit';
-import { paintTitleGround, TITLE_H, TITLE_W } from '../../src/art/match/titleGround';
+import { paintTitleGround, TITLE_H, TITLE_PX, TITLE_W } from '../../src/art/match/titleGround';
 import { titlePlayer } from '../../src/labs/art/trial/titlePlayer';
 import { DEFAULT_PLAYER_COLORS } from '../../src/config';
 import { CAPTAIN_ID } from '../../src/content/career/playerCatalogue';
@@ -56,8 +56,8 @@ describe('the ground on the title', () => {
 
   it('covers the whole still, the same each time, and follows the club’s colours', () => {
     const a = paintTitleGround(fieldOffsetX(), club(['#2e6fd8', '#ffffff']));
-    expect([a.w, a.h]).toEqual([TITLE_W, TITLE_H]);
-    expect(a.opaqueCount()).toBe(TITLE_W * TITLE_H);
+    expect([a.w, a.h]).toEqual([TITLE_W * TITLE_PX, TITLE_H * TITLE_PX]);
+    expect(a.opaqueCount()).toBe(TITLE_W * TITLE_H * TITLE_PX ** 2);
     expect(Buffer.compare(Buffer.from(a.data), Buffer.from(paintTitleGround(fieldOffsetX(), club(['#2e6fd8', '#ffffff'])).data))).toBe(0);
     expect(Buffer.compare(Buffer.from(a.data), Buffer.from(paintTitleGround(fieldOffsetX(), club(['#e67e22', '#1a1a2e'])).data))).not.toBe(0);
   }, 30_000);

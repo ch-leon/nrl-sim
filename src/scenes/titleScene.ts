@@ -3,7 +3,7 @@
 // once both are done. The title is up and can be tapped long before that.
 import { titlePlayerArt, type TitlePlayer, type TitleStance } from '../art/titleTeam';
 import { kitFromColors, type Kit } from '../art/match/kit';
-import { TITLE_H, TITLE_W } from '../art/match/titleGround';
+import { TITLE_H, TITLE_PX, TITLE_W } from '../art/match/titleGround';
 import type { PixelBuffer } from '../art/pixel';
 import { DEFAULT_PLAYER_COLORS } from '../config';
 import { CAPTAIN_ID, OPENING_CATALOGUE } from '../content/career/playerCatalogue';
@@ -14,7 +14,7 @@ import { clubHonourCaptain } from '../ui/honoursArt';
 import type { TitleArt } from '../ui/titleArt';
 import { titleGround } from './matchArtAhead';
 
-/** Players are drawn at twice the ground's scale, as in a match. */
+/** Players are drawn at twice the world's scale, as in a match. */
 const SCALE = 2;
 const TEAM_H = 120;
 /** Left to right, the captain in the middle with the ball. */
@@ -108,7 +108,7 @@ export const mountTitleScene: TitleArt = (overlay) => {
   const scene = document.createElement('div');
   scene.className = 'nrl-title-scene';
   scene.setAttribute('aria-hidden', 'true');
-  const ground = canvas('nrl-title-ground', TITLE_W, TITLE_H);
+  const ground = canvas('nrl-title-ground', TITLE_W * TITLE_PX, TITLE_H * TITLE_PX);
   const team = canvas('nrl-title-team', TITLE_W * SCALE, TEAM_H * SCALE);
   scene.append(ground, team);
   overlay.append(scene);
