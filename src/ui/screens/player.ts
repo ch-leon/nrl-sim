@@ -28,7 +28,7 @@ import { traitsWithGear } from '../../systems/gear';
 import { activeMiniMission, miniMissionComparison, miniMissionLink, miniMissionPending } from '../miniMission';
 import { curfewLabels } from '../../systems/miniMissions/curfew';
 import { PROGRESSION, MORALE, SQUAD_CAP } from '../../config';
-import { moralePoints } from '../../match/league/morale';
+import { moralePoints } from '../../data/morale';
 import { renewEarly, renewalRefusal, sellPlayer } from '../../systems/contracts';
 import { releasePlayer, signingFee, signingFeeBasis } from '../../systems/freeagency';
 import { capRoomFor, releaseTerms, renewalAsk, salaryDemand, contractActionView, activeSalary } from '../../systems/cap';

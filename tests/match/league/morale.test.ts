@@ -2,7 +2,8 @@
 // Handling and Footy IQ, after the rating spread, and never his legs. The last
 // block plays the real thing: morale once moved numbers no match read.
 import { afterEach, describe, expect, it } from 'vitest';
-import { MORALE_EFFECT, moraleFactor, moralePoints, moraleSheets, withMorale, withSquadMorale } from '../../../src/match/league/morale';
+import { MORALE_EFFECT, moraleFactor, moralePoints, withMorale, withSquadMorale } from '../../../src/data/morale';
+import { moraleSheets } from '../../../src/match/league/morale';
 import { applyTuning } from '../../../src/match/league/tuning';
 import { scenarioSides, sideSheet } from '../../../src/match/balance/measure';
 import { LiveSim } from '../../../src/match/league/live';

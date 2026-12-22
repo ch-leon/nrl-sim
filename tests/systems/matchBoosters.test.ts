@@ -542,6 +542,7 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   // Revision 43 changes both again through goal-line defence.
   // Revision 46 (quick play-the-ball edge, #1630) changes both again (was the revision 43 / BIFF snapshots).
   // Revision 45's rival Gold stars (#1584) change the careers; the opening matches are unchanged.
+  // Revision 48 (morale on match day) changes both: his sheet carries morale and its ratings are ability alone.
   expect({ career: gameplayDigest(legacyCareer), match: gameplayDigest(legacyMatch) }).toMatchSnapshot('no cards');
 
   clearMatch();

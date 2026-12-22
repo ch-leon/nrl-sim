@@ -8,7 +8,7 @@ import { PLAYS_BY_ID, PLAY_IDS, type BasePlayId } from '../data/plays';
 import { unlockedCalls } from '../match/league/calls';
 import { playFit, playWhenLine } from '../match/league/plays';
 import { teamSheetFromSquad, withWeeklyFatigue, withMatchStatBoost } from '../match/league/sheets';
-import { withSquadMorale } from '../match/league/morale';
+import { withSquadMorale } from '../data/morale';
 import { type TeamTactics } from '../match/league/presets';
 import { validPlays } from '../systems/playbook';
 import { makeRng } from '../utils/rng';

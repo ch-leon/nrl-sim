@@ -6,10 +6,10 @@ import { teamSheetFromSquad, withMatchStatBoost, withWeeklyFatigue } from '../ma
 import { isPreparation } from '../data/roguelitePreparations';
 import { preparationRows } from './roguelitePreparations';
 import { deckVersion } from '../data/rogueliteDeck';
-import { withSquadMorale } from '../match/league/morale';
 import type { TeamSheet } from '../sim/events';
 import { cardSheetBonuses, withCardAttackBonus, withCardPlayerBonuses } from './cardBonuses';
 import { withLentGear } from './gear';
+import { withMatchMorale } from '../data/morale';
 import { learningProp, type LineupAvailability, type Resolved } from './lineup';
 import { validPlays } from './playbook';
 import { weeklyFatigueOf } from './weeklyFatigue';
@@ -53,9 +53,7 @@ export function playerMatchSheet(state: GameState, picked: Resolved, away: Lineu
     }
   }
   // Gear lends its trait here, in club code, so the sheet carries it (Specials, #1583).
-  const lent = withLentGear(state, sheet);
-  // How each man's head is on the day. Card Week is balanced without it, so its sheets leave it off.
-  return state.cardWeek ? lent : withSquadMorale(lent, state.squad);
+  return withMatchMorale(state, withLentGear(state, sheet));
 }
 
 /** Applied after the rival reads the pre-booster squad, on an already detached sheet. */

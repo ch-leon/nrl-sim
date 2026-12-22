@@ -2367,7 +2367,7 @@ Engine revision 47 → 48.
 
 | Knob | File | Value | Effect |
 |---|---|---|---|
-| `morale.swing` | `src/match/league/morale.ts` | 0.15 | Share of Handling and Footy IQ gained at morale 100 and lost at 0. At 70, a 60 plays as 64; at 30, as 56. 0 turns it off. |
+| `morale.swing` | `src/data/morale.ts` | 0.15 | Share of Handling and Footy IQ gained at morale 100 and lost at 0. At 70, a 60 plays as 64; at 30, as 56. 0 turns it off. |
 
 **Target (Leon, 22 December 2026):** a happy squad (70) wins about 3 or 4 more matches in 100
 than a neutral one. 1200 matches a row, both ways round, ±1.4 on each win rate; the tracked

@@ -19,7 +19,7 @@ import { LabPanel } from './panel';
 import { LabScene, type LabSceneData } from './scene';
 import { DEFAULT_AWAY, DEFAULT_HOME, LAB_CLUBS, labSheet, withPlays } from './sheets';
 import { DEFAULT_TACTICS, tacticsLabel } from '../league/presets';
-import { withMorale } from '../league/morale';
+import { withMorale } from '../../data/morale';
 import { LEGS_ENERGY } from '../league/fatigue';
 
 const SCENE_KEY = 'Lab';

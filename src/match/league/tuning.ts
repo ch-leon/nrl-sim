@@ -38,7 +38,7 @@ import { HELD_UP, WRESTLE } from './wrestle';
 import { GOAL_LINE_STAND } from './goalLineStand';
 import { CORNER_COVER } from './cornerCover';
 import { LAPSE } from './lapse';
-import { MORALE_EFFECT } from './morale';
+import { MORALE_EFFECT } from '../../data/morale';
 import { SCUFFLE } from './scuffle';
 import { BIN } from './sinbin';
 import { PLAYS, POSTS_CHARGE } from './plays';

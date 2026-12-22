@@ -33,7 +33,7 @@ export interface LabParams extends RunPoint {
   traits: TraitMode;
   /** Tactics picker (BAK-208 §5): preset overrides per side. */
   tactics: LabTactics;
-  /** Morale: how each side's heads are (match/league/morale.ts). */
+  /** Morale: how each side's heads are (data/morale.ts). */
   morale?: LabMorale;
   /** Legs (BAK-208 §8): start fresh, as in the last ten minutes, or cooked. */
   legs: Legs;

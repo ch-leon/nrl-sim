@@ -127,7 +127,7 @@ export class LabPanel {
       });
       return { home: side(hAtk, hDef), away: side(aAtk, aDef) };
     };
-    // Morale: every man on a side cranky, neutral, happy or flying (his Handling and Footy IQ, league/morale.ts).
+    // Morale: every man on a side cranky, neutral, happy or flying (his Handling and Footy IQ, data/morale.ts).
     const moraleSelect = (value: number | undefined, title: string): HTMLSelectElement => {
       const sel = el('select', { class: 'nrl-lab-select nrl-lab-traits', attrs: { title } });
       const levels = [30, 50, 70, 90];

@@ -26,7 +26,7 @@ import { aiCoachSides, type CallInput } from '../league/calls';
 import { NINES, fullMatch, type MatchLength } from '../league/rules';
 import { DEFAULT_TACTICS } from '../league/presets';
 import { GOAL_LINE_STAND, STAND_OUTCOMES, type StandOutcome } from '../league/goalLineStand';
-import { withMorale } from '../league/morale';
+import { withMorale } from '../../data/morale';
 import { applyTuning, BALANCE_FIXTURE } from '../league/tuning';
 import type { ScuffleRecord } from '../league/scuffle';
 import type { TapOrigin } from '../league/touch';
