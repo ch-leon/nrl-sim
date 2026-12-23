@@ -448,7 +448,7 @@ export const PLAYER_CSS = `
 .nrl-player-promise { flex: 1 1 0; min-width: 0; font-size: 0.8125rem; line-height: 1.3; color: var(--nrl-text); }
 .nrl-player-promise small { font-size: 0.6875rem; color: var(--nrl-muted); white-space: nowrap; }
 .nrl-player-promise-short { display: none; }
-/* A short sheet at Larger text has room for the Contracts wording only: the contract and Renew stay in view. */
+/* A short sheet at Larger text has room for the Contracts wording only, so Renew stays on screen. */
 @media (max-height: 400px) {
   html[data-text-size="larger"] .nrl-player-promise-long { display: none; }
   html[data-text-size="larger"] .nrl-player-promise-short { display: inline; }
