@@ -6,6 +6,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **26 November 2026 · Approved (Leon); recorded here 23 December.** Anyone who had a Classic career keeps the full game for new League careers. It is recorded once for the device when the Classic save is retired, with the commercial switch on or off. This supersedes the 25 November comment that no change was needed. [Decision](https://github.com/ch-leon/nrl-sim/issues/835) · [Rules, and who can't be recognised](../../../specs/commercial-entitlements.md#former-classic-players-835)
+
 - **21 December 2026 · Approved (Leon).** [Independent review when only one provider is available](independent-session-review.md).
 
 - **20 December 2026 · Approved.** Native closed-testing builds are cut from `main` with a build switch (`NRL_CLOSED_TEST=1`, the `closed_test` input of the Play bundle workflow). The switch keeps the game free and turns off analytics, error reporting and Developer settings, and the run fails if the analytics client is in the bundle. Normal builds are unchanged with it off. Build 8 was cut from an unmerged branch; this puts the switch on `main`. [Play bundle](../../../android-test-build.md#play-store-bundle-closed-testing)

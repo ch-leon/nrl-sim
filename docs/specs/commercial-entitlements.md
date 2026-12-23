@@ -21,7 +21,8 @@ param does nothing in a production build. Tests force it with `__setCommercial`.
 
 With the flag off, nothing below runs in a way a player can notice: the demo gate
 returns before it reads anything, the entitlement service is never built, and no
-localStorage key is written (`tests/commercial/demo.test.ts` checks this with a
+localStorage key is written, apart from the [Classic record](#former-classic-players-835)
+when a Classic save is retired (`tests/commercial/demo.test.ts` checks this with a
 storage spy over a whole soak season).
 
 `.env` and `.env.*` are git-ignored. Values needed later (RevenueCat's public key,
@@ -100,7 +101,9 @@ for the week tick, which is synchronous and can't wait on a promise.
 As of 12 December 2026, a [Grand Final Week](demo-prologue.md) career needs
 ownership to play Week 1. Its first build and signing are free to try. The
 commercial switch stays off by default. A club with the Local receipt never
-inherits access from an older club with the same name.
+inherits access from an older club with the same name. On a device that had a
+Classic career it keeps the full game, like any other new career there
+([below](#former-classic-players-835)).
 
 `demoAllowsAdvance(state, ent)` checks the switch and platform first. An unowned
 prologue club stops before any advance. A legacy demo without a prologue receipt
@@ -146,13 +149,51 @@ so is a save imported into another slot. (A new career in the same slot under th
 very same club name would pass. It can only happen on a device that already had
 that career, so it is left alone.)
 
-## Keys this adds (flag on only)
+#### Former Classic players (#835)
+
+**Approved (Leon, 26 November 2026).** Anyone who had a Classic career keeps the full
+game for new League careers, with `source: 'grandfathered'`. It is recorded once for
+the device, not per slot and club name, so any slot and any club counts, including one
+started from Grand Final Week. `GRANDFATHER_EXISTING_SAVES` covers this rule too.
+
+`src/core/classicRecord.ts` keeps the record, `nrl-sim-classic-player`:
+
+- **Written when a Classic save is retired, with the commercial flag on or off.** Every
+  route goes through `retireClassicSlot` (`src/core/save.ts`): entering the title,
+  starting or importing a League career over the save, and deleting its slot.
+- **Players retired earlier.** The title also writes it when it finds a retired archive,
+  a retirement notice, or a Classic original among the recovery copies. The gate reads
+  the same evidence, so nobody waits for the write.
+- **Deleting the archive keeps it.** Delete writes the record first, or once the archive
+  has made room. If storage still refuses it, the archive stays and Settings says the
+  save could not be deleted.
+- **A refused write never touches the Classic save.** Archiving goes on and the next
+  title screen tries again.
+- **iPhone.** The native mirror keeps a copy, as it does the other commercial records.
+- A developer's playtest career records nothing.
+
+Not recognised, because nothing on the device shows it: a player on another device,
+browser or web address (browser storage belongs to one address, so a Classic career on
+the GitHub Pages build doesn't count on play.straightcooked.com or in the apps), or
+whose site data was cleared (or the app removed); one whose Classic save was
+overwritten by a League career between #819 (26 November) and the archives in #928
+(30 November), unless a recovery copy was kept; and one who deleted the save, or its
+archive, before this record existed.
+
+**Open (Leon).** With the flag on, a former Classic player still goes through Grand Final
+Week before a new club, and the title still shows **Get the full game**. Letting them skip
+it, as owners do, is one condition in `needsDemo` (`src/prologue/session.ts`).
+
+## Keys this adds
+
+The Classic record is written with the flag on or off; the rest only with it on.
 
 | Key | What |
 |---|---|
 | `nrl-sim-entitlements-stub` | The stub's tier. Dev only: written by the console hook. |
 | `nrl-sim-entitlements-cache` | The service's last good answer. |
 | `nrl-sim-commercial-first-run` | The first commercial run on this device and the careers then. |
+| `nrl-sim-classic-player` | `1` once this device has retired a Classic career (#835). |
 
 None of the existing keys (`nrl-sim-save-slot-1..3`, `nrl-sim-save-v1`,
 `nrl-sim-save-corrupt`, `nrl-live-match-<slot>`, `nrlsim.iosInstallHintShown`)
@@ -163,7 +204,7 @@ changes, and the save format stays v21.
 | Switch | File | Default | What moving it does |
 |---|---|---|---|
 | `DEMO` | `src/commercial/demo.ts` | `{ season: 1, lastWeek: 3 }` | Last free week for legacy demo saves. |
-| `GRANDFATHER_EXISTING_SAVES` | `src/commercial/demo.ts` | `true` | `false` puts every career, old or new, in the demo. |
+| `GRANDFATHER_EXISTING_SAVES` | `src/commercial/demo.ts` | `true` | `false` puts every career, old or new, in the demo, former Classic players included. |
 | `CROSS_BUY_INCLUDED` | `src/commercial/entitlements.ts` | `false` | `true` (Option A) makes standard unlock every platform. |
 | `RC_ENTITLEMENT_IDS` | `src/commercial/revenuecat.ts` | placeholders | Must match the RevenueCat project's entitlement ids. |
 

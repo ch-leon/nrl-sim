@@ -19,6 +19,7 @@ import { initLeague } from '../../src/systems/fixtures';
 import { plantPending } from '../../src/systems/events';
 import { askBeforeAdvance } from '../../src/ui/decisions';
 import { runSoak } from '../../src/qa/soak';
+import { leagueSlotState } from '../helpers/leagueSlot';
 import { stubLocalStorage, type MemStorage } from './memStorage';
 
 let storage: MemStorage;
@@ -179,13 +180,14 @@ describe('grandfathered saves (#362)', () => {
     expect(ended).toEqual([]);
   });
 
-  it('reads the slots from the saves themselves', () => {
-    storage.map.set(slotKey(2), JSON.stringify(getState()));
-    // A Classic career reads as an empty slot (#819) but is still recorded, as main records it.
+  it('reads the slots from the saves themselves', async () => {
+    // A League career: a Classic one keeps the full game in every slot (#835, classicPlayers.test.ts).
+    const league = await leagueSlotState('Here First');
+    storage.map.set(slotKey(2), JSON.stringify(league));
     recordFirstRun(firstRunSlotSummaries());
     __resetDemo(); // a later page load reads the key back
-    expect(isGrandfathered(2, getState())).toBe(true);
-    expect(isGrandfathered(1, getState())).toBe(false);
+    expect(isGrandfathered(2, league)).toBe(true);
+    expect(isGrandfathered(1, league)).toBe(false);
   });
 
   it('records the first run once: a game made after it is in the demo', () => {

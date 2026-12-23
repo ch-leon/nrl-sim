@@ -63,9 +63,10 @@ conflict rules, outside active week/match execution (§4.3).
 persisted last-good cache, otherwise demo; failed provider calls keep the last
 answer, while a successful changed answer (including a refund) replaces it. The
 currently wired `LocalStubProvider` supplies its own synchronous initial answer.
-`src/commercial/demo.ts` uses the snapshot (or the existing slot-grandfathering
-rule), and `advanceWeek` checks the gate after the held-week guard, so an active
-match finishes. Preserve the current tier/platform, demo and grandfathering rules;
+`src/commercial/demo.ts` uses the snapshot (or the
+grandfathering rules: a career here before the first commercial run, or any career on
+a device that had a Classic one), and `advanceWeek` checks the gate after the
+held-week guard, so an active match finishes. Preserve the current tier/platform, demo and grandfathering rules;
 this contract adds no grace period, purchase bypass or new entitlement grant.
 See [commercial entitlements](specs/commercial-entitlements.md#the-service) and
 its [decision switches](specs/commercial-entitlements.md#decision-leon-switches).
