@@ -55,13 +55,12 @@ export interface SigningTally { count: number; fees: number; overall: number }
 
 /** Why a week passed with nothing bought of one kind. Observations only: no decision reads them. */
 export type SkipReason =
-  | 'never buys' | 'missed' | 'nothing left' | 'locked' | 'no room' | 'hill not full' | 'players first' | 'waits for match day' | 'cannot afford' | 'saving'
+  | 'never buys' | 'missed' | 'nothing left' | 'locked' | 'no room' | 'hill not full' | 'waits for match day' | 'cannot afford' | 'saving'
   | 'squad full' | 'enough players' | 'no better player' | 'over the cap' | 'too early' | 'refused';
 /** `card` is what the week's Card Week cards cost together. */
 export type SpendKind = 'building' | 'signing' | 'staff' | 'play' | 'card';
 export interface Purchase { kind: SpendKind; name: string; cost: number }
 /** `cannot afford` is beyond the cash in hand; `saving` is affordable but would break the coach's own reserve.
- * `players first` holds a building back while a club short of a match-day side saves for a signing.
  * `target` is what the coach wanted, `price` what it would have cost. */
 export interface SkippedSpend { kind: SpendKind; reason: SkipReason; target?: string; price?: number }
 /** One week of the spending diary: cash as the coach starts and ends the week's decisions. */

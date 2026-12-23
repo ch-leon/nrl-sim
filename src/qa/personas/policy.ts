@@ -317,16 +317,11 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     // Both slips roll before either job runs, in a fixed order, so the order of the jobs costs no dice.
     const buildMissed = slip();
     const signingMissed = slip() && config.recruits.policy !== 'stars';
-    // A coach out to improve the side fills a match-day squad before it pours concrete.
+    // A coach out to improve the side, and short of a match-day squad, gets first use of the cash for players.
     const shortHanded = config.recruits.policy === 'improve' && getState().squad.filter(isFieldable).length < MATCH_DAY;
     if (!shortHanded) build(buildMissed);
     const out = recruit(signingMissed);
-    if (shortHanded) {
-      const stillShort = getState().squad.filter(isFieldable).length < MATCH_DAY;
-      const savingForHim = spending.skipped.some(x => x.kind === 'signing' && (x.reason === 'cannot afford' || x.reason === 'saving'));
-      if (stillShort && savingForHim) skipped('building', 'players first');
-      else build(buildMissed);
-    }
+    if (shortHanded) build(buildMissed);
     if (config.releases === 'depth' && !slip()) {
       const s = getState();
       const depth = [...s.squad].sort(byRating).slice(13);
@@ -337,8 +332,9 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
       }
     }
     const staffMissed = slip();
-    // An attack coach is hired in match preparation, which settles the reason below.
-    if (!config.staff.roles.length) skipped('staff', config.attackCoach === 'none' ? 'never buys' : attackCoach(getState()) ? 'nothing left' : 'waits for match day');
+    // An attack coach is hired in match preparation, which settles that reason.
+    const nobodyLeft = config.attackCoach !== 'none' && !attackCoach(getState()) ? 'waits for match day' : 'nothing left';
+    if (!config.staff.roles.length) skipped('staff', config.attackCoach === 'none' ? 'never buys' : nobodyLeft);
     else if (staffMissed) skipped('staff', 'missed');
     else {
       let held: Omit<SkippedSpend, 'kind'> | null = null;
@@ -354,7 +350,7 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
         bought('staff', role, s.money - getState().money);
         hired = true;
       }
-      if (!hired) { const why = held ?? { reason: 'nothing left' as const }; skipped('staff', why.reason, why.target, why.price); }
+      if (!hired) { const why = held ?? { reason: nobodyLeft as SkippedSpend['reason'] }; skipped('staff', why.reason, why.target, why.price); }
     }
     // Club loop careers: the week's sit-down first (#1025), with the cheapest sponsor one
     // can run with, then the cheapest outreach day that can run (#989) on the Snags left.

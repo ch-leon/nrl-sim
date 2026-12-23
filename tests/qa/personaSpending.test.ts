@@ -112,7 +112,7 @@ describe('QA coach spending (#1769)', () => {
     expect(manager.takeSpending().bought).toEqual([{ kind: 'staff', name: 'welfare', cost: fee }]);
   });
 
-  it('covers a match-day side before it builds', () => {
+  it('spends on a match-day side before a building', () => {
     career({ unlocks: undefined });
     const agent = getState().freeAgents.find(p => !p.junior)!;
     const fee = signingFee(getState(), agent);
@@ -121,15 +121,10 @@ describe('QA coach spending (#1769)', () => {
     const manager = coach({ facilities: { ...base.facilities, reserve: 0 }, recruits: { ...base.recruits, reserve: 0 }, staff: { ...base.staff, roles: [] } });
     manager.weekly();
     expect(manager.takeSpending().bought.map(b => b.kind)).toEqual(['signing']);
-    // Still short and a dollar off the next man: the concrete waits. Only a coach improving the side works this way.
-    for (const policy of ['improve', 'short'] as const) {
-      career({ unlocks: undefined, facilities: [] });
-      setState({ squad: getState().squad.slice(0, 10), freeAgents: [agent], money: fee - 1, playerPopulation: { ...getState().playerPopulation, shortlistIds: [agent.id] } });
-      const saver = coach({ facilities: { ...base.facilities, reserve: 0 }, recruits: { ...base.recruits, policy, reserve: 0 }, staff: { ...base.staff, roles: [] } });
-      saver.weekly();
-      const week = saver.takeSpending();
-      if (policy === 'improve') expect(week.skipped).toContainEqual({ kind: 'building', reason: 'players first' });
-      else expect(week.bought.map(b => b.kind)).toEqual(['building']);
-    }
+    // The rule is for a coach improving the side; the others keep their usual order.
+    setState({ squad: getState().squad.slice(0, 10), facilities: [], freeAgents: [agent], money: fee + FACILITY_CATALOG.trainingPaddock.cost - 1 });
+    const casual = coach({ facilities: { ...base.facilities, reserve: 0 }, recruits: { ...base.recruits, policy: 'short', reserve: 0 }, staff: { ...base.staff, roles: [] } });
+    casual.weekly();
+    expect(casual.takeSpending().bought.map(b => b.kind)).toEqual(['building']);
   });
 });
