@@ -7,7 +7,7 @@
 - **Systems.** Audio ([BAK-200](../../../specs/BAK-200-audio.md))
 - **Status.** Active
 - **Source.** Leon in a Claude Code session, 18 Dec 2026 (issue [#977](https://github.com/ch-leon/nrl-sim/issues/977))
-- **Context.** The chiptune loops were removed on 7 Dec 2026 and the game had no music. Leon made an original high-energy stadium-rock anthem in Gemini music, in two versions: "Powerplay" (instrumental) and "Big Coach" (with vocals), 2:48 each.
+- **Context.** The chiptune loops were removed on 7 Dec 2026 and the game had no music. Leon made an original high-energy stadium-rock anthem in Google's Flow Music, in two versions: "Powerplay" (instrumental) and "Big Coach" (with vocals), 2:48 each.
 - **Decision.** Cut the anthem into short pieces for the big moments only: the vocal song loops on the title screen, about 15 s of the instrumental hook plays as the teams run out at the coached club's kick-off, the song's last bar replaces the synth sting after a win, and the vocal final chorus plays when the club wins a Grand Final. No music plays under the play itself (the crowd and the commentary carry it) or on the club screens.
 - **Date.** 2026-12-18
 
@@ -25,10 +25,11 @@ What Google's pages said on 23 Dec 2026:
 
 - **Ownership.** Google doesn't claim ownership of what people generate ([Google Terms](https://policies.google.com/terms), effective 30 Jul 2026, which Flow Music's own terms link leads to). It doesn't promise that the maker holds copyright, or that the output is unique.
 - **Commercial use.** We found nothing that forbids it and nothing that expressly allows it. The [pricing page](https://www.flowmusic.app/pricing) lists no difference in rights between the free and paid plans.
+- **Responsibility.** Making sure our use complies with the law and other people's rights is on us, not Google (the pricing and how-it-works pages).
 - **Credit.** We found no requirement to credit Google.
-- **AI origin.** Every track carries an inaudible SynthID watermark ([how it works](https://www.flowmusic.app/how-it-works/lyria)), and the [use policy](https://policies.google.com/terms/generative-ai/use-policy) rules out passing the output off as made by a person.
+- **AI origin.** Every track carries an inaudible SynthID watermark ([how it works](https://www.flowmusic.app/how-it-works/lyria)), and the [use policy](https://policies.google.com/terms/generative-ai/use-policy) rules out deceiving people into thinking a person made it. From 5 Jan 2027 the policy bars misrepresenting where generated content came from at all.
 
-This is Leon's call on those terms, not legal advice or written permission from Google. Asking Google for a written yes was suggested and is optional; it doesn't hold up a release.
+This is Leon's call on those terms, not legal advice or written permission from Google. Asking Google for a written yes before release was suggested; he chose to go ahead without it.
 
 ## Consequences
 
