@@ -52,6 +52,40 @@ function pitch() {
     card: document.querySelector('[data-match-intro] [data-intro-card]:not([hidden])')?.getAttribute('data-intro-card') ?? null };
 }
 
+/**
+ * In the page, before the match opens: keep the pitch as each run-out starts, passes half-way and ends. Kept there
+ * and then, as the reduced-motion one is over in half a second: a busy machine looking in from outside misses it.
+ */
+function recordRuns() {
+  const scene = window.__nrlGame.scene.getScene('Match');
+  const runs = window.__runs = [];
+  let playback = scene.playback;
+  Object.defineProperty(scene, 'playback', { configurable: true, get: () => playback, set: (pb) => {
+    playback = pb;
+    if (!pb?.startRunOn) return;
+    const start = pb.startRunOn, end = pb.endRunOn;
+    let run = null;
+    pb.startRunOn = function (...args) {
+      start.apply(this, args);
+      if (this.runOn?.state !== 'running') return;
+      runs.push(run = { from: window.__pitch(), mid: null, on: null });
+      const mine = run;
+      const look = () => {
+        if (mine.mid || this.runOn?.state !== 'running') return;
+        if (this.runOn.picture.ms > this.runOn.picture.total / 2) mine.mid = window.__pitch();
+        else requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    };
+    pb.endRunOn = function (...args) {
+      end.apply(this, args);
+      const mine = run;
+      run = null;
+      if (mine) requestAnimationFrame(() => { mine.on = window.__pitch(); });
+    };
+  } });
+}
+
 /** In the page: words cut off or off the screen on the card that is up. */
 function cardProblems() {
   const card = document.querySelector('[data-match-intro] [data-intro-card]:not([hidden])');
@@ -99,26 +133,23 @@ async function walk(browser, W, H, how) {
   };
   /** From nobody out to everyone on his spot, with the sim stood still. */
   const runOut = async (half) => {
-    await page.waitForFunction(() => window.__nrlGame.scene.getScene('Match').playback?.runOn?.state === 'running');
-    const from = await read();
-    check(from.half === half, `ran out for half ${from.half}, not ${half}`);
+    const kept = (what) => page.waitForFunction(([i, k]) => { const run = window.__runs[i]; return run && (run[k] || run.on) ? run : null; }, [half - 1, what]).then((h) => h.jsonValue());
     let most = 0, seen = 0;
     if (how !== 'reduced') {
-      const mid = await page.waitForFunction(() => {
-        const run = window.__nrlGame.scene.getScene('Match').playback.runOn;
-        return run?.state !== 'running' || run.picture.ms > run.picture.total / 2 ? window.__pitch() : null;
-      }, null, { polling: 'raf' }).then((h) => h.jsonValue());
-      most = mid.shown; seen = mid.inView;
+      const { from, mid } = await kept('mid');
       await shot(`run-${half}`);
-      check(mid.running && mid.tick === from.tick, `the match moved on (${from.tick} to ${mid.tick}) while they ran out`);
+      most = mid?.shown ?? 0; seen = mid?.inView ?? 0;
+      check(mid?.running && mid.tick === from.tick, `the match moved on (${from.tick} to ${mid?.tick}) while they ran out`);
       check(seen >= 4, `only ${seen} men in view part-way through the run-out`);
     }
-    await page.waitForFunction(() => !window.__nrlGame.scene.getScene('Match').playback.runningOn);
-    const on = await read();
+    const { from, on } = await kept('on');
+    check(from.half === half, `ran out for half ${from.half}, not ${half}`);
+    // The second half's starts on the frame the walk-off ends.
+    if (half === 1) check(from.shown === 0, `${from.shown} men already out as the run-out started`);
+    check(on.tick === from.tick, `the match moved on (${from.tick} to ${on.tick}) during the run-out`);
     check(on.men >= 14 && on.shown === on.men && on.placed === on.men, `${on.shown} men drawn and ${on.placed} on their spots at the kick-off, of ${on.men} on the field`);
     await shot(`spots-${half}`);
-    await page.waitForTimeout(400);
-    check((await read()).tick > on.tick, 'the match did not play on after the run-out');
+    await page.waitForFunction((tick) => window.__pitch().tick > tick, on.tick); // …and the match plays on
     return `half ${half}: ${most} out, ${seen} in view`;
   };
   const notes = [];
@@ -126,6 +157,7 @@ async function walk(browser, W, H, how) {
     await toKickOff(page);
     // Every league played in before: no club is new. Not a saved past season, which the rest of the game would read.
     if (how === 'short') await page.evaluate(() => { window.__nrlState().history.some = () => true; });
+    await page.evaluate(recordRuns);
     await kickOff(page);
     const kind = await page.locator('[data-match-intro]').getAttribute('data-match-intro');
     check(kind === (how === 'short' ? 'short' : 'full'), `the ${kind} intro came up`);
