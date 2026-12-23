@@ -19,6 +19,7 @@ What's in the game, with the PR that added each.
 - Hit-up, shifts, kicks, Rush, Hold ([PR](https://github.com/ch-leon/nrl-sim/pull/159))
 - Offload, Gang tackle, Grubber, 40/20, penalty choice ([PR](https://github.com/ch-leon/nrl-sim/pull/405)); Fresh legs ([PR](https://github.com/ch-leon/nrl-sim/pull/379))
 - Unlocks explained, Coach calls page ([PR](https://github.com/ch-leon/nrl-sim/pull/441))
+- **Left means your left on restarts.** Short Left, Long Left and their Right partners on kick-offs and goal-line drop-outs now aim to the kicking side's own left or right as they face the receivers, not the opposition's. A match parked or replayed from before this change aims those calls to the other side.
 
 ## Club and grounds
 
@@ -71,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Players remember a promise.** If you took on *Give me three games*, that player brings it up when his renewal opens: you kept it, you broke it, or it got cut short. It sits beside **Renew** on his Deal tab, with a short version on his Contracts row. An injury, a ban or a season short of games never counts as breaking it. It's only words: his asking price, morale and form don't change. This is a first try; if nobody notices the line, it goes. [#1777](https://github.com/ch-leon/nrl-sim/issues/1777)
+- **The board tells you why.** The season review now says in one sentence why the board feels the way it does: every goal met, which ones you missed and by how much, or that patience is gone but nobody sacks a premiership coach. Old seasons opened from History give their own reason. Goals, patience and sackings work as before. [#1776](https://github.com/ch-leon/nrl-sim/issues/1776)
 - **A proper build-up to kick-off.** Finals, round 1 and your first match against a club open with the matchup, each side's key man, the keys to the game and a line from Mick. Other matches show the matchup alone. Then both sides run out of the tunnel to their spots. The second half has its own: the score, one thing to fix, and they run back on. A new track, "Scrum Call", builds under the cards and kicks in as they run out; finals keep the anthem. Tap to skip. With reduced motion the players fade in instead. Match results are unchanged. [#1766](https://github.com/ch-leon/nrl-sim/issues/1766)
 - **Someone jumps into dummy-half.** When your hooker gets tackled or is stuck miles from the ruck, the nearest free teammate fills in, forwards first. Before this the hooker rolled the ball back to himself. He still does most of the passing, so a quick, fit hooker is worth having. [#1762](https://github.com/ch-leon/nrl-sim/issues/1762)
 - **Know what you're doing before a BIFF.** The intro says whose foul set it off and what a win is worth. Your first one on a device stops on the controls before the clock runs: watch for the call above your rival's head, block late or lean back, then punch on "Open!". Tap ? to see them again, or pause the fight. The fight itself is unchanged. [#1764](https://github.com/ch-leon/nrl-sim/issues/1764)
