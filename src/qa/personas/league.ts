@@ -31,6 +31,7 @@ import { clubLoopOn } from '../../systems/clubLoop';
 import { supporterCount } from '../../systems/supporters';
 import { createMissionPolicy, missionSeasonMarkdown, missionSeasonRow, type MissionSeasonStats } from './missions';
 import { createPersonaManager } from './policy';
+import type { SkippedSpend, SpendingWeek, SpendKind } from './types';
 
 const injuryLine = WEEKLY_FATIGUE.INJURY_TIERS[1].above;
 type MatchKind = 'regular' | 'final' | 'trial' | 'cup';
@@ -82,6 +83,8 @@ interface LeaguePersonaSeason extends CardPolicyStats {
    * signed, and how many are signed at the endpoint (#1025).
    */
   clubLoop?: { supporters: number; snags: number; outreachDays: number; sitDowns: number; sponsors: number; signed: { sponsor: string; week: number }[] };
+  /** #1769: what the coach bought each week, and why not when it bought nothing. */
+  spending: SpendingWeek[];
   /** #1000: the coach's missions and scouts this season (only with `missions`). */
   missions?: MissionSeasonStats;
 }
@@ -155,6 +158,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
   setCareerNamespace(null); __setStorage(storage); __unlockSaves(); setActiveSlot(1);
   let stage = 'start';
   let injuryWeeksLost = 0;
+  let spending: SpendingWeek[] = [];
   let cashRound7: number | null = null;
   let outreachDays = 0;
   let sitDowns = 0;
@@ -269,7 +273,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         sitDowns, sponsors: state.clubLoop.sponsors.signed.length, signed } } : {}),
       ...(cardPolicy ? { blueprints: { progress: structuredClone(blueprintProgress),
         built: BLUEPRINT_CARDS.map(c => c.facility).filter(id => state.facilities.some(f => f.defId === id)) } } : {}),
-      startersAtKickoff: starters.length, startersAbove60: starters.filter(p => p.fatigue > injuryLine).length, fixtures,
+      startersAtKickoff: starters.length, startersAbove60: starters.filter(p => p.fatigue > injuryLine).length, fixtures, spending,
       ...(missionPolicy ? { missions: missionPolicy.finish(state) } : {}),
     };
   }
@@ -318,6 +322,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
     });
     for (let season = 1; season <= options.seasons; season++) {
       injuryWeeksLost = 0;
+      spending = [];
       cashRound7 = null;
       outreachDays = 0;
       sitDowns = 0;
@@ -348,6 +353,11 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         missionPolicy?.weekly();
         const next = leagueSeasonView(getState())?.next;
         if (next?.slot === before.week) manager.prepareMatch();
+        const spent = manager.takeSpending();
+        const cardCost = before.money - afterOffers.money;
+        spent.cashBefore = before.money;
+        if (cardCost > 0) spent.bought.unshift({ kind: 'card', name: 'cards', cost: cardCost });
+        spending.push(spent);
         fatigueObserver?.capture('beforeRotation',getState());
         if (next?.slot === before.week) cardPolicy?.rest();
         fatigueObserver?.capture('afterRotation',getState());
@@ -389,6 +399,33 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
     selectPack(priorPack);
   }
   return result;
+}
+
+/** What each coach bought in a season, and how many weeks each reason stopped it (#1769). */
+function spendingMarkdown(results: readonly LeaguePersonaResult[]): string[] {
+  const why = (weeks: readonly SpendingWeek[], kind: SpendKind): string => {
+    const counts = new Map<string, number>();
+    for (const { reason, target } of weeks.flatMap(w => w.skipped).filter((x: SkippedSpend) => x.kind === kind)) {
+      const label = kind === 'building' && target ? `${reason}: ${target}` : reason;
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([label, n]) => `${label} ×${n}`).join(', ') || 'none';
+  };
+  const lines = ['## Spending', '',
+    'What the coach bought each season, then how many weeks passed with no building or signing, by reason. "Saving" means the price would have broken the coach\'s own cash reserve. The JSON holds every week, staff included.', '',
+    '| Persona | Difficulty | Seed | Season | League | Signings | Buildings and upgrades | Staff | Plays | Cards | Spent | Close cash | Weeks with no building | Weeks with no signing |',
+    '| --- | --- | ---: | ---: | --- | --- | --- | --- | --- | ---: | ---: | ---: | --- | --- |'];
+  for (const r of results) for (const s of r.seasons) {
+    const all = s.spending.flatMap(w => w.bought);
+    const cell = (kind: SpendKind): string => {
+      const rows = all.filter(b => b.kind === kind);
+      return rows.length ? `${rows.length} (${rows.reduce((n, b) => n + b.cost, 0)})` : '0';
+    };
+    lines.push(`| ${[r.persona, r.difficulty, r.seed, s.season, s.leagueId, cell('signing'), cell('building'), cell('staff'), cell('play'),
+      all.filter(b => b.kind === 'card').reduce((n, b) => n + b.cost, 0), all.reduce((n, b) => n + b.cost, 0), s.cash,
+      why(s.spending, 'building'), why(s.spending, 'signing')].join(' | ')} |`);
+  }
+  return lines;
 }
 
 export function leaguePersonaMarkdown(results: readonly LeaguePersonaResult[]): string {
@@ -451,6 +488,7 @@ export function leaguePersonaMarkdown(results: readonly LeaguePersonaResult[]): 
     const all = results.flatMap(r => r.seasons.flatMap(s => (s.missions ? [s.missions] : [])));
     lines.push('', 'Per season, over every season above:', '', missionSeasonMarkdown([missionSeasonRow('All', all)]));
   }
+  lines.push('', ...spendingMarkdown(results));
   const problems = results.flatMap(r => r.problems.map(p => `- ${r.pack}/${r.persona}/${r.difficulty}/${r.seed}: ${p}`));
   return [...lines, '', '## Problems', ...(problems.length ? problems : ['None.']), ''].join('\n');
 }

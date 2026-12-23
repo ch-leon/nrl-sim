@@ -50,3 +50,15 @@ export function emptyWeekLog(): WeekLog {
   return { focus: '', signings: [], releases: [], facilities: [], staff: [], events: [], tactics: '', setPlays: [], calling: 'none' };
 }
 export interface SigningTally { count: number; fees: number; overall: number }
+
+/** Why a week passed with nothing bought of one kind. Observations only: no decision reads them. */
+export type SkipReason =
+  | 'never buys' | 'missed' | 'nothing left' | 'locked' | 'no room' | 'hill not full' | 'saving'
+  | 'squad full' | 'enough players' | 'no better player' | 'over the cap' | 'too early' | 'refused';
+/** `card` is what the week's Card Week cards cost together. */
+export type SpendKind = 'building' | 'signing' | 'staff' | 'play' | 'card';
+export interface Purchase { kind: SpendKind; name: string; cost: number }
+/** `target` is what the coach wanted, `price` what it would have cost. */
+export interface SkippedSpend { kind: SpendKind; reason: SkipReason; target?: string; price?: number }
+/** One week of the spending diary: cash as the coach starts and ends the week's decisions. */
+export interface SpendingWeek { week: number; cashBefore: number; cashAfter: number; bought: Purchase[]; skipped: SkippedSpend[] }
