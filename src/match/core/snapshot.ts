@@ -267,7 +267,7 @@ export interface SimEvent {
   toSlot?: number;
   /** A penalty called back to the original mark after advantage. */
   recalled?: true;
-  /** On the whistle that calls play back, on a side with a mission to film: the tick the advantage began. Evidence only; the sim never reads it. */
+  /** On the whistle that calls play back (a scrum, a penalty or the end of the half), when a side has a mission to film: the tick the advantage began. Evidence only; the sim never reads it. */
   calledBackFrom?: number;
   /** Read-only animation context for this contact outcome. */
   contact?: ContactSnap;

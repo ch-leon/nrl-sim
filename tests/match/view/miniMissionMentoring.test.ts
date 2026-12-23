@@ -8,6 +8,7 @@ import { LiveSim } from '../../../src/match/league/live';
 import type { SimEvent } from '../../../src/match/core/snapshot';
 import { MatchRecorder, runMatch } from '../../../src/match/league/match';
 import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
+import { PENALTY } from '../../../src/match/league/penalties';
 import { FEATURED_KINDS, type MatchResult, type TeamSheet } from '../../../src/sim/events';
 import { playMatchJob, type MatchJob } from '../../../src/systems/matchJobs';
 import type Phaser from 'phaser';
@@ -191,4 +192,41 @@ it('never films a passage the referee called back in a real match', () => {
     }
   }
   expect(wiped).toBeGreaterThan(0);
+},60_000);
+
+/** Counts recalls by the whistle itself, not by the marker under test. */
+class RecallSim extends LiveSim {
+  expected: number[] = [];
+  marked: (number | undefined)[] = [];
+  constructor(seed: number, private readonly force?: 'siren' | 'offside') { super(sheet('H',true),sheet('A'),seed); }
+  private check(from: number, recall: () => boolean): boolean {
+    const n = this.events.length;
+    if (!recall()) return false;
+    this.expected.push(from);
+    this.marked.push(this.events.slice(n).find(e => e.calledBackFrom !== undefined)?.calledBackFrom);
+    return true;
+  }
+  protected override recallErrorAdvantage(): boolean {
+    const a = this.errorAdvantage;
+    if (!a) return super.recallErrorAdvantage();
+    if (this.force === 'siren') this.siren = true;
+    if (this.force === 'offside') {
+      // The other side strayed after the knock-on, so play goes back to that penalty instead.
+      this.advantage = {side:a.side,mark:{...a.mark},why:'offside',offender:{side:a.side === 'home' ? 'away' : 'home',slot:9,name:'Same Name'},
+        until:this.tick - 1 + PENALTY.advantageTicks};
+      return this.check(this.tick - 1,() => super.recallErrorAdvantage());
+    }
+    return this.check(a.since,() => super.recallErrorAdvantage());
+  }
+}
+
+it.each([undefined,'siren','offside'] as const)('marks where the wiped passage began on every handling recall (%s)', force => {
+  const expected: number[] = [], marked: (number | undefined)[] = [];
+  for (let seed = 1; seed <= 4; seed++) {
+    const sim = new RecallSim(seed,force);
+    while (!sim.finished) sim.step();
+    expected.push(...sim.expected); marked.push(...sim.marked);
+  }
+  expect(expected.length).toBeGreaterThan(0);
+  expect(marked).toEqual(expected);
 },60_000);

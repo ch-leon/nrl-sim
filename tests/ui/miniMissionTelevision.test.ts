@@ -83,7 +83,7 @@ it('walks from the final vote to the reward, and finds both episodes again after
   tap('[data-seg="records"]');
   const episodes = q('[data-history-episodes]')!;
   expect(episodes.querySelectorAll('[data-mini-episode]')).toHaveLength(2);
-  expect(episodes.words()).toMatch(/Zane Paewai.*No involvement was recorded.*Beau Edmunds/);
+  expect(episodes.words()).toMatch(/Zane Paewai.*Nothing that stood was recorded.*Beau Edmunds/);
   closeScreen();
   openPlayerPage(beau(),{kind:'squad'});
   tap('[data-player-tab="record"]');

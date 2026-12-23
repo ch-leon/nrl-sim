@@ -200,7 +200,7 @@ describe('The fans pick (#1363)', () => {
     const [e] = s.miniMissions.episodes!;
     expect(e).toMatchObject({player:{name:'Beau Edmunds'},score:{us:12,them:12},slot:0});
     expect(e.involvement).toBeUndefined();
-    expect(episodeText(e)).toMatchObject({title:'Beau Edmunds · Started at fullback',play:expect.stringMatching(/No involvement was recorded/)});
+    expect(episodeText(e)).toMatchObject({title:'Beau Edmunds · Started at fullback',play:expect.stringMatching(/Nothing that stood was recorded/)});
   });
 
   it('refuses stale votes and an unavailable pick before anything is saved', async () => {

@@ -235,7 +235,7 @@ it('keeps filmed fan picks under Records, newest first, and says when no involve
     history.querySelector('[data-seg="records"]')?.click();
     const words = history.querySelectorAll('[data-mini-episode]').map(e => e.words());
     expect(words).toEqual([
-      expect.stringMatching(/Zane Paewai · Started at wing 2.*Week 11 v Dubbo Diggers · Drew 12–12.*No involvement was recorded/),
+      expect.stringMatching(/Zane Paewai · Started at wing 2.*Week 11 v Dubbo Diggers · Drew 12–12.*Nothing that stood was recorded/),
       expect.stringMatching(/Beau Edmunds · Started at fullback.*Lost 6–30.*1:05 · a missed conversion/),
     ]);
   } finally {

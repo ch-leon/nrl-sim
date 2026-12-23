@@ -153,6 +153,6 @@ export function episodeText(e: MiniMissionEpisode) {
     game:`S${e.season} · Week ${e.week} v ${e.opponent} · ${result} ${us}–${them}`,
     // Not every start makes the cut. Say so, and let the sheet stand.
     play:play ? `First involvement · ${play.minute}:${String(play.second).padStart(2,'0')} · ${deeds[play.kind]}${play.receiver ? ` to ${play.receiver.name}` : ''}`
-      : 'No involvement was recorded. The team sheet and the score stand.',
+      : 'Nothing that stood was recorded. The team sheet and the score still count.',
   };
 }
