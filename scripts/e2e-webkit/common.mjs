@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
-import { requireFreePort, startPreview } from '../lib/previewServer.mjs';
+import { HOST, requireFreePort, startPreview } from '../lib/previewServer.mjs';
 export { confirmStartingLeague, setupStep, setupStepNow, slotMenu } from './newClub.mjs';
 
 // Playwright serializes this function into a fresh page, so keep it self-contained.
@@ -59,7 +59,7 @@ export const BOOST = 2.17;
 export const OUT_ROOT = process.env.E2E_OUT ?? 'e2e-output';
 const PORT = Number(process.env.E2E_PORT ?? 4198);
 const EXTERNAL = process.env.E2E_URL;
-export const BASE = `${EXTERNAL ?? `http://localhost:${PORT}/`}?e2e`;
+export const BASE = `${EXTERNAL ?? `http://${HOST}:${PORT}/`}?e2e`;
 export const IPHONE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 export const log = (...a) => console.log(...a);
@@ -72,7 +72,7 @@ export async function startServer({ commercial = false } = {}) {
   const external = commercial ? process.env.E2E_PROLOGUE_URL : EXTERNAL;
   if (external) return external + '?e2e' + (commercial ? '&commercial=1' : '');
   const port = commercial ? PORT + 1 : PORT;
-  const base = `http://localhost:${port}/?e2e`;
+  const base = `http://${HOST}:${port}/?e2e`;
   const dist = join(OUT_ROOT, commercial ? 'dist-prologue' : 'dist-webkit');
   await requireFreePort(port);
   log('building…');
