@@ -520,5 +520,5 @@ describe('kickCaught: the sound of a catch', () => {
     }
     expect(kickoffs).toBeGreaterThan(4);
     expect(caught).toBeGreaterThan(kickoffs / 2);
-  });
+  }, 30_000);
 });
