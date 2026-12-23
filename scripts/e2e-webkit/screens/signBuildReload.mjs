@@ -31,6 +31,7 @@ const holdings = (page, playerId) => page.evaluate(([id, defId]) => {
     cash: s.money,
     squad: s.squad.map((p) => p.id).sort(),
     signed: s.squad.filter((p) => p.id === id).length,
+    player: JSON.parse(JSON.stringify(s.squad.find((p) => p.id === id) ?? null)), // as a save keeps him: no undefined fields
     inPool: s.freeAgents.filter((p) => p.id === id).length,
     built: s.facilities.filter((f) => f.defId === defId).length,
     facilities: s.facilities.map((f) => ({ id: f.id, defId: f.defId, level: f.level, x: f.x, y: f.y })),
@@ -93,6 +94,7 @@ export async function runSignBuildReload(browser) {
     await page.locator(`${RECRUIT} [data-recruit-card="${playerId}"]`).waitFor({ state: 'detached' });
     const signed = await holdings(page, playerId);
     assert.deepEqual([signed.signed, signed.inPool], [1, 0], 'signed: in the squad once, out of the pool');
+    assert.deepEqual(signed.squad, [...start.squad, playerId].sort(), 'the rest of the squad is untouched');
     assert.equal(start.cash - signed.cash, fee, 'the signing charges the fee on the sign bar');
 
     step = 'put up a building';
