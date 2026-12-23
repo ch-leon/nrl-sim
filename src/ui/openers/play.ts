@@ -50,7 +50,7 @@ export function playOpener(root: HTMLElement, o: OpenerOptions): OpenerRun {
   const stage = new Stage(canvas, { display: font('--nrl-f-display', 'sans-serif'), label: font('--nrl-f-label', 'sans-serif'), body: font('--nrl-f-body', 'sans-serif') });
   root.prepend(canvas);
   const cast = openCast(o.look, o.sheets, o.keyMen, o.show.beats.keys > o.show.beats.men);
-  const { go } = o.show.beats; const began = performance.now();
+  const { go } = o.show.beats; let began = performance.now();
   let opened: number | null = null; let last: HTMLCanvasElement | null = null;
   let due = false; let over = false; let card: IntroCard | null = null; let raf = 0;
   const fit = (): void => {
@@ -76,7 +76,9 @@ export function playOpener(root: HTMLElement, o: OpenerOptions): OpenerRun {
   const draw = (): void => {
     if (over) return;
     fit();
-    const now = performance.now(); const gone = (now - began) / 1000;
+    const now = performance.now(); const held = (window as { nrlOpenerAt?: number }).nrlOpenerAt;
+    if (held !== undefined) began = now - held * 1000; // the phone check holds it at a second to read it, however slow the machine
+    const gone = (now - began) / 1000;
     if (opened !== null) {
       const u = (now - opened) / 1000;
       if (u > FIREWORKS_S) { close(); o.onOver(); return; }
