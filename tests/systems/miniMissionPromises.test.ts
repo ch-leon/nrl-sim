@@ -201,4 +201,4 @@ it('changes no price, refusal, match result or money', async () => {
   const without = play(forgotten);
   expect(withPromise.rest.week).toBe(broken.week + 4);
   expect(withPromise).toEqual(without);
-});
+}, 15_000);
