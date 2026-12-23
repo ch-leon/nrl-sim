@@ -642,3 +642,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261223-030718-standard | standard | d785269 | main | [report](runs/20261223-030718-standard/report.md) |
 | 20261223-035109-standard | standard | 09787e8 | main | [report](runs/20261223-035109-standard/report.md) |
 | 20261223-045535-standard | standard | 6845590 | main | [report](runs/20261223-045535-standard/report.md) |
+| 2026-12-23-spending-strategies | spending strategies 2026-12-23 | 35915bbb | claude/spending-strategy-pilot | [report](runs/2026-12-23-spending-strategies/report.md) |

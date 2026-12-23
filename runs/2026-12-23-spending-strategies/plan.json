@@ -1,0 +1,4 @@
+{
+ "name": "spending strategies 2026-12-23",
+ "command": "npm run soak -- --personas strategies --career-mode league --climb --pack au --difficulties normal --seasons 5 --seeds 30"
+}
