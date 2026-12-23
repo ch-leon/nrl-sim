@@ -27,6 +27,9 @@ export const STRATEGIES: readonly PersonaConfig[] = [
     { signings: SPARE, buildings: FIRST, staff: 15_000, cap: { policy: 'spare', reserve: SPARE } }),
   strategy('cap-first', 'Cap upgrade first', 'Raise the salary cap as soon as it is on sale',
     { signings: 10_000, buildings: 15_000, staff: 15_000, cap: { policy: 'first', reserve: FIRST } }),
+  // The control: no first choice and no large balance, so it shows whether waiting helps or only the even mix.
+  strategy('balanced', 'Balanced', 'Spend on whatever comes up, straight away',
+    { signings: 10_000, buildings: 15_000, staff: 15_000, cap: { policy: 'spare', reserve: SPARE } }),
   strategy('conservative', 'Conservative', 'Keep a large balance before any purchase',
     { signings: CAUTIOUS, buildings: CAUTIOUS, staff: CAUTIOUS, cap: { policy: 'spare', reserve: CAUTIOUS } }),
 ];

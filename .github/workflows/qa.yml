@@ -182,7 +182,7 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
-  # The same coach with four ways to spend, on the same seeds and moving up leagues (#562).
+  # The same coach with five ways to spend, on the same seeds and moving up leagues (#562).
   strategies:
     if: ${{ inputs.only == 'strategies' }}
     runs-on: ubuntu-latest
@@ -194,7 +194,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Four spending strategies (30 seeds, five seasons, AU Normal)
+      - name: Five spending strategies (30 seeds, five seasons, AU Normal)
         run: |
           mkdir -p e2e-output/strategies
           npm run soak -- --personas strategies --career-mode league --climb --pack au --difficulties normal --seasons 5 --seeds 30 --jobs "$(nproc)" --json e2e-output/strategies/results.json --report e2e-output/strategies/report.md 2>&1 | tee e2e-output/strategies/soak.log
