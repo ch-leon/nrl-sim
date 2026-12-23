@@ -251,11 +251,6 @@ describe('face, hair and headwear details (#1616)', () => {
         for (const front of [true, false]) {
           const withCut = head(key, front);
           const base = head(key, front, p => { delete p.cut; });
-          // A clippered neckline leaves the nape bare instead of keeping the old hair band.
-          if (!front && ['crop', 'bleach', 'topknot', 'curlFade', 'frohawk', 'horseshoe'].includes(cut)) {
-            // Cols 11-13 can hold the beard or stubble that shows past the jaw, which stays.
-            expect(mask(withCut, 13, 13)[0]!.slice(0, 11), cut + ' nape').toBe('...........');
-          }
           // Where the cut is narrower than the haircut, the haircut's edge is gone.
           const narrower: Partial<Record<Cut, [number, number][]>> = {
             topknot: [[2, 4], [3, 4]],
@@ -285,14 +280,43 @@ describe('face, hair and headwear details (#1616)', () => {
       }
     });
 
+    it('leaves the nape bare from behind for clippered cuts, even at the jaw side, when the player has no beard or stubble', () => {
+      const clippered = ['crop', 'bleach', 'topknot', 'curlFade', 'frohawk', 'horseshoe'];
+      const mask = (b: PixelBuffer, y: number) => {
+        let l = '';
+        for (let x = 0; x < b.w; x++) l += b.get(x, y).alpha ? '#' : '.';
+        return l;
+      };
+      let checked = 0;
+      const cuts = new Set<string>();
+      for (let i = 0; i < 3000; i++) {
+        const key = 'profile-art-v1:v1-local-' + String(i).padStart(3, '0');
+        const a = appearanceFor(key);
+        const cut = cutOf(a);
+        if (!cut || !clippered.includes(cut) || a.headwear || a.beard || a.facialHair === 'stubble') continue;
+        // A clippered neckline leaves the whole nape bare, cols 11-13 included, instead of keeping old nape pixels.
+        expect(mask(head(key, false), 13), key + ' ' + cut + ' nape').toBe('................');
+        cuts.add(cut);
+        checked++;
+      }
+      expect(cuts.size).toBe(6);
+      expect(checked).toBeGreaterThan(10);
+    });
+
     it('keeps the beard and stubble that show past the jaw from behind when the player has a finer cut', () => {
       let checked = 0;
       for (let i = 0; i < 3000; i++) {
         const key = 'profile-art-v1:v1-local-' + String(i).padStart(3, '0');
         const a = appearanceFor(key);
         if (!cutOf(a) || a.headwear || !(a.beard || a.facialHair === 'stubble')) continue;
-        const withCut = head(key, false), base = head(key, false, p => { delete p.cut; });
-        for (const [x, y] of [[11, 12], [12, 12], [13, 12], [11, 13], [12, 13]] as const) {
+        const withCut = head(key, false);
+        // The same player without the cut, on the short base the grounds uses for topknot, cornrows and perm,
+        // so the ponytail, braid and mullet tail never stand in for the beard.
+        const base = head(key, false, p => { delete p.cut; if (['ponytail', 'braids', 'mullet'].includes(p.head) && cutOf(a) !== 'locs') p.head = 'short'; });
+        const cells: readonly (readonly [number, number])[] = a.beard
+          ? [[11, 12], [12, 12], [13, 12], [11, 13], [12, 13]]
+          : [[12, 12], [11, 13]];
+        for (const [x, y] of cells) {
           if (!base.get(x, y).alpha) continue;
           // Only where the cut itself leaves the cell empty.
           if (withCut.get(x, y).alpha && withCut.get(x, y).color !== base.get(x, y).color) continue;

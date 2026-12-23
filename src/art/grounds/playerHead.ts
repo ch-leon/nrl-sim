@@ -317,14 +317,14 @@ const CUT_BACK: Record<Cut, readonly string[]> = {
   ],
 };
 
+/** Cuts whose skin on the crown is bare or clippered scalp, not forehead, so it stays skin from behind. */
+const KEEPS_SCALP: ReadonlySet<Cut> = new Set<Cut>(['horseshoe', 'topknot', 'curlFade', 'frohawk', 'crop']);
+
 /**
  * Paint a cut in place of the haircut under it. `sprite` leaves `.` cells alone, so the old crown would
  * still show through wherever the cut is empty. Clear those cells first, as the match draws the cut instead
  * of the crown.
  */
-/** Cuts whose skin on the crown is bare or clippered scalp, not forehead, so it stays skin from behind. */
-const KEEPS_SCALP: ReadonlySet<Cut> = new Set<Cut>(['horseshoe', 'topknot', 'curlFade', 'frohawk', 'crop']);
-
 function erase(out: PixelBuffer, x: number, y: number): void {
   if (x < 0 || y < 0 || x >= out.w || y >= out.h) return;
   out.data.fill(0, (y * out.w + x) * 4, (y * out.w + x) * 4 + 4);
@@ -389,7 +389,11 @@ function paintDetails(out: PixelBuffer, look: HeadLook & FaceDetails, front: boo
       // must not wipe them.
       const jawHair = [[11, 12], [12, 12], [13, 12], [11, 13], [12, 13]].map(([x, y]) => ({ x: x!, y: y!, p: out.get(x!, y!) }));
       paintCut(out, CUT_BACK[cut], palette, 1, 6);
-      for (const { x, y, p } of jawHair) {
+      // Only the cells the beard or stubble actually draws there; the others can hold the old nape.
+      const facial = look.beard
+        ? jawHair
+        : look.facialHair === 'stubble' ? jawHair.filter(({ x, y }) => (x === 12 && y === 12) || (x === 11 && y === 13)) : [];
+      for (const { x, y, p } of facial) {
         const row = CUT_BACK[cut][y - 6] ?? '';
         if (p.alpha && (row[x - 1] === undefined || row[x - 1] === '.') && !out.get(x, y).alpha) out.set(x, y, p.color);
       }
