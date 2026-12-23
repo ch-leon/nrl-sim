@@ -270,6 +270,20 @@ export async function runDockTextSize(browser) {
         if (size === 'normal' && !settingsScroll) await page.evaluate(() => { const sc = document.querySelector('.nrl-settings-modal .nrl-modal-scroll'); if (sc) sc.scrollTop = 0; });
         const reach = await reachProblems(page, '.nrl-settings-modal', ['.nrl-switch[aria-label="Coach calls"]']);
         const out = size === 'normal' && !settingsScroll ? reach : [];
+        // 568×320 squeezed Settings until the sizes were cut and Volume's number sat on the next switch's label.
+        if (settingsScroll) out.push(...await page.evaluate(() => {
+          const bad = [...document.querySelectorAll('.nrl-settings-textsize [data-seg]')].filter((b) => {
+            const text = document.createRange();
+            text.selectNodeContents(b);
+            return text.getBoundingClientRect().width > b.clientWidth;
+          }).map((b) => `Settings cuts ${b.textContent}`);
+          const boxes = [...document.querySelectorAll('.nrl-settings-cols .nrl-audio-row > *')].filter((e) => e.getClientRects().length)
+            .map((e) => [e.textContent || e.getAttribute('aria-label') || e.tagName, e.getBoundingClientRect()]);
+          boxes.forEach(([a, x], i) => boxes.slice(i + 1).forEach(([b, y]) => {
+            if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 2 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 2) bad.push(`Settings: ${a} on ${b}`);
+          }));
+          return bad;
+        }));
         rec.notes.push(reach.length ? `Coach calls: ${reach.join('; ')}` : 'Coach calls on screen, two taps from ⚙');
         await page.screenshot({ path: join(OUT, `settings-${size}.png`) }).catch(() => {});
         await press('.nrl-settings-modal .nrl-screen-x');

@@ -1541,6 +1541,14 @@ function ensureAudioStyles(): void {
   .nrl-audio-volume > b { min-width: 0; }
   .nrl-audio-row { min-width: 0; }
   .nrl-settings-seg > .nrl-btn { font-size: 0.75rem; letter-spacing: 0.02em; }
+  /* The label words go; the segmented group keeps its spoken name. */
+  .nrl-settings-label { display: none; }
+  .nrl-settings-textsize { padding: 0; }
+  .nrl-settings-pair > .nrl-btn { padding: 0 4px; letter-spacing: 0.02em; white-space: normal; line-height: 1.05; }
+  .nrl-settings-col > .nrl-labs-open, .nrl-unlocks-row > .nrl-btn { white-space: normal; }
+  .nrl-unlocks-row { flex-wrap: wrap; }
+}
+@media (max-height: 400px) and (min-width: 601px) {
   .nrl-settings-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, auto); grid-auto-flow: column; align-items: start; gap: 0 12px; }
   .nrl-settings-col { display: contents; }
   .nrl-settings-import { grid-row: span 2; align-self: start; }
@@ -1548,15 +1556,14 @@ function ensureAudioStyles(): void {
   .nrl-settings-col:first-child > :nth-child(n+3):nth-child(-n+5) { grid-column: 2; }
   .nrl-settings-col:first-child > :nth-child(n+6), .nrl-settings-col:last-child > :nth-child(3) { grid-column: 3; }
   .nrl-settings-col:last-child > :nth-child(n+4) { grid-column: 4; }
-  /* The label words go; the segmented group keeps its spoken name. */
-  .nrl-settings-label { display: none; }
-  .nrl-settings-textsize { padding: 0; }
-  .nrl-settings-pair > .nrl-btn { padding: 0 4px; letter-spacing: 0.02em; white-space: normal; line-height: 1.05; }
-  .nrl-settings-col > .nrl-labs-open, .nrl-unlocks-row > .nrl-btn { white-space: normal; }
-  .nrl-unlocks-row { flex-wrap: wrap; }
   /* Back beside the heading, as it was, so it costs no row. */
   .nrl-audio-settings { position: relative; }
   .nrl-settings-disclaimer { position: absolute; top: 0; left: 9.5rem; right: 3rem; height: 32px; margin: 0; display: flex; align-items: center; }
+}
+/* 568x320: four columns cut the text sizes and ran the switches' labels together, so two, and it scrolls. */
+@media (max-height: 400px) and (max-width: 600px) {
+  .nrl-settings-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+  .nrl-settings-disclaimer { margin-left: 0; }
 }
 @media (max-height: 400px) and (max-width: 760px) {
   .nrl-audio-row > b, .nrl-settings-text b { font-size: 0.75rem; }
