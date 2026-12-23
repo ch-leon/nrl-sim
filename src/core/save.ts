@@ -46,6 +46,7 @@ import { bus } from './events';
 import { registerTickHook, TICK_ORDER, unregisterTickHook, weekHeld, activePaidCupCheckpoint, leagueIntervalSaveHeld, failedIntervalProblem, failedIntervalCheckpoint, type IntervalCheckpoint } from './time';
 import { clearLiveMatch, isLiveMatchRecord, savedCardsBelong, parseLiveMatch, LIVE_MATCH_EXPORT_FIELD, peelLiveMatchExport, readLiveMatch, writeLiveMatch } from '../systems/liveMatchRecord';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from './classicSave';
+import { recordClassicPlayer, recordEarlierClassicPlayer } from './classicRecord';
 import { CORRUPT_SAVE_KEY, LEGACY_SAVE_KEY, coachMilestonesKey, liveMatchKey, retiredNoticeKey, retiredSaveKey, saveMetaKey, slotKey } from './storageKeys';
 import { BRAND } from '../brand';
 import { cleanName } from '../data/names';
@@ -1516,6 +1517,7 @@ function retireClassicSlot(storage: StorageLike, slot: number): boolean {
   const sources = careerKeysForSlot(slot).map((key) => storage.getItem(key))
     .filter((raw): raw is string => raw !== null && isClassicSave(raw));
   if (!sources.length) return false;
+  recordClassicPlayer(storage); // #835: every route that retires a Classic save comes through here
   const archived = retiredPayloads(storage, slot);
   const additions = [...new Set(sources)].filter((raw) => !archived.includes(raw));
   if (additions.length) {
@@ -1585,6 +1587,7 @@ function retireClassicNoticeForSlot(storage: StorageLike, slot: number): boolean
 export function retireClassicSaves(): boolean {
   const storage = getStore()?.storage;
   if (!storage) return false;
+  recordEarlierClassicPlayer(storage);
   let notice = false;
   for (let slot = 1; slot <= SLOT_COUNT; slot++) {
     const retired = retireClassicNoticeForSlot(storage, slot);
@@ -1598,6 +1601,7 @@ export async function retireClassicSavesForPlayer(current: () => boolean = () =>
   let notice = false;
   const storage = getStore()?.storage;
   if (!storage) return false;
+  recordEarlierClassicPlayer(storage);
   // A legacy Classic can be hidden behind a numbered League career. Scan
   // every source, then re-read any candidates under their slot lock.
   for (let slot = 1; slot <= SLOT_COUNT; slot++) {
@@ -1654,6 +1658,8 @@ export function deleteRetiredClassicSave({ slot, raw }: RetiredClassicSave): boo
   try {
     const payloads = retiredPayloads(storage, slot);
     if (!payloads.includes(raw)) return true;
+    // #835: the archive may be the only sign of a Classic career, so the record has to outlive it.
+    const recorded = recordClassicPlayer(storage);
     const sources = careerKeysForSlot(slot).filter((key) => storage.getItem(key) === raw);
     if (sources.length) {
       store.flush();
@@ -1669,6 +1675,11 @@ export function deleteRetiredClassicSave({ slot, raw }: RetiredClassicSave): boo
     storage.removeItem(retiredNoticeKey(slot));
     if (storage.getItem(retiredNoticeKey(slot)) !== null) return false;
     writeRetiredPayloads(storage, slot, payloads.filter((payload) => payload !== raw));
+    if (!recorded && !recordClassicPlayer(storage)) {
+      // Still refused with the archive's space freed: keep the archive, and say it wasn't deleted.
+      writeRetiredPayloads(storage, slot, payloads);
+      return false;
+    }
     return true;
   } catch {
     return false;

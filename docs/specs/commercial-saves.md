@@ -102,7 +102,7 @@ copy. localStorage stays the working copy; nothing changes on the web or Android
 - **Which keys** (`isMirroredKey`, named from `storageKeys.ts`): the slots, slot meta,
   live-match records and recovery copies (`-<slot>`), the legacy save, device id, Labs,
   the iOS hint, and the commercial keys (entitlements cache and stub, first
-  run). Not mirrored: the playtest career (`nrl-sim-devtest:*`, `-backup`, `-displaced`),
+  run, former Classic player). Not mirrored: the playtest career (`nrl-sim-devtest:*`, `-backup`, `-displaced`),
   and the corrupt-save copy, which `keepCorrupt` writes once only (restoring an old one
   would stop a newer one being kept).
 - **Files.** One file per key in `Library/nrl-sim-saves/` (Capacitor Filesystem,

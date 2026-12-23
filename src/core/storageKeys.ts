@@ -111,5 +111,11 @@ export function retiredNoticeKey(slot: number): string {
   return `${RETIRED_NOTICE_PREFIX}${slot}`;
 }
 
+/**
+ * Set once a Classic save is retired on this device (#835), with the commercial flag on or off:
+ * its player keeps the full game. Never removed, not even with the archive (core/classicRecord.ts).
+ */
+export const CLASSIC_PLAYER_KEY = 'nrl-sim-classic-player';
+
 /** Latest release seen on this device, shared across careers. */
 export const LAST_SEEN_VERSION_KEY = 'nrlsim.lastSeenVersion';

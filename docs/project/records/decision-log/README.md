@@ -33,6 +33,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 - **12 December 2026 · Approved.** The [career path](../../../specs/career-competitions.md#following-the-career-path) lives in League and opens from Club. It shows the next action and earned access, with the invitation in the existing annual choice and the result in History. [#578](https://github.com/ch-leon/nrl-sim/issues/578)
 
+- **26 November 2026 · Approved (Leon); recorded here 23 December.** Anyone who had a Classic career keeps the full game for new League careers. It is recorded once for the device when the Classic save is retired, with the commercial switch on or off. This supersedes the 25 November comment that no change was needed. [Decision](https://github.com/ch-leon/nrl-sim/issues/835) · [Rules, and who can't be recognised](../../../specs/commercial-entitlements.md#former-classic-players-835)
+
 Status and edit dates below are the values returned at import.
 
 | Record | Source status | Source updated (UTC) |

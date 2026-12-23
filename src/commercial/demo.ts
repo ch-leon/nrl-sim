@@ -13,6 +13,7 @@ import { bus } from '../core/events';
 import { getState, type GameState } from '../core/state';
 import type { SlotSummary } from '../core/save';
 import { commercialEnabled } from './flags';
+import { hadClassicCareer } from '../core/classicRecord';
 import { COMMERCIAL_FIRST_RUN_KEY } from '../core/storageKeys';
 import { careerNamespace } from '../core/storage/local';
 import { type Entitlements, PLATFORM, commercialStorage, entitlementsFor, getEntitlementService, hasFullGame } from './entitlements';
@@ -99,15 +100,34 @@ export function setDemoSlot(slot: number): void {
   activeSlot = slot;
 }
 
-/** Whether the career in `slot` was on the device before the commercial build: the same slot, the same club. */
-export function isGrandfathered(slot: number, state: Pick<GameState, 'clubName'>): boolean {
+let classicPlayer: boolean | undefined;
+
+/** Whether this device ever held a Classic career (core/classicRecord.ts). Read once per page. */
+function formerClassicPlayer(): boolean {
+  if (classicPlayer !== undefined) return classicPlayer;
+  try {
+    const storage = commercialStorage();
+    return classicPlayer = storage !== null && hadClassicCareer(storage);
+  } catch {
+    return false; // unreadable: ask again
+  }
+}
+
+/**
+ * Whether the career in `slot` keeps the full game. DECISION (Leon, 26 Nov 2026, #835): every
+ * career does on a device that had a Classic one, whatever its slot or club, including a club
+ * started from Grand Final Week. Otherwise the career was here before the commercial build: the
+ * same slot, the same club, and not a prologue club that took the old one's name.
+ */
+export function isGrandfathered(slot: number, state: Pick<GameState, 'clubName' | 'prologue'>): boolean {
   if (!GRANDFATHER_EXISTING_SAVES) return false;
-  return readFirstRun()?.slots.some((s) => s.slot === slot && s.clubName === state.clubName) === true;
+  if (formerClassicPlayer()) return true;
+  return !state.prologue && readFirstRun()?.slots.some((s) => s.slot === slot && s.clubName === state.clubName) === true;
 }
 
 /** What the career being played owns: grandfathered, or what the service says. */
 export function slotEntitlements(state: Pick<GameState, 'clubName' | 'prologue'>): Entitlements {
-  if (!state.prologue && isGrandfathered(activeSlot, state)) return entitlementsFor('standard', 'grandfathered');
+  if (isGrandfathered(activeSlot, state)) return entitlementsFor('standard', 'grandfathered');
   return getEntitlementService().snapshot();
 }
 
@@ -143,8 +163,9 @@ export function initCommercial(
   bus.on('commercial:demoEnded', onDemoEnded);
 }
 
-/** Test hook: forget the first-run record read and the slot. */
+/** Test hook: forget the device records read and the slot. */
 export function __resetDemo(): void {
   firstRun = undefined;
+  classicPlayer = undefined;
   activeSlot = 0;
 }
