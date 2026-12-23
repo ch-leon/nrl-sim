@@ -27,7 +27,6 @@ import { rivalMatchSheet } from '../../systems/matchday';
 import { kickoffRoster, playerRivalContext } from '../../systems/rivalRound';
 import { styleFit } from '../../match/league/fit';
 import { COUNTER_MATRIX } from '../../match/league/counterMatrix';
-import { BENCH } from '../../match/league/bench';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, DEFAULT_TACTICS, type TeamTactics } from '../../match/league/presets';
 import { playFit, playOdds, PLAYS } from '../../match/league/plays';
 import { emptyWeekLog, type PersonaConfig, type SigningTally, type SkippedSpend, type SpendingWeek, type SpendKind, type WeekLog } from './types';
@@ -162,8 +161,8 @@ const MIN_GAIN = 2;
 /** A private decision RNG. Never consumes or replaces the game's random stream. */
 export function createPersonaManager(config: PersonaConfig, seed: number, ops: SoakOperations) {
   const rng = makeRng(seed ^ 0x534a1);
-  /** The nine and a full bench. */
-  const MATCH_DAY = ON_FIELD + BENCH.size;
+  /** The nine and a full bench of four. */
+  const MATCH_DAY = 13;
   const decisions = { considered: 0, mistakes: 0 };
   let log = emptyWeekLog();
   let callThisWeek = false;
@@ -205,7 +204,10 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     if (missed) return skipped('building', 'missed');
     // The first target that could not be bought explains a week with nothing built.
     let held: Omit<SkippedSpend, 'kind'> | null = null;
-    for (const id of config.facilities.builds) {
+    // One of everything first, then the lowest level up; the list's order settles ties.
+    const levelOf = (id: FacilityDefId): number => getState().facilities.find(f => f.defId === id)?.level ?? 0;
+    const targets = [...config.facilities.builds].sort((a, b) => levelOf(a) - levelOf(b));
+    for (const id of targets) {
       const s = getState();
       const def = FACILITY_CATALOG[id];
       const built = s.facilities.find(f => f.defId === id);

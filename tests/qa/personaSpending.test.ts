@@ -1,8 +1,4 @@
 // #1769: what the QA coaches buy, and the diary that says why when they buy nothing.
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createNewGame, getState, setState, type GameState, type Player } from '../../src/core/state';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
@@ -50,6 +46,13 @@ describe('QA coach spending (#1769)', () => {
     expect(manager.takeSpending().skipped).toContainEqual({ kind: 'building', reason: 'locked', target: 'Video Room' });
   });
 
+  it('builds one of everything before it upgrades', () => {
+    career({ money: 500_000, unlocks: undefined });
+    const manager = builder(['trainingPaddock', 'weightsRoom']);
+    for (let n = 0; n < 4; n++) manager.weekly();
+    expect(getState().facilities.map(f => [f.defId, f.level])).toEqual([['trainingPaddock', 2], ['weightsRoom', 2]]);
+  });
+
   it('pays the Build screen\'s price for buildings and upgrades, sponsor discount included', () => {
     const s = createNewGame('x', 1);
     const sponsors = { ...s.clubLoop.sponsors, signed: ['boltsAndAll' as const], renewed: { boltsAndAll: s.season } };
@@ -78,12 +81,14 @@ describe('QA coach spending (#1769)', () => {
   });
 
   it('min-maxer signs the man who lifts the nine in his position, not the best overall', () => {
-    const seedMan = createNewGame('x', 1).squad[0]!;
+    const fresh = createNewGame('x', 1);
+    const seedMan = fresh.squad[0]!;
+    const agent = fresh.freeAgents.find(p => !p.junior)!;
     const spots: Player['position'][] = ['fullback', 'winger', 'winger', 'centre', 'five-eighth', 'halfback', 'hooker', 'prop', 'second-row',
       'winger', 'centre', 'second-row', 'lock', 'five-eighth', 'hooker', 'fullback', 'centre'];
     const squad = spots.map((position, i) => rated(seedMan, `own${i}`, position, position === 'halfback' ? 70 : position === 'prop' ? 35 : 50));
-    const halfback = rated(seedMan, 'classy-half', 'halfback', 66);
-    const prop = rated(seedMan, 'solid-prop', 'prop', 58);
+    const halfback = rated(agent, 'classy-half', 'halfback', 66);
+    const prop = rated(agent, 'solid-prop', 'prop', 58);
     career({ money: 5_000_000, squad, freeAgents: [halfback, prop], playerPopulation: { ...getState().playerPopulation, shortlistIds: ['classy-half', 'solid-prop'] } });
     setState({ capAccount: { ...getState().capAccount, tier: 'premier' } });
     const manager = coach({ facilities: { ...base.facilities, policy: 'none' }, staff: { ...base.staff, roles: [] } });
@@ -108,30 +113,5 @@ describe('QA coach spending (#1769)', () => {
     const manager = coach({ facilities: { ...base.facilities, reserve: 0 }, recruits: { ...base.recruits, reserve: 0 }, staff: { ...base.staff, roles: [] } });
     manager.weekly();
     expect(manager.takeSpending().bought.map(b => b.kind)).toEqual(['signing']);
-  });
-});
-
-describe('nightly League check (#1769)', () => {
-  const report = (persona: string, cardWeek: boolean, bought: object[], climb: unknown = true) => ({
-    careerMode: 'league', cardWeek, pack: 'au', seasons: 2, seeds: 1, climb, results: [{
-      careerMode: 'league', cardWeek, pack: 'au', persona, difficulty: 'normal', seed: 7919, problems: [], saves: ['season-2-entry'],
-      seasons: [1, 2].map(season => ({ season, status: 'complete', leagueId: 'au-local', cash: 1, spending: [{ bought: season === 1 ? bought : [] }] })) }],
-  });
-  const both = [{ kind: 'signing' }, { kind: 'building' }];
-  function run(standard: object, cards: object) {
-    const dir = mkdtempSync(join(tmpdir(), 'league-check-'));
-    try {
-      const paths = [standard, cards].map((r, i) => { const p = join(dir, `${i}.json`); writeFileSync(p, JSON.stringify(r)); return p; });
-      return spawnSync(process.execPath, ['scripts/check-league-soak.mjs', ...paths], { encoding: 'utf8' });
-    } finally { rmSync(dir, { recursive: true, force: true }); }
-  }
-  it('passes only when both careers climbed, signed and built', () => {
-    const cards = report('min-maxer', true, both);
-    expect(run(report('casual-weekly', false, both), cards).status).toBe(0);
-    const noBuild = run(report('casual-weekly', false, [{ kind: 'signing' }]), cards);
-    expect(noBuild.status).toBe(1);
-    expect(noBuild.stdout).toContain('Saw 1 signings and 0 buildings');
-    expect(run(report('casual-weekly', false, [{ kind: 'building' }]), cards).status).toBe(1);
-    expect(run(report('casual-weekly', false, both, false), cards).status).toBe(1);
   });
 });

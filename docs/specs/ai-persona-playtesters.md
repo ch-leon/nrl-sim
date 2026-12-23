@@ -272,6 +272,8 @@ compare with later ones:
 
 - A building that is locked, has no room or is waiting for a full hill no longer stops
   the coach trying the next one on its list.
+- Min-maxer builds one of everything on its list before it upgrades, then upgrades the
+  lowest level first. It used to take the first building to level 3 before moving on.
 - Buildings and upgrades cost what the Build screen shows (`buildPrice`, with Bolts &
   All's discount) and go through the game's own upgrade.
 - Min-maxer signs the player who lifts its best nine most, each man rated in his slot, by at
