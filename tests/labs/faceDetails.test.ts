@@ -226,5 +226,50 @@ describe('face, hair and headwear details (#1616)', () => {
       }
       expect(diff).toEqual([[6, 12], [14, 12]]);
     });
+
+    it('draws each cut in place of its haircut, so none of the old crown shows through', () => {
+      const mask = (b: PixelBuffer, y0: number, y1: number) => {
+        const rows: string[] = [];
+        for (let y = y0; y <= y1; y++) {
+          let l = '';
+          for (let x = 0; x < b.w; x++) l += b.get(x, y).alpha ? '#' : '.';
+          rows.push(l);
+        }
+        return rows;
+      };
+      const found = new Map<Cut, string>();
+      for (let i = 0; i < 3000 && found.size < 13; i++) {
+        const key = 'profile-art-v1:v1-local-' + String(i).padStart(3, '0');
+        const a = appearanceFor(key);
+        const cut = cutOf(a);
+        if (cut && !a.headwear && !found.has(cut)) found.set(cut, key);
+      }
+      expect(found.size).toBe(13);
+      for (const [cut, key] of found) {
+        // The crown is the same shape from behind as in front, so the back shows the cut too.
+        expect(mask(head(key, false), 0, 5), cut + ' back crown').toEqual(mask(head(key, true), 0, 5));
+        for (const front of [true, false]) {
+          const withCut = head(key, front);
+          const base = head(key, front, p => { delete p.cut; });
+          // A clippered neckline leaves the nape bare instead of keeping the old hair band.
+          if (!front && ['crop', 'bleach', 'topknot', 'curlFade', 'frohawk', 'horseshoe'].includes(cut)) {
+            expect(mask(withCut, 13, 13)[0], cut + ' nape').toBe('................');
+          }
+          // Where the cut is narrower than the haircut, the haircut's edge is gone.
+          const narrower: Partial<Record<Cut, [number, number][]>> = {
+            topknot: [[2, 4], [3, 4]],
+            cornrows: [[0, 4], [0, 8]],
+            curlFade: [[1, 5], [3, 3]],
+            frohawk: [[2, 13], [3, 13]],
+            perm: [[0, 12], [1, 13]],
+          };
+          for (const [y, x] of narrower[cut] ?? []) {
+            expect(base.get(x, y).alpha, cut + ' base ' + x + ',' + y).toBeGreaterThan(0);
+            expect(withCut.get(x, y).alpha, cut + ' ' + front + ' ' + x + ',' + y).toBe(0);
+          }
+          expect(mask(withCut, 0, 5).some(r => r.includes('#')), cut).toBe(true);
+        }
+      }
+    });
   });
 });

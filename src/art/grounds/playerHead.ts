@@ -317,6 +317,27 @@ const CUT_BACK: Record<Cut, readonly string[]> = {
   ],
 };
 
+/**
+ * Paint a cut in place of the haircut under it. `sprite` leaves `.` cells alone, so the old crown would
+ * still show through wherever the cut is empty. Clear those cells first, as the match draws the cut instead
+ * of the crown.
+ */
+function erase(out: PixelBuffer, x: number, y: number): void {
+  if (x < 0 || y < 0 || x >= out.w || y >= out.h) return;
+  out.data.fill(0, (y * out.w + x) * 4, (y * out.w + x) * 4 + 4);
+}
+
+function paintCut(out: PixelBuffer, rows: readonly string[], palette: Record<string, number>, ox: number, oy: number): void {
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] !== '.') continue;
+      const px = ox + x, py = oy + y;
+      erase(out, px, py);
+    }
+  });
+  out.sprite(rows, palette, ox, oy);
+}
+
 /** The headband or ear tape, drawn last as `littleHead` draws it, so a cut never paints over it. */
 function paintGear(out: PixelBuffer, look: HeadLook, front: boolean): void {
   const gear = look.headwear;
@@ -347,12 +368,21 @@ function paintDetails(out: PixelBuffer, look: HeadLook & FaceDetails, front: boo
       K: lifted[1]!,
       S: c.skin[1]!, s: c.skin[2]!, L: c.skin[3]!, H: c.skin[4]!,
     };
-    if (front) out.sprite(CUT_FRONT[cut], palette, 1, 0);
+    if (front) paintCut(out, CUT_FRONT[cut], palette, 1, 0);
     else {
-      if (cut === 'topknot') {
-        out.sprite(['.dddd.', 'dbBBbd', 'dBbhBd', '.dddd.'], palette, 5, 0);
+      // Rows 0–5 from behind are the crown. The little head draws the same crown there as in front, over the
+      // haircut's own back-of-crown row, so the cut's crown goes there too, with any forehead turned to hair.
+      for (let y = 0; y < 6; y++) {
+        const row = CUT_FRONT[cut][y] ?? '';
+        for (let x = 0; x < 15; x++) {
+          const px = 1 + x;
+          if (row[x] === undefined || row[x] === '.') { erase(out, px, y); continue; }
+          const ch = row[x]!;
+          const colour = 'SsLH'.includes(ch) ? hair[ch === 'S' ? 1 : 2]! : palette[ch];
+          if (colour !== undefined) { erase(out, px, y); out.set(px, y, colour); }
+        }
       }
-      out.sprite(CUT_BACK[cut], palette, 1, 6);
+      paintCut(out, CUT_BACK[cut], palette, 1, 6);
     }
   }
   // Long hair that hangs out from under a scrum cap.
