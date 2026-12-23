@@ -637,3 +637,5 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261222-121955-standard | standard | b6e4f14 | main | [report](runs/20261222-121955-standard/report.md) |
 | 20261222-225547-standard | standard | 4c7b82d | main | [report](runs/20261222-225547-standard/report.md) |
 | 20261222-230548-standard | standard | 9bb1ab6 | main | [report](runs/20261222-230548-standard/report.md) |
+| 20261223-015527-dummy-half-cover | dummy-half-cover | 9bb1ab633 (uncommitted changes) | claude/dummy-half-cover | [report](runs/20261223-015527-dummy-half-cover/report.md) |
+| 20261223-015838-dummy-half-cover-presets | dummy-half-cover-presets | 9bb1ab633 (uncommitted changes) | claude/dummy-half-cover | [report](runs/20261223-015838-dummy-half-cover-presets/report.md) |
