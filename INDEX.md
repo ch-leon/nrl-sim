@@ -649,3 +649,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261223-130431-standard | standard | 72fcc2a | main | [report](runs/20261223-130431-standard/report.md) |
 | 20261223-223108-standard | standard | 2885e33 | main | [report](runs/20261223-223108-standard/report.md) |
 | 20261223-223948-standard | standard | c7746a7 | main | [report](runs/20261223-223948-standard/report.md) |
+| 20261223-225201-standard | standard | 561ee0e | main | [report](runs/20261223-225201-standard/report.md) |
