@@ -2390,10 +2390,18 @@ side's win rate, a draw not a win:
 | **0.15**, flat 60 v 60 (fresh seeds) | 42.2% | 47.2% | 52.2% | 55.8% |
 | 0.2, flat 60 v 60 | 40.8% | 47.2% | 53.4% | 57.2% |
 | **0.15**, a new career's squad v a level rival | 44.6% | 50.2% | 52.2% | not run |
+| **0.15 with dummy-half cover (#1762)**, flat 60 v 60 | 43.9% | 47.7% | 48.3% | 54.5% |
+| **0.15 with dummy-half cover (#1762)**, career squad v a level rival | 42.1% | 46.2% | 52.0% | not run |
 
-At 0.15 a career squad loses 5.6 points at 30 and gains 2.0 at 70, about 3.8 either way. On the
+**The last two rows are the match as it ships.** The others were played before dummy-half cover
+merged. In the shipped match 20 points of morale are worth about 3.6 wins in 100, the average of
+the four steps from 50 (flat −3.8 and +0.6, career −4.1 and +5.8). One step is only good to about
+±2, so 0.15 stays.
+
+Before dummy-half cover, at 0.15 a career squad loses 5.6 points at 30 and gains 2.0 at 70, about 3.8 either way. On the
 flat sides at 70 the difference is in tries (2.4 v 2.2 a match) more than errors (2.0 v 2.1).
-Sizing seeds 1 to 600, fresh seeds 5001 to 5600, on 22 December 2026. `balance/plans/morale.json`
+Sizing seeds 1 to 600, fresh seeds 5001 to 5600, on 22 December 2026; the dummy-half cover rows
+are seeds 5001 to 5600 on 23 December. `balance/plans/morale.json`
 reruns every row.
 
 **Watch for:** a new squad starts at morale 55 to 85, so a career opens with a small lift that
@@ -2401,7 +2409,7 @@ fades as morale drifts to 50, and winning feeds morale (+4 a win, a fifth of the
 each week). A long winning run settles near 68, or near 90 with a level III Canteen and Coach's
 Office.
 
-**Over whole careers** (`npm run soak -- --managed-only --difficulties normal --seasons 3 --seeds 10`,
+**Over whole careers**, before dummy-half cover (`npm run soak -- --managed-only --difficulties normal --seasons 3 --seeds 10`,
 with and without `--tune morale.swing=0`, 720 matches each): the club won 61.5% with morale on and
 61.9% with it off, ±2.6 on the difference. By season, on v off: 61.7% v 57.5%, 62.5% v 70.8%,
 60.4% v 57.5%. No sign of winning feeding on itself; an edge of a point or two would not show here.
