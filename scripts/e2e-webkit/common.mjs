@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
+import { startPreview } from '../lib/previewServer.mjs';
 export { confirmStartingLeague, setupStep, setupStepNow, slotMenu } from './newClub.mjs';
 
 // Playwright serializes this function into a fresh page, so keep it self-contained.
@@ -80,18 +81,10 @@ export async function startServer({ commercial = false } = {}) {
     });
     b.on('exit', (code) => (code === 0 ? res() : rej(new Error(`vite build failed (${code})`))));
   });
-  const server = spawn('npx', ['vite', 'preview', '--outDir', dist, '--port', String(port), '--strictPort'], { stdio: 'ignore', detached: true });
+  const { server, ready } = startPreview({ dist, port });
   servers.push(server);
-  for (let i = 0; i < 60; i++) {
-    // --strictPort: a taken port makes preview exit; don't test whatever else answers there.
-    if (server.exitCode !== null) throw new Error(`vite preview exited (${server.exitCode}); is port ${port} taken? Set E2E_PORT.`);
-    try {
-      const r = await fetch(base.replace('?e2e', ''));
-      if (r.ok) return base;
-    } catch { /* not up yet */ }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error('preview server did not start');
+  await ready;
+  return base;
 }
 export function stopServer() {
   for (const server of servers.splice(0)) try { process.kill(-server.pid); } catch { /* gone */ }
