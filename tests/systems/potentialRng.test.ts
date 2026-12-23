@@ -70,7 +70,7 @@ import { contractsEndingSoon } from '../../src/systems/contracts';
 // BIFF (#329) changes match results and later season draws. Keep all pre-BIFF
 // reference seasons on the original rules by suppressing those incidents.
 // Goal-line defence (#1629, revision 44) moves it again with BIFF on.
-// Morale on match day (revision 49) moves the main stream to 3782523015; with morale.swing
+// Morale on match day (revision 50) moves the main stream to 3782523015; with morale.swing
 // at 0 the earlier pin still holds, and so do the pins under it.
 const MAIN_SEED_AFTER_SEASON = 3782523015;
 const BEFORE_MORALE = 1950957202;

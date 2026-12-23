@@ -2371,7 +2371,7 @@ fifth of the gap between two sides' averages and would all but cancel a whole sq
 `playerMatchSheet` writes `morale` beside each man's stats, which stay as they are, so Lineup,
 style fit, set plays, the captain and the rival's read of the nine are unchanged. Rival players
 sit at 50. **Card Week leaves morale out**, because its cards were balanced without it.
-Engine revision 48 → 49.
+Engine revision 49 → 50.
 
 The prologue's Grand Final reads it too (`src/prologue/week.ts`): going on the radio puts the
 Reapers at 57, and without that choice they stay at 50 and play as before.

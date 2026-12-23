@@ -580,7 +580,7 @@ describe('missions in the League soak (#1000)', () => {
   }, 900_000);
 
   it('plays three seasons with missions in play and nobody away at a season\'s end', async () => {
-    // Seed 7920 is offered no Bush Bus in three seasons since morale on match day (engine revision 49).
+    // Seed 7920 is offered no Bush Bus in three seasons since morale on match day (engine revision 50).
     const r = await runLeaguePersona({ seed: 7919, seasons: 3, mode: 'persona', persona: 'min-maxer',
       difficulty: 'normal', pack: 'au', careerMode: 'league', missions: true });
     // runLeaguePersona records a problem if anyone is away as a season ends, or if a
