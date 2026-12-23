@@ -517,7 +517,7 @@ export abstract class LivePositioning extends LiveScrums {
     // chases it up to the 10 m line short of the catch, closing in across the field
     // as it comes down (the fullback stays back); the catcher's two nearest teammates
     // come in behind him in support. A Short's chasers keep their contest above.
-    const restartUp = flight && flight.via === 'kick' && !looseAt && this.kickoffUp ? flight : null;
+    const restartUp = LIVE.restartChaseOn > 0 && flight && flight.via === 'kick' && !looseAt && this.kickoffUp ? flight : null;
     const restartSpots = new Map<Player, { to: Vec; sprint: boolean }>();
     if (restartUp) {
       const free = (p: Player) => this.onField(p) && !this.locked(p) && p.subFor === null && p !== receiver && !kickChasers.has(p);

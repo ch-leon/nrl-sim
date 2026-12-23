@@ -114,6 +114,7 @@ export const LIVE = {
   chaseThroughM: 2,
   /** A kick-off or drop-out chase closes this share of each man's lane gap to the catch as the ball comes down. */
   restartChaseNarrow: 0.3,
+  restartChaseOn: 1,
   /** Inside this, the wingers start their run on the second-last tackle, before a grubber is struck. The fullback joins once it is aimed. */
   grubberChaseFromM: 24,
   /** The chase does not sit closer than this to the try line until the kick is aimed. */
