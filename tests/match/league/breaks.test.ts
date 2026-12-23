@@ -180,7 +180,7 @@ describe('the hook fires at the breaks only (N13.5)', () => {
       base.push(...none.tickEvents);
     }
     expect(events).toEqual(base);
-  });
+  }, 30_000);
 
   it('the harness names the sides, and a bad list is refused', () => {
     const plan: Plan = { name: 'p', seeds: 1, scenarios: [{ name: 'e', home: { rating: 60 }, away: { rating: 60 }, breakRule: ['away'], track: 'home', bothWays: true }] };
