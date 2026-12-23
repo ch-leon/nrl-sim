@@ -189,4 +189,4 @@ until `bootLab` creates a state and calls `initAudio()`.
   ball and the filter ramps from now; swells are as fast as before.
 - **The catch.** A kick taken on the full (`match:kick-caught`, read by the view's `kickCaught`) is a ball into
   hands: `catch`, three takes. A scoop off the ground is silent. Presentation only, not a contract event.
-  **Still owed:** Leon's listen to the catch.
+  Leon listened to both changes the same day and is happy.
