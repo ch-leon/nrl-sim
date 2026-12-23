@@ -313,10 +313,12 @@ gh workflow run qa.yml -f only=strategies   # the full 30 seeds and five seasons
   above the reserve. Coaches without it never buy one, as before.
 - `coverReserve` is a lower reserve for a club that cannot fill a match-day 13, so no strategy
   forfeits just to protect its savings.
-- Any League run with two or more coaches gets a "Coaches compared" table and paired gaps:
-  each coach against the average of the others on the same seeds, with a 95% range.
+- Any League run with two or more coaches gets a "Coaches compared" table. With two or more
+  seeds it also gets paired gaps: each coach against the average of the others on the same
+  seeds, with a 95% range. A seed where any career hit a problem is left out and counted.
 
-Result, 23 December 2026: [no strategy dominates](../status/2026-12-spending-strategies.md).
+Result, 23 December 2026: [keeping a large balance led every average, with no clear winner on
+titles](../status/2026-12-spending-strategies.md).
 
 ### Optional bonus-event cohorts (#858 preparation)
 

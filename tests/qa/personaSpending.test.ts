@@ -5,6 +5,7 @@ import { __setStorage } from '../../src/core/save';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
 import { STAFF_APPOINTMENT_PRICES } from '../../src/data/financeRules';
 import { personaById, PERSONAS, STRATEGIES, type PersonaConfig } from '../../src/qa/personas';
+import { leaguePersonaMarkdown, type LeaguePersonaResult } from '../../src/qa/personas/league';
 import { createPersonaManager } from '../../src/qa/personas/policy';
 import { buildFirstFree } from '../../src/qa/soak';
 import { signingFee } from '../../src/systems/freeagency';
@@ -178,6 +179,15 @@ describe('spending strategies (#562)', () => {
     }
   });
 
+  it('counts held Card Week cap cards towards the limit, as the game does', () => {
+    championship(200_000, { purchasedLevel: 2 });
+    const card = { offered: { kind: 'capBoost' } };
+    setState({ cardWeek: { hand: [card] } as unknown as NonNullable<GameState['cardWeek']> });
+    const manager = capCoach('first');
+    manager.weekly();
+    expect(manager.takeSpending().skipped).toContainEqual({ kind: 'cap', reason: 'nothing left', target: 'cap upgrade' });
+  });
+
   it('does not wait for a cap upgrade the Local league never sells', () => {
     championship(PRICE - 1, { tier: 'local' });
     const manager = capCoach('first');
@@ -185,5 +195,26 @@ describe('spending strategies (#562)', () => {
     const week = manager.takeSpending();
     expect(week.skipped).toContainEqual({ kind: 'cap', reason: 'locked', target: 'cap upgrade' });
     expect(week.bought.map(b => b.kind)).toEqual(['building']);
+  });
+});
+
+describe('paired gaps in the League report (#1783)', () => {
+  const run = (persona: string, seed: number, wins: number[], problems: string[] = []) => ({
+    careerMode: 'league', cardWeek: false, pack: 'au', persona, difficulty: 'normal', seed, intervals: 0, saves: [], problems,
+    seasons: wins.map((w, i) => ({ season: i + 1, status: 'complete', leagueId: 'au-local', wins: w, draws: 0, losses: 0, premiership: false, patience: 5,
+      bestNine: 60, payroll: 0, capLevel: 0, cash: 0, spending: [], cardsKept: {}, cardsPlayed: {} })),
+  }) as unknown as LeaguePersonaResult;
+  const row = (report: string) => report.split('\n').filter(l => l.startsWith('| a |') && l.includes('['))[0];
+
+  it('compares each coach with the others on the same seeds', () => {
+    const report = leaguePersonaMarkdown([1, 2, 3].flatMap(s => [run('a', s, [8, 8]), run('b', s, [6, 7])]));
+    expect(row(report)).toContain('| a | 3 | 3.0 [3.0, 3.0] * |');
+    expect(report).not.toContain('left out');
+  });
+
+  it('leaves out a seed where a career broke, and says so', () => {
+    const report = leaguePersonaMarkdown([1, 2, 3].flatMap(s => [s === 3 ? run('a', s, [8], ['boom']) : run('a', s, [8, 8]), run('b', s, [6, 7])]));
+    expect(row(report)).toContain('| a | 2 | 3.0 [3.0, 3.0] * |');
+    expect(report).toContain('**1 left out**');
   });
 });

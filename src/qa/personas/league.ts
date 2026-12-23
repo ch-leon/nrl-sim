@@ -476,8 +476,11 @@ function pairedMarkdown(results: readonly LeaguePersonaResult[]): string[] {
     const key = `${r.pack}|${r.difficulty}|${r.seed}`;
     cases.set(key, [...(cases.get(key) ?? []), r]);
   }
-  const complete = [...cases.values()].filter(c => c.length === personas.length);
+  // A career that broke has no fair total, so its seed sits out for everyone. A sacked career is a real result and stays.
+  const complete = [...cases.values()].filter(c => c.length === personas.length && c.every(r => !r.problems.length));
   if (complete.length < 2) return [];
+  const dropped = new Set(results.map(r => `${r.pack}|${r.difficulty}|${r.seed}`)).size - complete.length;
+  if (dropped) lines.splice(2, 0, `**${dropped} left out**, because a career on that seed is missing or hit a problem.`, '');
   const mean = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
   for (const persona of personas) {
     const cells = measures.map(([, digits, of]) => {

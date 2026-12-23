@@ -206,9 +206,11 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     const { tier, purchasedLevel, lastPurchaseSeason } = s.capAccount;
     if (!CAP_UPGRADE_TIERS.includes(tier)) return 'locked';
     if (lastPurchaseSeason === careerActionClock(s).season) return 'nothing left';
+    // Card Week's held cap cards count towards the limit of three, as they do on the game's own offer.
+    if (purchasedLevel + (s.cardWeek?.hand.filter(c => c.offered.kind === 'capBoost').length ?? 0) >= 3) return 'nothing left';
     return capUpgradePrice(tier, purchasedLevel) ?? 'nothing left';
   }
-  /** Cash a cap-first coach keeps back from everything else while an upgrade is on sale. */
+  /** Cash a cap-first coach keeps back from signings and buildings while an upgrade is on sale. Staff and plays can still spend it. */
   const heldForCap = (): number => {
     const price = config.capUpgrade?.policy === 'first' ? capOffer() : 0;
     return typeof price === 'number' ? price : 0;
