@@ -187,7 +187,11 @@ export async function runGrandFinalWeek(browser) {
         if (path === 'fast') await rotateDialog('[data-hb-start]');
         const clock = await page.locator('.nrl-mo-clock').first().textContent();
         if (path === 'normal') {
+          // A coach's first BIFF stops on the controls before the clock runs (#1764).
           await tap('[data-hb-start]');
+          await visible('.biff[data-mode=intro] [data-biff-guide]');
+          await snap('07-controls');
+          await tap('[data-biff-guide]');
           await visible('.biff[data-mode=fight]');
           const fightClock = page.locator('.biff .clock');
           await rotateDialog('.biff .clock', async () => {
@@ -202,6 +206,8 @@ export async function runGrandFinalWeek(browser) {
           });
           await tap('[data-biff-block]');
         } else {
+          await tap('[data-biff-help]');
+          await tap('[data-biff-guide]');
           await page.waitForTimeout(1200);
           await tap('[data-hb-skip]');
         }
