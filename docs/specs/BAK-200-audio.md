@@ -9,6 +9,7 @@
 > **Scrum Call (23 Dec 2026).** A second track of Leon's plays over the [match intros](match-intros.md):
 > before kick-off, and as the sides run back on for the second half. The anthem's walk-out riff is now for
 > finals only. Each cue's `hit` in `MUSIC_CUES` is timed to the run-out.
+> All three cuts now start with the band already in (#1784), and the next match's track loads ahead of it.
 >
 > **The anthem (18 Dec 2026, #977).** Music is back, only at the big moments: Leon's stadium-rock
 > anthem loops on the title screen (`src/fx/titleMusic.ts`, streamed), and cuts of it play at the
@@ -166,7 +167,7 @@ until `bootLab` creates a state and calls `initAudio()`.
 
 - **Table.** `SFX_SAMPLES` maps each `SfxName` to its files and level. The files are cut to one peak, so the
   table is the mix. Sounds heard often have several takes and play them in turn.
-- **Loading.** All of them load when audio first wakes (about 820 KB, precached by the service worker), or
+- **Loading.** All of them load when audio first wakes (about 830 KB, precached by the service worker), or
   on unmuting if the game was muted. A sound whose file has not arrived is dropped, not played late; a file
   that fails is asked for three times. Off under browser automation, like the music.
 - **The stands have one voice.** Roar, cheer, ooh, groan and applause fade each other out over 0.4 s, so a
@@ -180,4 +181,12 @@ until `bootLab` creates a state and calls `initAudio()`.
   from about 3 kHz at rest to 11 kHz at full noise.
 - **Fixed on the way.** The bed used to start at full gain and drop over 0.7 s, a hiss at every kick-off.
 - **Checked** in Chromium by recording the engine through a scripted passage: crowd at rest about -32 dB,
-  a tackle -16, our try -12, and no clipping. **Still owed:** a person listening, on a phone speaker.
+  a tackle -16, our try -12, and no clipping.
+- **Leon's listen (23 Dec 2026).** Happy with the sounds, bar one: a kick being caught sounded bad. Nothing played
+  at a catch. What he heard was the crowd: the ball's place is only read on events, so a long kick moved it 60 m
+  at the catch and the bed rose 5 dB (9 at most) in 0.8 s, with its low-pass jumping open at once, because its
+  ramp ran from the last event instead of from now. The steady level now takes `CROWD_EASE` (4 s) to follow the
+  ball and the filter ramps from now; swells are as fast as before.
+- **The catch.** A kick taken on the full (`match:kick-caught`, read by the view's `kickCaught`) is a ball into
+  hands: `catch`, three takes. A scoop off the ground is silent. Presentation only, not a contract event.
+  **Still owed:** Leon's listen to the catch.

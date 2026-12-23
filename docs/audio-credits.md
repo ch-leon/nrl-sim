@@ -35,6 +35,9 @@ not the uploader's to give away), a row here and a line in the script. A unit te
 | `boot-1` | A kick | Freesound 555042 |
 | `boot-2` | A kick | Freesound 816823 |
 | `boot-3` | A kick | Freesound 261267 |
+| `catch-1` | A kick taken on the full | Freesound 94647, 445527 |
+| `catch-2` | A kick taken on the full | Freesound 94647, 445527 |
+| `catch-3` | A kick taken on the full | Freesound 94647, 445527 |
 | `whoosh-1` | A clean break, a swing in a biff | Organic Wooshes, Classic Swish 1 |
 | `whoosh-2` | A clean break, a swing in a biff | Organic Wooshes, Classic Swish 3 |
 | `click-1` | A notice | Kenney UI Audio |
@@ -61,6 +64,8 @@ not the uploader's to give away), a row here and a line in the script. A unit te
 | [Freesound 555042](https://freesound.org/s/555042/) | bittermelonheart | Kicking a soccer ball |
 | [Freesound 816823](https://freesound.org/s/816823/) | Luisa_Sanchez | Soccer ball kick |
 | [Freesound 261267](https://freesound.org/s/261267/) | musita182 | A person kicking a soccer ball, Zoom H4n |
+| [Freesound 94647](https://freesound.org/s/94647/) | trevornau22fv | Throwing and catching a football indoors |
+| [Freesound 445527](https://freesound.org/s/445527/) | 180007 | Catching a ball in a mitt |
 | [Freesound 504626](https://freesound.org/s/504626/) | leonelmail | Heavy body fall on dirt |
 | [Freesound 504617](https://freesound.org/s/504617/) | NeoSpica | A body falling, mixed from CC0 sounds |
 | [Freesound 395331](https://freesound.org/s/395331/) | ihitokage | A body falling on the ground |

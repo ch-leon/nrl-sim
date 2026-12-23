@@ -34,6 +34,7 @@ import { applyNamesFile, deleteRetiredClassicSave, downloadNames, downloadRetire
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import { BRAND } from '../brand';
 import { startTutorial } from '../ui/tutorial';
+import { leagueSeasonView } from '../systems/leagueSeasonView';
 import { canInstall, promptInstall } from './pwa';
 import { privacyLink } from '../ui/privacyLink';
 import { careerNamespace } from '../core/storage/local';
@@ -45,7 +46,7 @@ import { withSlotWriter } from '../core/storage/writerSession';
 export type SfxName =
   | 'click' | 'coin' | 'build' | 'tackle' | 'try' | 'groan'
   // The match (#635): the referee, the boot, the posts, a break, a big hit and the full-time stings.
-  | 'whistle' | 'whistleLong' | 'siren' | 'boot' | 'goal' | 'miss' | 'whoosh' | 'tackleBig'
+  | 'whistle' | 'whistleLong' | 'siren' | 'boot' | 'catch' | 'goal' | 'miss' | 'whoosh' | 'tackleBig'
   | 'stingWin' | 'stingDraw' | 'stingLoss'
   // A coach's call paid off (#639).
   | 'callPaid'
@@ -88,6 +89,8 @@ export const SFX_SAMPLES: Readonly<Record<SfxName, SfxSample>> = {
   tackle: { files: takes('tackle', 5), gain: 0.6 },
   tackleBig: { files: takes('tackle-big', 4), gain: 0.95 },
   boot: { files: takes('boot', 3), gain: 0.6 },
+  // A kick taken on the full: the ball into hands and chest, softer than the boot that sent it.
+  catch: { files: takes('catch', 3), gain: 0.45 },
   whoosh: { files: takes('whoosh', 2), gain: 0.4 },
   // The referee and the timekeeper.
   whistle: { files: ['whistle'], gain: 0.26 },
@@ -200,12 +203,13 @@ export interface MusicCueSpec {
 }
 
 export const MUSIC_CUES: Readonly<Record<MusicCue, MusicCueSpec>> = {
-  // A final's intro: the anthem's build under the cards, the hook riff as the teams run out, fading into the crowd.
-  walkout: { file: 'walkout.m4a', gain: 0.5, rank: 1, hit: 8.86 },
+  // A final's intro: the anthem with the band already in, the hook as the teams run out, fading into the crowd.
+  // The openers' beats (src/ui/openers/beats.ts) sit on these three cuts: change one and change the other.
+  walkout: { file: 'walkout.m4a', gain: 0.5, rank: 1, hit: 13.44 },
   // Every other match's: Scrum Call, the same way.
-  runout: { file: 'runout.m4a', gain: 0.5, rank: 1, hit: 11.86 },
-  // The second half: Scrum Call's breakdown, dropping as they run back on.
-  restart: { file: 'restart.m4a', gain: 0.5, rank: 1, hit: 3.67 },
+  runout: { file: 'runout.m4a', gain: 0.5, rank: 1, hit: 13.44 },
+  // The second half: Scrum Call's slams, the hook as they run back on.
+  restart: { file: 'restart.m4a', gain: 0.5, rank: 1, hit: 3.28 },
   // A win at full time: the song's last bar and final hit, in place of the crowd's roar.
   win: { file: 'win.m4a', gain: 0.65, rank: 2 },
   // A Grand Final won: the vocal final chorus to the end.
@@ -244,6 +248,11 @@ export const CROWD_ZONE = 0.22;
 export const CROWD_MOMENTUM = 0.1;
 /** The level above is scaled by this on its way to the gain node, so the bed sits under the one-shots. */
 export const CROWD_OUT = 1.2;
+/**
+ * Seconds the steady level takes to follow the ball. Slow, because the ball's place is only heard on events: a
+ * long kick moves it 60 m at the catch, and a quick change there is a burst of hiss on every kick taken.
+ */
+export const CROWD_EASE = 4;
 /** Extra swell, decaying, on a moment. */
 export const CROWD_SWELL: Readonly<Record<string, number>> = { 'try': 0.4, 'try-against': 0.14, 'break': 0.06, 'clean-break': 0.22, 'big-hit': 0.08, 'goal': 0.1 };
 /** A goal-line stand holds the bed up through the routine events of the next few plays. */
@@ -519,6 +528,20 @@ export class AudioEngine {
     return p;
   }
 
+  /**
+   * Have the next match's opening music decoded before its cards open: they start on the beat, so a track
+   * fetched then comes in late. Called on every state change, and does its work once a week: a load that
+   * fails waits for the match, which asks again.
+   */
+  private introReady = false;
+  readyIntroMusic(newWeek = false): void {
+    if (!this.running || !musicAllowed() || (this.preview ?? getState().settings).muted) return;
+    if (!newWeek && this.introReady) return;
+    this.introReady = true;
+    void this.loadMusic('runout');
+    if (leagueSeasonView(getState())?.next?.stageKind === 'knockout') void this.loadMusic('walkout');
+  }
+
   /** The cue sounding or pending now, or null. */
   get musicCue(): MusicCue | null {
     return this.music?.cue ?? null;
@@ -726,7 +749,7 @@ export class AudioEngine {
     gain.connect(this.standsBus()!);
     src.start(now, CROWD_LOOP.start);
     this.crowd = { src, filter, gain };
-    this.setCrowdBase(this.crowdBase);
+    this.setCrowdBase(this.crowdBase, 0, 0.8);
   }
 
   /** Fade the crowd out. */
@@ -754,8 +777,8 @@ export class AudioEngine {
     }, (fade + 0.2) * 1000);
   }
 
-  /** Move the steady crowd level (gently), and brighten the filter as it rises. */
-  private setCrowdBase(level: number, swell = 0): void {
+  /** Move the steady crowd level (over `ease` seconds; a swell is fast), and brighten the filter as it rises. */
+  private setCrowdBase(level: number, swell = 0, ease = CROWD_EASE): void {
     this.crowdBase = level;
     const c = this.crowd;
     if (!this.ctx || !c) return;
@@ -770,11 +793,14 @@ export class AudioEngine {
       g.setTargetAtTime((level + lift) * CROWD_OUT, now + 0.9, 1.2);
       if (lift > 0) g.setTargetAtTime(level * CROWD_OUT, Math.max(now + 0.9, this.crowdStandUntil), 1.2);
     } else {
-      g.linearRampToValueAtTime(level * CROWD_OUT, now + 0.8);
+      g.linearRampToValueAtTime(level * CROWD_OUT, now + ease);
     }
-    c.filter.frequency.cancelScheduledValues(now);
-    c.filter.frequency.linearRampToValueAtTime(crowdCutoff(level + swell + lift), now + 0.8);
-    if (lift > 0) c.filter.frequency.setTargetAtTime(crowdCutoff(level), Math.max(now + 0.8, this.crowdStandUntil), 1.2);
+    const f = c.filter.frequency;
+    f.cancelScheduledValues(now);
+    // From here: without it the ramp runs from the last event's, and most of the change lands at once.
+    f.setValueAtTime(f.value, now);
+    f.linearRampToValueAtTime(crowdCutoff(level + swell + lift), now + (swell > 0 || lift > 0 ? 0.8 : ease));
+    if (lift > 0) f.setTargetAtTime(crowdCutoff(level), Math.max(now + 0.8, this.crowdStandUntil), 1.2);
   }
 
   /** Does a try by this club get the cheer? */
@@ -799,6 +825,11 @@ export class AudioEngine {
   /** The referee's whistle for a penalty (the contract has no event for one; the playback says so on the bus). */
   onPenalty(): void {
     this.playSfx('whistle');
+  }
+
+  /** A kick taken on the full. The crowd has nothing to say about it: its level follows the ball there slowly. */
+  onKickCaught(): void {
+    this.playSfx('catch', { vary: true });
   }
 
   /** A clean break (#638, about 3 a match): the whoosh and the big swell. Every break the sim counts (about 16) only lifts the crowd a little. */
@@ -876,6 +907,7 @@ export class AudioEngine {
     );
     this.unsubs.push(bus.on('match:event', (ev) => this.onMatchEvent(ev)));
     this.unsubs.push(bus.on('match:penalty', () => this.onPenalty()));
+    this.unsubs.push(bus.on('match:kick-caught', () => this.onKickCaught()));
     this.unsubs.push(bus.on('match:clean-break', () => this.onCleanBreak()));
     this.unsubs.push(bus.on('match:try-saved', ({ teamId }) => {
       const swell = this.cheersFor(teamId) ? CROWD_SWELL['clean-break'] : CROWD_SWELL['big-hit'];
@@ -907,6 +939,8 @@ export class AudioEngine {
       }),
     );
     this.unsubs.push(bus.on('match:intro', (intro) => this.onIntro(intro)));
+    this.unsubs.push(bus.on('state:changed', () => this.readyIntroMusic()));
+    this.unsubs.push(bus.on('week:advanced', () => this.readyIntroMusic(true)));
     this.unsubs.push(bus.on('match:finished', ({ fixture, result }) => this.onFinished(fixture, result)));
     this.unsubs.push(bus.on('match:premiership', () => void this.playMusic('premiership', 1.4)));
     this.unsubs.push(

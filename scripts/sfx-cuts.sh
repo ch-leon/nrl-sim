@@ -80,6 +80,14 @@ tackle tackle-big-4 impactPunch_heavy_003.ogg cloth1.ogg 395331.mp3 0.08 0.7 4
 cut boot-1 1 64k "$(bit 0 0.035 0.3 0.15)[o]" 555042.mp3
 cut boot-2 1 64k "$(bit 0 0.53 0.3 0.15)[o]" 816823.mp3
 cut boot-3 1 64k "$(bit 0 0.05 0.2 0.12)[o]" 261267.mp3
+# A catch is a football into hands, which is all weight, and a ball into a mitt for the smack of it: each
+# brought to its own level first. High-passed, like the tackles, for a phone's speaker.
+catch() { # name ball-from ball-dB mitt-from mitt-dB
+  cut "$1" 1 64k "$(bit 0 "$2" 0.22 0.12),highpass=f=110,volume=$3dB[b];$(bit 1 "$4" 0.14 0.09),lowpass=f=3200,volume=$5dB[m];[b][m]$MIX[o]" 94647.mp3 445527.mp3
+}
+catch catch-1 1.375 9 6.565 1
+catch catch-2 9.705 9 4.255 -2
+catch catch-3 13.115 10 5.375 5
 cut whoosh-1 1 64k "$(bit 0 0 0.36 0.1)[o]" "Classic Swish 1.wav"
 cut whoosh-2 1 64k "$(bit 0 0.02 0.45 0.1)[o]" "Classic Swish 3.wav"
 
