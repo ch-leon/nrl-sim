@@ -19,10 +19,11 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
 /**
  * Release the attack coach: one tap arms the button, a second inside ARMED_MS (4 s, dom.ts) confirms.
  * On a slow runner the second can land after the button has gone back to Release, and only arm it
- * again (#1810). The page notes what each tap landed on: a second tap on a button that had disarmed
- * is made again, up to three times. One that landed on the armed button and released nobody is a
- * real failure, and throws at once.
+ * again (#1810). The page notes what each tap landed on, and when: only a second tap that found the
+ * button disarmed with its 4 s up is made again, up to three times. A button that disarmed early, a
+ * tap that never reached it, and an armed tap that released nobody are real failures.
  */
+const ARMED_MS = 4000;
 async function releaseCoach(page) {
   // A toast can lie over the button and hold a tap until it goes.
   await page.waitForFunction(() => !document.querySelector('.nrl-toast'), null, { timeout: 20000 });
@@ -30,7 +31,7 @@ async function releaseCoach(page) {
     window.__releaseTaps = [];
     document.addEventListener('click', (e) => {
       const b = e.target.closest?.('[data-staff-action="attackCoach"]');
-      if (b) window.__releaseTaps.push(b.classList.contains('nrl-btn-armed') ? 'armed' : 'at rest');
+      if (b) window.__releaseTaps.push({ armed: b.classList.contains('nrl-btn-armed'), t: performance.now() });
     }, true);
   });
   const release = page.locator('[data-staff-action="attackCoach"]');
@@ -42,10 +43,15 @@ async function releaseCoach(page) {
     if (await hire.count()) throw new Error('the coach left before release was confirmed');
     // Past the 300 ms in which a second tap is the same stab at the screen, and the 400 ms double-tap guard.
     await page.waitForTimeout(450);
+    const n = await page.evaluate(() => window.__releaseTaps.length);
     await release.tap();
-    const landed = await page.evaluate(() => window.__releaseTaps.at(-1));
-    if (landed === 'armed') { await hire.waitFor(); return; }
-    log(`    playbook: the second release tap landed ${landed}, after the button had disarmed; tapping again`);
+    const [first, second] = await page.evaluate((n) => [window.__releaseTaps[n - 1], window.__releaseTaps[n]], n);
+    if (!second) throw new Error('the second release tap never reached the button');
+    if (second.armed) { await hire.waitFor(); return; }
+    const after = Math.round(second.t - first.t);
+    // 10 ms for a browser that rounds its clock.
+    if (after < ARMED_MS - 10) throw new Error(`the release button disarmed itself within ${after} ms`);
+    log(`    playbook: the second release tap landed ${after} ms after the first, once the button had disarmed; tapping again`);
   }
   throw new Error('three release taps in a row landed after the button had disarmed');
 }
