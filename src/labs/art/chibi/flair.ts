@@ -1,34 +1,11 @@
 // Looks from outside the usual rugby gear: hats, glasses, piercings, face paint, wilder hair.
-// Trial only. No player is given any of these: a look carries `flair` only when the lab or a test sets it.
+// Who wears what is decided in src/art/prototype/flair.ts.
 import { luminance } from '../../../art/match/kit';
+import type { Flair, PIERCINGS } from '../../../art/prototype/flair';
 import type { Facing } from '../../../art/prototype/player';
 import { underCap } from './cuts';
 import type { ChibiLook } from './identity';
 import { chalk, dye, ink, mix, PixelBuffer, tools, type Colour, type Ramp } from './ink';
-
-export const HATS = ['backwards', 'trucker', 'bucket', 'beanie', 'akubra', 'surf', 'bandana', 'visor', 'paperCrown', 'cone',
-  'santa', 'melon', 'headphones'] as const;
-export const GLASSES = ['round', 'square', 'aviators', 'servo', 'threeD', 'hearts', 'goggles', 'patch'] as const;
-export const PIERCINGS = ['stud', 'diamond', 'hoop', 'double', 'cross', 'tunnel', 'nose', 'septum', 'brow', 'lip'] as const;
-export const PAINTS = ['eyeBlack', 'zinc', 'stripes', 'halves', 'bandit', 'star', 'tiger', 'skull', 'whiskers'] as const;
-export const WILD_HAIR = ['spikes', 'bowl', 'skullet', 'bolt', 'tips'] as const;
-export const WILD_BEARDS = ['chinstrap', 'soulPatch', 'bushy'] as const;
-export const WILD_EYES = ['odd', 'shiner', 'liner', 'wink'] as const;
-
-export interface Flair {
-  hat?: typeof HATS[number];
-  hatColour?: number;
-  glasses?: typeof GLASSES[number];
-  glassesColour?: number;
-  piercings?: readonly typeof PIERCINGS[number][];
-  metal?: number;
-  paint?: typeof PAINTS[number];
-  paintColour?: number;
-  hair?: typeof WILD_HAIR[number];
-  whiskers?: typeof WILD_BEARDS[number];
-  whiskerColour?: number;
-  eyes?: typeof WILD_EYES[number];
-}
 
 const GOLD = 0xf0bd3e;
 /** These sit on top of the hair. Every other hat presses it flat. */
@@ -90,7 +67,7 @@ function press(b: PixelBuffer, line: readonly (readonly [number, number])[]) {
 }
 
 function hat(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing, sway: number) {
-  const { hat: kind, hatColour } = a.flair!;
+  const kind = a.flair!.hat;
   const { f, g, l, r, oval } = tools(b);
   const rear = facing === 'back', side = facing === 'side';
   const s = Math.min(3, Math.max(-3, sway));
@@ -114,7 +91,7 @@ function hat(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing, sway: numb
   };
   switch (kind) {
     case 'backwards': {
-      const [edge, lo, mid, hi, glint] = dye(hatColour ?? 0x2f6db5);
+      const [edge, lo, mid, hi, glint] = dye(0x2f6db5);
       if (!rear) {
         // The peak dips behind the near ear.
         g(lo, edge, 8, 21, 2, 25, 1, 31, 4, 35, 10, 32, 13, 26);
@@ -140,7 +117,7 @@ function hat(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing, sway: numb
       return;
     }
     case 'trucker': {
-      const ramp = dye(hatColour ?? 0xd8483e);
+      const ramp = dye(0xd8483e);
       const [edge, lo, mid, hi, glint] = ramp;
       dome(ramp);
       if (rear) {
@@ -166,7 +143,7 @@ function hat(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing, sway: numb
       return;
     }
     case 'bucket': {
-      const [edge, lo, mid, hi, glint] = dye(hatColour ?? 0xe8d9a8);
+      const [edge, lo, mid, hi, glint] = dye(0xe8d9a8);
       g(lo, edge, 8, 20, 11, 8, 18, 4, 30, 2, 41, 4, 47, 8, 51, 20, 30, 20);
       f(mid, 12, 18, 14, 9, 21, 6, 32, 4, 41, 6, 45, 10, 48, 17, 30, 16);
       l(glint, 15, 9, 21, 6, 29, 5);
@@ -184,7 +161,7 @@ function hat(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing, sway: numb
       return;
     }
     case 'beanie': {
-      const ramp = dye(hatColour ?? 0x2f8a67);
+      const ramp = dye(0x2f8a67);
       const [edge, lo, , hi, glint] = ramp;
       const cuff = dye(0xf2efe4);
       if (rear) g(ramp[1], edge, 5, 28, 5, 18, 11, 11, 20, 8, 38, 8, 47, 12, 53, 20, 53, 28);
@@ -203,7 +180,7 @@ function hat(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing, sway: numb
       return;
     }
     case 'akubra': {
-      const [edge, lo, mid, hi, glint] = dye(hatColour ?? 0x9a6b3f);
+      const [edge, lo, mid, hi, glint] = dye(0x9a6b3f);
       g(lo, edge, 10, 22, 12, 9, 17, 4, 25, 3, 30, 6, 37, 2, 44, 4, 48, 10, 50, 20, 30, 20);
       f(mid, 14, 18, 15, 10, 20, 6, 26, 6, 30, 9, 38, 5, 43, 7, 46, 14, 30, 15);
       l(glint, 17, 9, 21, 6, 25, 6);
@@ -243,7 +220,7 @@ function hat(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing, sway: numb
       return;
     }
     case 'bandana': {
-      const ramp = dye(hatColour ?? 0xc63a3a);
+      const ramp = dye(0xc63a3a);
       const [edge, lo, mid] = ramp;
       if (!rear) {
         g(lo, edge, 6, 25, 2, 30, 1, 40 + s, 6, 38 + s, 7, 44 + s, 11, 34);
@@ -264,7 +241,7 @@ function hat(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing, sway: numb
       return;
     }
     case 'visor': {
-      const [edge, lo, mid, hi, glint] = dye(hatColour ?? 0xf2efe4);
+      const [edge, lo, mid, hi, glint] = dye(0xf2efe4);
       if (rear) {
         g(mid, edge, 4, 27, 17, 24, 36, 23, 53, 26, 53, 31, 36, 28, 17, 29, 4, 32);
         l(hi, 7, 28, 18, 26, 35, 25, 49, 27);
@@ -282,7 +259,7 @@ function hat(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing, sway: numb
       return;
     }
     case 'paperCrown': {
-      const [edge, lo, mid, hi, glint] = dye(hatColour ?? 0xf2b632);
+      const [edge, lo, mid, hi, glint] = dye(0xf2b632);
       if (rear) g(mid, edge, 4, 30, 2, 13, 10, 20, 14, 7, 22, 17, 29, 4, 36, 16, 44, 7, 47, 19, 55, 13, 54, 30, 36, 26, 18, 27);
       else g(mid, edge, 4, 29, 2, 12, 10, 18, 14, 6, 22, 14, 29, 3, 36, 13, 44, 5, 47, 15, 55, 9, 54, 23, 33, 20, 18, 23);
       f(hi, 6, 19, 10, 21, 14, 12, 18, 18, 12, 23, 7, 25);
@@ -335,7 +312,7 @@ function hat(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing, sway: numb
       return;
     }
     case 'headphones': {
-      const [edge, , mid, hi, glint] = dye(hatColour ?? 0xe0483f);
+      const [edge, , mid, hi, glint] = dye(0xe0483f);
       const x = rear ? 49 : side ? 19 : 9;
       const band = rear ? [49, 33, 51, 20, 44, 9, 31, 4, 17, 7, 8, 16, 5, 30] : side ? [19, 33, 19, 18, 23, 9, 30, 4, 36, 4] : [9, 33, 8, 19, 15, 8, 28, 4, 42, 5, 50, 11, 54, 22];
       for (const [dx, dy, colour] of [[-2, 0, edge], [2, 0, edge], [0, -2, edge], [0, 3, edge], [-1, 0, mid], [1, 0, mid], [0, 2, mid], [0, 1, mid], [0, 0, mid], [0, -1, hi]] as const)
@@ -347,12 +324,12 @@ function hat(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing, sway: numb
 }
 
 function glasses(b: PixelBuffer, a: ChibiLook, facing: Facing) {
-  const { glasses: kind, glassesColour } = a.flair!;
+  const kind = a.flair!.glasses;
   const { f, g, l, r } = tools(b);
   const covered = a.head === 'headgear';
   if (facing === 'back') {
     // Only a strap crosses the back of his head. Arms stop behind the ear.
-    const strap = kind === 'goggles' ? dye(glassesColour ?? 0x2f6db5) : kind === 'patch' ? dye(0x2b2a35) : undefined;
+    const strap = kind === 'goggles' ? dye(0x2f6db5) : kind === 'patch' ? dye(0x2b2a35) : undefined;
     if (strap) {
       g(strap[2], strap[0], 5, 33, 20, 30, 38, 30, 45, 33, 45, kind === 'patch' ? 34 : 37, 38, kind === 'patch' ? 32 : 34, 20, kind === 'patch' ? 32 : 34, 6, kind === 'patch' ? 35 : 38);
       if (kind === 'goggles') l(strap[3], 8, 34, 20, 32, 38, 32);
@@ -378,7 +355,7 @@ function glasses(b: PixelBuffer, a: ChibiLook, facing: Facing) {
   };
   switch (kind) {
     case 'round': {
-      const wire = glassesColour ?? GOLD;
+      const wire = GOLD;
       arm(wire);
       rim(wire, side ? [near] : [near, far], true);
       if (side) l(wire, 49, 35, 52, 36); else l(wire, 34, 35, 37, 33, 41, 34);
@@ -387,7 +364,7 @@ function glasses(b: PixelBuffer, a: ChibiLook, facing: Facing) {
     }
     case 'square': {
       // Black frames would disappear on a dark face.
-      const frame = glassesColour ?? (luminance(a.skin) > 125 ? 0x23222c : 0xd8573c);
+      const frame = (luminance(a.skin) > 125 ? 0x23222c : 0xd8573c);
       arm(frame, true);
       rim(frame, side ? [[33, 31, 49, 31, 49, 43, 35, 43]] : [[18, 31, 34, 31, 34, 43, 20, 43], [41, 31, 53, 31, 52, 42, 42, 42]], true);
       if (side) f(frame, 49, 33, 52, 35, 52, 36, 49, 35); else f(frame, 35, 33, 41, 33, 41, 35, 35, 35);
@@ -412,7 +389,7 @@ function glasses(b: PixelBuffer, a: ChibiLook, facing: Facing) {
         ? [32, 32, 40, 31, 50, 32, 53, 36, 51, 40, 46, 42, 38, 42, 33, 38]
         : [17, 33, 26, 31, 37, 33, 46, 31, 54, 32, 54, 37, 50, 42, 43, 42, 39, 39, 36, 40, 31, 44, 23, 43, 18, 38];
       f(0xe8562a, ...shield);
-      const mirror = glassesColour ?? 0x8a3fc4;
+      const mirror = 0x8a3fc4;
       if (side) { f(mirror, 34, 33, 40, 32, 50, 33, 51, 35, 34, 36); l(0xffc93c, 36, 40, 46, 40, 50, 38); l(chalk, 37, 34, 42, 33); }
       else {
         f(mirror, 19, 34, 27, 32, 37, 34, 47, 32, 53, 33, 53, 35, 37, 37, 19, 36);
@@ -433,19 +410,8 @@ function glasses(b: PixelBuffer, a: ChibiLook, facing: Facing) {
       });
       return;
     }
-    case 'hearts': {
-      const [edge, lo, mid, , glint] = dye(glassesColour ?? 0xf0568f);
-      arm(edge);
-      for (const x of side ? [41] : [26, 47]) {
-        const w = x === 47 ? 6 : 8;
-        g(mid, edge, x, 33, x + w - 4, 30, x + w - 1, 31, x + w, 35, x, 45, x - w, 35, x - w + 1, 31, x - w + 4, 30);
-        l(glint, x - w + 3, 34, x - w + 5, 32); l(lo, x + 1, 42, x + w - 2, 36);
-      }
-      if (!side) l(edge, 34, 34, 41, 34);
-      return;
-    }
     case 'goggles': {
-      const [edge, , mid, hi] = dye(glassesColour ?? 0x2f6db5);
+      const [edge, , mid, hi] = dye(0x2f6db5);
       // A strap, so they stay on in a tackle.
       if (side) g(mid, edge, 6, 34, 34, 34, 34, 39, 6, 38); else g(mid, edge, 5, 33, 19, 33, 19, 38, 5, 37);
       if (side) l(hi, 8, 35, 32, 35); else l(hi, 6, 34, 17, 34);
@@ -471,7 +437,7 @@ function glasses(b: PixelBuffer, a: ChibiLook, facing: Facing) {
 
 function piercing(b: PixelBuffer, a: ChibiLook, kind: typeof PIERCINGS[number], facing: Facing) {
   const { g, l, r, oval } = tools(b);
-  const [edge, lo, metal, , glint] = dye(a.flair!.metal ?? GOLD);
+  const [edge, lo, metal, , glint] = dye(GOLD);
   const side = facing === 'side', rear = facing === 'back';
   // The ear lobe in each view.
   const [x, y] = rear ? [49, 45] : side ? [19, 45] : [8, 45];
@@ -495,19 +461,18 @@ function piercing(b: PixelBuffer, a: ChibiLook, kind: typeof PIERCINGS[number], 
   if (rear) return;
   // Dark rings round the metal, or gold vanishes against skin.
   const ball = (cx: number, cy: number) => { r(edge, cx - 2, cy - 2, 5, 5); r(metal, cx - 1, cy - 1, 3, 3); r(glint, cx - 1, cy - 1); };
-  if (kind === 'nose') ball(side ? 51 : 43, 44);
-  else if (kind === 'septum') {
+  if (kind === 'septum') {
     const nx = side ? 54 : 39;
     for (const [w, colour] of [[4, edge], [2, edge], [3, metal]] as const) l(colour, nx - w, 45, nx - w, 48, nx - w + 2, 50 + (w > 3 ? 1 : 0), nx + w - 2, 50 + (w > 3 ? 1 : 0), nx + w, 48, nx + w, 45);
     r(glint, nx - 3, 46);
-  } else if (kind === 'brow') {
+  } else {
     const nx = side ? 37 : 22;
     l(edge, nx, 24, nx - 2, 32); ball(nx, 24); ball(nx - 2, 32);
-  } else ball(side ? 46 : 32, 56);
+  }
 }
 
 function paint(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing) {
-  const { paint: kind, paintColour } = a.flair!;
+  const kind = a.flair!.paint;
   if (facing === 'back') return; // Only his face is painted.
   const side = facing === 'side';
   const face = (t: ReturnType<typeof tools>) => side
@@ -519,14 +484,13 @@ function paint(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing) {
       wash(b, c, dye(0x24222c), t => side ? t.f(1, 36, 43, 46, 43, 45, 47, 37, 47) : (t.f(1, 20, 42, 32, 42, 31, 47, 21, 47), t.f(1, 43, 41, 52, 41, 51, 46, 44, 46)));
       return;
     case 'zinc':
-      wash(b, c, dye(paintColour ?? 0xf4f4ee), t => side
+      wash(b, c, dye(0xff6fb1), t => side
         ? (t.f(1, 48, 34, 53, 35, 58, 41, 57, 46, 49, 45), t.f(1, 32, 43, 45, 43, 44, 46, 33, 46))
         : (t.f(1, 34, 34, 41, 34, 45, 42, 44, 46, 35, 46, 33, 42), t.f(1, 18, 43, 31, 43, 30, 46, 19, 46), t.f(1, 46, 42, 53, 41, 53, 45, 47, 45)));
       return;
     case 'stripes': {
-      const one = paintColour === undefined ? c.top : dye(paintColour);
       const bars = side ? [[30, 42], [34, 42]] : [[18, 42], [23, 42], [47, 41], [52, 41]];
-      bars.forEach(([x, y], i) => wash(b, c, i % 2 ? c.trim : one, t => t.f(1, x!, y!, x! + 3, y!, x! + 5, y! + 9, x! + 2, y! + 9)));
+      bars.forEach(([x, y], i) => wash(b, c, i % 2 ? c.trim : c.top, t => t.f(1, x!, y!, x! + 3, y!, x! + 5, y! + 9, x! + 2, y! + 9)));
       return;
     }
     case 'halves':
@@ -534,7 +498,7 @@ function paint(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing) {
       wash(b, c, c.top, t => side ? t.f(1, 24, 22, 40, 18, 40, 63, 24, 63) : t.f(1, 15, 24, 37, 17, 37, 63, 12, 63));
       return;
     case 'bandit':
-      wash(b, c, paintColour === undefined ? black : dye(paintColour), t => side
+      wash(b, c, black, t => side
         ? t.f(1, 25, 33, 34, 29, 50, 30, 53, 36, 48, 43, 36, 43, 25, 37)
         : t.f(1, 14, 32, 20, 29, 33, 29, 38, 33, 43, 29, 53, 29, 54, 37, 50, 43, 42, 43, 38, 38, 33, 44, 22, 44, 15, 38));
       return;
@@ -545,7 +509,7 @@ function paint(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing) {
         const angle = -Math.PI / 2 + i * Math.PI / 5, radius = i % 2 ? 7 : 14;
         points.push(Math.round(x! + Math.cos(angle) * radius), Math.round(y! + Math.sin(angle) * radius));
       }
-      wash(b, c, dye(paintColour ?? 0x3c6fd1), t => t.f(1, ...points));
+      wash(b, c, dye(0x3c6fd1), t => t.f(1, ...points));
       return;
     }
     case 'tiger': {
@@ -637,20 +601,16 @@ function hair(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing, sway: num
 }
 
 function whiskers(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing) {
-  const { whiskers: kind, whiskerColour } = a.flair!;
-  const [edge, lo, mid, hi] = whiskerColour === undefined ? c.hair : dye(whiskerColour);
+  const kind = a.flair!.whiskers;
+  const [edge, lo, mid, hi] = c.hair;
   const { f, g, l } = tools(b);
   const side = facing === 'side';
   if (facing === 'back') {
     if (kind === 'bushy') { g(lo, edge, 44, 45, 53, 43, 55, 50, 50, 57, 41, 60, 38, 57, 44, 52); l(hi, 51, 47, 48, 53); }
-    else if (kind === 'chinstrap') g(lo, edge, 48, 44, 51, 44, 49, 50, 43, 55, 41, 54, 46, 49);
     return;
   }
   if (kind === 'soulPatch') {
     if (side) g(lo, edge, 45, 54, 49, 54, 47, 58, 45, 58); else g(lo, edge, 35, 55, 40, 55, 39, 59, 36, 59);
-  } else if (kind === 'chinstrap') {
-    if (side) { g(lo, edge, 22, 32, 26, 31, 26, 46, 33, 53, 42, 56, 48, 55, 45, 59, 39, 60, 28, 56, 21, 48); l(hi, 24, 36, 24, 46, 31, 54); }
-    else { g(lo, edge, 13, 30, 16, 29, 16, 44, 23, 53, 31, 57, 41, 57, 49, 50, 52, 44, 53, 49, 49, 55, 42, 60, 31, 61, 22, 57, 14, 50, 13, 42); l(hi, 15, 45, 21, 53, 27, 57); }
   } else if (side) {
     g(lo, edge, 19, 32, 26, 30, 27, 42, 34, 46, 40, 44, 52, 44, 54, 50, 55, 56, 49, 61, 38, 62, 26, 60, 19, 53, 17, 44);
     f(mid, 24, 42, 31, 48, 40, 50, 52, 49, 51, 56, 44, 60, 34, 59, 24, 54);

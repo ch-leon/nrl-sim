@@ -6,6 +6,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **23 December 2026 · Approved for implementation.** Players wear [hats, glasses, piercings, face paint and wilder hair](../../../plans/2026-12-chibi-art-and-animation.md#squad-portrait-review) from outside the usual rugby gear. Leon kept 51 of 57 trial looks and chose "heaps", about eight players in ten. Heart sunnies, the nose and lip studs, white zinc, the chinstrap and the dyed bushranger were dropped. The looks are cosmetic and free: they are not gear, and nothing sells or unlocks them. [#1768](https://github.com/ch-leon/nrl-sim/pull/1768)
+
 - **21 December 2026 · Approved (Leon).** [Independent review when only one provider is available](independent-session-review.md).
 
 - **20 December 2026 · Approved.** Native closed-testing builds are cut from `main` with a build switch (`NRL_CLOSED_TEST=1`, the `closed_test` input of the Play bundle workflow). The switch keeps the game free and turns off analytics, error reporting and Developer settings, and the run fails if the analytics client is in the bundle. Normal builds are unchanged with it off. Build 8 was cut from an unmerged branch; this puts the switch on `main`. [Play bundle](../../../android-test-build.md#play-store-bundle-closed-testing)

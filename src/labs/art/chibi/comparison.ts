@@ -66,7 +66,7 @@ export function setupComparison(root: HTMLElement, texture: Texture) {
     </details>
     <details class="busts lookbook">
       <summary>Lookbook: hats, glasses, piercings and paint</summary>
-      <p>On trial. No player in a career wears any of these yet.</p>
+      <p>About eight players in ten wear one of these. The art key decides which.</p>
       <div class="look-grid"></div>
     </details>`;
 

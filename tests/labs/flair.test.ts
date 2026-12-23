@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { buildKit } from '../../src/art/match/kit';
-import { appearanceFor, HEAD_OPTIONS, type Facing } from '../../src/art/prototype/player';
+import { groundsHead } from '../../src/art/grounds/playerHead';
+import { refereeLook } from '../../src/art/match/bench';
+import {
+  FLAIR_SHARE, GLASSES, HATS, LOOKBOOK, PAINTS, PIERCINGS, WILD_BEARDS, WILD_EYES, WILD_HAIR, flairEntries, wear, type LookEntry,
+} from '../../src/art/prototype/flair';
+import { appearanceFor, HEAD_OPTIONS, plainAppearance, type Facing } from '../../src/art/prototype/player';
 import { OPENING_CATALOGUE } from '../../src/content/career/playerCatalogue';
 import { profileAppearanceKey } from '../../src/data/playerAppearance';
 import { drawCarry } from '../../src/labs/art/chibi/carry';
-import { GLASSES, HATS, PAINTS, PIERCINGS, WILD_BEARDS, WILD_EYES, WILD_HAIR } from '../../src/labs/art/chibi/flair';
 import { head } from '../../src/labs/art/chibi/head';
 import type { ChibiLook } from '../../src/labs/art/chibi/identity';
 import { ink, palette, type PixelBuffer } from '../../src/labs/art/chibi/ink';
-import { LOOKBOOK, sampleEntries, wear, type LookEntry } from '../../src/labs/art/chibi/lookbook';
 import { reduce } from '../../src/labs/art/chibi/scale';
 
 const kit = buildKit(0x263f73, 0xe43146, 'v');
@@ -40,7 +43,7 @@ function cutOff(b: PixelBuffer) {
   return lost;
 }
 
-describe('trial looks', () => {
+describe('hats, glasses, piercings and paint', () => {
   it('names every option once', () => {
     expect(new Set(LOOKBOOK.map(e => e.id)).size).toBe(LOOKBOOK.length);
     const flairs = LOOKBOOK.map(e => e.flair);
@@ -53,8 +56,46 @@ describe('trial looks', () => {
     expect(new Set(flairs.map(f => f.eyes).filter(Boolean))).toEqual(new Set(WILD_EYES));
   });
 
-  it('gives no career player a trial look', () => {
-    for (const p of OPENING_CATALOGUE) expect(appearanceFor(profileAppearanceKey(p.id), p.position)).not.toHaveProperty('flair');
+  it('dresses about eight career players in ten, and changes nothing else about them', () => {
+    const cast = OPENING_CATALOGUE.map(p => {
+      const key = profileAppearanceKey(p.id);
+      return { key, now: appearanceFor(key, p.position), plain: plainAppearance(key, p.position) };
+    });
+    const dressed = cast.filter(({ now, plain }) => now.flair || now.hair !== plain.hair);
+    expect(dressed.length / cast.length).toBeGreaterThan(.72);
+    expect(dressed.length / cast.length).toBeLessThan(.88);
+    // Hats stay on in matches, so they stay a minority.
+    const hats = cast.filter(({ now }) => now.flair?.hat).length;
+    expect(hats / cast.length).toBeGreaterThan(.05);
+    expect(hats / cast.length).toBeLessThan(.2);
+    for (const { now, plain } of cast) {
+      for (const field of ['skin', 'head', 'build', 'stature', 'tape', 'boots', 'jaw', 'features', 'headwear', 'restingMouth'] as const) {
+        expect(now[field]).toEqual(plain[field]);
+      }
+    }
+  });
+
+  it('gives every look to somebody', () => {
+    const worn = new Set(Array.from({ length: 3000 }, (_, i) => `v1-player-${i}`)
+      .flatMap(key => flairEntries(key, plainAppearance(key), FLAIR_SHARE).map(e => e.id)));
+    expect(LOOKBOOK.map(e => e.id).filter(id => !worn.has(id))).toEqual([]);
+  });
+
+  it('leaves Mick Barrow and the referee as they were', () => {
+    const mick = profileAppearanceKey('v1-captain-mick-barrow');
+    expect(appearanceFor(mick, 'prop')).toEqual(plainAppearance(mick, 'prop'));
+    expect(refereeLook()).not.toHaveProperty('flair');
+  });
+
+  it('shows on the small heads around the grounds', () => {
+    for (const look of [plain, dark]) {
+      const both = (l: ChibiLook) => [groundsHead(l, true, false), groundsHead(l, false, false)] as const;
+      const [front, back] = both(look);
+      for (const one of LOOKBOOK) {
+        const [f, b] = both(wear(look, [one]));
+        expect(changed(front, f) + changed(back, b), `${one.name}, skin ${look.skin.toString(16)}`).toBeGreaterThan(0);
+      }
+    }
   });
 
   it('shows at match size from the front, on light and dark skin', () => {
@@ -81,7 +122,7 @@ describe('trial looks', () => {
   it('keeps every look inside the head and the match frame', () => {
     for (const one of LOOKBOOK) for (const facing of views) {
       expect(cutOff(draw(wear(plain, [one]), facing)), `${one.name}, ${facing}`).toEqual([]);
-      const tall = wear({ ...plain, build: 'stocky', stature: 2 }, [one]);
+      const tall = wear<ChibiLook>({ ...plain, build: 'stocky', stature: 2 }, [one]);
       expect(cutOff(drawCarry(tall, { kit, resolution: 88, facing }).pixels), `${one.name}, ${facing}, tallest player`).toEqual([]);
     }
   });
@@ -113,7 +154,7 @@ describe('trial looks', () => {
   it('samples the same players every time, and only adds players as the share grows', () => {
     const wearing = (share: number) => OPENING_CATALOGUE.filter(p => {
       const key = profileAppearanceKey(p.id);
-      return sampleEntries(key, appearanceFor(key, p.position), share).length > 0;
+      return flairEntries(key, plainAppearance(key, p.position), share).length > 0;
     }).map(p => p.id);
     const [none, few, heaps] = [wearing(0), wearing(.3), wearing(.8)];
     expect(none).toEqual([]);

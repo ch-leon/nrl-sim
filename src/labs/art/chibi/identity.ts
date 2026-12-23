@@ -1,6 +1,5 @@
 import { appearanceFor, type Appearance, type castLooks } from '../../../art/prototype/player';
 import type { Position } from '../../../core/state';
-import type { Flair } from './flair';
 
 /** Extra details belong to a drawing. They never travel through a save or the match RNG. */
 export interface ChibiLook extends Appearance {
@@ -10,8 +9,6 @@ export interface ChibiLook extends Appearance {
   reference?: boolean;
   /** Natural position for the two specialist strides, set only by the fixture cast. */
   runningRole?: 'hooker' | 'halfback';
-  /** Hats, glasses, piercings and face paint on trial. No player in a career has any yet. */
-  flair?: Flair;
 }
 
 export interface Subject {
