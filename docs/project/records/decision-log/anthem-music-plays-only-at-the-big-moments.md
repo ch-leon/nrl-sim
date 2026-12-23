@@ -17,8 +17,22 @@ Leon added a second track, "Scrum Call", for the [match intros](../../../specs/m
 
 Later that day Leon tried a mock-up and chose to start with the band already in, not on the quiet build ([#1784](https://github.com/ch-leon/nrl-sim/issues/1784)). He also kept all three animated openers, played in turn.
 
+## Update, 23 Dec 2026: the tracks are cleared for the game
+
+Leon decided the three tracks ("Big Coach", "Powerplay" and "Scrum Call") are fine to use in the game, after seeing what Google's terms say and don't say. All three were made in Google's music tool, [Flow Music](https://www.flowmusic.app/) (the files record that they were downloaded from there).
+
+What Google's pages said on 23 Dec 2026:
+
+- **Ownership.** Google doesn't claim ownership of what people generate ([Google Terms](https://policies.google.com/terms), effective 30 Jul 2026, which Flow Music's own terms link leads to). It doesn't promise that the maker holds copyright, or that the output is unique.
+- **Commercial use.** We found nothing that forbids it and nothing that expressly allows it. The [pricing page](https://www.flowmusic.app/pricing) lists no difference in rights between the free and paid plans.
+- **Credit.** We found no requirement to credit Google.
+- **AI origin.** Every track carries an inaudible SynthID watermark ([how it works](https://www.flowmusic.app/how-it-works/lyria)), and the [use policy](https://policies.google.com/terms/generative-ai/use-policy) rules out passing the output off as made by a person.
+
+This is Leon's call on those terms, not legal advice or written permission from Google. Asking Google for a written yes was suggested and is optional; it doesn't hold up a release.
+
 ## Consequences
 
 - The club screens still need their own track. That is where players spend hours, so it should be a calmer, loopable, mid-tempo instrumental, not this anthem. Leon will make one.
 - The cuts come from `scripts/music-cuts.sh`; a cut point moves by changing its numbers there and re-running it on the two masters (which are not in the repo).
-- **Licence, open.** The anthem tracks were generated with Google's Gemini music tool. Before an app-store release, confirm Google's terms allow commercial use of the output in a paid game, and record the answer here. Confirm where "Scrum Call" was made and its terms too.
+- **Licence, decided for the game.** Leon cleared all three tracks on 23 Dec 2026 (the update above). Check the terms again if a new track comes from another tool. Never say a person composed or performed the music.
+- His yes was about the game. Videos and ads keep their own rule: ask Leon first, and no paid ads ([video guide](../../../design/big-coach/video.md)).
