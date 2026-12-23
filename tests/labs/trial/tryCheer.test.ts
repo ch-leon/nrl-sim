@@ -147,6 +147,10 @@ describe('the twins in the close-up', () => {
         expect(flex.free.wrist[0]).toBeLessThan(flex.free.elbow[0]);
         expect(pose('flex', 9).free.wrist[1]).toBeGreaterThan(flex.free.wrist[1] + 8);
         expect(pose('flex', 12).free.wrist).toEqual(flex.free.wrist);
+        // He leans in to admire it from either side: only the bow is held back from behind.
+        const admire = pose('flex', 20);
+        expect(admire.headLift).toBe((rise.headLift ?? 0) + 2);
+        expect(admire.neck[1] - admire.hip[1]).toBeCloseTo(rise.neck[1] - rise.hip[1] + 3);
 
         const ear = pose('cupEar', 12);
         expect(ear.farHand).toBe('signal');

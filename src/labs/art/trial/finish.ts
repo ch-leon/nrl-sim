@@ -252,7 +252,7 @@ const twinCheer = {
   ],
 } satisfies Record<TryCheer, readonly CheerBeat[]>;
 
-/** From behind, a full bow puts his hair over the number. The collar drops this much of it, his knees
+/** Take a bow only: from behind, a full one puts his hair over the number. The collar drops this much of it, his knees
  * give by as much again, and the head only follows: he still dips, and the back stays long enough to read. */
 const BOW_BEHIND = .4;
 
@@ -285,7 +285,7 @@ function celebrate(q: CarryPose, p: PitchPicture, age: number): CarryPose {
   const t = (age - a.tick) / (b.tick - a.tick);
   const [dx, body] = between(a.body ?? [0, 0], b.body ?? [0, 0], t);
   const lean = (a.lean ?? 0) * (1 - t) + (b.lean ?? 0) * t;
-  const behind = p.facing === 'back';
+  const behind = style === 'bow' && p.facing === 'back';
   const bow = ((a.bow ?? 0) * (1 - t) + (b.bow ?? 0) * t) * (behind ? BOW_BEHIND : 1);
   const dy = body + chop(style, age, !!p.reducedDive) + (behind ? bow : 0);
   const slide = style === 'kneeSlide';
