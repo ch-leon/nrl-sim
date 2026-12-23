@@ -6,7 +6,7 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
-- **26 November 2026 · Approved (Leon); recorded here 23 December.** Anyone who had a Classic career keeps the full game for new League careers. It is recorded once for the device when the Classic save is retired, with the commercial switch on or off. This supersedes the 25 November comment that no change was needed. [Decision](https://github.com/ch-leon/nrl-sim/issues/835) · [Rules, and who can't be recognised](../../../specs/commercial-entitlements.md#former-classic-players-835)
+- **23 December 2026 · Approved as a trial (Leon).** Players mention a kept, broken or interrupted *Give me three games* promise [when their renewal comes up](../../../specs/club-mini-missions.md#what-he-says-at-renewal). Words only: no change to asks, morale, refusals or rewards, because [#1756](https://github.com/ch-leon/nrl-sim/pull/1756) proposes making morale count in matches and a penalty here would hit the player twice. Drop it if testers do not notice the line. [#1777](https://github.com/ch-leon/nrl-sim/issues/1777)
 - **23 December 2026 · Approved (Leon).** The [season review](../../../specs/ui-supercooked.md) says in one sentence why the board feels the way it does, with no change to goals, patience, sackings, grants or money. It came from the Living League brief; board-funded grandstands and cap increases from the same brief are left for later. The sentence is read from the season's saved record, not stored, so there is no save change. [#1776](https://github.com/ch-leon/nrl-sim/issues/1776)
 
 - **21 December 2026 · Approved (Leon).** [Independent review when only one provider is available](independent-session-review.md).
@@ -32,6 +32,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 - **11 December 2026 · Approved.** Premier champions can accept a [preseason Champions Series](../../../specs/career-competitions.md#champions-series) by confirming Premier again. It reuses the two trial payments and fits inside 25 weeks. This supersedes the post-finals Weeks 26–28 and cash prize proposal. [#581](https://github.com/ch-leon/nrl-sim/issues/581)
 
 - **12 December 2026 · Approved.** The [career path](../../../specs/career-competitions.md#following-the-career-path) lives in League and opens from Club. It shows the next action and earned access, with the invitation in the existing annual choice and the result in History. [#578](https://github.com/ch-leon/nrl-sim/issues/578)
+
+- **26 November 2026 · Approved (Leon); recorded here 23 December.** Anyone who had a Classic career keeps the full game for new League careers. It is recorded once for the device when the Classic save is retired, with the commercial switch on or off. This supersedes the 25 November comment that no change was needed. [Decision](https://github.com/ch-leon/nrl-sim/issues/835) · [Rules, and who can't be recognised](../../../specs/commercial-entitlements.md#former-classic-players-835)
 
 Status and edit dates below are the values returned at import.
 
