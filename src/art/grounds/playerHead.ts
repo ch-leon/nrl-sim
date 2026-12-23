@@ -322,6 +322,9 @@ const CUT_BACK: Record<Cut, readonly string[]> = {
  * still show through wherever the cut is empty. Clear those cells first, as the match draws the cut instead
  * of the crown.
  */
+/** Cuts whose skin on the crown is bare or clippered scalp, not forehead, so it stays skin from behind. */
+const KEEPS_SCALP: ReadonlySet<Cut> = new Set<Cut>(['horseshoe', 'topknot', 'curlFade', 'frohawk', 'crop']);
+
 function erase(out: PixelBuffer, x: number, y: number): void {
   if (x < 0 || y < 0 || x >= out.w || y >= out.h) return;
   out.data.fill(0, (y * out.w + x) * 4, (y * out.w + x) * 4 + 4);
@@ -378,11 +381,18 @@ function paintDetails(out: PixelBuffer, look: HeadLook & FaceDetails, front: boo
           const px = 1 + x;
           if (row[x] === undefined || row[x] === '.') { erase(out, px, y); continue; }
           const ch = row[x]!;
-          const colour = 'SsLH'.includes(ch) ? hair[ch === 'S' ? 1 : 2]! : palette[ch];
+          const colour = 'SsLH'.includes(ch) && !KEEPS_SCALP.has(cut) ? hair[ch === 'S' ? 1 : 2]! : palette[ch];
           if (colour !== undefined) { erase(out, px, y); out.set(px, y, colour); }
         }
       }
+      // The beard and stubble show past the jaw from behind, drawn after the nape, so the cut's empty cells
+      // must not wipe them.
+      const jawHair = [[11, 12], [12, 12], [13, 12], [11, 13], [12, 13]].map(([x, y]) => ({ x: x!, y: y!, p: out.get(x!, y!) }));
       paintCut(out, CUT_BACK[cut], palette, 1, 6);
+      for (const { x, y, p } of jawHair) {
+        const row = CUT_BACK[cut][y - 6] ?? '';
+        if (p.alpha && (row[x - 1] === undefined || row[x - 1] === '.') && !out.get(x, y).alpha) out.set(x, y, p.color);
+      }
     }
   }
   // Long hair that hangs out from under a scrum cap.
@@ -432,8 +442,11 @@ function paintDetails(out: PixelBuffer, look: HeadLook & FaceDetails, front: boo
 export function groundsHead(look: HeadLook & FaceDetails, front: boolean, blink: boolean, cap?: PeakedCap): PixelBuffer {
   const out = new PixelBuffer(CHAR_W, 16);
   // A topknot replaces the ponytail, as it does in the match, so the tail and its tie are never drawn.
-  const base = !(look as { reference?: boolean }).reference && look.headwear?.kind !== 'cap' && cutOf(look) === 'topknot'
-    ? { ...look, head: 'short' as const }
+  // Cornrows drop the braid and its tie, and a perm drops the mullet tail, the same way.
+  const cutBase = cutOf(look);
+  const swap: Partial<Record<Cut, HeadLook['head']>> = { topknot: 'short', cornrows: 'short', perm: 'short' };
+  const base = !(look as { reference?: boolean }).reference && look.headwear?.kind !== 'cap' && cutBase && swap[cutBase]
+    ? { ...look, head: swap[cutBase]! }
     : look;
   out.blit(littleHead(base, complexion(look), front ? 'front' : 'back', blink), 1);
   if (!cap) paintDetails(out, look, front);

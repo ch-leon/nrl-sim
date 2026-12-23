@@ -253,7 +253,8 @@ describe('face, hair and headwear details (#1616)', () => {
           const base = head(key, front, p => { delete p.cut; });
           // A clippered neckline leaves the nape bare instead of keeping the old hair band.
           if (!front && ['crop', 'bleach', 'topknot', 'curlFade', 'frohawk', 'horseshoe'].includes(cut)) {
-            expect(mask(withCut, 13, 13)[0], cut + ' nape').toBe('................');
+            // Cols 11-13 can hold the beard or stubble that shows past the jaw, which stays.
+            expect(mask(withCut, 13, 13)[0]!.slice(0, 11), cut + ' nape').toBe('...........');
           }
           // Where the cut is narrower than the haircut, the haircut's edge is gone.
           const narrower: Partial<Record<Cut, [number, number][]>> = {
@@ -268,6 +269,59 @@ describe('face, hair and headwear details (#1616)', () => {
             expect(withCut.get(x, y).alpha, cut + ' ' + front + ' ' + x + ',' + y).toBe(0);
           }
           expect(mask(withCut, 0, 5).some(r => r.includes('#')), cut).toBe(true);
+        }
+        // From behind, bare and clippered scalp stays skin, as it is in front, instead of turning to hair.
+        if (['horseshoe', 'topknot', 'curlFade', 'frohawk', 'crop'].includes(cut)) {
+          const f = head(key, true), b = head(key, false);
+          for (let y = 1; y <= 5; y++) for (let x = 0; x < f.w; x++) {
+            if (!f.get(x, y).alpha) continue;
+            expect(b.get(x, y).color, cut + ' back scalp ' + x + ',' + y).toBe(f.get(x, y).color);
+          }
+        }
+        if (cut === 'horseshoe') {
+          const b = head(key, false), f = head(key, true);
+          for (let x = 5; x <= 10; x++) expect(b.get(x, 3).color, 'horseshoe bald top').toBe(f.get(x, 3).color);
+        }
+      }
+    });
+
+    it('keeps the beard and stubble that show past the jaw from behind when the player has a finer cut', () => {
+      let checked = 0;
+      for (let i = 0; i < 3000; i++) {
+        const key = 'profile-art-v1:v1-local-' + String(i).padStart(3, '0');
+        const a = appearanceFor(key);
+        if (!cutOf(a) || a.headwear || !(a.beard || a.facialHair === 'stubble')) continue;
+        const withCut = head(key, false), base = head(key, false, p => { delete p.cut; });
+        for (const [x, y] of [[11, 12], [12, 12], [13, 12], [11, 13], [12, 13]] as const) {
+          if (!base.get(x, y).alpha) continue;
+          // Only where the cut itself leaves the cell empty.
+          if (withCut.get(x, y).alpha && withCut.get(x, y).color !== base.get(x, y).color) continue;
+          expect(withCut.get(x, y).alpha, key + ' ' + x + ',' + y).toBeGreaterThan(0);
+          expect(withCut.get(x, y).color, key + ' ' + x + ',' + y).toBe(base.get(x, y).color);
+          checked++;
+        }
+      }
+      expect(checked).toBeGreaterThan(10);
+    });
+
+    it('drops the braid and its tie for cornrows, and the mullet tail for a perm, as the match does', () => {
+      for (const cut of ['cornrows', 'perm'] as const) {
+        let key = '';
+        for (let i = 0; i < 3000 && !key; i++) {
+          const k = 'profile-art-v1:v1-local-' + String(i).padStart(3, '0');
+          const a = appearanceFor(k);
+          if (cutOf(a) === cut && !a.headwear) key = k;
+        }
+        expect(key, cut).not.toBe('');
+        const front = head(key, true);
+        const short = head(key, true, p => { delete p.cut; p.head = 'short'; });
+        for (let y = 8; y <= 11; y++) for (const x of [1, 2, 3]) {
+          expect(front.get(x, y).alpha, cut + ' ' + x + ',' + y).toBe(short.get(x, y).alpha);
+          if (short.get(x, y).alpha) expect(front.get(x, y).color, cut + ' ' + x + ',' + y).toBe(short.get(x, y).color);
+        }
+        if (cut === 'cornrows') {
+          const tie = appearanceFor(key).hairTie;
+          if (tie !== undefined) expect(colours(front).has(tie) && !colours(short).has(tie)).toBe(false);
         }
       }
     });
