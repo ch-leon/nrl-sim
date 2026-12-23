@@ -75,4 +75,4 @@ picked from volume levels, not by ear. Move a cut and move `beats.ts` with it: `
 
 A browser driven by automation goes without the intros unless `localStorage['nrlsim.matchIntro']` is
 `on`, so every existing walk still starts at the pitch. `npm run e2e:webkit -- --match-intro-only` turns them on and
-checks each opener, the skip, the short version and the reduced-motion cards on phone sizes.
+checks each opener, with and without a notch, the skip, the short version and the reduced-motion cards on phone sizes.

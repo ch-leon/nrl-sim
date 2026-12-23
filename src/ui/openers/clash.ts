@@ -1,7 +1,7 @@
 // src/ui/openers/clash.ts — the big hit: both packs charge and collide, the key men go head to head, the line
 // between the clubs is shoved one way and the other, then the picture freezes, cracks and shatters.
 import { board, fireworks, FIREWORKS_S, line, puffs, rect } from './pixels';
-import { bust, keysCard, man, middle, names, placing, plate, SIDES, skipWide, strap, type Frame, type Look } from './show';
+import { bust, halfLine, keysCard, man, middle, names, placing, plate, SIDES, type Frame, type Look } from './show';
 import { blend, BLEED, easeIn, easeOut, FIRE, glow, INK, land, lerp, makeArt, scatter, shakeAt, type Stage } from './stage';
 import { occasion } from './shed';
 
@@ -100,12 +100,13 @@ export const clash: Look = {
       if (show.score === null || t >= b.home) for (const side of SIDES) banner(still, side);
       middle(still, Math.round(w / 2), Math.round(h * 0.13) + Math.round(s.css(44)));
       if (show.score === null) occasion(still);
-      if (show.line) strap(s, show.line, Math.round((w - skipWide(s) + 20) / 2), Math.round(h * 0.84), 20, land(t, b.lines[0]!, 0.18), { font: 'body', edge: FIRE, max: w - skipWide(s) - 34 });
+      halfLine(still);
     }
     s.flush();
     if (frozen) { // the colour goes out of it, and it starts to go
       const c = s.out; c.save(); c.globalCompositeOperation = 'saturation'; c.fillStyle = '#808080'; c.fillRect(0, 0, s.canvas.width, s.canvas.height); c.restore();
       s.wash(INK, 0.28); cracks(s, (now - b.hush) / (b.go - b.hush)); s.flush();
+      if (show.score !== null) halfLine(still); // still there to read, over the cracks
     }
   },
   burst(f, u, last) {

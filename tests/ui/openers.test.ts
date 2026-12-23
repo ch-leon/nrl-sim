@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { MUSIC_CUES } from '../../src/fx/audio';
 import { HALF_INTRO_MS, introMs, twoLines } from '../../src/ui/matchIntro';
 import { beatsFor, cardAt, nextOpener, OPENERS, type Beats } from '../../src/ui/openers/beats';
+import { plateSpan } from '../../src/ui/openers/show';
 import { tooth } from '../../src/ui/openers/shed';
 import { contrast, glow, gridScale, INK, inkOn, land, shakeAt } from '../../src/ui/openers/stage';
 import { remainingStride } from '../../src/labs/art/trial/gait';
@@ -65,6 +66,18 @@ describe('match openers', () => {
       expect(Number.isInteger(px)).toBe(true); expect(px).toBeGreaterThanOrEqual(1);
     }
     expect(gridScale(844 * 3, 390 * 3)).toBe(6);
+  });
+
+  it('the key men’s plates never meet, notch or not', () => {
+    for (const [w, h, dpr, notch] of [[568, 320, 2, 0], [667, 375, 2, 0], [844, 390, 3, 47], [852, 393, 3, 59], [874, 402, 3, 62], [956, 330, 3, 62]] as const) {
+      const px = gridScale(w * dpr, h * dpr); const safe = Math.ceil(notch * dpr / px);
+      const s = { w: Math.ceil(w * dpr / px), left: safe, right: safe, css: (n: number) => n * dpr / px };
+      const home = plateSpan(s, 'home'); const away = plateSpan(s, 'away');
+      expect(home.x, `${w}`).toBeGreaterThan(safe);
+      expect(away.x - (home.x + home.w), `${w}`).toBeGreaterThanOrEqual(20);
+      expect(away.x + away.w).toBeLessThan(s.w - safe - s.css(88));
+      expect(home.w, `${w}`).toBeGreaterThanOrEqual(110);
+    }
   });
 
   it('names read on every club’s door and in its spotlight', () => {

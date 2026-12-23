@@ -37,8 +37,9 @@ const FULL: Beats = { hit: 0.3, home: 1.04, away: 1.6, v: 2.16, men: 3.07, plate
 const FINAL: Beats = { hit: 0.34, home: 1.15, away: 1.7, v: 2.5, men: 2.92, plates: [4.15, 4.7], keys: 6.32, lines: [6.87, 7.42, 7.97], mick: 9.06, hush: 11.78, go: 13.44 };
 /** The last three seconds of FULL's music: the fill, the silence, the riff. */
 const SHORT: Beats = { hit: 0.3, home: 0.59, away: 0.87, v: 1.15, men: 1.71, plates: [1.71, 1.71], keys: 1.71, lines: [], mick: 1.71, hush: 1.71, go: 3 };
-/** Scrum Call from 1:47.65: three slams, then the hook as they run back on. */
-const HALF: Beats = { hit: 0.3, home: 0.87, away: 0.87, v: 0.87, men: 2.4, plates: [2.4, 2.4], keys: 2.4, lines: [1.95], mick: 2.4, hush: 2.4, go: 3.28 };
+/** Scrum Call from 1:47.65: three slams, then the hook as they run back on.
+ * The line comes a beat before the third, to leave time to read it. */
+const HALF: Beats = { hit: 0.3, home: 0.87, away: 0.87, v: 0.87, men: 2.4, plates: [2.4, 2.4], keys: 2.4, lines: [1.42], mick: 2.4, hush: 2.4, go: 3.28 };
 
 export type IntroKind = 'full' | 'short' | 'half';
 

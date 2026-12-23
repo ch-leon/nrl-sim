@@ -2,8 +2,8 @@
 // on the key men in the sheds, slams again for the keys, and bursts as the riff lands. The two edges are cut to
 // lock into each other: one profile, one pixel across for one down, so they meet with no gap.
 import { beam, fireworks, FIREWORKS_S, puffs, rect } from './pixels';
-import { bust, keysCard, man, middle, names, placing, plate, SIDES, strap, type Frame, type Look } from './show';
-import { blend, BLEED, clamp01, easeOut, FIRE, glow, INK, inkOn, land, lerp, makeArt, shakeAt, type Stage } from './stage';
+import { bust, halfLine, keysCard, man, middle, names, placing, plate, SIDES, type Frame, type Look } from './show';
+import { blend, BLEED, clamp01, easeOut, glow, INK, inkOn, land, lerp, makeArt, shakeAt, type Stage } from './stage';
 
 /** The teeth: this deep each side of the middle, one every PITCH rows. */
 const DEPTH = 6;
@@ -126,6 +126,7 @@ export const shed: Look = {
       doors(s, colours, 0);
       if (show.kind !== 'full') matchup(f, mid); s.flush();
       s.wash(INK, 0.35 * easeOut((t - b.hush) / 0.12)); leak(s, k, thump);
+      if (show.score !== null) { middle(f, mid, Math.round(h * 0.5)); halfLine(f); } // the light stays behind what there is to read
     } else {
       doors(s, colours, open);
       if (open < 0.01 && t < b.men) matchup(f, mid);
@@ -159,7 +160,7 @@ function matchup(f: Frame, mid: number): void {
     if (k >= 1) placing(f, side, cx, top + Math.round(s.css(82)), room - 12);
   }
   middle(f, mid, Math.round(h * 0.5));
-  if (show.line) strap(s, show.line, Math.round((w - skipEdge(s) + 20) / 2), Math.round(h * 0.86), 20, land(t, b.lines[0]!, 0.18), { font: 'body', edge: FIRE, max: w - skipEdge(s) - 34 });
+  halfLine(f);
   occasion(f);
 }
 const skipEdge = (s: Stage): number => Math.ceil(s.css(92)) + s.right;

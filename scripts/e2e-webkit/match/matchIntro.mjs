@@ -86,15 +86,32 @@ function recordRuns() {
   } });
 }
 
-/** In the page: words cut off, off the screen or under Skip, on the card or the opener's canvas. */
+/**
+ * In the page: is the opener's card all there, and still? Its beats run on the page's clock, which falls behind
+ * on a busy machine, so the walk waits for the words and not for a time.
+ */
+function settled(card) {
+  const stage = document.querySelector('.nrl-intro-stage');
+  if (!stage || !document.querySelector(`[data-intro-card="${card}"]:not([hidden])`)) return false;
+  const said = stage.nrlSaid();
+  const line = document.querySelector('[data-intro-card="half"] p')?.textContent;
+  const there = { matchup: said.length >= 7 /* the occasion, and each side's names and place, which come up once they have landed */, 'key-men': said.length >= 6, keys: said.some((w) => w.text.startsWith('Mick: ')), half: said.some((w) => w.text === line) }[card];
+  const now = JSON.stringify(said.map((w) => [w.text, Math.round(w.x), Math.round(w.y)]));
+  const was = window.__settled;
+  if (!there || was?.now !== now) { window.__settled = { now, at: performance.now() }; return false; }
+  return performance.now() - was.at > 120;
+}
+
+/** In the page: words cut off, off the screen, under the notch, under Skip or over each other, on the card or the opener's canvas. */
 function cardProblems() {
   const card = document.querySelector('[data-match-intro] [data-intro-card]:not([hidden])');
   if (!card) return ['no card'];
   const out = [];
   const skip = document.querySelector('[data-intro-skip]').getBoundingClientRect();
   if (skip.height < 44) out.push('Skip is under 44 px');
+  const notch = parseFloat(document.documentElement.style.getPropertyValue('--nrl-safe-l')) || 0;
   const place = (text, r) => {
-    if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push(`"${text}" is off the screen`);
+    if (r.left < notch || r.top < 0 || r.right > innerWidth - notch + 0.5 || r.bottom > innerHeight + 0.5) out.push(`"${text}" is off the screen`);
     if (r.right > skip.left && r.left < skip.right && r.bottom > skip.top && r.top < skip.bottom) out.push(`"${text}" is under Skip`);
   };
   const stage = document.querySelector('.nrl-intro-stage');
@@ -105,6 +122,7 @@ function cardProblems() {
       place(w.text, { left: w.x, top: w.y, right: w.x + w.w, bottom: w.y + w.h });
       if (w.size < 11) out.push(`"${w.text}" is only ${w.size.toFixed(1)} px`);
     }
+    said.forEach((a, i) => { for (const b of said.slice(i + 1)) if (a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y + a.h * 0.2 < b.y + b.h * 0.8 && b.y + b.h * 0.2 < a.y + a.h * 0.8) out.push(`"${a.text}" is over "${b.text}"`); });
     const c = stage.getContext('2d');
     const seen = new Set();
     for (let i = 0; i < 60; i++) seen.add(c.getImageData(Math.floor(stage.width * ((i * 0.137) % 1)), Math.floor(stage.height * ((i * 0.291) % 1)), 1, 1).data.join());
@@ -121,13 +139,13 @@ function cardProblems() {
 
 export async function runMatchIntro(browser) {
   // Side by side: each is mostly waiting for its own cards.
-  const walks = [[844, 390, 'watched', 'shed'], [932, 430, 'watched', 'night'], [667, 375, 'watched', 'clash'], [667, 375, 'skipped', 'shed'], [956, 330, 'short', 'night'], [667, 375, 'reduced', null]]
-    .map(([W, H, how, look]) => walk(browser, W, H, how, look));
+  const walks = [[844, 390, 'watched', 'shed', 47], [874, 402, 'watched', 'night', 62], [852, 393, 'watched', 'clash', 59], [667, 375, 'watched', 'clash'], [667, 375, 'skipped', 'shed'], [956, 330, 'short', 'night'], [667, 375, 'reduced', null]]
+    .map((w) => walk(browser, ...w));
   return (await Promise.all(walks)).filter((ok) => !ok).length;
 }
 
-async function walk(browser, W, H, how, look) {
-  const OUT = join(OUT_ROOT, 'webkit', `match-intro-${how}${look ? `-${look}` : ''}`);
+async function walk(browser, W, H, how, look, notch = 0) {
+  const OUT = join(OUT_ROOT, 'webkit', `match-intro-${how}${look ? `-${look}` : ''}${notch ? '-notch' : ''}`);
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
@@ -144,11 +162,11 @@ async function walk(browser, W, H, how, look) {
   const check = (ok, what) => { if (!ok) problems.push(what); };
   const shot = (name) => page.screenshot({ path: join(OUT, `${name}.png`) });
   const read = () => page.evaluate(pitch);
-  const cardUp = async (name, wait = 900) => {
-    await page.waitForSelector(`[data-intro-card="${name}"]:not([hidden])`, { state: 'attached' });
-    await page.waitForTimeout(wait);
-    await shot(name);
+  const cardUp = async (name) => {
+    if (look) await page.waitForFunction(settled, name);
+    else { await page.waitForSelector(`[data-intro-card="${name}"]:not([hidden])`); await page.waitForTimeout(900); }
     for (const p of await page.evaluate(cardProblems)) check(false, `${name}: ${p}`);
+    await shot(name);
   };
   /** From nobody out to everyone on his spot, with the sim stood still. */
   const runOut = async (half) => {
@@ -157,6 +175,7 @@ async function walk(browser, W, H, how, look) {
     if (how !== 'reduced') {
       const { from, mid } = await kept('mid');
       await shot(`run-${half}`);
+      check(await page.locator('.nrl-mo-bar').evaluate((n) => getComputedStyle(n).visibility) === 'visible', `no match controls during run-out ${half}`);
       most = mid?.shown ?? 0; seen = mid?.inView ?? 0;
       check(mid?.running && mid.tick === from.tick, `the match moved on (${from.tick} to ${mid?.tick}) while they ran out`);
       check(seen >= 4, `only ${seen} men in view part-way through the run-out`);
@@ -176,6 +195,7 @@ async function walk(browser, W, H, how, look) {
     await toKickOff(page);
     // Every league played in before: no club is new. Not a saved past season, which the rest of the game would read.
     if (how === 'short') await page.evaluate(() => { window.__nrlState().history.some = () => true; });
+    if (notch) await page.evaluate((n) => { for (const side of 'lr') document.documentElement.style.setProperty(`--nrl-safe-${side}`, `${n}px`); }, notch);
     await page.evaluate(recordRuns);
     await kickOff(page);
     const kind = await page.locator('[data-match-intro]').getAttribute('data-match-intro');
@@ -187,7 +207,7 @@ async function walk(browser, W, H, how, look) {
       await page.touchscreen.tap(W / 2, H / 2);
       await page.waitForSelector('[data-intro-skip]', { state: 'detached' });
     } else {
-      for (const [card, wait] of how === 'short' ? [['matchup', 1300]] : [['matchup', 2300], ['key-men', 2300], ['keys', 3600]]) await cardUp(card, look ? wait : 900);
+      for (const card of how === 'short' ? ['matchup'] : ['matchup', 'key-men', 'keys']) await cardUp(card);
       const behind = await read();
       check(!behind || (behind.tick === 0 && behind.shown === 0), `behind the cards: ${JSON.stringify(behind)}`);
     }
@@ -197,7 +217,7 @@ async function walk(browser, W, H, how, look) {
       while (pb.breakKind !== 'half-time') pb.runner.step();
     });
     await page.locator('.nrl-mo-plan .nrl-mo-plan-go').tap();
-    await cardUp('half', look ? 1700 : 900);
+    await cardUp('half');
     notes.push(await runOut(2));
     await page.waitForSelector('[data-match-intro]', { state: 'detached' }); // the fire is out and the canvas gone
   } catch (err) {
@@ -205,6 +225,6 @@ async function walk(browser, W, H, how, look) {
     await shot('failure').catch(() => {});
   }
   await ctx.close();
-  log(`${problems.length ? 'FAIL' : 'ok '} match-intro ${how}${look ? ` ${look}` : ''} ${W}x${H}: ${notes.join('; ')}${problems.length ? ` — ${problems.join('; ')}` : ''}`);
+  log(`${problems.length ? 'FAIL' : 'ok '} match-intro ${how}${look ? ` ${look}` : ''} ${W}x${H}${notch ? ` notch ${notch}` : ''}: ${notes.join('; ')}${problems.length ? ` — ${problems.join('; ')}` : ''}`);
   return problems.length === 0;
 }

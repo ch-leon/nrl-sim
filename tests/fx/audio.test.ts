@@ -587,6 +587,15 @@ describe('AudioEngine (fake context)', () => {
       expect(engine.musicCue).toBeNull();
     });
 
+    it('asks once a week for a track that will not load, not on every change', async () => {
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => { fetched.push(url); return { ok: false }; }));
+      for (let i = 0; i < 5; i += 1) { bus.emit('state:changed', getState()); await settle(); }
+      expect(fetched).toHaveLength(1);
+      bus.emit('week:advanced', {} as never);
+      await settle();
+      expect(fetched).toHaveLength(2);
+    });
+
     it('a kick-off plays nothing by itself, and gets the second-half and win cues ready', async () => {
       kickOff();
       await settle();

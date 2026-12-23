@@ -139,6 +139,7 @@ function run(root: HTMLElement, kind: IntroKind, beats: Beats, cards: Card[], o:
       popBack();
       root.replaceChildren(root.firstElementChild!); // the opener's canvas
       root.setAttribute('data-match-intro', 'burst');
+      root.classList.remove('nrl-intro-over'); // Skip has gone: the match's own controls come back
       for (const a of ['role', 'aria-modal', 'aria-label', 'tabindex']) root.removeAttribute(a);
       opener.open();
     },

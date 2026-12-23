@@ -616,11 +616,14 @@ export class AudioEngine {
 
   /**
    * Have the next match's opening music decoded before its cards open: they start on the beat, so a track
-   * fetched then comes in late. Called on every state change, and does its work once a week.
+   * fetched then comes in late. Called on every state change, and does its work once a week: a load that
+   * fails waits for the match, which asks again.
    */
+  private introReady = false;
   readyIntroMusic(newWeek = false): void {
     if (!this.running || !musicAllowed() || (this.preview ?? getState().settings).muted) return;
-    if (!newWeek && this.musicBuffers.has('runout')) return;
+    if (!newWeek && this.introReady) return;
+    this.introReady = true;
     void this.loadMusic('runout');
     if (leagueSeasonView(getState())?.next?.stageKind === 'knockout') void this.loadMusic('walkout');
   }

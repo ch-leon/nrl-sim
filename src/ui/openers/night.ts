@@ -1,7 +1,7 @@
 // src/ui/openers/night.ts — lights out: the ground goes dark, spotlights find each side, then its key man, and
 // the towers bang on one after another as the riff lands.
 import { beam, fireworks, FIREWORKS_S, rect } from './pixels';
-import { bust, man, middle, names, placing, plate, SIDES, skipWide, strap, type Frame, type Look } from './show';
+import { bust, halfLine, lowLine, man, middle, names, placing, plate, SIDES, skipWide, strap, type Frame, type Look } from './show';
 import { BLEED, clamp01, easeOut, FIRE, glow, INK, land, lerp, scatter, shakeAt, type Stage } from './stage';
 import { occasion } from './shed';
 
@@ -24,17 +24,17 @@ export const night: Look = {
     if (t < b.men || show.kind !== 'full') {
       for (const side of SIDES) {
         const away = side === 'away'; const beat = b[side]; const u = t - beat; const lamp = away ? w - 30 : 30;
-        const x = away ? Math.round((w / 2 + w - skipWide(s) + 24) / 2) : Math.round((w / 2 + s.left) / 2); const cx = away ? Math.round(w * 0.75 - s.right / 2) : x;
+        const x = away ? Math.round((w / 2 + w - skipWide(s) + 24) / 2) : Math.round((w / 2 + s.left) / 2); const cx = away ? Math.round(w * 0.75 - s.right / 2) : x; const room = w / 2 - (away ? s.right : s.left);
         if (u < 0) { beam(s.g, lamp, w / 2 + Math.sin(t * 4 + (away ? 3 : 0)) * w * 0.4, h * 0.84 + Math.cos(t * 5) * 14, 36, tint[side], 1); continue; }
         beam(s.g, lamp, x, floor, 92, tint[side], quiet ? 0.6 : 1); beam(s.g, x + sway, x, floor, 74, '#ffffff', quiet ? 0.3 : 0.55);
         for (const [i, dx, y] of [[3, -68, -6], [4, 68, -6], [1, -36, -2], [2, 36, -2], [0, 0, 4]] as const) man(s, cast.man(side, i, 0), x + dx, floor + y, away);
-        names(f, side, cx, Math.round(h * 0.17), tint[side], w / 2 - 24, land(t, beat + 0.08, 0.12));
-        placing(f, side, cx, Math.round(h * 0.17) + Math.round(s.css(82)), w / 2 - 30);
+        names(f, side, cx, Math.round(h * 0.17), tint[side], room - 24, land(t, beat + 0.08, 0.12));
+        placing(f, side, cx, Math.round(h * 0.17) + Math.round(s.css(82)), room - 30);
         flare(s, u, tint[side]);
       }
       if (show.score !== null) middle(f, Math.round(w / 2), Math.round(h * 0.56));
       occasion(f);
-      if (show.line) strap(s, show.line, Math.round((w - skipWide(s) + 20) / 2), Math.round(h * 0.84), 20, land(t, b.lines[0]!, 0.18), { font: 'body', edge: FIRE, max: w - skipWide(s) - 34 });
+      halfLine(f);
     } else if (t < b.keys) {
       for (const [i, side] of SIDES.entries()) {
         const beat = i ? b.plates[1] - 0.3 : b.men; const u = t - beat; if (u < 0) continue;
@@ -48,8 +48,8 @@ export const night: Look = {
       beam(s.g, 30, w * 0.34, h * 0.94, 150, tint.home, 0.55); beam(s.g, w - 30, w * 0.66, h * 0.94, 150, tint.away, 0.55);
       const k = easeOut((t - b.keys) / 0.15);
       s.say('KEYS TO THE GAME', w / 2, Math.round(h * 0.13), 32, FIRE, { zoom: lerp(1.5, 1, k), alpha: k });
-      show.keys.forEach((text, i) => { const at = b.lines[i] ?? b.mick; const u = t - at; if (u >= 0) s.say(text, w / 2, Math.round(h * (0.31 + i * 0.155)), 23, u < 0.1 ? '#fff3b0' : '#ffffff', { font: 'label', max: w - 48, shadow: INK, zoom: lerp(1.12, 1, easeOut(u / 0.2)) }); });
-      const u = t - b.mick; if (u >= 0) strap(s, `Mick: ${show.mick}`, Math.round((w - skipWide(s) + 20) / 2), Math.round(h * 0.82), 17, easeOut(u / 0.2), { font: 'body', bg: '#f4f1e8', colour: INK, max: w - skipWide(s) - 34 });
+      show.keys.forEach((text, i) => { const at = b.lines[i] ?? b.mick; const u = t - at; if (u >= 0) s.say(text, w / 2, Math.round(h * (0.31 + i * 0.155)), 23, u < 0.1 ? '#fff3b0' : '#ffffff', { font: 'label', max: w - 48 - Math.max(s.left, s.right) * 2, shadow: INK, zoom: lerp(1.12, 1, easeOut(u / 0.2)) }); });
+      const u = t - b.mick; const low = lowLine(s); if (u >= 0) strap(s, `Mick: ${show.mick}`, low.x, Math.round(h * 0.82), 17, easeOut(u / 0.2), { font: 'body', bg: '#f4f1e8', colour: INK, max: low.max });
     }
     if (quiet) { // phones in the crowd, and one lamp warming up
       const k = clamp01((t - b.hush) / (b.go - b.hush));

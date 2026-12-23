@@ -40,7 +40,12 @@ export const SIDES = ['home', 'away'] as const;
 /** How far up the words can sit: clear of Skip and its margin. */
 export const skipTop = (s: Stage): number => s.h - Math.ceil(s.css(62));
 /** The width Skip takes off the right-hand edge. */
-export const skipWide = (s: Stage): number => Math.ceil(s.css(96)) + s.right;
+export const skipWide = (s: Pick<Stage, 'css' | 'right'>): number => Math.ceil(s.css(96)) + s.right;
+/** A line along the bottom, between the notch and Skip: its middle, and the most its words can take. */
+export function lowLine(s: Stage): { x: number; max: number } {
+  const from = s.left + 17; const to = s.w - skipWide(s) + 3;
+  return { x: Math.round((from + to) / 2), max: to - from - 20 };
+}
 
 /** A man standing on (x, floor), facing right unless `flip`. */
 export function man(s: Stage, art: HTMLCanvasElement | null, x: number, floor: number, flip: boolean): void {
@@ -59,14 +64,20 @@ export function bust(s: Stage, art: HTMLCanvasElement | null, x: number, floor: 
   g.restore();
 }
 
+/** Where a key man's plate rests: the two share what the notch and Skip leave, and never meet. */
+export function plateSpan(s: Pick<Stage, 'w' | 'left' | 'right' | 'css'>, side: Side): { x: number; w: number } {
+  const from = s.left + 22; const to = s.w - skipWide(s) - 5;
+  const w = Math.min(156, Math.floor((to - from - 20) / 2)); // 20: their slanted ends, and air
+  return { x: side === 'away' ? to - w : from, w };
+}
+
 /** His name, what he is, and his rating counting up. Lands on `beat`. */
 export function plate(f: Frame, side: Side, beat: number, edge?: string): void {
   const { s, show, t } = f; const m = show.men?.[side]; const k = land(t, beat, 0.18);
   if (!m || k <= 0) return;
   const right = side === 'away'; const dir = right ? 1 : -1;
-  const w = Math.min(156, Math.floor(s.w / 2) - 34 - (right ? s.right : s.left)); const h = Math.round(s.box(66));
-  // The away plate stops short of Skip.
-  const cx = Math.round((right ? s.w - skipWide(s) - 5 - w / 2 : s.left + 22 + w / 2) + dir * (1 - k) * s.w * 0.6);
+  const { x: rest, w } = plateSpan(s, side); const h = Math.round(s.box(66));
+  const cx = Math.round(rest + w / 2 + dir * (1 - k) * s.w * 0.6);
   const cy = s.h - Math.round(h / 2) - 6;
   const box = Math.round(h * 0.95); const at = right ? cx - w / 2 + box / 2 : cx + w / 2 - box / 2; const colour = show[side].colour;
   s.over((g) => { board(g, cx, cy, w, h, INK, edge ?? colour); slab(g, at - box / 2 - h / 8, cy - h / 2, box, h, colour); });
@@ -93,7 +104,7 @@ export function placing(f: Frame, side: Side, x: number, y: number, max: number)
 /** A line of words on its own board, slid in from one side by `k`. */
 export function strap(s: Stage, text: string, cx: number, cy: number, css: number, k: number, o: SayOptions & { bg?: string; colour?: string; edge?: string; from?: 1 | -1; tall?: number } = {}): void {
   if (k <= 0) return;
-  const max = o.max ?? s.w - 48; const m = s.measure(text, css, { ...o, max });
+  const max = o.max ?? s.w - 48 - Math.max(s.left, s.right) * 2; const m = s.measure(text, css, { ...o, max });
   const x = Math.round(cx + (o.from ?? 1) * (1 - k) * s.w); const h = Math.round(o.tall ?? m.h * 1.65);
   s.over((g) => board(g, x, cy, Math.ceil(m.w) + 20, h, o.bg ?? INK, o.edge ?? INK));
   s.say(text, x, cy, css, o.colour ?? '#ffffff', { ...o, max });
@@ -105,8 +116,15 @@ export function keysCard(f: Frame, colours: readonly [string, string]): void {
   const title = easeOut((t - b.keys) / 0.15); if (title <= 0) return;
   strap(s, 'KEYS TO THE GAME', mid, Math.round(h * 0.13), 24, 1, { bg: FIRE, colour: INK, zoom: lerp(1.5, 1, title) });
   show.keys.forEach((text, i) => strap(s, text, mid, Math.round(h * (0.31 + i * 0.155)), 20, land(t, b.lines[i] ?? b.mick, 0.18), { font: 'body', from: i % 2 ? 1 : -1, edge: colours[i % 2]! }));
-  const k = land(t, b.mick, 0.18);
-  if (k > 0) strap(s, `Mick: ${show.mick}`, Math.round((w - skipWide(s) + 20) / 2), Math.round(h * 0.82 + (1 - k) * 60), 17, 1, { font: 'body', bg: '#f4f1e8', colour: INK, max: w - skipWide(s) - 34 });
+  const k = land(t, b.mick, 0.18); const low = lowLine(s);
+  if (k > 0) strap(s, `Mick: ${show.mick}`, low.x, Math.round(h * 0.82 + (1 - k) * 60), 17, 1, { font: 'body', bg: '#f4f1e8', colour: INK, max: low.max });
+}
+
+/** The second half's one thing to say. Drawn again over whatever comes over the card, so there is time to read it. */
+export function halfLine(f: Frame): void {
+  const { s, show, t } = f; if (!show.line) return;
+  const low = lowLine(s);
+  strap(s, show.line, low.x, Math.round(s.h * 0.85), 20, land(t, show.beats.lines[0]!, 0.18), { font: 'body', edge: FIRE, max: low.max });
 }
 
 /** The v, spun in, or the score, at (x, y). */

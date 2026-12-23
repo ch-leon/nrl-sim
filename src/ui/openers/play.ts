@@ -65,7 +65,15 @@ export function playOpener(root: HTMLElement, o: OpenerOptions): OpenerRun {
     canvas.remove();
     canvas.width = canvas.height = 0; // Safari keeps a canvas's memory until it is told
   };
-  const frame = (): void => {
+  /** A frame went wrong: give up the canvas, but never the match. */
+  const fail = (err: unknown): void => {
+    console.warn('match opener', err);
+    close();
+    if (opened !== null) o.onOver();
+    else if (!due) { due = true; o.onDue(); }
+  };
+  const frame = (): void => { try { draw(); } catch (err) { fail(err); } };
+  const draw = (): void => {
     if (over) return;
     fit();
     const now = performance.now(); const gone = (now - began) / 1000;
@@ -83,10 +91,11 @@ export function playOpener(root: HTMLElement, o: OpenerOptions): OpenerRun {
   };
   // For the phone check: the words in the last frame.
   (canvas as HTMLCanvasElement & { nrlSaid?: () => unknown }).nrlSaid = () => stage.said;
-  frame();
+  try { draw(); } catch (err) { close(); throw err; } // the still cards can still go up
   return {
     open: () => {
-      if (opened !== null || over) return;
+      if (over) { o.onOver(); return; }
+      if (opened !== null) return;
       last = document.createElement('canvas'); last.width = canvas.width; last.height = canvas.height;
       last.getContext('2d')?.drawImage(canvas, 0, 0);
       opened = performance.now();
