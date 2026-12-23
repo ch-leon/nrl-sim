@@ -15,6 +15,7 @@ import {
   CROWD_EASE,
   crowdCutoff,
   SFX_SAMPLES,
+  CROWD_BASE,
   CROWD_LOOP,
   crowdForGoalKick,
   AudioEngine,
@@ -273,6 +274,7 @@ describe('AudioEngine (fake context)', () => {
     engine.dispose();
     bus.clear();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   /** Wake the context and wait for the recordings. */
@@ -315,6 +317,7 @@ describe('AudioEngine (fake context)', () => {
     await settle();
     expect(fake.played).toEqual([]);
     serveAudio();
+    fake.currentTime += 2;
     engine.playSfx('whistle'); // asks for it again
     await settle();
     expect(fake.played).toEqual([]);
@@ -322,7 +325,7 @@ describe('AudioEngine (fake context)', () => {
     expect(fake.played).toEqual(['whistle']);
   });
 
-  it('gives up on a recording that never loads instead of asking at every tackle', async () => {
+  it('waits longer each time for a recording that will not load, and gets it once the network is back', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
     await wake();
     for (let i = 0; i < 10; i += 1) {
@@ -332,6 +335,13 @@ describe('AudioEngine (fake context)', () => {
     }
     const asked = vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/tackle-1.m4a'));
     expect(asked).toHaveLength(3);
+    serveAudio();
+    fake.currentTime += 60;
+    engine.playSfx('tackle');
+    await settle();
+    fake.currentTime += 1;
+    engine.playSfx('tackle');
+    expect(fake.played).toHaveLength(1);
   });
 
   it('starts the crowd when its recording arrives after kick-off, unless the match is over by then', async () => {
@@ -389,14 +399,27 @@ describe('AudioEngine (fake context)', () => {
     expect(getState().settings.muted).toBe(false);
   });
 
-  it('a muted game downloads no recordings until it is unmuted', async () => {
+  it('a muted game downloads no recordings, match or not, until it is unmuted, then misses nothing', async () => {
+    engine.subscribeBus();
     engine.setMuted(true);
     await wake();
+    bus.emit('match:event', { t: 0, kind: 'run', teamId: 'player' });
+    await settle();
     expect(fetch).not.toHaveBeenCalled();
     engine.setMuted(false);
-    engine.playSfx('click');
     await settle();
-    expect(fetch).toHaveBeenCalled();
+    expect(engine.crowdGain).not.toBeNull();
+    engine.playSfx('build');
+    expect(fake.played).toHaveLength(1);
+  });
+
+  it('the crowd starts at its own brightness, not at the default a browser gives the filter', async () => {
+    await wake();
+    // As in a browser: a scheduled value does not show in .value yet.
+    const frequency = { ...makeParam(350), setValueAtTime: vi.fn() };
+    vi.spyOn(fake, 'createBiquadFilter').mockReturnValue({ type: 'lowpass', frequency, Q: makeParam(), connect: vi.fn() });
+    engine.startCrowd();
+    expect(frequency.setValueAtTime).toHaveBeenLastCalledWith(crowdCutoff(CROWD_BASE), fake.currentTime);
   });
 
   it('keeps commentary behind the master mute and ducks the crowd on a separate gain', async () => {
@@ -781,6 +804,20 @@ describe('AudioEngine (fake context)', () => {
     expect(introCue({ half: 2 })).toBe('restart');
     expect(MUSIC_CUES.premiership.rank).toBeGreaterThan(MUSIC_CUES.win.rank);
     for (const cue of ['walkout', 'runout', 'restart'] as const) expect(MUSIC_CUES.win.rank).toBeGreaterThan(MUSIC_CUES[cue].rank);
+  });
+
+  it('dispose can let the last sound fade before it closes the context', async () => {
+    vi.useFakeTimers();
+    const gains = vi.spyOn(fake, 'createGain');
+    const eng = new AudioEngine(fake as unknown as AudioContext);
+    const master = gains.mock.results[0]!.value.gain as FakeParam;
+    await eng.resume();
+    eng.dispose(2);
+    expect(master.linearRampToValueAtTime).toHaveBeenLastCalledWith(0, fake.currentTime + 2);
+    vi.advanceTimersByTime(1900);
+    expect(fake.state).toBe('running');
+    vi.advanceTimersByTime(200);
+    expect(fake.state).toBe('closed');
   });
 
   it('dispose closes the context and unsubscribes handlers', async () => {

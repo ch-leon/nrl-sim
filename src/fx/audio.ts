@@ -3,7 +3,7 @@ import { changesRow } from '../ui/whatsNew';
 import { clubLoopOn } from '../systems/clubLoop';
 // src/fx/audio.ts — the sound effects and the match crowd. See BAK-200 (WU-13)
 // and ARCHITECTURE §4 (settings) / §5 (event bus). Every sound is a recording in
-// public/audio/sfx, cut by scripts/sfx-cuts.mjs; sources and licences are in
+// public/audio/sfx, cut by scripts/sfx-cuts.sh; sources and licences are in
 // docs/audio-credits.md. Nothing is synthesised.
 //
 // Design notes for testability & the browser autoplay policy:
@@ -335,8 +335,8 @@ async function closeFailedContext(ctx: AudioContext, watchStartup = true): Promi
   }
 }
 
-/** How many times a recording that will not load is asked for. */
-const SAMPLE_TRIES = 3;
+/** Longest wait, in seconds, before a recording that will not load is asked for again. The first is 2 s, then it doubles. */
+const SAMPLE_RETRY_MAX = 60;
 /** Seconds one reaction from the stands takes to give way to the next. */
 const REACTION_FADE = 0.4;
 const SFX_GAP = 0.05; // the same SFX again within this many seconds is dropped (one burst, one sound)
@@ -359,8 +359,8 @@ export class AudioEngine {
   private sfxCount = 0;
   /** Decoded recordings by file name; null while loading or after a failed load. */
   private samples = new Map<string, AudioBuffer | null>();
-  /** Loads tried per file, so one that never arrives is not asked for at every tackle (SAMPLE_TRIES). */
-  private sampleTries = new Map<string, number>();
+  /** Loads tried per file and when the next is allowed, so one that never arrives is not asked for at every tackle. */
+  private sampleTries = new Map<string, { tries: number; next: number }>();
   /** Which take each sound plays next. */
   private nextTake = new Map<SfxName, number>();
   /** The stands' reaction sounding now. */
@@ -436,7 +436,7 @@ export class AudioEngine {
         /* refused outside a gesture: the unlock listeners try again on the next tap */
       }
     }
-    if (this.running && !this.isMuted) this.loadSamples();
+    this.loadSamples();
   }
 
   /** Call `fn` whenever the context drops to suspended or interrupted. Returns the unsubscribe. */
@@ -470,6 +470,7 @@ export class AudioEngine {
     const target = masterGainFor(this.preview ?? getState().settings);
     this.master.gain.setValueAtTime(target, this.ctx.currentTime);
     if (!this.preview) writeSoundPrefs(getState().settings);
+    this.loadSamples(); // the game may have just been unmuted
   }
 
   private get isMuted(): boolean {
@@ -477,17 +478,18 @@ export class AudioEngine {
   }
 
   /**
-   * Fetch and decode the recordings, once each; a failed one is tried again next time this is called, SAMPLE_TRIES times in all.
-   * They are small (a few hundred KB in all) and must be ready before the moment they belong to. Off under
-   * browser automation, like the music (musicAllowed).
+   * Fetch and decode the recordings, once each; a failed one is asked for again after a wait (SAMPLE_RETRY_MAX).
+   * They are small (a few hundred KB in all) and must be ready before the moment they belong to. Not while the
+   * game is muted or the context is asleep. Off under browser automation, like the music (musicAllowed).
    */
   loadSamples(): void {
-    if (!this.ctx || !musicAllowed()) return;
+    if (!this.ctx || !this.running || this.isMuted || !musicAllowed()) return;
+    const now = this.ctx.currentTime;
     const files = new Set([CROWD_LOOP.file, ...Object.values(SFX_SAMPLES).flatMap((s) => s.files)]);
     for (const file of files) {
-      const tries = this.sampleTries.get(file) ?? 0;
-      if (this.samples.has(file) || tries >= SAMPLE_TRIES) continue;
-      this.sampleTries.set(file, tries + 1);
+      const { tries, next } = this.sampleTries.get(file) ?? { tries: 0, next: 0 };
+      if (this.samples.has(file) || now < next) continue;
+      this.sampleTries.set(file, { tries: tries + 1, next: now + Math.min(SAMPLE_RETRY_MAX, 2 ** (tries + 1)) });
       this.samples.set(file, null);
       void this.loadCommentaryClip(`${import.meta.env.BASE_URL}audio/sfx/${file}.m4a`).then((buffer) => {
         if (!buffer) {
@@ -664,7 +666,7 @@ export class AudioEngine {
     // sounds at one moment. The first of a kind in the moment is enough (QA finding 16).
     const last = this.sfxStarted.get(name);
     if (last !== undefined && now - last < SFX_GAP) return;
-    this.loadSamples(); // already done unless the game was muted when audio woke
+    this.loadSamples(); // already done, unless some would not load
     const sample = SFX_SAMPLES[name];
     const take = this.nextTake.get(name) ?? 0;
     const buffer = this.samples.get(sample.files[take % sample.files.length]!);
@@ -741,9 +743,9 @@ export class AudioEngine {
     src.loopEnd = CROWD_LOOP.start + CROWD_LOOP.seconds;
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(crowdCutoff(CROWD_BASE), now);
+    // Set, not scheduled: setCrowdBase ramps from what .value reads now, and a scheduled value does not show there yet.
+    filter.frequency.value = crowdCutoff(CROWD_BASE);
     const gain = this.ctx.createGain();
-    // Set, not scheduled: setCrowdBase ramps from what .value reads now, and a scheduled 0 still reads as 1.
     gain.gain.value = 0;
     src.connect(filter);
     filter.connect(gain);
@@ -884,8 +886,8 @@ export class AudioEngine {
     this.timers.add(t);
   }
 
-  /** Tear down: unsubscribe bus handlers, close context. */
-  dispose(): void {
+  /** Tear down: unsubscribe bus handlers, then close the context, after `fade` seconds if a sound should finish softly. */
+  dispose(fade = 0): void {
     if (this.disposed) return;
     this.disposed = true;
     for (const off of this.unsubs) off();
@@ -893,9 +895,14 @@ export class AudioEngine {
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
     this.crowd = null;
-    if (this.ctx && this.ctx.state !== 'closed') {
-      void this.ctx.close();
-    }
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed') return;
+    if (fade > 0 && this.master && this.running) {
+      const g = this.master.gain;
+      g.setValueAtTime(g.value, ctx.currentTime);
+      g.linearRampToValueAtTime(0, ctx.currentTime + fade);
+      setTimeout(() => void ctx.close(), fade * 1000);
+    } else void ctx.close();
   }
 
   /** Wire bus subscriptions (called by initAudio). Records unsubscribers. */

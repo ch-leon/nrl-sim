@@ -79,7 +79,7 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
         document.removeEventListener('visibilitychange',hide);
         this.card?.close();
         this.biff?.close();
-        audio?.dispose();
+        audio?.dispose(2); // the crowd is still reacting to the result
         title.style.removeProperty('display');
         this.game.destroy(true);
         if (broadcast.run.result) showEnding(page,broadcast.run);

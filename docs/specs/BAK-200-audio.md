@@ -169,7 +169,7 @@ until `bootLab` creates a state and calls `initAudio()`.
   table is the mix. Sounds heard often have several takes and play them in turn.
 - **Loading.** All of them load when audio first wakes (about 830 KB, precached by the service worker), or
   on unmuting if the game was muted. A sound whose file has not arrived is dropped, not played late; a file
-  that fails is asked for three times. Off under browser automation, like the music.
+  that fails is asked for again after 2 s, then 4 s, doubling to a minute. Off under browser automation, like the music.
 - **The stands have one voice.** Roar, cheer, ooh, groan and applause fade each other out over 0.4 s, so a
   skipped match is one reaction. They sit on the crowd's bus, so commentary ducks them.
 - **Kicks at goal.** The posts' "ting" is gone: the stands answer 0.6 s after the boot. Ours over is a cheer
