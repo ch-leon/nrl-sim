@@ -1,6 +1,6 @@
-// The match intros (docs/specs/match-intros.md) in a real career match on a phone: the cards, both sides
-// running out of the tunnel to the kick-off, and the second half's slab and run back. Watched right
-// through, skipped, the short one, and under reduced motion. Other walks go without them (matchIntro.ts).
+// The match intros (docs/specs/match-intros.md) in a real career match on a phone: each of the three openers,
+// both sides running out of the tunnel to the kick-off, and the second half's opener and run back. Watched right
+// through, skipped, the short one, and the still cards under reduced motion. Other walks go without them (matchIntro.ts).
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, setupStep } from '../common.mjs';
@@ -86,37 +86,56 @@ function recordRuns() {
   } });
 }
 
-/** In the page: words cut off or off the screen on the card that is up. */
+/** In the page: words cut off, off the screen or under Skip, on the card or the opener's canvas. */
 function cardProblems() {
   const card = document.querySelector('[data-match-intro] [data-intro-card]:not([hidden])');
   if (!card) return ['no card'];
   const out = [];
   const skip = document.querySelector('[data-intro-skip]').getBoundingClientRect();
+  if (skip.height < 44) out.push('Skip is under 44 px');
+  const place = (text, r) => {
+    if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push(`"${text}" is off the screen`);
+    if (r.right > skip.left && r.left < skip.right && r.bottom > skip.top && r.top < skip.bottom) out.push(`"${text}" is under Skip`);
+  };
+  const stage = document.querySelector('.nrl-intro-stage');
+  if (stage) {
+    const said = stage.nrlSaid();
+    if (!said.length) out.push('no words on the opener');
+    for (const w of said) {
+      place(w.text, { left: w.x, top: w.y, right: w.x + w.w, bottom: w.y + w.h });
+      if (w.size < 11) out.push(`"${w.text}" is only ${w.size.toFixed(1)} px`);
+    }
+    const c = stage.getContext('2d');
+    const seen = new Set();
+    for (let i = 0; i < 60; i++) seen.add(c.getImageData(Math.floor(stage.width * ((i * 0.137) % 1)), Math.floor(stage.height * ((i * 0.291) % 1)), 1, 1).data.join());
+    if (seen.size < 4) out.push(`the opener is blank (${seen.size} colours)`);
+    return out;
+  }
   for (const n of card.querySelectorAll('b, span, small, li, p, h2, i')) {
     if (!n.textContent.trim()) continue;
-    const r = n.getBoundingClientRect();
-    if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push(`"${n.textContent}" is off the screen`);
+    if (!n.children.length) place(n.textContent, n.getBoundingClientRect());
     if (n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline') out.push(`"${n.textContent}" is cut off`);
-    if (!n.children.length && r.right > skip.left && r.left < skip.right && r.bottom > skip.top && r.top < skip.bottom) out.push(`"${n.textContent}" is under Skip`);
   }
-  if (skip.height < 44) out.push('Skip is under 44 px');
   return out;
 }
 
 export async function runMatchIntro(browser) {
   // Side by side: each is mostly waiting for its own cards.
-  const walks = [[844, 390, 'watched'], [667, 375, 'skipped'], [956, 330, 'short'], [667, 375, 'reduced']].map(([W, H, how]) => walk(browser, W, H, how));
+  const walks = [[844, 390, 'watched', 'shed'], [932, 430, 'watched', 'night'], [667, 375, 'watched', 'clash'], [667, 375, 'skipped', 'shed'], [956, 330, 'short', 'night'], [667, 375, 'reduced', null]]
+    .map(([W, H, how, look]) => walk(browser, W, H, how, look));
   return (await Promise.all(walks)).filter((ok) => !ok).length;
 }
 
-async function walk(browser, W, H, how) {
-  const OUT = join(OUT_ROOT, 'webkit', `match-intro-${how}`);
+async function walk(browser, W, H, how, look) {
+  const OUT = join(OUT_ROOT, 'webkit', `match-intro-${how}${look ? `-${look}` : ''}`);
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
     ...(how === 'reduced' ? { reducedMotion: 'reduce' } : {}), ...(how === 'watched' ? { recordVideo: { dir: OUT, size: { width: W, height: H } } } : {}) });
   await ctx.addInitScript(closeWeekSummary);
   await ctx.addInitScript(() => localStorage.setItem('nrlsim.matchIntro', 'on'));
+  // Each opener follows the one before it, so ask for this walk's by naming that one.
+  if (look) await ctx.addInitScript((last) => localStorage.setItem('nrlsim.matchOpener', last), { shed: 'clash', night: 'shed', clash: 'night' }[look]);
   await ctx.addInitScript(`window.__pitch = ${pitch}`);
   const page = await ctx.newPage();
   page.setDefaultTimeout(30000);
@@ -125,9 +144,9 @@ async function walk(browser, W, H, how) {
   const check = (ok, what) => { if (!ok) problems.push(what); };
   const shot = (name) => page.screenshot({ path: join(OUT, `${name}.png`) });
   const read = () => page.evaluate(pitch);
-  const cardUp = async (name) => {
-    await page.waitForSelector(`[data-intro-card="${name}"]:not([hidden])`);
-    await page.waitForTimeout(900);
+  const cardUp = async (name, wait = 900) => {
+    await page.waitForSelector(`[data-intro-card="${name}"]:not([hidden])`, { state: 'attached' });
+    await page.waitForTimeout(wait);
     await shot(name);
     for (const p of await page.evaluate(cardProblems)) check(false, `${name}: ${p}`);
   };
@@ -161,12 +180,14 @@ async function walk(browser, W, H, how) {
     await kickOff(page);
     const kind = await page.locator('[data-match-intro]').getAttribute('data-match-intro');
     check(kind === (how === 'short' ? 'short' : 'full'), `the ${kind} intro came up`);
+    check(!!(await page.locator('.nrl-intro-stage').count()) === !!look, look ? 'no opener, only still cards' : 'an animated opener under reduced motion');
+    if (look) check(await page.evaluate(() => localStorage.getItem('nrlsim.matchOpener')) === look, `the opener was not ${look}`);
     if (how === 'skipped') {
       await page.waitForTimeout(500);
       await page.touchscreen.tap(W / 2, H / 2);
-      await page.waitForSelector('[data-match-intro]', { state: 'detached' });
+      await page.waitForSelector('[data-intro-skip]', { state: 'detached' });
     } else {
-      for (const card of how === 'short' ? ['matchup'] : ['matchup', 'key-men', 'keys']) await cardUp(card);
+      for (const [card, wait] of how === 'short' ? [['matchup', 1300]] : [['matchup', 2300], ['key-men', 2300], ['keys', 3600]]) await cardUp(card, look ? wait : 900);
       const behind = await read();
       check(!behind || (behind.tick === 0 && behind.shown === 0), `behind the cards: ${JSON.stringify(behind)}`);
     }
@@ -176,13 +197,14 @@ async function walk(browser, W, H, how) {
       while (pb.breakKind !== 'half-time') pb.runner.step();
     });
     await page.locator('.nrl-mo-plan .nrl-mo-plan-go').tap();
-    await cardUp('half');
+    await cardUp('half', look ? 1700 : 900);
     notes.push(await runOut(2));
+    await page.waitForSelector('[data-match-intro]', { state: 'detached' }); // the fire is out and the canvas gone
   } catch (err) {
     problems.push(`threw: ${err.message.split('\n')[0]}`);
     await shot('failure').catch(() => {});
   }
   await ctx.close();
-  log(`${problems.length ? 'FAIL' : 'ok '} match-intro ${how} ${W}x${H}: ${notes.join('; ')}${problems.length ? ` — ${problems.join('; ')}` : ''}`);
+  log(`${problems.length ? 'FAIL' : 'ok '} match-intro ${how}${look ? ` ${look}` : ''} ${W}x${H}: ${notes.join('; ')}${problems.length ? ` — ${problems.join('; ')}` : ''}`);
   return problems.length === 0;
 }
