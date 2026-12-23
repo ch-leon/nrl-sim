@@ -32,6 +32,7 @@ export function annualLeagueEntry(source: GameState, fields: LeagueFields, recei
     ...rolled, season, week: 1, preseason: 0, capAccount: leagueEntryAccount(source.capAccount, ranks.get(source.clubId)!),
     miniMissions: { ...openMiniMissions(season), results: rolled.miniMissions.results,
       ...(rolled.miniMissions.conditioning ? { conditioning:rolled.miniMissions.conditioning } : {}),
+      ...(rolled.miniMissions.episodes ? { episodes:rolled.miniMissions.episodes } : {}),
       ...(rolled.miniMissions.exchanges ? { exchanges:rolled.miniMissions.exchanges } : {}),
       ...(rolled.miniMissions.lessons ? { lessons:rolled.miniMissions.lessons } : {}),
       ...(rolled.miniMissions.discoveries ? { discoveries: rolled.miniMissions.discoveries } : {}) },

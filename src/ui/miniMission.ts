@@ -68,7 +68,18 @@ export function openMiniMission(runKey: string, from?: MiniMissionOrigin): void 
 export function miniMissionCount(v: MiniMissionView, count = v.earned) {
   if (v.choice?.kind === 'junior') return v.deadline;
   if (v.run.terms.kind === 'rivalUnsettled') return !v.earned ? `${count}/1 beside` : `${count-1}/2 at prop`;
-  return `${count}/${v.target}`;
+  return `${count}/${v.target}${v.votes ? ' votes' : ''}`;
+}
+
+const firstName = (name: string) => name.split(' ')[0];
+/** The swap this week's vote asks for: "Beau in for Reece". */
+export function voteSwap(v: MiniMissionView) {
+  const vote = v.votes?.[v.run.used];
+  return vote && `${firstName(vote.reserve.name)} in for ${firstName(vote.starter.name)}`;
+}
+export function episodeLabel(v: MiniMissionView) {
+  const last = v.episodes[v.episodes.length - 1];
+  return last && `Open ${firstName(last.player.name)}’s episode`;
 }
 
 export function lessonProgress(v: MiniMissionView) {
@@ -98,6 +109,10 @@ function shortNext(v: MiniMissionView) {
     const teacher = v.people[1].name.split(' ')[0];
     const step = v.earned ? `Start ${recruit} at prop` : `${recruit} at second row with ${teacher} at prop`;
     return v.blocked ? `Paused · ${step}` : step;
+  }
+  if (v.votes) {
+    if (v.outcome) return `${v.status} · ${episodeLabel(v) ?? 'View log'}`;
+    return v.blocked ? v.next : `${voteSwap(v)}${v.projected > v.earned ? ' · Ready' : ''}`;
   }
   if (v.choice || v.blocked) return v.next;
   if (v.outcome) return `${v.status} · View log`;
@@ -174,7 +189,7 @@ export function miniMissionHome(v: MiniMissionView, from?: MiniMissionOrigin) {
   const {run} = v;
   const key = run.terms.runKey;
   const active = run.phase === 'active';
-  const when = v.unit === 'training' ? `${xpText(v.forgoneXp)} XP forgone` : v.status === 'Final chance' && v.remaining === 1 ? 'Final chance' : miniMissionTime(v);
+  const when = v.unit === 'training' ? `${xpText(v.forgoneXp)} XP forgone` : v.status === 'Final chance' && v.remaining === 1 ? v.votes ? 'Final vote' : 'Final chance' : miniMissionTime(v);
   const label = [v.title, miniMissionCount(v), v.next, v.subject?.position, active && miniMissionTime(v), active && v.deadline].filter(Boolean).join('. ');
   const task = button('', () => { if (task.isConnected) openMiniMission(key, from); }, {class:'nrl-mini-home'});
   task.setAttribute('data-mini-home','');

@@ -918,6 +918,12 @@ export abstract class LiveBase {
   protected abstract startDropOut(side: Side): void;
   protected abstract startScrum(side: Side, mark: Vec, cause: import('../scrum').ScrumCause): void;
   protected abstract penalize(spot: Vec, why: string, culprit: Player, kind: 'offside' | 'high' | 'kickoff', trait?: string): boolean;
+  /** Tell the cameras where the wiped passage began, on the whistle that ended it. */
+  protected markCalledBack(from: number, first: number): void {
+    const whistle = this.events.slice(first).find(e => e.kind === 'scrum' || e.kind === 'penalty' && e.recalled);
+    if (this.observing && whistle) whistle.calledBackFrom = Math.min(from, whistle.calledBackFrom ?? from);
+  }
+
   protected abstract recallAdvantage(): boolean;
   protected abstract settleTackleAdvantage(carrier: Player): boolean;
   protected abstract takePenalty(award: Side, mark: Vec, choice: PenaltyChoice): void;

@@ -6,7 +6,7 @@ import { TICK_S } from '../core/engine';
 import { toFieldPt } from '../core/field';
 import type { ClockSnap, Side, SimEvent } from '../core/snapshot';
 import type { Vec } from '../core/vec';
-import type { KickKind, MatchEvent, MatchEventKind, MissionEvidence, MissionFixture } from '../../sim/events';
+import { FEATURED_KINDS, type FeaturedPlay, type KickKind, type MatchEvent, type MatchEventKind, type MissionEvidence, type MissionFixture } from '../../sim/events';
 
 /** The post-tick position and clock fields used to turn sim events into match events. */
 export interface MatchEventFrame {
@@ -27,6 +27,21 @@ export function recordMissionPlay(out: MissionEvidence[], fixture: MissionFixtur
   const {competitionId,fixtureId,season,week} = fixture;
   out.push({...play,competitionId,fixtureId,season,week,teamId,tick:e.tick,
     minute:Math.floor(matchSeconds / 60),second:Math.floor(matchSeconds % 60)});
+}
+
+/** The fans' pick, from the sim's own event for him. A name on a commentary line
+ * is no proof. MatchRecorder drops a play the referee later calls back. */
+export function featuredPlay(fixture: MissionFixture, teamId: string, e: SimEvent, matchSeconds: number): FeaturedPlay | undefined {
+  if (!fixture.featuredId || e.playerId !== fixture.featuredId || teamId !== fixture.teamId || e.recalled) return;
+  const atGoal = e.kind === 'conversion' || e.kind === 'penalty-goal' || e.kind === 'field-goal';
+  const name = atGoal && e.detail !== 'good' ? `${e.kind}-missed`
+    : e.kind === 'error' && e.detail === 'forward-pass' ? e.detail : e.kind;
+  const kind = FEATURED_KINDS.find(k => k === name);
+  if (!kind) return;
+  const {competitionId,fixtureId,season,week} = fixture;
+  return {actorId:e.playerId,kind,...(kind === 'offload' && e.receiverId ? {receiverId:e.receiverId} : {}),
+    competitionId,fixtureId,season,week,teamId,tick:e.tick,
+    minute:Math.floor(matchSeconds / 60),second:Math.floor(matchSeconds % 60)};
 }
 
 /** Sim event kinds that have a contract counterpart; the rest stay lab-only for now. */

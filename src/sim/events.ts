@@ -49,6 +49,8 @@ export interface MatchInjury {
 export interface MissionFixture {
   /** Observe the actual starter only for a youngster's bench step. */
   coverId?: string;
+  /** The fans' pick starting today. Film the first thing he does (#1363). */
+  featuredId?: string;
   walls?: {actorId:string; name:string; label:string}[];
   competitionId: string; fixtureId: string; season: number; week: number; teamId: string;
   lessons: { actorId: string; skill: LessonSkill; teacher: string; pupil: string }[];
@@ -59,7 +61,17 @@ export type MissionPlay = { actorId: string } & (
   | { skill: 'finisher'; kind: 'step' | 'break-tackle' | 'fend'; defenderId: string }
   | { skill: 'brickWall'; kind: 'team-tackle'; teammateId: string; teammate: string }
 );
-export type MissionEvidence = MissionPlay & Omit<MissionFixture,'lessons'|'coverId'|'walls'> & { tick: number; minute: number; second: number };
+export type MissionEvidence = MissionPlay & Omit<MissionFixture,'lessons'|'coverId'|'featuredId'|'walls'> & { tick: number; minute: number; second: number };
+
+/** What the cameras can say about the fans' pick. A kick at goal keeps its result. */
+export const FEATURED_KINDS = ['tackle','big-hit','held-up','run-down','strip','intercept','charge-down','dart','step','fend',
+  'break-tackle','line-break','offload','kick','40-20','regather','try','conversion','conversion-missed','penalty-goal',
+  'penalty-goal-missed','field-goal','field-goal-missed','error','forward-pass','drop','penalty'] as const;
+export type FeaturedKind = typeof FEATURED_KINDS[number];
+/** His first recorded involvement, resolved by ID as it happened. */
+export interface FeaturedPlay extends Omit<MissionFixture,'lessons'|'coverId'|'featuredId'|'walls'> {
+  actorId: string; kind: FeaturedKind; receiverId?: string; tick: number; minute: number; second: number;
+}
 
 /** Aggregate team profile a match is played from (built from squad or rival, src/match/league/sheets.ts). */
 export interface TeamSheet {
@@ -146,6 +158,8 @@ export interface MatchEvent {
 export interface MatchResult {
   /** Independent of stat folds. One first play per eligible actor and skill. */
   missionEvidence?: MissionEvidence[];
+  /** The first thing the fans' pick did, when the match recorded one. */
+  featuredPlay?: FeaturedPlay;
   homeScore: number;
   awayScore: number;
   events: MatchEvent[];

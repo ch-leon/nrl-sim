@@ -1,0 +1,104 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { getState, setState } from '../../src/core/state';
+import { setCareerNamespace } from '../../src/core/storage/local';
+import { decisionViews, openDecisions } from '../../src/ui/decisions';
+import { closeModal, closeScreen } from '../../src/ui/dom';
+import { miniMissionHome } from '../../src/ui/miniMission';
+import { miniMissionWeekUpdate } from '../../src/ui/miniMissionReceipt';
+import { openMiniMissionDetail } from '../../src/ui/screens/miniMission';
+import { openHistoryScreen } from '../../src/ui/screens/history';
+import { openPlayerPage } from '../../src/ui/screens/player';
+import { playSlot } from '../helpers/clubLoopCareer';
+import { acceptVotes, active, beau, drawVotes, game, honour, nextGame, terms, veto } from '../helpers/miniMissionTelevision';
+import { reload } from '../helpers/miniMissionMentoring';
+import { installCupTestHooks } from '../helpers/openCupCareer';
+import { StubNode, stubDocument } from './stubDom';
+
+installCupTestHooks();
+const q = (sel: string) => (document.body as unknown as StubNode).querySelector(sel);
+const all = (sel: string) => (document.body as unknown as StubNode).querySelectorAll(sel);
+const tap = (sel: string) => q(sel)!.click();
+beforeEach(() => {
+  setCareerNamespace(null);
+  stubDocument();
+  vi.stubGlobal('Element',StubNode);
+  vi.stubGlobal('HTMLElement',StubNode);
+  vi.stubGlobal('requestAnimationFrame',() => 1);
+  vi.stubGlobal('matchMedia',() => ({matches:false}));
+  vi.stubGlobal('cancelAnimationFrame',() => {});
+});
+afterEach(() => { closeModal(); closeScreen(); });
+
+it('publishes who comes in, who sits down, the dates and the payoff before the coach commits', async () => {
+  const s = await drawVotes();
+  const card = decisionViews(s).find(v => v.id === terms().eventId)!;
+  expect(card.choices.map(c => c.label)).toEqual(['Let the crew in','Keep the doors shut']);
+  openDecisions();
+  tap('[data-mini-offer]');
+  await vi.waitFor(() => expect(q('[data-mini-preview]')).toBeTruthy());
+  const rows = all('[data-mini-vote]');
+  expect(rows).toHaveLength(3);
+  expect(rows[0].words()).toMatch(/Beau Edmunds.*30 in for Reece Rewiti 40 at fullback.*Week \d+ · (Home|Away) v .+/);
+  const words = q('[data-mini-preview]')!.words();
+  expect(words).toMatch(/No cash cost.*\$5,000 · \+180 supporters/);
+  expect(words).toMatch(/usual one-game TV spot/);
+  expect(q('[data-mini-deadline]')!.words()).toContain(`By Week ${terms().votes[2].week}`);
+  expect(q('[data-mini-confirm]')!.words()).toContain('Start · Free');
+  tap('[data-mini-confirm]');
+  expect(reload().miniMissions.active?.terms).toEqual(terms());
+});
+
+it('walks from the final vote to the reward, and finds both episodes again after a reload', async () => {
+  await drawVotes();
+  acceptVotes();
+  const key = terms().runKey;
+  const home = () => (miniMissionHome(active()) as unknown as StubNode).words();
+  nextGame();
+  expect(home()).toMatch(/0\/2 votes.*Beau in for Reece/);
+  honour();
+  expect(home()).toMatch(/Beau in for Reece · Ready/);
+  const from = getState().week - 1;
+  const first = game();
+  expect(miniMissionWeekUpdate(first,from)?.text).toMatch(/^1\/2 votes · 2 games left\. Rafe in for /);
+  nextGame();
+  veto();
+  const vetoed = game();
+  expect(miniMissionWeekUpdate(vetoed,vetoed.week-2)?.text).toMatch(/^1\/2 votes · Final vote\. Zane in for /);
+  nextGame();
+  expect(home()).toMatch(/Final vote/);
+  openMiniMissionDetail(key);
+  expect(q('[data-mini-swap]')?.words()).toContain('Review vote');
+  expect(all('[data-mini-vote]').map(row => row.words())).toEqual([
+    expect.stringMatching(/Filmed ✓/),expect.stringMatching(/Vetoed/),expect.stringMatching(/Next vote/)]);
+  expect(q(`[data-mini-episode="${beau().id}"]`)?.words()).toMatch(/Started at fullback.*Lost 6–30.*1:12 · a tackle/);
+  closeScreen();
+  honour();
+  const done = game(0,42,null);
+  expect(miniMissionWeekUpdate(done,done.week-2)?.text).toMatch(/^2\/2 votes · Open Zane’s episode · .*\$5,000 · \+180 supporters/);
+  openMiniMissionDetail(key);
+  expect(all('[data-mini-episode]')).toHaveLength(2);
+  closeScreen();
+  reload();
+  openHistoryScreen();
+  tap('[data-seg="records"]');
+  const episodes = q('[data-history-episodes]')!;
+  expect(episodes.querySelectorAll('[data-mini-episode]')).toHaveLength(2);
+  expect(episodes.words()).toMatch(/Zane Paewai.*No involvement was recorded.*Beau Edmunds/);
+  closeScreen();
+  openPlayerPage(beau(),{kind:'squad'});
+  tap('[data-player-tab="record"]');
+  expect(q('[data-episode-history]')?.words()).toMatch(/Lost 6–30.*a tackle/);
+});
+
+it('shows the moved game when a pick is hurt', async () => {
+  await drawVotes();
+  acceptVotes();
+  nextGame();
+  const {week} = terms().votes[0];
+  setState({squad:getState().squad.map(p => p.id === beau().id ? {...p,injuredWeeks:3} : p)});
+  playSlot();
+  const s = reload();
+  expect(miniMissionWeekUpdate(s,s.week-2)?.text).toMatch(/^0\/2 votes · Paused\. Beau Edmunds was unavailable at kick-off\. · Beau in for Reece now Week \d+/);
+  openMiniMissionDetail(terms().runKey);
+  expect(all('[data-mini-vote]')[0].words()).toContain(`Moved from Week ${week}`);
+});
