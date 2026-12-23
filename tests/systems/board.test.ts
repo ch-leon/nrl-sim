@@ -7,7 +7,8 @@ import {
   applyBoardReview, boardVerdictReason, ensureObjectives, registerBoardSystem, sackedSummary, sackingReason, type SeasonOutcome,
 } from '../../src/systems/board';
 import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
-import { createNewGame, getState, setState, type Objective } from '../../src/core/state';
+import { createNewGame, getState, setState, type GameState, type Objective } from '../../src/core/state';
+import { repairClosedSeasonTrip } from '../../src/systems/leagueTripRepair';
 import { buildCompletedSeasonReview } from '../../src/systems/stats';
 import { bus } from '../../src/core/events';
 import { clearSeasonHooks, clearTickHooks, advanceWeeks } from '../../src/core/time';
@@ -423,12 +424,23 @@ describe('boardVerdictReason (#1776)', () => {
       .toBe('You finished 9th, 3 places short of the top 6, and stopped short of 99 facilities, which cost you 2 points of patience.');
   });
 
-  it('credits the premiership only when it saved the job', () => {
+  const SAVED = 'You stopped short of 99 facilities and the board has no patience left, but nobody sacks a premiership coach.';
+  it('credits the premiership only when the board is out of patience', () => {
     const title = { ladderPosition: 7, playedGrandFinal: true, premiership: true };
     const saved = judge([FINALS, BUILD], 1, title);
     expect(saved.board).toMatchObject({ patience: 0, sacked: false });
-    expect(boardVerdictReason(saved.entry)).toBe('The premiership saved your job: the board had no patience left after you stopped short of 99 facilities.');
+    expect(boardVerdictReason(saved.entry)).toBe(SAVED);
     expect(boardVerdictReason(judge([FINALS, BUILD], 4, title).entry)).toBe('You stopped short of 99 facilities, which cost you a point of patience.');
+  });
+
+  it('stays true when the trip repair (#837) takes the last patience after the board judged a title season', () => {
+    const { after, entry } = judge([FINALS, BUILD], 2, { ladderPosition: 7, playedGrandFinal: true, premiership: true });
+    expect(boardVerdictReason(entry)).toBe('You stopped short of 99 facilities, which cost you a point of patience.');
+    const repaired = repairClosedSeasonTrip({ ...after, boardPatience: 0, history: [entry],
+      eventDeck: { ...after.eventDeck, pending: [], flags: ['baliIncident'], cooldowns: { baliTrip: 9_999 } },
+      competitions: { leagueCareer: { phase: 'next-season-choice' } } } as unknown as GameState);
+    expect(repaired!.state.history[0]!.review!.board!.patience).toBe(0);
+    expect(boardVerdictReason(repaired!.state.history[0]!)).toBe(SAVED);
   });
 
   it('gives a sacking the goals the sacked screen gives', () => {
@@ -446,6 +458,7 @@ describe('boardVerdictReason (#1776)', () => {
     const old = (text: string, ladderPosition = 10) => boardVerdictReason({ ladderPosition, premiership: false,
       review: { board: { met: 0, missed: 1, patience: 2, sacked: false, objectives: [{ text, met: false }] } } });
     expect(old('Finish in the top 8')).toContain('10th, 2 places short of the top 8');
+    expect(old('Finish above Bendigo Blow-Ins, our derby rival')).toBe('You ended up below Bendigo Blow-Ins, which cost you a point of patience.');
     expect(old('Finish in the top 8', 0)).toContain("didn't finish in the top 8");
     expect(old('Finish the season with cash in the bank')).toBe("You didn't finish the season with cash in the bank, which cost you a point of patience.");
     expect(boardVerdictReason({ ladderPosition: 4, premiership: false })).toBe('');

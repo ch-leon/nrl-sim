@@ -230,7 +230,7 @@ function missedGoal(text: string, ladderPosition: number): string {
   if (top > 0 && short > 0) {
     return `finished ${ordinal(ladderPosition)}, ${short} ${short === 1 ? 'place' : 'places'} short of ${top === 1 ? 'top spot' : `the top ${top}`}`;
   }
-  const rival = /^Finish above (.+)$/.exec(text)?.[1];
+  const rival = /^Finish above (.+?)(?:, our derby rival)?$/.exec(text)?.[1];
   if (rival) return `ended up below ${rival}`;
   const facilities = /^Have (\d+) facilities built$/.exec(text)?.[1];
   if (facilities) return `stopped short of ${facilities} facilities`;
@@ -251,7 +251,9 @@ export function boardVerdictReason(entry: Pick<SeasonRecord, 'ladderPosition' | 
   const last = missed[missed.length - 1]!;
   const what = missed.length === 1 ? last : `${missed.slice(0, -1).join(', ')}, and ${last}`;
   if (board.sacked) return `The board's patience ran out after you ${what}.`;
-  if (entry.premiership && board.patience === 0) return `The premiership saved your job: the board had no patience left after you ${what}.`;
+  // Says what is so, not what would have happened: the #837 trip repair can lower a closed
+  // review to 0, so 0 with a title does not prove the title is what stopped a sacking.
+  if (entry.premiership && board.patience === 0) return `You ${what} and the board has no patience left, but nobody sacks a premiership coach.`;
   return `You ${what}, which cost you ${missed.length === 1 ? 'a point' : `${missed.length} points`} of patience.`;
 }
 
