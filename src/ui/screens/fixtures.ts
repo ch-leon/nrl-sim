@@ -951,6 +951,12 @@ export const LEAGUE_CSS = `
    width would grow past the pips and cost the heading its room at Larger. */
 .nrl-ladder-col-form { width: 88px; }
 .nrl-ladder-table th { height: 24px; padding: 0 4px; }
+/* A drawn game brings in the D column. The numbers close up to pay for it, or the names were cut
+   short at Large and Larger on a phone. "22" and a three-figure difference still fit at Larger. */
+.nrl-ladder-draws .nrl-ladder-col-n { width: 24px; }
+.nrl-ladder-draws .nrl-ladder-col-pts { width: 30px; }
+.nrl-ladder-draws .nrl-num { padding: 0 2px; }
+.nrl-ladder-draws .nrl-ladder-diff { padding: 0 1px; }
 .nrl-ladder-table th.nrl-ladder-heading { overflow: hidden; text-overflow: ellipsis; }
 .nrl-ladder-table td { height: 25px; padding: 0 4px; border-top: 0; overflow: hidden; text-overflow: ellipsis; }
 .nrl-ladder-table td.nrl-num { font-weight: 500; }
