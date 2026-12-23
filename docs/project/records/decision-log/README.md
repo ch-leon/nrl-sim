@@ -6,6 +6,7 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **23 December 2026 · Approved (Leon).** [Sound effects are CC0 recordings](sound-effects-are-cc0-recordings.md), not synthesised in code. The individual sounds await Leon's listen on a phone.
 - **21 December 2026 · Approved (Leon).** [Independent review when only one provider is available](independent-session-review.md).
 
 - **20 December 2026 · Approved.** Native closed-testing builds are cut from `main` with a build switch (`NRL_CLOSED_TEST=1`, the `closed_test` input of the Play bundle workflow). The switch keeps the game free and turns off analytics, error reporting and Developer settings, and the run fails if the analytics client is in the bundle. Normal builds are unchanged with it off. Build 8 was cut from an unmerged branch; this puts the switch on `main`. [Play bundle](../../../android-test-build.md#play-store-bundle-closed-testing)

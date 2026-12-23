@@ -1,5 +1,11 @@
 # BAK-200 — Add sound effects and music
 
+> **Recordings, not synthesis (23 Dec 2026, #635).** Every sound effect and the crowd bed is now a CC0
+> recording in `public/audio/sfx/`, cut by `scripts/sfx-cuts.sh`; sources and licences are in
+> [audio credits](../audio-credits.md). `SFX_PRESETS`, the oscillators and the noise buffers are gone.
+> What replaced them is in "Recorded sounds" at the end; where this spec describes a synthesised sound,
+> it is history. The [decision](../project/records/decision-log/sound-effects-are-cc0-recordings.md).
+>
 > **The anthem (18 Dec 2026, #977).** Music is back, only at the big moments: Leon's stadium-rock
 > anthem loops on the title screen (`src/fx/titleMusic.ts`, streamed), and cuts of it play at the
 > coached club's kick-off (the walk-out), after a win (in place of the synth win sting) and when a
@@ -122,7 +128,7 @@ Reported from reading the code; not reproduced on an iPhone. The re-arm logic is
 fakes; on-device confirmation (lock the phone or take a call, come back, tap) is still owed.
 
 ### Match sound (#635)
-All synthesised; nothing here has been listened to yet.
+*(Superseded by "Recorded sounds" below; the event map and the crowd's behaviour still stand.)*
 
 **Event to sound** (`soundsForMatchEvent`, from `match:event`): `kickoff` whistle; `kick` (every kind, 40/20
 included) boot; `conversion` / `penalty-goal` / `field-goal` boot then `goal` (ting) or `miss` 0.25 s later;
@@ -151,3 +157,23 @@ full-time card is dismissed" is approximated by that wait, not tied to the card.
 non-running context silence all of it; the crowd does not start unless the context is running.
 **The lab does not initialise audio** (`main.ts` boots it before `initAudio`), so none of this plays in `#lab`
 until `bootLab` creates a state and calls `initAudio()`.
+
+## Recorded sounds (#635, 23 Dec 2026)
+
+- **Table.** `SFX_SAMPLES` maps each `SfxName` to its files and level. The files are cut to one peak, so the
+  table is the mix. Sounds heard often have several takes and play them in turn.
+- **Loading.** All of them load when audio first wakes (about 820 KB, precached by the service worker), or
+  on unmuting if the game was muted. A sound whose file has not arrived is dropped, not played late; a file
+  that fails is asked for three times. Off under browser automation, like the music.
+- **The stands have one voice.** Roar, cheer, ooh, groan and applause fade each other out over 0.4 s, so a
+  skipped match is one reaction. They sit on the crowd's bus, so commentary ducks them.
+- **Kicks at goal.** The posts' "ting" is gone: the stands answer 0.6 s after the boot. Ours over is a cheer
+  and a miss an ooh; theirs over is a quieter groan and a miss a quieter cheer (`crowdForGoalKick`).
+- **Tries and full time.** Our try is the roar (no fanfare, and the separate `cheer` is gone). A draw is
+  applause and a loss the groan. A win is still the anthem, with the roar if the file will not play.
+- **Crowd bed.** `CROWD_LOOP`: a 20.01 s loop of two real matches, evened out so no single clap comes round.
+  The level still follows the ball and momentum; `CROWD_OUT` is 1.2, and `crowdCutoff` opens the low-pass
+  from about 3 kHz at rest to 11 kHz at full noise.
+- **Fixed on the way.** The bed used to start at full gain and drop over 0.7 s, a hiss at every kick-off.
+- **Checked** in Chromium by recording the engine through a scripted passage: crowd at rest about -32 dB,
+  a tackle -16, our try -12, and no clipping. **Still owed:** a person listening, on a phone speaker.
