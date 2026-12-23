@@ -60,6 +60,15 @@ class CoverSim extends LiveSim {
     for (let i = 0; i <= LIVE.rollTicks && this.ball.kind !== 'held'; i++) this.step();
     return { dh: dh.slot, side: dh.side, holder: this.holder()?.slot ?? -1 };
   }
+  callAttack(call: 'grubber'): void {
+    this.callState.home.attack = call;
+  }
+  /** On from the heel to the dummy-half's release: who has the ball then. -1: it is in the air. */
+  released(): number {
+    for (let i = 0; i < 40 && this.phase.kind === 'ruck'; i++) this.step();
+    if (this.phase.kind !== 'play') throw new Error(`no release: ${this.phase.kind}`);
+    return this.holder()?.slot ?? -1;
+  }
   tackled(slot: number): { dh: number; target: number } {
     const c = this.at('home', slot);
     c.body.pos = { x: 60, y: 34 };
@@ -118,6 +127,14 @@ describe('dummy-half cover at the ruck', () => {
   it('keeps the halfback for the last-tackle kick', () => {
     expect(new CoverSim().ruck(HOOKER, { [KICKER]: 0.5, [PROP]: 4 }, SET_TACKLES - 1).play().dh).toBe(PROP);
     expect(new CoverSim().ruck(HOOKER, { [KICKER]: 0.5, [PROP]: 4 }, 1).play().dh).toBe(KICKER);
+  });
+  it('a halfback who has to cover on the last keeps the ball, and never passes to himself', () => {
+    for (const call of [null, 'grubber'] as const) {
+      const sim = new CoverSim().ruck(HOOKER, { [KICKER]: 0.5 }, SET_TACKLES - 1);
+      if (call) sim.callAttack(call);
+      expect(sim.play(), `${call}`).toEqual({ dh: KICKER, side: 'home', holder: KICKER });
+      expect(sim.released(), `${call}`).toBe(KICKER);
+    }
   });
   it('sends the cover to the new ruck as soon as the hooker is tackled, and the hooker there for anyone else', () => {
     const own = new CoverSim().ruck(PROP, { [HOOKER]: 1, [FIVE_EIGHTH]: 1, [FULLBACK]: 1 }).tackled(HOOKER);
