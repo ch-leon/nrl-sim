@@ -28,7 +28,7 @@ const endsIn = (endSeason: number) => setState({squad:getState().squad.map(p => 
 function lines() {
   const page = openPlayerPage(ezra(),{kind:'squad'}) as unknown as StubNode;
   page.querySelector('[data-player-tab="deal"]')!.click();
-  const deal = page.querySelector('[data-player-promise]')?.words().trim();
+  const deal = page.querySelector('.nrl-player-promise-long')?.words().trim();
   closeModal();
   const sheet = openContractsScreen() as unknown as StubNode;
   const row = sheet.querySelector('[data-contract-promise]')?.words().trim();

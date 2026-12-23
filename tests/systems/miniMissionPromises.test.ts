@@ -66,7 +66,17 @@ describe('the outcome he remembers', () => {
     const quote = (await draw(), captureMiniMissionAbandon(accept().miniMissions.active!.terms.runKey));
     if (!quote.ok) throw Error(quote.message);
     expect(confirmMiniMission(quote.preview).ok).toBe(true);
-    expect(promise(reload())).toMatchObject({outcome:'broken',season:1});
+    expect(promise(reload())).toMatchObject({outcome:'broken',season:1,week:9});
+  });
+
+  it('blames nobody when the coach ends a run a long absence had already finished', async () => {
+    await draw();
+    const {runKey} = accept().miniMissions.active!.terms;
+    hurt(40);
+    const quote = captureMiniMissionAbandon(runKey);
+    if (!quote.ok) throw Error(quote.message);
+    expect(confirmMiniMission(quote.preview).ok).toBe(true);
+    expect(promise(reload())).toMatchObject({outcome:'interrupted',season:1,week:9});
   });
 
   it('remembers an injury that ends the run as cut short, even after a game on the bench', async () => {
@@ -133,6 +143,10 @@ describe('the outcome he remembers', () => {
     const [last] = s.miniMissions.results;
     s.miniMissions.results = [{...last!,phase:'complete'},last!];
     expect(promise(s)?.outcome).toBe('kept');
+    // A new one under way speaks for itself.
+    const {closedAt:_,reason:__,reviewed:___,...run} = last!;
+    s.miniMissions.active = {...run,phase:'active'};
+    expect(promise(s)).toBeUndefined();
   });
 });
 
@@ -153,6 +167,9 @@ describe('what stays on file', () => {
     if (!loaded.ok) throw Error(loaded.reason);
     expect(loaded.state.season).toBe(2);
     expect(startsPromise(loaded.state,before!.playerId)).toEqual(before);
+    // Weeks count from that season's own start, not the career's.
+    loaded.state.history.find(h => h.season === 1)!.league!.startInterval = 4;
+    expect(startsPromise(loaded.state,before!.playerId)?.week).toBe(before!.week! - 4);
   }, 15_000);
 
   it('loads a save from before mini missions with nothing to say', async () => {

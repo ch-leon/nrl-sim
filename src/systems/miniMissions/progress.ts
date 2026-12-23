@@ -6,6 +6,8 @@ type Progress = MiniMissionRun | MiniMissionResult;
 
 /** Saved endings that the player reads back at his renewal (promises.ts). */
 export const COACH_ENDED = 'The coach ended the mission.';
+/** He was already out for too long, so ending it broke nothing. */
+export const COACH_ENDED_ABSENT = 'The coach ended the mission. An enforced absence had left too few chances.';
 export const MISSED_START = 'A missed start left too few games this season.';
 
 export function endMiniMission(run: Progress, closedAt: number, reason: string): MiniMissionResult {

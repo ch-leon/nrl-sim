@@ -446,7 +446,13 @@ export const PLAYER_CSS = `
 /* What he says about a promised run of starts (#1777), and when it ended: in the space beside the deals. */
 .nrl-player-actions:has(> .nrl-player-promise) { align-self: stretch; align-items: center; flex-wrap: nowrap; }
 .nrl-player-promise { flex: 1 1 0; min-width: 0; font-size: 0.8125rem; line-height: 1.3; color: var(--nrl-text); }
-.nrl-player-promise > span { font-size: 0.6875rem; color: var(--nrl-muted); white-space: nowrap; }
+.nrl-player-promise small { font-size: 0.6875rem; color: var(--nrl-muted); white-space: nowrap; }
+.nrl-player-promise-short { display: none; }
+/* A short sheet at Larger text has room for the Contracts wording only: the contract and Renew stay in view. */
+@media (max-height: 400px) {
+  html[data-text-size="larger"] .nrl-player-promise-long { display: none; }
+  html[data-text-size="larger"] .nrl-player-promise-short { display: inline; }
+}
 @media (max-width: 600px) {
   .nrl-player-actions:has(> .nrl-player-promise) { flex-wrap: wrap; justify-content: flex-end; }
   .nrl-player-promise { flex-basis: 100%; }
@@ -534,16 +540,15 @@ export const PLAYER_CSS = `
   .nrl-player-actions .nrl-btn { min-width: 44px; padding-inline: 8px; }
 }
 /* A short Deal sheet at Larger text needs the same fallback when several
-   explanations, or a remembered promise (#1777), in the footer leave too little
-   room for contract text (#1459). */
+   explanations in the footer leave too little room for contract text (#1459). */
 @media (max-height: 400px) {
-  html[data-text-size="larger"] .nrl-player:has(> .nrl-player-deal-foot :is(.nrl-player-why > :nth-child(2), .nrl-player-promise)) {
+  html[data-text-size="larger"] .nrl-player:has(> .nrl-player-deal-foot .nrl-player-why > :nth-child(2)) {
     display: block;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  html[data-text-size="larger"] .nrl-player:has(> .nrl-player-deal-foot :is(.nrl-player-why > :nth-child(2), .nrl-player-promise)) > * + * { margin-top: 6px; }
-  html[data-text-size="larger"] .nrl-player:has(> .nrl-player-deal-foot :is(.nrl-player-why > :nth-child(2), .nrl-player-promise)) > .nrl-player-panel { overflow-y: visible; }
+  html[data-text-size="larger"] .nrl-player:has(> .nrl-player-deal-foot .nrl-player-why > :nth-child(2)) > * + * { margin-top: 6px; }
+  html[data-text-size="larger"] .nrl-player:has(> .nrl-player-deal-foot .nrl-player-why > :nth-child(2)) > .nrl-player-panel { overflow-y: visible; }
 }
 html[data-text-size] .nrl-player-name { font-size: 1.125rem; overflow-wrap: break-word; }
 @media (max-width: 760px) {
@@ -941,9 +946,10 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       // The promise he remembers (#1777), beside Renew and only while it's open: the card above can be scrolled out of sight.
       const promise = m.actions.some((a) => a.id === 'renew' && a.enabled) && startsPromise(state, p.id);
       if (deals && promise) {
-        const { line: said, when } = promiseWords(promise);
+        const { line: said, when, short } = promiseWords(promise);
         deals.prepend(el('div', { class: 'nrl-player-promise', attrs: { 'data-player-promise': promise.outcome } },
-          `${said} `, el('span', { text: when })));
+          el('span', { class: 'nrl-player-promise-long' }, `${said} `, el('small', { text: when })),
+          el('span', { class: 'nrl-player-promise-short', text: short })));
       }
       if (deals) foot = el('div', { class: 'nrl-player-foot nrl-player-deal-foot' }, ...(shut.length ? [whyLines(shut)] : []), deals);
     } else {
