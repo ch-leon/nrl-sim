@@ -267,8 +267,15 @@ Spending table. The diary only observes: no decision reads it and it rolls no di
 - The nightly Standard and Card Week careers climb. `scripts/check-league-soak.mjs`
   fails a career that signs nobody or builds nothing over its two seasons.
 
+- Each week gives one reason a kind. A cash reason wins over `locked`, `no room` and `hill not full`,
+  which show only when nothing else was left to buy. `players first` holds a building back
+  while a short-handed Min-maxer saves for a signing. `waits for match day` is a coach who
+  only wants an attack coach, hired in match preparation.
+- Card costs are added up card by card, so cash another card pays in is not netted off.
+
 Coach rules changed on 23 December 2026, so min-maxer results from before then do not
-compare with later ones:
+compare with later ones. Casual can differ too, because it hires Welfare sooner (last
+rule below): 2 of 4 two-season careers did. Careless and newcomer play as before:
 
 - A building that is locked, has no room or is waiting for a full hill no longer stops
   the coach trying the next one on its list.
@@ -278,7 +285,8 @@ compare with later ones:
   All's discount) and go through the game's own upgrade.
 - Min-maxer signs the player who lifts its best nine most, each man rated in his slot, by at
   least 2 rating points in total. Short of numbers with nobody better to buy, it takes
-  the cheapest cover. A club that cannot fill a match-day 13 signs before it builds.
+  the cheapest cover. If it cannot fill a match-day 13 it signs before it builds, and does
+  not build while it is saving for that signing.
 - Min-maxer keeps $15,000 back from buildings, plays and staff, and $10,000 from signings
   (they were $40,000 and $50,000 on a $60,000 start, which left it with 10 to 14 men).
   Card Week player cards have their own line, $30,000: at $10,000 they took all the cash.

@@ -46,6 +46,14 @@ describe('QA coach spending (#1769)', () => {
     expect(manager.takeSpending().skipped).toContainEqual({ kind: 'building', reason: 'locked', target: 'Video Room' });
   });
 
+  it('blames cash, not a lock, when something open was in reach of more money', () => {
+    const { cost } = FACILITY_CATALOG.trainingPaddock;
+    career({ money: cost - 1, unlocks: { facilities: ['trainingPaddock'] } as GameState['unlocks'] });
+    const manager = builder(['videoRoom', 'trainingPaddock']);
+    manager.weekly();
+    expect(manager.takeSpending().skipped).toContainEqual({ kind: 'building', reason: 'cannot afford', target: 'Training Paddock', price: cost });
+  });
+
   it('builds one of everything before it upgrades', () => {
     career({ money: 500_000, unlocks: undefined });
     const manager = builder(['trainingPaddock', 'weightsRoom']);
@@ -113,5 +121,15 @@ describe('QA coach spending (#1769)', () => {
     const manager = coach({ facilities: { ...base.facilities, reserve: 0 }, recruits: { ...base.recruits, reserve: 0 }, staff: { ...base.staff, roles: [] } });
     manager.weekly();
     expect(manager.takeSpending().bought.map(b => b.kind)).toEqual(['signing']);
+    // Still short and a dollar off the next man: the concrete waits. Only a coach improving the side works this way.
+    for (const policy of ['improve', 'short'] as const) {
+      career({ unlocks: undefined, facilities: [] });
+      setState({ squad: getState().squad.slice(0, 10), freeAgents: [agent], money: fee - 1, playerPopulation: { ...getState().playerPopulation, shortlistIds: [agent.id] } });
+      const saver = coach({ facilities: { ...base.facilities, reserve: 0 }, recruits: { ...base.recruits, policy, reserve: 0 }, staff: { ...base.staff, roles: [] } });
+      saver.weekly();
+      const week = saver.takeSpending();
+      if (policy === 'improve') expect(week.skipped).toContainEqual({ kind: 'building', reason: 'players first' });
+      else expect(week.bought.map(b => b.kind)).toEqual(['building']);
+    }
   });
 });

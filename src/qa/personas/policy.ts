@@ -202,8 +202,10 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     // Neglect deliberately leaves facilities as they are; the API has no upkeep toggle.
     if (config.facilities.policy === 'none' || config.facilities.policy === 'neglect') return skipped('building', 'never buys');
     if (missed) return skipped('building', 'missed');
-    // The first target that could not be bought explains a week with nothing built.
+    // Cash explains a week with nothing built whenever something open was in reach of more of it;
+    // locked, no room and hill not full only when nothing else was left to buy.
     let held: Omit<SkippedSpend, 'kind'> | null = null;
+    let short: Omit<SkippedSpend, 'kind'> | null = null;
     // One of everything first, then the lowest level up; the list's order settles ties.
     const levelOf = (id: FacilityDefId): number => getState().facilities.find(f => f.defId === id)?.level ?? 0;
     const targets = [...config.facilities.builds].sort((a, b) => levelOf(a) - levelOf(b));
@@ -221,12 +223,12 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
         if (!home || !homeGate(s, home).soldOut) { held ??= { reason: 'hill not full', target }; continue; }
       }
       const price = buildPrice(s, def, level);
-      if (s.money - price < config.facilities.reserve) { held ??= { reason: shortOf(price), target, price }; continue; }
+      if (s.money - price < config.facilities.reserve) { short ??= { reason: shortOf(price), target, price }; continue; }
       if (!(built ? upgradeFacility(built.id) : ops.buildFirstFree(id))) { held ??= { reason: built ? 'refused' : 'no room', target }; continue; }
       log.facilities.push(built ? `upgraded ${def.name} to L${level}` : `built ${def.name}`);
       return bought('building', target, s.money - getState().money);
     }
-    const why = held ?? { reason: 'nothing left' as const };
+    const why = short ?? held ?? { reason: 'nothing left' as const };
     skipped('building', why.reason, why.target, why.price);
   }
 
@@ -315,11 +317,16 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     // Both slips roll before either job runs, in a fixed order, so the order of the jobs costs no dice.
     const buildMissed = slip();
     const signingMissed = slip() && config.recruits.policy !== 'stars';
-    // A club that cannot fill a match-day side finds players before it pours concrete.
-    const shortHanded = getState().squad.filter(isFieldable).length < MATCH_DAY;
+    // A coach out to improve the side fills a match-day squad before it pours concrete.
+    const shortHanded = config.recruits.policy === 'improve' && getState().squad.filter(isFieldable).length < MATCH_DAY;
     if (!shortHanded) build(buildMissed);
     const out = recruit(signingMissed);
-    if (shortHanded) build(buildMissed);
+    if (shortHanded) {
+      const stillShort = getState().squad.filter(isFieldable).length < MATCH_DAY;
+      const savingForHim = spending.skipped.some(x => x.kind === 'signing' && (x.reason === 'cannot afford' || x.reason === 'saving'));
+      if (stillShort && savingForHim) skipped('building', 'players first');
+      else build(buildMissed);
+    }
     if (config.releases === 'depth' && !slip()) {
       const s = getState();
       const depth = [...s.squad].sort(byRating).slice(13);
@@ -330,7 +337,8 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
       }
     }
     const staffMissed = slip();
-    if (!config.staff.roles.length) skipped('staff', 'never buys');
+    // An attack coach is hired in match preparation, which settles the reason below.
+    if (!config.staff.roles.length) skipped('staff', config.attackCoach === 'none' ? 'never buys' : attackCoach(getState()) ? 'nothing left' : 'waits for match day');
     else if (staffMissed) skipped('staff', 'missed');
     else {
       let held: Omit<SkippedSpend, 'kind'> | null = null;
@@ -388,14 +396,17 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
       commitLineup(setTactics(getState().lineup, DEFAULT_TACTICS));
       log.tactics = `${DEFAULT_TACTICS.attack}/${DEFAULT_TACTICS.defence}`;
     } else log.tactics = 'unchanged';
-    if (!slip() && config.attackCoach !== 'none' && !attackCoach(getState())) {
+    const coachMissed = slip();
+    const waiting = spending.skipped.find(x => x.kind === 'staff' && x.reason === 'waits for match day');
+    if (coachMissed && waiting) waiting.reason = 'missed';
+    if (!coachMissed && config.attackCoach !== 'none' && !attackCoach(getState())) {
       const ranked = rankPlays(PLAY_LIST, config.attackCoach === 'mismatch');
       const family = ranked.find(p => ATTACK_SPECIALITIES.includes(p.family) && (p.family !== 'razzle' || razzleCoachOpen(getState())))?.family;
       const s = getState();
       if (family && s.money - STAFF_APPOINTMENT_PRICES[family] >= config.staff.reserve && hireAttackCoach(family)) {
         log.staff.push(`attack coach ${family}`);
         bought('staff', `attack coach ${family}`, s.money - getState().money);
-      }
+      } else if (waiting && family) Object.assign(waiting, { reason: shortOf(STAFF_APPOINTMENT_PRICES[family]), target: `attack coach ${family}`, price: STAFF_APPOINTMENT_PRICES[family] });
     }
     if (!slip() && config.setPlays !== 'none') {
       const coach = attackCoach(getState());
@@ -433,7 +444,9 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
   }
   /** The week's spending diary, once any match preparation is done. */
   function takeSpending(): SpendingWeek {
-    return structuredClone({ ...spending, cashAfter: getState().money });
+    // A hire in match preparation answers the week's earlier reason for no hire.
+    const hired = spending.bought.some(b => b.kind === 'staff');
+    return structuredClone({ ...spending, cashAfter: getState().money, skipped: spending.skipped.filter(x => !(hired && x.kind === 'staff')) });
   }
   return { weekly, prepareMatch, spendPoints, takeLog, takeSpending, wantsLiveCalls: () => callThisWeek, decisions };
 }

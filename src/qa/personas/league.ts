@@ -364,7 +364,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         const next = leagueSeasonView(getState())?.next;
         if (next?.slot === before.week) manager.prepareMatch();
         const spent = manager.takeSpending();
-        const cardCost = before.money - afterOffers.money;
+        const cardCost = cardPolicy?.spent() ?? 0;
         spent.cashBefore = before.money;
         if (cardCost > 0) spent.bought.unshift({ kind: 'card', name: 'cards', cost: cardCost });
         spending.push(spent);
