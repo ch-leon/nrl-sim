@@ -148,7 +148,7 @@ const INTRO_CSS = `
 .nrl-intro { position: fixed; inset: 0; z-index: 70; overflow: hidden; pointer-events: auto; cursor: pointer; background: var(--nrl-ink); color: var(--nrl-text); font-family: var(--nrl-f-body, sans-serif); }
 .nrl-intro-over { background: rgba(5, 7, 13, 0.45); }
 /* One Skip on screen: the match's own controls wait until the slab is gone. */
-body:has(.nrl-intro-over) .nrl-mo-controls { visibility: hidden; }
+body:has(.nrl-intro-over) .nrl-mo-bar { visibility: hidden; }
 .nrl-intro [hidden] { display: none !important; }
 .nrl-intro h2 { margin: 0; font-family: var(--nrl-f-label); font-size: 0.875rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--nrl-accent); }
 .nrl-intro-card { position: absolute; inset: 0; box-sizing: border-box; }
