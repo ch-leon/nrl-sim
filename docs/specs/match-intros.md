@@ -24,8 +24,8 @@ draw is therefore new clubs, and gets the full intro.
 - **Keys:** the two plans off the approved counter matrix, then the weather or their danger man, then a line from Mick. They describe the plans; they never give odds.
 - **Second-half line** (`halfLine`): too many errors, then no line breaks when not in front, then the score.
 
-No intro: a resumed match before kick-off (its second half still gets one), the prologue's reunion, the lab, and
-golden point, which keeps its huddle.
+No intro: a match resumed part-way through (its second half still gets one), the prologue's reunion, the lab,
+and golden point, which keeps its huddle. A match left before the kick-off was taken starts again from its intro.
 
 ## Getting out of it
 

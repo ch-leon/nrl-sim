@@ -98,7 +98,7 @@ export function keyMan(state: GameState, sheet: TeamSheet): IntroMan | null {
 }
 
 export const MICK_INTRO = {
-  final: ['No next week if we stuff this up. Enjoy it.', 'They’ve sold out of pies already. Must be a big one.'],
+  final: ['This is the one we trained for. Allegedly.', 'They’ve sold out of pies already. Must be a big one.'],
   opener: ['Nobody’s lost a game yet. Let’s not be first.', 'Round one. The jerseys will never be this clean again.'],
   newClub: ['Never played this mob. The bus driver reckons they’re handy.', 'New mob. Say g’day, then knock them over.'],
   usual: ['Do the simple stuff and I’ll shout the snags.', 'Keep it tidy, and somebody tell the props which way we’re running.'],

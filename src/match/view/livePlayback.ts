@@ -1502,7 +1502,7 @@ export class LivePlayback {
     this.opts.overlay?.setReplaying(false);
     this.opts.overlay?.showLiveScore();
     const r = this.runner;
-    this.view.draw(r.prev, r.cur, r.alpha, r.playing ? r.speed : 0.001);
+    this.view.draw(r.prev, r.cur, this.runPicture ? 1 : r.alpha, r.playing ? r.speed : 0.001, 0, this.runPicture);
     this.showClock();
     this.playWhenReady();
   }

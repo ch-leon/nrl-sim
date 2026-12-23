@@ -68,6 +68,8 @@ function run(root: HTMLElement, cards: { node: HTMLElement; ms: number }[], onDo
   document.addEventListener('keydown', key, true);
   ensureIntroStyles();
   mount(root);
+  root.tabIndex = -1;
+  root.focus({ preventScroll: true }); // so a screen reader says who is playing
   setBackLayer(root, skip);
   show(0);
   return {
@@ -146,6 +148,7 @@ function ensureIntroStyles(): void {
 
 const INTRO_CSS = `
 .nrl-intro { position: fixed; inset: 0; z-index: 70; overflow: hidden; pointer-events: auto; cursor: pointer; background: var(--nrl-ink); color: var(--nrl-text); font-family: var(--nrl-f-body, sans-serif); }
+.nrl-intro:focus { outline: none; }
 .nrl-intro-over { background: rgba(5, 7, 13, 0.45); }
 /* One Skip on screen: the match's own controls wait until the slab is gone. */
 body:has(.nrl-intro-over) .nrl-mo-bar { visibility: hidden; }

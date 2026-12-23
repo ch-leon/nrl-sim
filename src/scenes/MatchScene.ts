@@ -2218,6 +2218,7 @@ export class MatchScene extends Phaser.Scene {
       this.controlsEl.remove();
       this.controlsEl = null;
     }
+    this.introOn = false; // closing the half-time sheet below must not open the second half's
     this.closeIntro();
     this.removeCoach();
     this.closePlan();
