@@ -6,8 +6,8 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
 /**
  * The sizes the dock phase runs at: #344's three (844×390 with an iPhone 14's insets, 667×375,
  * 956×330); a 956×440 iPhone with browser bars tucked away and simulated safe areas;
- * an iPhone SE on its side (568×320, where Settings scrolls to Coach calls), a landscape tablet and three
- * narrow upright windows with a mouse (375×667, 320×568, 390×844: fine pointers stay below the
+ * an iPhone SE on its side (568×320, where Settings scrolls to Coach calls), a small Android (640×360, the same),
+ * a landscape tablet and three narrow upright windows with a mouse (375×667, 320×568, 390×844: fine pointers stay below the
  * rotate prompt), where the dock stacks into two rows.
  */
 const DOCK_RUNS = [
@@ -16,6 +16,8 @@ const DOCK_RUNS = [
   { w: 956, h: 330, safe: NO_INSETS },
   { w: 956, h: 440, safe: { l: 62, t: 0, r: 62, b: 21 } },
   { w: 568, h: 320, safe: NO_INSETS, settingsScroll: true },
+  // Settings only: at Larger, PLAY WEEK sits on Club here (#1832).
+  { w: 640, h: 360, safe: NO_INSETS, settingsScroll: true, settingsOnly: true },
   { w: 1024, h: 768, safe: NO_INSETS },
   { w: 375, h: 667, safe: NO_INSETS, mouse: true },
   { w: 320, h: 568, safe: NO_INSETS, mouse: true },
@@ -165,7 +167,7 @@ function dockProblems(page, marked, safe, cut = false, wantRail = false) {
  */
 export async function runDockTextSize(browser) {
   let failed = 0;
-  for (const { w: W, h: H, safe, settingsScroll = false, mouse = false } of DOCK_RUNS) {
+  for (const { w: W, h: H, safe, settingsScroll = false, settingsOnly = false, mouse = false } of DOCK_RUNS) {
     const tag = `${W}x${H}${safe.l || safe.r || safe.b || safe.t ? '-safe' : ''}`;
     const OUT = join(OUT_ROOT, 'webkit', `dock-${tag}`);
     rmSync(OUT, { recursive: true, force: true });
@@ -261,7 +263,7 @@ export async function runDockTextSize(browser) {
         await press(seg);
         await page.waitForTimeout(250);
         // Coach calls (#350 X3) on screen and tappable with Settings open: two taps from ⚙.
-        // At Normal that must hold; at Large and Larger, and at 568×320 (its Settings is taller than the
+        // At Normal that must hold; at Large and Larger, and at 568×320 and 640×360 (Settings is taller than the
         // screen), the popup may scroll to it, which is noted.
         // Where it must hold, measure Settings as it opens, from the top. Picking Large above pushes the
         // text-size row below the fold in the narrow windows, the tap on the segment then scrolls the popup to
@@ -270,7 +272,7 @@ export async function runDockTextSize(browser) {
         if (size === 'normal' && !settingsScroll) await page.evaluate(() => { const sc = document.querySelector('.nrl-settings-modal .nrl-modal-scroll'); if (sc) sc.scrollTop = 0; });
         const reach = await reachProblems(page, '.nrl-settings-modal', ['.nrl-switch[aria-label="Coach calls"]']);
         const out = size === 'normal' && !settingsScroll ? reach : [];
-        // 568×320 squeezed Settings until the sizes were cut and Volume's number sat on the next switch's label.
+        // 568×320 and 640×360 squeezed Settings until the sizes were cut and Volume's number sat on the next switch's label.
         if (settingsScroll) out.push(...await page.evaluate(() => {
           const bad = [...document.querySelectorAll('.nrl-settings-textsize [data-seg]')].filter((b) => {
             const text = document.createRange();
@@ -279,6 +281,7 @@ export async function runDockTextSize(browser) {
           }).map((b) => `Settings cuts ${b.textContent}`);
           const boxes = [...document.querySelectorAll('.nrl-settings-cols .nrl-audio-row > *')].filter((e) => e.getClientRects().length)
             .map((e) => [e.textContent || e.getAttribute('aria-label') || e.tagName, e.getBoundingClientRect()]);
+          if (!boxes.length) bad.push('Settings: no rows found to check');
           boxes.forEach(([a, x], i) => boxes.slice(i + 1).forEach(([b, y]) => {
             if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 2 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 2) bad.push(`Settings: ${a} on ${b}`);
           }));
@@ -294,7 +297,7 @@ export async function runDockTextSize(browser) {
         rec.notes.push(`text size ${size}`);
         return out;
       });
-      for (const st of DOCK_STATES) {
+      for (const st of settingsOnly ? [] : DOCK_STATES) {
         await step(`${size}-${st.name}`, async (rec) => {
           await home();
           if (st.open === 'office') await press('.nrl-nav [data-nav-more]');

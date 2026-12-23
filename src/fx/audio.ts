@@ -1548,7 +1548,7 @@ function ensureAudioStyles(): void {
   .nrl-settings-col > .nrl-labs-open, .nrl-unlocks-row > .nrl-btn { white-space: normal; }
   .nrl-unlocks-row { flex-wrap: wrap; }
 }
-@media (max-height: 400px) and (min-width: 601px) {
+@media (max-height: 400px) and (min-width: 655px) {
   .nrl-settings-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, auto); grid-auto-flow: column; align-items: start; gap: 0 12px; }
   .nrl-settings-col { display: contents; }
   .nrl-settings-import { grid-row: span 2; align-self: start; }
@@ -1560,8 +1560,8 @@ function ensureAudioStyles(): void {
   .nrl-audio-settings { position: relative; }
   .nrl-settings-disclaimer { position: absolute; top: 0; left: 9.5rem; right: 3rem; height: 32px; margin: 0; display: flex; align-items: center; }
 }
-/* 568x320: four columns cut the text sizes and ran the switches' labels together, so two, and it scrolls. */
-@media (max-height: 400px) and (max-width: 600px) {
+/* 568x320, 640x360: four columns cut the text sizes and ran the switches' labels together, so two, and it scrolls. */
+@media (max-height: 400px) and (max-width: 654px) {
   .nrl-settings-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
   .nrl-settings-disclaimer { margin-left: 0; }
 }
