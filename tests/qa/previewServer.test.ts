@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { startPreview } from '../../scripts/lib/previewServer.mjs';
+import { requireFreePort, startPreview } from '../../scripts/lib/previewServer.mjs';
 
 /** Another session's server: on a free port, or on `port`. */
 const listen = (handler: RequestListener, host: string, port = 0) => new Promise<Server>((res, rej) => {
@@ -29,28 +29,33 @@ describe('the browser checks’ preview server (#1773)', () => {
     rmSync(dist, { recursive: true, force: true });
   });
 
-  it('serves this build when the port is free', async () => {
+  const freePort = async () => {
     const s = await listen(() => {}, 'localhost');
     const port = portOf(s);
     await close(s);
+    return port;
+  };
+  const refusal = (port: number) => new RegExp(`port ${port}.*E2E_PORT`);
+
+  it('serves this build when the port is free', async () => {
+    const port = await freePort();
+    await requireFreePort(port);
     started = startPreview({ dist, port });
     await started.ready;
     expect(await (await fetch(`http://localhost:${port}/`)).text()).toBe('this build');
   }, 40_000);
 
-  // `vite preview` answers any path with its page, so another session's server says 200 to everything.
-  // 127.0.0.1: preview can listen on ::1 beside it, so preview never exits.
-  it.each(['localhost', '127.0.0.1'])('refuses another server on the port (%s)', async (host) => {
-    other = await listen((_req, res) => res.end('another build'), host);
-    const port = portOf(other);
-    started = startPreview({ dist, port });
-    await expect(started.ready).rejects.toThrow(new RegExp(`port ${port}.*E2E_PORT`));
-  }, 40_000);
+  // 127.0.0.1: preview can listen on ::1 beside it. A server that never answers holds the port too.
+  it.each(['localhost', '127.0.0.1'])('refuses to build with another server on the port (%s)', async (host) => {
+    other = await listen(() => {}, host);
+    await expect(requireFreePort(portOf(other))).rejects.toThrow(refusal(portOf(other)));
+  });
 
-  it('refuses another server that never answers', async () => {
-    other = await listen(() => {}, 'localhost');
-    const port = portOf(other);
-    started = startPreview({ dist, port });
-    await expect(started.ready).rejects.toThrow(new RegExp(`port ${port}.*E2E_PORT`));
+  // One that takes the port during the build. It answers at once, and with the same page: a second
+  // run in this checkout serves the same folder, so nothing it says tells the two apart.
+  it('refuses another server that took the port since', async () => {
+    other = await listen((_req, res) => res.end('this build'), 'localhost');
+    started = startPreview({ dist, port: portOf(other) });
+    await expect(started.ready).rejects.toThrow(refusal(portOf(other)));
   }, 40_000);
 });

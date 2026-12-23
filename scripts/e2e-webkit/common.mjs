@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
-import { startPreview } from '../lib/previewServer.mjs';
+import { requireFreePort, startPreview } from '../lib/previewServer.mjs';
 export { confirmStartingLeague, setupStep, setupStepNow, slotMenu } from './newClub.mjs';
 
 // Playwright serializes this function into a fresh page, so keep it self-contained.
@@ -74,6 +74,7 @@ export async function startServer({ commercial = false } = {}) {
   const port = commercial ? PORT + 1 : PORT;
   const base = `http://localhost:${port}/?e2e`;
   const dist = join(OUT_ROOT, commercial ? 'dist-prologue' : 'dist-webkit');
+  await requireFreePort(port);
   log('building…');
   await new Promise((res, rej) => {
     const b = spawn('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'warn'], {
