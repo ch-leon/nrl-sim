@@ -6,6 +6,10 @@
 > What replaced them is in "Recorded sounds" at the end; where this spec describes a synthesised sound,
 > it is history. The [decision](../project/records/decision-log/sound-effects-are-cc0-recordings.md).
 >
+> **Scrum Call (23 Dec 2026).** A second track of Leon's plays over the [match intros](match-intros.md):
+> before kick-off, and as the sides run back on for the second half. The anthem's walk-out riff is now for
+> finals only. Each cue's `hit` in `MUSIC_CUES` is timed to the run-out.
+>
 > **The anthem (18 Dec 2026, #977).** Music is back, only at the big moments: Leon's stadium-rock
 > anthem loops on the title screen (`src/fx/titleMusic.ts`, streamed), and cuts of it play at the
 > coached club's kick-off (the walk-out), after a win (in place of the synth win sting) and when a
