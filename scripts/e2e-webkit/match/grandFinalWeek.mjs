@@ -105,6 +105,38 @@ export async function runGrandFinalWeek(browser) {
         document.documentElement.setAttribute('data-text-size', 'larger');
       });
     };
+    const biffGuideFits = async () => {
+      const [content, room, top] = await page.locator('.biff .guide').evaluate(g => [g.scrollHeight, g.clientHeight, g.scrollTop]);
+      assert.ok(content <= room && top === 0, 'BIFF controls overflow: ' + content + ' in ' + room);
+    };
+    // The first Square up opens the controls. Neither a double tap nor Escape counts as reading them.
+    const checkBiffGuide = async () => {
+      const seen = () => page.evaluate(() => localStorage.getItem('nrl-sim-biff-guide-seen'));
+      const guide = page.locator('.biff .guide');
+      const box = await page.locator('[data-hb-start]').boundingBox();
+      for (let i = 0; i < 2; i++) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(500);
+      assert.ok(await guide.isVisible(), 'a double tap went through the BIFF controls');
+      await biffGuideFits();
+      const scale = await page.evaluate(() => {
+        const {style} = document.documentElement;
+        const old = style.getPropertyValue('--nrl-text-scale');
+        style.setProperty('--nrl-text-scale', '1.3');
+        return old;
+      });
+      await biffGuideFits();
+      await snap('07-controls-larger');
+      await page.evaluate(old => document.documentElement.style.setProperty('--nrl-text-scale', old), scale);
+      await page.keyboard.press('Escape');
+      await guide.waitFor({ state: 'hidden' });
+      assert.equal(await seen(), null, 'Escape marked the BIFF controls as read');
+      await page.waitForTimeout(400);
+      await tap('[data-biff-help]');
+      await page.waitForTimeout(400);
+      await tap('[data-biff-guide]');
+      assert.equal(await seen(), '1');
+      await page.waitForTimeout(1200);
+    };
     const resume = async () => {
       await page.reload();
       await visible('[data-nrl-prologue-start]');
@@ -190,6 +222,8 @@ export async function runGrandFinalWeek(browser) {
           // A coach's first BIFF stops on the controls before the clock runs (#1764).
           await tap('[data-hb-start]');
           await visible('.biff[data-mode=intro] [data-biff-guide]');
+          await page.waitForTimeout(400); // The guide ignores a double tap's second tap.
+          await biffGuideFits();
           await snap('07-controls');
           await tap('[data-biff-guide]');
           await visible('.biff[data-mode=fight]');
@@ -206,9 +240,7 @@ export async function runGrandFinalWeek(browser) {
           });
           await tap('[data-biff-block]');
         } else {
-          await tap('[data-biff-help]');
-          await tap('[data-biff-guide]');
-          await page.waitForTimeout(1200);
+          await checkBiffGuide();
           await tap('[data-hb-skip]');
         }
         await visible('[data-hb-continue]');

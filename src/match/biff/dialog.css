@@ -16,7 +16,7 @@ dialog.biff { position:fixed; inset:0; width:100%; height:100%; max-width:none; 
 .biff .guide li b { display:block; color:var(--cyan); font:700 1.15em/1.25 oswald, sans-serif; letter-spacing:.03em; text-transform:uppercase }
 .biff .guide kbd { padding:0 .4em; color:var(--nrl-text-2); font:700 .8em/1.4 'JetBrains Mono', monospace; border:1px solid; border-radius:4px }
 .biff .guide button { flex:none; margin:.2em 0 auto }
-.biff .stakes { position:absolute; left:50%; top:25%; transform:translate(-50%); width:max-content; max-width:37vw; margin:0; padding:.25em .7em; background:var(--ink); border-radius:6px; font-size:clamp(11px, 3.5vh, 26px); line-height:1.25; text-align:center }
+.biff .stakes { position:absolute; left:50%; top:25.6%; transform:translate(-50%); width:max-content; max-width:37vw; margin:0; padding:.25em .4em; background:var(--ink); border-radius:6px; font-size:clamp(11px, 3.5vh, 26px); line-height:1.25; text-align:center }
 .biff .stakes b { display:block; color:var(--gold) }
 .biff .help { position:absolute; top:max(4vh, env(safe-area-inset-top)); left:var(--side); width:clamp(44px, 10vh, 64px); aspect-ratio:1; background:#0b1220e8; border:1px solid #ffffff55; border-radius:12px; font-size:clamp(24px, 6vh, 35px) }
 @media (pointer: coarse) { .biff .guide kbd { display:none } }
@@ -85,6 +85,7 @@ dialog.biff { position:fixed; inset:0; width:100%; height:100%; max-width:none; 
 .biff .pick.rival { right: 4% }
 .biff h1 { top: max(4.5%, env(safe-area-inset-top)); font-size: min(19vw, 10vh); pointer-events: none }
 .biff h1:before, .biff h1:after { display: none }
+.biff .stakes { top: auto; bottom: max(2%, env(safe-area-inset-bottom)); max-width: 92vw; font-size: min(2.6vh, 3.4vw) }
 .biff .pick canvas { width: min(7vh, 40%) }
 .biff footer { bottom: 12% }
 .biff .actions button { width: min(25vw, 128px); font-size: 5.5vw }
@@ -105,6 +106,8 @@ dialog.biff { position:fixed; inset:0; width:100%; height:100%; max-width:none; 
 .biff footer { bottom: max(4vh, env(safe-area-inset-bottom)) }
 .biff .primary, .biff [data-hb-skip] { font-size: 21px; padding-block: .28em .36em }
 .biff .feedback { top: 22% }
+}
+@media (max-height: 440px) {
 .biff .guide p { margin: .25em 0 }
 .biff .guide ul { gap: .35em .7em }
 .biff .guide li { padding: .35em .8em }

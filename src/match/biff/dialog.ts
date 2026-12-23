@@ -1,7 +1,7 @@
 import { AudioEngine, type SfxName } from '../../fx/audio';
 import { drawBust } from '../../labs/art/chibi/portrait';
 import { makeRng } from '../../utils/rng';
-import { showLandscapeDialog } from '../../ui/orientation';
+import { ROTATE_ON_CLASS, showLandscapeDialog } from '../../ui/orientation';
 import { hashString } from '../../art/match/kit';
 import { BIFF_GUIDE_KEY } from '../../core/storageKeys';
 import type { ScuffleWinner } from '../league/scuffle';
@@ -66,7 +66,7 @@ export function showBiff(opts: Options): BiffHandle {
       <h2 id="biff-guide"></h2>
       <p>Watch for the call above your rival’s head. That’s your cue.</p>
       <ul>
-        <li><b>Block <kbd>K</kbd></b> Press just before it lands. On “Open!” punch back.</li>
+        <li><b>Block <kbd>K</kbd></b> Hold it just before it lands. On “Open!” punch back.</li>
         <li><b>Lean back <kbd>A</kbd></b> Drag left to dodge a swing. On “Open!” punch back.</li>
         <li><b>Punch <kbd>J</kbd></b> Tap to jab. Hold and let go for a heavy.</li>
         <li><b>Tug <kbd>S</kbd></b> Swipe down to drag them out of a block.</li>
@@ -104,8 +104,12 @@ export function showBiff(opts: Options): BiffHandle {
   document.body.append(ring);
   ring.oncancel = e => {
     e.preventDefault();
-    if (mode === 'intro') { if (!guide.hidden) closeGuide(help); }
+    if (mode === 'intro') { if (!guide.hidden) closeGuide(guideOpener); }
     else pause(!paused);
+  };
+  // Chromium closes a dialog on a second Escape whatever oncancel says. Without this the match would wait for good.
+  ring.onclose = () => {
+    if (!closed && !document.documentElement.classList.contains(ROTATE_ON_CLASS)) ring.showModal();
   };
   ring.oncontextmenu = e => e.preventDefault();
   let mode:Mode = 'intro';
@@ -146,15 +150,22 @@ export function showBiff(opts: Options): BiffHandle {
     message = text;
     messageTime = seconds;
   }
+  // The guide's button opens where Square up was, so a double tap would go straight through it.
+  let guideMoved = -Infinity;
+  let guideOpener:HTMLElement = start;
+  const settled = () => performance.now() - guideMoved > 350;
   function openGuide(title:string, label:string, done:() => void) {
+    guideMoved = performance.now();
     guide.querySelector('h2')!.textContent = title;
     guideDone.textContent = label;
-    guideDone.onclick = done;
+    guideDone.onclick = () => { if (settled()) done(); };
     guide.hidden = false;
     get('intro').inert = get('match').inert = true;
-    guideDone.focus();
+    guide.scrollTop = 0;
+    guideDone.focus({preventScroll:true});
   }
   function closeGuide(focus:HTMLElement) {
+    guideMoved = performance.now();
     guide.hidden = true;
     get('intro').inert = get('match').inert = false;
     focus.focus();
@@ -180,17 +191,19 @@ export function showBiff(opts: Options): BiffHandle {
     closeGuide(get('clock'));
   }
   help.onclick = () => {
-    if (mode !== 'intro' || !ring.open) return;
+    if (mode !== 'intro' || !ring.open || !settled()) return;
+    guideOpener = help;
     openGuide('How to fight', 'Got it', () => { rememberGuide(); closeGuide(help); });
   };
   // BIFF is rare, so a coach's first one stops on the controls before the clock runs.
   start.onclick = () => {
-    if (mode !== 'intro' || !ring.open) return;
+    if (mode !== 'intro' || !ring.open || !settled()) return;
+    guideOpener = start;
     if (guideSeen()) begin();
     else openGuide('How to fight', 'Square up ▸', () => { rememberGuide(); begin(); });
   };
   skip.onclick = () => {
-    if (mode !== 'intro' || !ring.open) return;
+    if (mode !== 'intro' || !ring.open || !settled()) return;
     unlock();
     fight.result = result(prompt.automatic);
     finish(prompt.automatic);
@@ -321,7 +334,11 @@ export function showBiff(opts: Options): BiffHandle {
 
   ring.addEventListener('keydown', e => {
     e.stopPropagation();
-    if (e.repeat) return;
+    if (e.repeat) {
+      // A held Enter must not press each button as it appears.
+      if (e.key === 'Enter') e.preventDefault();
+      return;
+    }
     const key = e.key.toLowerCase();
     if (!live()) return;
     keys.add(key);
