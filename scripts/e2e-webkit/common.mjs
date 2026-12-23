@@ -59,19 +59,6 @@ export function unlockDevSettings() {
   localStorage.setItem('nrl-sim-dev-settings-unlocked', '1');
 }
 
-/**
- * An init script: today is `now` on every load, so a new club gets the same career and the same match.
- * Not page.clock: that runs the page's frames on timers too, so a busy machine is given frames to draw faster
- * than it can show them, and a tap (which waits for five shown frames in WebKit) can take over 30 s.
- */
-export function fixDate(now) {
-  const Real = Date;
-  window.Date = class extends Real {
-    constructor(...a) { if (a.length) super(...a); else super(now); }
-    static now() { return now; }
-  };
-}
-
 export const argv = process.argv.slice(2);
 const sizeArg = argv.includes('--size') ? argv[argv.indexOf('--size') + 1] : process.env.E2E_SIZES;
 export const SIZES = (sizeArg ?? '956x330 844x390').split(/\s+/).filter(Boolean).map((s) => s.split('x').map(Number));
