@@ -30,16 +30,17 @@ async function kickOff(page) {
   await page.waitForSelector('[data-match-intro]');
 }
 
-/** In the page: the match now. `shown` counts the men drawn, `home` those on their own spots. */
+/** In the page: the match now. `men` are on the field (not in the bin), `shown` of them drawn, `placed` on their own spots. */
 function pitch() {
   const s = window.__nrlGame.scene.getScene('Match'), pb = s.playback;
   if (!pb) return null;
   const v = s.cameras.main.worldView;
   const length = pb.runner.cur.ball.x * 2; // the ball is on halfway at both kick-offs
-  let shown = 0, placed = 0, inView = 0;
+  let men = 0, shown = 0, placed = 0, inView = 0;
   for (const side of ['home', 'away']) s.players[side].forEach((a, slot) => {
     const man = pb.runner.cur.players.find((q) => q.side === side && q.slot === slot);
     if (!man || man.binned || man.absent) return;
+    men++;
     if (a.sprite.alpha > 0.05) {
       shown++;
       if (v.contains(a.sprite.x, a.groundY)) inView++;
@@ -47,7 +48,7 @@ function pitch() {
     const f = s.fieldToWorld((man.x / length) * 100, (man.y / 68) * 100);
     if (a.sprite.alpha > 0.95 && Math.abs(a.sprite.x - f.x) < 12) placed++;
   });
-  return { tick: pb.runner.tick, half: pb.half, running: pb.runningOn, staged: pb.runOnStaged, shown, placed, inView,
+  return { tick: pb.runner.tick, half: pb.half, running: pb.runningOn, staged: pb.runOnStaged, men, shown, placed, inView,
     card: document.querySelector('[data-match-intro] [data-intro-card]:not([hidden])')?.getAttribute('data-intro-card') ?? null };
 }
 
@@ -114,7 +115,7 @@ async function walk(browser, W, H, how) {
     }
     await page.waitForFunction(() => !window.__nrlGame.scene.getScene('Match').playback.runningOn);
     const on = await read();
-    check(on.shown >= 17 && on.placed >= 17, `${on.shown} men drawn and ${on.placed} on their spots at the kick-off`);
+    check(on.men >= 14 && on.shown === on.men && on.placed === on.men, `${on.shown} men drawn and ${on.placed} on their spots at the kick-off, of ${on.men} on the field`);
     await shot(`spots-${half}`);
     await page.waitForTimeout(400);
     check((await read()).tick > on.tick, 'the match did not play on after the run-out');

@@ -389,6 +389,8 @@ export class LivePlayback {
   private runOn: { state: 'armed' } | { state: 'staged' | 'running'; half: 1 | 2; picture: RunOn; done: () => void } | null = null;
   /** They have run back on for the second half: its kick-off is not faded in as well. */
   private ranOn = false;
+  /** The kick-off tick they ran out on. Until the match leaves it they are drawn where it has them, not on the way there from the break. */
+  private ranOnTick = -1;
   /** How many of those holds are a card the match waits behind (the half-time plan card), not the player's own pause (#682). */
   private cardHolds = 0;
   /** The coach's own bound scrum waits here, independently of a pause sheet's hold. */
@@ -528,6 +530,7 @@ export class LivePlayback {
   /** They are waiting to run out, or on their way: no kick-off choice or plan chip yet. */
   get runningOn(): boolean { return this.runOn !== null && this.runOn.state !== 'armed'; }
   private get runPicture(): RunOn | null { return this.runOn && this.runOn.state !== 'armed' ? this.runOn.picture : null; }
+  private get onSpots(): boolean { return this.runPicture !== null || this.runner.cur.tick === this.ranOnTick; }
   /** Out they come; `done` once the last man is on his spot and the match plays on. */
   startRunOn(done: () => void = () => {}): void {
     const run = this.runOn;
@@ -541,6 +544,7 @@ export class LivePlayback {
     this.runOn = null;
     if (!run || run.state === 'armed') return;
     this.ranOn = run.half === 2;
+    this.ranOnTick = this.runner.cur.tick;
     this.release(true);
     run.done();
   }
@@ -1144,7 +1148,7 @@ export class LivePlayback {
     const behindCard = !r.playing && this.cardHolds > 0 && this.cardHolds === this.holds;
     const cur = this.whistle ?? r.cur;
     const run = this.runPicture ?? (this.ranOn && breakKind(cur) === 'walk-on' ? RUN_DONE : null);
-    this.view.draw(this.whistle ?? r.prev, cur, this.heldScrum || this.whistle || this.runPicture ? 1 : r.alpha, r.playing ? r.speed : 0.001, this.breakClock.advance(cur, deltaMs, this.finishEmitted ? this.whistleSpeed : r.speed, behindCard || r.finished || cur === this.whistle), run);
+    this.view.draw(this.whistle ?? r.prev, cur, this.heldScrum || this.whistle || this.onSpots ? 1 : r.alpha, r.playing ? r.speed : 0.001, this.breakClock.advance(cur, deltaMs, this.finishEmitted ? this.whistleSpeed : r.speed, behindCard || r.finished || cur === this.whistle), run);
     this.showClock();
     if (this.closeupUntil && this.now > this.closeupUntil) {
       this.closeupUntil = 0;
@@ -1502,7 +1506,7 @@ export class LivePlayback {
     this.opts.overlay?.setReplaying(false);
     this.opts.overlay?.showLiveScore();
     const r = this.runner;
-    this.view.draw(r.prev, r.cur, this.runPicture ? 1 : r.alpha, r.playing ? r.speed : 0.001, 0, this.runPicture);
+    this.view.draw(r.prev, r.cur, this.onSpots ? 1 : r.alpha, r.playing ? r.speed : 0.001, 0, this.runPicture);
     this.showClock();
     this.playWhenReady();
   }
