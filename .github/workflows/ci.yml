@@ -106,10 +106,9 @@ jobs:
     # to start a second full set of these (about 75 runner-minutes) inside the free plan's
     # 20-job allowance that open PRs queue behind. The nightly QA run still covers main.
     if: ${{ github.event_name != 'push' }}
-    # Playwright 1.56.1 supports WebKit on 24.04; ubuntu-latest can select 26.04.
     # Pinned: ubuntu-latest became Ubuntu 26.04 on 13 Nov 2026 and playwright-core 1.56.1
-    # has no WebKit for it ("Playwright does not support webkit on ubuntu26.04-x64").
-    # Go back to ubuntu-latest once playwright-core is on a version that does.
+    # had no WebKit for it. 1.66.1 does, so ubuntu-latest can come back in its own change:
+    # #1800 moved only the browser.
     runs-on: ubuntu-24.04
     # Cold WebKit dependency installs have taken 13–24 minutes (the Ubuntu mirror at ~110 kB/s)
     # before layout/playthrough checks begin; the package cache below takes that out on a warm

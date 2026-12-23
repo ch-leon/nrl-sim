@@ -1284,7 +1284,8 @@ export async function runLongNames(browser) {
             if (!summary) return { count: document.querySelectorAll('.nrl-pitch-cards > .nrl-pcard').length, fit: false, names: ['', ''] };
             range.selectNodeContents(summary);
             const r = range.getBoundingClientRect();
-            const sub = summary.parentElement.getBoundingClientRect();
+            // The box that cuts the line off. The span's own box is inline: it grows with its words and clips nothing (#1800).
+            const sub = summary.closest('.nrl-screen-sub').getBoundingClientRect();
             const names = ['s0', 's1'].map((slot) => {
               const name = document.querySelector(`[data-spot="${slot}"] .nrl-pcard-name`);
               range.setStart(name.firstChild, 0);
