@@ -4,6 +4,10 @@ import { MINI_MISSIONS, type MiniMissionLogEntry, type MiniMissionResult, type M
 export interface MiniMissionFact extends MiniMissionLogEntry { unit: MiniMissionUnit }
 type Progress = MiniMissionRun | MiniMissionResult;
 
+/** Saved endings that the player reads back at his renewal (promises.ts). */
+export const COACH_ENDED = 'The coach ended the mission.';
+export const MISSED_START = 'A missed start left too few games this season.';
+
 export function endMiniMission(run: Progress, closedAt: number, reason: string): MiniMissionResult {
   if (run.phase !== 'active') return run;
   const result: MiniMissionResult = { ...run, phase:'ended', closedAt, reason, reviewed:false };
