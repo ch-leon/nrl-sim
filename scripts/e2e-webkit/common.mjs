@@ -47,6 +47,19 @@ export function unlockDevSettings() {
   localStorage.setItem('nrl-sim-dev-settings-unlocked', '1');
 }
 
+/**
+ * An init script: today is `now` on every load, so a new club gets the same career and the same match.
+ * Not page.clock: that runs the page's frames on timers too, so a busy machine is given frames to draw faster
+ * than it can show them, and a tap (which waits for five shown frames in WebKit) can take over 30 s.
+ */
+export function fixDate(now) {
+  const Real = Date;
+  window.Date = class extends Real {
+    constructor(...a) { if (a.length) super(...a); else super(now); }
+    static now() { return now; }
+  };
+}
+
 export const argv = process.argv.slice(2);
 const sizeArg = argv.includes('--size') ? argv[argv.indexOf('--size') + 1] : process.env.E2E_SIZES;
 export const SIZES = (sizeArg ?? '956x330 844x390').split(/\s+/).filter(Boolean).map((s) => s.split('x').map(Number));
@@ -401,7 +414,15 @@ export async function advanceOnce(page) {
     if (`${s.season}:${s.week}:${s.preseason}` !== b
       && document.querySelector('body:not(.nrl-match-active) [data-hud="advance"]')) return 'week';
     return null;
-  }, before, { timeout: 30000 }).then((h) => h.jsonValue());
+  }, before, { timeout: 30000 }).then((h) => h.jsonValue(), async (err) => {
+    // Say what the club was showing: "waitForFunction timed out" alone can't be traced from a CI log.
+    const seen = await page.evaluate(() => {
+      const s = window.__nrlState(), words = (sel) => [...document.querySelectorAll(sel)].map((n) => n.textContent.trim().slice(0, 120));
+      return { week: `${s.season}:${s.week}:${s.preseason}`, button: words('.nrl-dock [data-hud="advance"]')[0], off: document.querySelector('.nrl-dock [data-hud="advance"]')?.disabled,
+        match: document.body.classList.contains('nrl-match-active'), dialogs: words('.nrl-modal, [role="dialog"]'), toasts: words('.nrl-toast') };
+    }).catch((e) => e.message);
+    throw new Error(`Play Week from ${before} led nowhere in 30 s: ${JSON.stringify(seen)} (${err.message.split('\n')[0]})`);
+  });
   let next = await outcome();
   for (let i = 0; i < 4 && (next === 'events' || next === 'ask'); i++) {
     const sel = next === 'events' ? '[data-skip-events]' : '[data-ask-proceed], [data-confirm-advance]';
