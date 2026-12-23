@@ -208,7 +208,8 @@ npm run soak -- --personas all --card-week --pack au --difficulties normal --sea
 
 Both arms use the same normal slot, initial division, calendar and ordinary
 persona decisions. Annual choices retain the starting division to avoid comparing
-different grades after promotion. Each season starts and ends with a production
+different grades after promotion, unless `--climb` is given (see **Spending diary
+and climbing**). Each season starts and ends with a production
 slot save/import that must reload without repairs. These commands have their own
 JSON and Markdown outputs; Classic baselines and diary options do not apply.
 
@@ -247,6 +248,43 @@ JSON and Markdown outputs; Classic baselines and diary options do not apply.
   at each level III transition, to distinguish mid-season from a late upgrade.
   Partial and sacked careers are visibly separate endpoints. The report does
   not change any tuning or claim balance from a one-seed smoke run.
+
+### Spending diary and climbing (#1769)
+
+Every League run records what the coach bought each week and, when a week passed
+with no building, signing or staff hire, why. The JSON has one row a week per season
+(`seasons[].spending`: cash before and after, `bought`, `skipped`) and the report has a
+Spending table. The diary only observes: no decision reads it and it rolls no dice.
+
+- `cannot afford` is a price above the cash in hand. `saving` is one the club could
+  pay, but not without breaking the coach's own reserve. `over the cap` is the salary
+  cap. `locked`, `no room` and `hill not full` are buildings that cannot go up yet.
+  `missed` is the coach's mistake rate. `never buys` is the coach's character.
+- `--climb` enters the highest league the club has opened each season. Without it a
+  career replays its first league every season, which is what the matched Card Week
+  comparison above needs. **Use `--climb` for any question about Championship or
+  Premier**, or about the economy across a whole career.
+- The nightly Standard and Card Week careers climb. `scripts/check-league-soak.mjs`
+  fails a career that signs nobody or builds nothing over its two seasons.
+
+Coach rules changed on 23 December 2026, so min-maxer results from before then do not
+compare with later ones:
+
+- A building that is locked, has no room or is waiting for a full hill no longer stops
+  the coach trying the next one on its list.
+- Buildings and upgrades cost what the Build screen shows (`buildPrice`, with Bolts &
+  All's discount) and go through the game's own upgrade.
+- Min-maxer signs the player who lifts its best nine most, each man rated in his slot, by at
+  least 2 rating points in total. Short of numbers with nobody better to buy, it takes
+  the cheapest cover. A club that cannot fill a match-day 13 signs before it builds.
+- Min-maxer keeps $15,000 back from buildings, plays and staff, and $10,000 from signings
+  (they were $40,000 and $50,000 on a $60,000 start, which left it with 10 to 14 men).
+  Card Week player cards have their own line, $30,000: at $10,000 they took all the cash.
+- Staff hires are weighed on the appointment fee, the only charge a hire makes, not on
+  a season of the old weekly wage.
+
+Casual still builds one Training Paddock and saves the rest. That is its character, so
+its closing cash is not evidence that the economy pays too much.
 
 ### Optional bonus-event cohorts (#858 preparation)
 

@@ -11,7 +11,7 @@ import { canonicalLeagueJson } from '../../data/leagueCareer';
 import { overallRating } from '../../data/player';
 import { homeGate, weeklyIncome, weeklyOverhead, weeklyUpkeep, weeklyWages } from '../../systems/economy';
 import { startLeagueCareer } from '../../systems/leagueCareerSetup';
-import { previewLeagueEntry } from '../../systems/leagueEntry';
+import { previewLeagueEntries, previewLeagueEntry } from '../../systems/leagueEntry';
 import { confirmLeagueEntry } from '../../systems/leagueEntryCommit';
 import { leagueSeasonView, nextSeasonFixture, type LeagueFixtureView } from '../../systems/leagueSeasonView';
 import { isSelectable } from '../../systems/lineup';
@@ -94,6 +94,7 @@ export interface LeaguePersonaResult {
   bonusEvents?: BonusEventCohort;
   observeFatigue?: true;
   missions?: true;
+  climb?: true;
   buildings?: NonNullable<SoakOptions['buildings']>;
   pack: 'au' | 'uk';
   persona: string;
@@ -138,6 +139,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
     ...(options.bonusEvents ? { bonusEvents: options.bonusEvents } : {}),
     ...(options.observeFatigue ? { observeFatigue:true as const } : {}),
     ...(options.missions ? { missions:true as const } : {}),
+    ...(options.climb ? { climb:true as const } : {}),
     ...(options.buildings?.length ? { buildings:options.buildings } : {}),
     persona: config.id, difficulty: options.difficulty ?? 'normal', seed: options.seed,
     intervals: 0, saves: [], seasons: [], problems: [],
@@ -189,6 +191,14 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
     if (!quote.ok) throw new Error(quote.message);
     const accepted = confirmLeagueEntry(quote.preview);
     if (!accepted.ok) throw new Error(accepted.message);
+  }
+  /** The highest league the club has earned its way into. */
+  function highestOpenLeague(): string {
+    const s = getState();
+    const quotes = previewLeagueEntries(s, s.competitions!.world!.divisions.map(d => d.id));
+    const open = [...quotes.values()].flatMap(q => (q.ok && q.preview.eligible ? [q.preview] : [])).sort((a, b) => b.rank - a.rank);
+    if (!open[0]) throw new Error('no league is open to enter');
+    return open[0].leagueId;
   }
   const nextHome = (s: GameState) => leagueSeasonView(s)?.fixtures.find(f => f.status === 'scheduled'
     && f.slot !== null && f.slot >= s.week && f.fixture.homeId === s.clubId && f.stageKind === 'league')?.bridge;
@@ -386,7 +396,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       if (ended.missions?.failures.length) throw new Error(`mission policy: ${ended.missions.failures.join('; ')}`);
       roundTrip(`season-${season}-${status}`);
       if (status !== 'complete' || season === options.seasons || (options.weeks !== undefined && result.intervals >= options.weeks)) break;
-      chooseLeague(startingDivision);
+      chooseLeague(options.climb ? highestOpenLeague() : startingDivision);
       roundTrip(`season-${season + 1}-entry`);
     }
   } catch (error) { result.problems.push(`${stage}: ${error instanceof Error ? error.message : String(error)}`); }
