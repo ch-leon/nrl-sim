@@ -124,6 +124,17 @@ describe.each([['Kit & colours', viaKit], ['a names file', viaNamesFile]] as con
     expect(demoBlocked()).toBe(true);
   });
 
+  it('known limit: a new career that skipped Grand Final Week passes in the same slot under a name the old one had', () => {
+    recordFirstRun([{ slot: 1, status: 'ok', clubName: 'Old Mates' }]);
+    rename('Older Mates');
+    for (const [name, plays] of [['Old Mates', true], ['Older Mates', true], ['Bandits', false]] as const) {
+      createNewGame(name, 8);
+      initLeague(getState());
+      setState({ week: 6 });
+      expect(playsOn()).toBe(plays);
+    }
+  });
+
   it('leaves the name alone when the record can’t be written', () => {
     recordFirstRun([{ slot: 1, status: 'ok', clubName: 'Old Mates' }]);
     vi.mocked(storage.setItem).mockImplementation(() => { throw new Error('QuotaExceededError'); });
