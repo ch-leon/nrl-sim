@@ -148,7 +148,8 @@ that career, so it is left alone.)
 
 Renaming the club (Kit & colours, or a names file) adds an entry for the new name before the save
 changes, so the career keeps the full game. The old name stays, so an older export still counts. If
-the record can't be written, the club isn't renamed.
+the record can't be written, the club isn't renamed. The record is read again before each write and
+before a career is refused, so a rename in another tab counts.
 
 ## Keys this adds (flag on only)
 
