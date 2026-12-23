@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-22
+Last updated: 2026-12-23
 
 What's in the game, with the PR that added each.
 
@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Someone jumps into dummy-half.** When your hooker gets tackled or is stuck miles from the ruck, the nearest free teammate fills in, forwards first. Before this the hooker rolled the ball back to himself. He still does most of the passing, so a quick, fit hooker is worth having. [#1762](https://github.com/ch-leon/nrl-sim/issues/1762)
+- **Know what you're doing before a BIFF.** The intro says whose foul set it off and what a win is worth. Your first one on a device stops on the controls before the clock runs: watch for the call above your rival's head, block late or lean back, then punch on "Open!". Tap ? to see them again, or pause the fight. The fight itself is unchanged. [#1764](https://github.com/ch-leon/nrl-sim/issues/1764)
 - **Sign the next player straight away.** In Recruit on a phone, the Undo message after a signing no longer covers **Player page** and **Sign** when you pick another player. The sheet moves up to make room for it. [#1747](https://github.com/ch-leon/nrl-sim/issues/1747)
 - **One Line him up at a time, and the tray says so.** While one Hitman's Line him up is on, his tile reads "called" and another Hitman's reads "one at a time". Once the first lands his big hit, the second can go. [#1661](https://github.com/ch-leon/nrl-sim/issues/1661)
 - **Taps you can feel.** On Android browsers, tabs, cards and player rows give a light tick, main buttons a firmer one, and a signing or a new building its own double buzz. Settings ▸ Vibration turns it off, and it stays off with reduced motion on. iPhones and the installed apps don't buzz yet. Switching screens now fades the new content in under a steady header, the open tab's underline draws out from the middle, and rows in Drills, the Kit bag and the board's goals light up under your finger.
