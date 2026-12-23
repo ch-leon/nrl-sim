@@ -122,7 +122,7 @@ function cardProblems() {
       place(w.text, { left: w.x, top: w.y, right: w.x + w.w, bottom: w.y + w.h });
       if (w.size < 11) out.push(`"${w.text}" is only ${w.size.toFixed(1)} px`);
     }
-    said.forEach((a, i) => { for (const b of said.slice(i + 1)) if (a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y + a.h * 0.2 < b.y + b.h * 0.8 && b.y + b.h * 0.2 < a.y + a.h * 0.8) out.push(`"${a.text}" is over "${b.text}"`); });
+    said.forEach((a, i) => { for (const b of said.slice(i + 1)) if (a.text !== b.text /* drawn again on top, to stay readable */ && a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y + a.h * 0.2 < b.y + b.h * 0.8 && b.y + b.h * 0.2 < a.y + a.h * 0.8) out.push(`"${a.text}" is over "${b.text}"`); });
     const c = stage.getContext('2d');
     const seen = new Set();
     for (let i = 0; i < 60; i++) seen.add(c.getImageData(Math.floor(stage.width * ((i * 0.137) % 1)), Math.floor(stage.height * ((i * 0.291) % 1)), 1, 1).data.join());
