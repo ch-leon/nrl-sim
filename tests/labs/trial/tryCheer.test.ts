@@ -188,7 +188,7 @@ describe('the twins in the close-up', () => {
 describe('the scorer from behind', () => {
   // The number is printed last, so anything it overlaps shows through as a number on his hair or his arm.
   it.each(Object.keys(builds))('prints the number on the shirt through every reaction for a %s build', name => {
-    const look = { ...builds[name]!, number: undefined };
+    const { number: _printed, ...look } = builds[name]!;
     const other = (change: Partial<Appearance>) => uniform('home', 'A', kit, { ...look, ...change });
     const bare = other({}), numbered = other({ number: 10 });
     const hair = other({ hair: 0x00ff00 }), skin = other({ skin: 0x00ff00 });
