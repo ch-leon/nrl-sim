@@ -385,9 +385,10 @@ describe('measuring and reporting', () => {
     // Revision 48 (dummy-half cover, #1762) re-pins both; were 4-4:156:36cbfb1261ea78e8 and 10-10:176:d3c060746859a7d2.
     // The historical replays below keep the hooker at dummy-half (dhCover.on 0), so each is still its old match.
     // Revision 51 (kick-off and drop-out chase) re-pins both; were 16-4:151:3689f45e9d449702 and 10-11:151:0f86cc14af354f9f.
-    { attack: 'balanced' as const, expected: '10-0:120:a35815980a099432', beforeLines: '0-10:153:a4efdb3ca7139c00', beforeScrums: '4-10:145:da79afca49c41633', beforeAdvantage: '4-10:146:b6c1457d86b5b895', clockOff: '13-10:155:57426901f7cbc31f', impactOff: '13-10:145:79abb32eab53a59a', standsOff: '13-10:145:79abb32eab53a59a' },
+    // Revision 57 (meet the pass near the line, #1629) re-pins both; were 10-0:120:a35815980a099432 and 8-14:154:da5e6d0baebc6f57.
+    { attack: 'balanced' as const, expected: '16-6:160:1d81c2bc8a768ab6', beforeLines: '0-10:153:a4efdb3ca7139c00', beforeScrums: '4-10:145:da79afca49c41633', beforeAdvantage: '4-10:146:b6c1457d86b5b895', clockOff: '13-10:155:57426901f7cbc31f', impactOff: '13-10:145:79abb32eab53a59a', standsOff: '13-10:145:79abb32eab53a59a' },
     // Revision 33 changes the late short kick-off's chase. Expansive was 0-4:143:8b7e15d034df2eb7.
-    { attack: 'expansive' as const, expected: '8-14:154:da5e6d0baebc6f57', beforeLines: '0-0:156:fab8cc4dfa3c7303', beforeScrums: '0-0:133:f6c0f4ed50ae2dbe', beforeAdvantage: '4-0:132:7601123495de3fb2', clockOff: '0-1:138:b982bd41ff05e4eb', impactOff: '0-1:138:b982bd41ff05e4eb', standsOff: '0-1:138:b982bd41ff05e4eb', beforeReturns: '0-6:147:52d52acd0272a5fe' },
+    { attack: 'expansive' as const, expected: '12-14:154:8abcd9b65f0def42', beforeLines: '0-0:156:fab8cc4dfa3c7303', beforeScrums: '0-0:133:f6c0f4ed50ae2dbe', beforeAdvantage: '4-0:132:7601123495de3fb2', clockOff: '0-1:138:b982bd41ff05e4eb', impactOff: '0-1:138:b982bd41ff05e4eb', standsOff: '0-1:138:b982bd41ff05e4eb', beforeReturns: '0-6:147:52d52acd0272a5fe' },
   ])('pins an even $attack / Slide match (seed 1)', async ({ attack, expected, beforeLines, beforeScrums, beforeAdvantage, clockOff, impactOff, standsOff, beforeReturns }) => {
     const replay = () => liveFingerprint(new LiveSim(sideSheet('H', { rating: 60, tactics: { attack } }), sideSheet('A', { rating: 60 }), 1));
     expect((await replay()).pin).toBe(expected);
