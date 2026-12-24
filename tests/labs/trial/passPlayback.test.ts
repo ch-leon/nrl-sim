@@ -80,4 +80,35 @@ describe('a pass into the hands', () => {
     expect(turned).toBeGreaterThan(0);
     expect(turned).toBeLessThan(found.length);
   });
+
+  it('drops off the line to the hands instead of skipping sideways', () => {
+    const sheets = { home: sheet('H'), away: sheet('A') };
+    const gaps: number[] = [];
+    let across = 0;
+    for (const seed of [14211, 3, 11, 7]) {
+      const sim = new LiveSim(sheets.home, sheets.away, seed);
+      let prev = sim.snapshot();
+      while (!sim.finished && (gaps.length < 6 || !across)) {
+        sim.step();
+        const cur = sim.snapshot();
+        const pass = prev.ball.flight;
+        if (pass?.via === 'pass' && pass.arrivesTick === cur.tick && cur.ball.flight?.via === 'bounce' && !prev.contact && !cur.contact) {
+          const world = scene({ contact: true });
+          const view = new TrialView(world.surface, sheets);
+          view.drawing.select(88);
+          view.draw(prev, prev, 1);
+          const free = { x: world.ballSprite.x, y: world.ballSprite.y };
+          const r = (view.drawing as unknown as { requests: Map<string, { picture?: { turn?: true } }> }).requests.get(`${pass.receiver?.side}-${pass.receiver?.slot}`);
+          if (r?.picture?.turn) across++;
+          view.draw(prev, cur, 0);
+          gaps.push(Math.hypot(world.ballSprite.x - free.x, world.ballSprite.y - free.y));
+        }
+        prev = cur;
+      }
+    }
+    // Some of these men were reaching back across the body, the side that used to skip.
+    expect(across).toBeGreaterThan(0);
+    expect(gaps.length).toBeGreaterThan(5);
+    expect(gaps.map(g => Math.round(g)).filter(g => g > MEET)).toEqual([]);
+  }, 30_000);
 });

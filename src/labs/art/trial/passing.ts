@@ -58,8 +58,10 @@ export function aim(p: PlayerPicture, person: Uniform, prev: Snapshot, cur: Snap
     return dx && p.left !== (dx < 0) ? { ...p, turn: true } : p;
   }
   if (p.action !== 'receive' && p.action !== 'pass' && p.action !== 'catch') return p;
-  const f = cur.ball.flight ?? (prev.tick + 1 === cur.tick && prev.ball.flight?.arrivesTick === cur.tick
-    ? prev.ball.flight : undefined)
+  const arriving = prev.tick + 1 === cur.tick && prev.ball.flight?.arrivesTick === cur.tick ? prev.ball.flight : undefined;
+  // A dropped pass is already a bounce by its arrival. His hands were still out for the pass.
+  const f = p.action !== 'pass' && arriving?.via === 'pass' && arriving.receiver?.who === p.who ? arriving
+    : cur.ball.flight ?? arriving
     // He brings it across his body as he tucks it (the last frame): turning back sooner throws it from hip to hip.
     ?? (p.action === 'catch' && p.frame < 5 ? takes.get(cur) : undefined);
   if (f?.via !== 'pass') return p;
