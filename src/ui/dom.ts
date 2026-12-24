@@ -2219,6 +2219,14 @@ button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default;
 @media ${RAIL_QUERY} and (max-height: 340px) {
   .nrl-decisions-modal .nrl-event-choice .nrl-cardpart-art { display: none; }
 }
+@media ${RAIL_QUERY} and (max-width: 740px) and (max-height: 340px) {
+  /* The smallest phone at Larger text: room for a whole long word in the title and on a choice,
+     and a whole choice in the frame. */
+  :root[data-text-size="larger"] .nrl-decisions-modal .nrl-event-title { font-size: 0.875rem; }
+  .nrl-decisions-modal .nrl-event-card { grid-template-columns: minmax(0, 1fr) minmax(0, 56%); gap: 8px; }
+  .nrl-decisions-modal .nrl-event-choice .nrl-cardpart-body { padding-inline: 4px; }
+  .nrl-decisions-modal .nrl-event-choice .nrl-cardpart-pill { padding-inline: 3px; }
+}
 .nrl-decisions h2, .nrl-ask h2 { margin: 0 0 8px; padding-right: 44px; min-height: 36px; display: flex; align-items: center; }
 .nrl-decisions-count { font-family: var(--nrl-f-num); font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--nrl-muted); margin: 0 0 6px; min-height: 20px; display: flex; align-items: center; }
 .nrl-decisions-note { margin: 0 0 12px; color: var(--nrl-text-2); }
