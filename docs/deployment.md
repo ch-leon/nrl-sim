@@ -189,7 +189,7 @@ on both addresses). `nrl-sim.pages.dev` keeps working.
 The game sends a short list of anonymous events (src/analytics/events.ts) to PostHog's EU
 cloud: project "Big Coach - Rugby League" (id 339394, EU, cookieless counting on, IPs
 discarded). The behaviour is in `src/analytics/` (#450): cookieless, no accounts or person
-profiles, no free text or names, off for Do Not Track and Global Privacy Control, and off
+profiles, no free text or names, off until the player says yes (#455), off for Do Not Track and Global Privacy Control, and off
 on the match lab, Developer settings sessions, automated browsers and without a key. Without
 `VITE_POSTHOG_KEY` (a build with no secret, a fork's PR, local work) analytics is simply off
 and nothing breaks.
@@ -229,13 +229,14 @@ server hash mode"); if that setting is switched off, PostHog drops the game's ev
 `public/privacy.html` is the game's privacy page (#455), served at the root of every web
 address: https://play.straightcooked.com/privacy, https://nrl-sim-dev.pages.dev/privacy and
 https://ch-leon.github.io/nrl-sim/privacy.html. That is the address to give Google Play
-Console. Settings has a "Privacy policy" link (the apps open the play.straightcooked.com copy, which
-exists once the first release tag is pushed; until then use https://nrl-sim-dev.pages.dev/privacy
-if a store form needs a working address). The privacy contact is support@straightcooked.com, a
-Cloudflare Email Routing address on the straightcooked.com zone that forwards to Leon's own inbox
+Console. Settings has a "Privacy policy" link (the apps open the studio's own page,
+https://straightcooked.com/privacy, which is kept outside this repo and must say the same).
+The play.straightcooked.com copy is up once the first release tag is pushed. The privacy
+contact is support@straightcooked.com, a Cloudflare Email Routing address on the straightcooked.com zone that forwards to Leon's own inbox
 (the destination is set in Cloudflare only and never written in the repo).
-The apps have no analytics opt-out switch yet (the page says so); the web build honours Do Not
-Track and Global Privacy Control.
+Play stats are opt-in on every build (#455, `src/analytics/consent.ts`): the title asks once, and
+"Share play stats" in Settings changes the answer. The web build also honours Do Not Track and
+Global Privacy Control, and then does not ask.
 If the analytics changes (a new event, a new service, push, sign-up, paid features), update
 that page in the same PR, and the studio's own privacy page on straightcooked.com.
 
