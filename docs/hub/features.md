@@ -72,6 +72,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **You choose whether to share play stats.** The title asks once, with two equal answers, and nothing is sent before a yes. **Share play stats** in Settings changes it any time; off stops it straight away. Browsers set to Do Not Track are never asked. [#455](https://github.com/ch-leon/nrl-sim/issues/455)
 - **Settings you can read on a small phone.** On screens like 568×320 and 640×360, Settings now has two columns that scroll. The text sizes are no longer cut off, and labels don't run into each other. [#1830](https://github.com/ch-leon/nrl-sim/issues/1830)
 - **Play Week stays off Club on short phones.** On screens like 640×360, 720×360 and an iPhone SE in Safari, Play Week could sit on the bottom of the Club tab. The side menu now closes up so every tab keeps its full height, at every text size. When it's shorter still, the next opponent goes on one line. [#1832](https://github.com/ch-leon/nrl-sim/issues/1832)
 - **Always see who's next.** In a week with no match, the line under Play Week was cut off before it named your next opponent. It now leads with the week and the club, like "Wk 6: v Broken Hill". A long name may still be shortened on small screens.

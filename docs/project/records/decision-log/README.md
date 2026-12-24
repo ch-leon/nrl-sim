@@ -6,6 +6,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **24 December 2026 · Approved (Leon).** Play stats and error reports are opt-in on the website, Android and iPhone: the title asks once and nothing is sent before a yes. Apple requires consent for usage data even when it is anonymous ([guideline 5.1.1(ii)](https://developer.apple.com/app-store/review/guidelines/)), and off by default is the safest fit with the [Children's Online Privacy Code](https://www.oaic.gov.au/privacy/privacy-registers/privacy-codes/childrens-online-privacy-code), which starts on 10 December 2027. The cost is fewer players in the stats. This amends [Anonymous cookieless analytics](anonymous-cookieless-analytics-and-presentation-only-flags.md). The legal check and the final policy wording are still open. [#455](https://github.com/ch-leon/nrl-sim/issues/455)
+
 - **23 December 2026 · Approved for implementation.** Players wear [hats, glasses, piercings, face paint and wilder hair](../../../plans/2026-12-chibi-art-and-animation.md#squad-portrait-review) from outside the usual rugby gear. Leon kept 51 of 57 trial looks and chose "heaps", about eight players in ten. Heart sunnies, the nose and lip studs, white zinc, the chinstrap and the dyed bushranger were dropped. The looks are cosmetic and free: they are not gear, and nothing sells or unlocks them. [#1768](https://github.com/ch-leon/nrl-sim/pull/1768)
 
 - **23 December 2026 · Approved (Leon).** [Sound effects are CC0 recordings](sound-effects-are-cc0-recordings.md), not synthesised in code. Leon has listened and is happy, with the catch of a kick redone after his first listen.
