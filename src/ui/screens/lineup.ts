@@ -84,6 +84,16 @@ export function ensureLineupStyles(): void {
   document.head.appendChild(style);
 }
 
+/** The header on two rows: the controls beside the tabs, then the line with Roles at its right. */
+const TWO_ROW_HEAD = `  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 2px 6px; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) > .nrl-screen-titles { display: contents; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) .nrl-screen-titles .nrl-screen-sub { grid-row: 2; grid-column: 1 / 3; min-width: 0; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) > .nrl-screen-tools { grid-row: 1; grid-column: 2 / -1; }
+  .nrl-sq.nrl-lineup .nrl-screen-tools { max-width: none; } /* the shared player table caps it at 60%, which would leave a gap in the grid area */
+  .nrl-lineup .nrl-screen-head .nrl-lineup-extras { grid-row: 2; grid-column: 3; justify-self: end; align-self: center; }
+  .nrl-lineup .nrl-lineup-extras > .nrl-btn { min-height: 36px; height: 36px; position: relative; }
+  .nrl-lineup .nrl-lineup-extras > .nrl-btn::after { content: ''; position: absolute; inset: -4px -2px; }`;
+
 const LINEUP_CSS = `
 /* SuperCOOKED 30: the pitch (four lanes of cards) and, beside it, the bench and the reserves, or
    while a man is being swapped (32), who can go there. */
@@ -107,8 +117,8 @@ const LINEUP_CSS = `
 .nrl-pitch-lane { position: relative; flex: 1 0 48px; display: flex; align-items: center; gap: 8px; }
 .nrl-pitch-lane-label { flex: 0 0 4.5rem; font-family: var(--nrl-f-label); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); }
 .nrl-pitch-cards { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; gap: 8px; }
-.nrl-pitch-cards > .nrl-pcard { flex: 0 1 7.5rem; min-width: 0; width: auto; box-shadow: inset 0 0 0 1px var(--nrl-line-2), 0 4px 12px rgba(0, 0, 0, 0.35); }
-.nrl-btn.nrl-pitch-empty { flex: 0 1 7.5rem; min-width: 0; min-height: 52px; border-radius: 10px; background: rgba(11, 18, 32, 0.6); border: 1px dashed var(--nrl-outline); font-size: 0.8125rem; }
+.nrl-pitch-cards > .nrl-pcard { flex: 0 1 10rem; min-width: 0; width: auto; box-shadow: inset 0 0 0 1px var(--nrl-line-2), 0 4px 12px rgba(0, 0, 0, 0.35); }
+.nrl-btn.nrl-pitch-empty { flex: 0 1 10rem; min-width: 0; min-height: 52px; border-radius: 10px; background: rgba(11, 18, 32, 0.6); border: 1px dashed var(--nrl-outline); font-size: 0.8125rem; }
 /* A swap under way (32): the picked card wears the accent ring, the rest dim. */
 .nrl-pcard[data-selected], .nrl-btn.nrl-pitch-empty[data-selected] { box-shadow: 0 0 0 2px var(--nrl-accent), 0 4px 12px rgba(0, 0, 0, 0.35); }
 .nrl-pcard[data-dim] { opacity: 0.5; }
@@ -192,14 +202,7 @@ const LINEUP_CSS = `
 }
 /* 761–900 (844×390 with its safe bands): Roles and Training share the summary's row too, or the line is left 39px wide. */
 @media (min-width: 761px) and (max-width: 900px) {
-  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 2px 6px; }
-  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) > .nrl-screen-titles { display: contents; }
-  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) .nrl-screen-titles .nrl-screen-sub { grid-row: 2; grid-column: 1 / 3; min-width: 0; }
-  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) > .nrl-screen-tools { grid-row: 1; grid-column: 2 / -1; }
-  .nrl-sq.nrl-lineup .nrl-screen-tools { max-width: none; } /* the shared player table caps it at 60%, which would leave a gap in the grid area */
-  .nrl-lineup .nrl-screen-head .nrl-lineup-extras { grid-row: 2; grid-column: 3; justify-self: end; align-self: center; }
-  .nrl-lineup .nrl-lineup-extras > .nrl-btn { min-height: 36px; height: 36px; position: relative; }
-  .nrl-lineup .nrl-lineup-extras > .nrl-btn::after { content: ''; position: absolute; inset: -4px -2px; }
+${TWO_ROW_HEAD}
 }
 @media (max-width: 560px) {
   .nrl-lineup .nrl-screen-head { grid-template-columns: minmax(0, 1fr); }
@@ -279,6 +282,32 @@ const LINEUP_CSS = `
 @media (max-width: 760px) and (max-height: 400px) and (pointer: coarse) {
   .nrl-lineup-field { scrollbar-width: none; }
   .nrl-lineup-field::-webkit-scrollbar { display: none; }
+}
+/* The rail and the notch leave the sheet far narrower than the screen (an iPhone 17e: 556 of 844), so go by
+   the sheet, in rem so Text size counts. A name takes a second line before it is cut, the lane labels
+   (each card says his position) give the cards their room, and a narrow side panel does too. Under 400px is an
+   upright desktop window, which stacks (above). */
+.nrl-lineup { container: nrl-lineup / inline-size; }
+@container nrl-lineup (min-width: 400px) and (max-width: 52rem) {
+${TWO_ROW_HEAD}
+}
+@container nrl-lineup (min-width: 400px) and (max-width: 48rem) {
+  .nrl-lineup .nrl-lineup-body { gap: 6px; }
+  .nrl-lineup .nrl-pitch-lane-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nrl-lineup .nrl-pitch-cards { gap: 4px; }
+  .nrl-lineup .nrl-pcard-body { padding-inline: 5px; }
+  .nrl-lineup .nrl-pcard .nrl-pcard-body > .nrl-pcard-name { white-space: normal; padding-right: 8px; letter-spacing: 0; line-height: 1.15; }
+  /* A card with badges sets its name at line-height 1 on a short phone, which shaved the tops off the letters. */
+  .nrl-lineup .nrl-pcard .nrl-pcard-body:has(> .nrl-lineup-badges) > .nrl-pcard-name { padding-block: 1px; }
+  .nrl-lineup .nrl-pcard-foot { flex-wrap: wrap; gap: 0 4px; }
+}
+@container nrl-lineup (min-width: 440px) and (max-width: 38rem) {
+  .nrl-lineup .nrl-lineup-body { grid-template-columns: minmax(0, 1fr) clamp(8rem, 29cqw, 10rem); }
+  .nrl-lineup .nrl-side-tabs > .nrl-btn { flex: 1 1 auto; padding: 0 3px; font-size: 0.8125rem; letter-spacing: 0; }
+}
+/* Larger text, or a small Android: three cards a lane have no room for a face as well. */
+@container nrl-lineup (min-width: 400px) and (max-width: 30.5rem) {
+  .nrl-lineup .nrl-pcard-face { display: none; }
 }
 /* MATCHDAY ▸ Game plan and Plays (#342, #326; screens since #1377): the half-time sheet's rows (3r). */
 .nrl-lineup-plan { display: flex; flex-direction: column; gap: 4px; }
