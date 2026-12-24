@@ -146,38 +146,44 @@ update, above). There is no cloud save and no account — this is a local-only t
 The JavaScript shipped in the APK is run through
 [`javascript-obfuscator`](https://github.com/javascript-obfuscator/javascript-obfuscator)
 (`scripts/obfuscate-dist.mjs`, APK and iPhone builds only — the web and Pages builds keep
-readable bundles). It renames identifiers everywhere, and in the off-thread Worker chunks
-it also hides string literals, so the bundle can't be read at a glance once it's pulled
-out of the APK. Combined with Android R8/resource shrinking on the native shell, this
-**deters casual inspection only — it is not real protection.** A determined person can
-still recover the logic. No source maps ship in the APK.
+readable bundles). It renames identifiers everywhere, so the bundle can't be read at a
+glance once it's pulled out of the APK. Combined with Android R8/resource shrinking on the
+native shell, this **deters casual inspection only — it is not real protection.** A
+determined person can still recover the logic. No source maps ship in the APK.
 
-Settings are deliberately moderate (no control-flow flattening or dead-code injection).
-Only the Worker chunks (the match engine and art generator, picked out by name:
-`matchWorker-*.js`, `artWorker-*.js`) get a string array, base64-encoded. The main-thread
-chunks (the index chunk with Phaser and the UI, and the chunks loaded on demand such as
-the Guide and the Match Lab) get **no string array** (#1708). A string array turns every
-hot property read in the render loop (Phaser's sprite batching, the player painters) into
-a lookup call; on a phone-sized screen it cost about 2× main-thread CPU in a live match.
-The inline stride worker of the player art (`strideWorker.ts?worker&inline`) is not a
-separate file: it sits in the index chunk as one base64 string literal. That literal now
-stays where the bundler put it; before, it was moved into the plain string array, which
-hid nothing more.
+Settings are deliberately moderate (no control-flow flattening or dead-code injection), and
+**no chunk gets a string array**. A string array turns every hot property read into a
+lookup call. On the main thread that cost about 2× CPU in a live match (#1708), so the
+main-thread chunks lost it first. The Worker chunks (`matchWorker`, `artWorker`,
+`strideWorker`) kept a base64-encoded one until 24 Dec 2026, on the grounds that they run
+off the main thread. But the coach waits for them: the hand-off waits for the art Worker, and
+Skip and every week advance wait for the match Worker (#1626). It also hid nothing: the
+main chunks carry the same match and art code, and of the 1,600-odd strings in the Worker
+chunks only one error message was not already readable there.
+
+Each Worker alone, no throttle, the same requests to the same native build on one cloud
+Linux machine (headless Chromium, median of three fresh Workers; the art and results are
+identical):
+
+| Worker job | String array | None (now) | Not obfuscated |
+|---|---:|---:|---:|
+| Paint the first fixture's art | 2,296 ms | 312 ms | 306 ms |
+| Paint the next fixture's art | 948 ms | 99 ms | 97 ms |
+| Play a match (second in the Worker) | 2,738 ms | 245 ms | 243 ms |
 
 Measured on 20 Dec 2026 on one Mac (Chromium 141, ANGLE Metal on Apple M5, 998×448 at
 DPR 3, 120 Hz, CPU throttled ×4), the same native build obfuscated with the old settings
-(string array on every chunk) and the new ones, two 15 s windows per speed:
+(string array on every chunk) and with none on the main-thread chunks, two 15 s windows per speed:
 
-| Live match, CPU ×4 | String array everywhere | Workers only (now) |
+| Live match, CPU ×4 | String array everywhere | None on the main thread |
 |---|---:|---:|
 | Mean fps, ×1 | 36–40 | 84–104 |
 | Mean fps, ×2 | 45–46 | 83–95 |
 | p95 frame (ms), ×1 / ×2 | 59–67 / 59 | 17–25 / 25–26 |
 | Frames over 33 ms in 15 s, ×1 / ×2 | 197–207 / 161–163 | 5–6 / 9–19 |
 
-The APK's JavaScript grows about **+19%** with these settings (4565 → 5415 KiB
-uncompressed over 20 chunks; the index chunk 3872 → 4499 KiB), against +30% (5954 KiB)
-with a string array everywhere. It compresses inside the APK's zip.
+The APK's JavaScript grows about **+22%** with these settings (4703 → 5761 KiB
+uncompressed). It compresses inside the APK's zip.
 
 The nightly QA `perf` job now measures this build too (#1708). After the web budget it
 runs `npm run e2e:perf -- --native --budget`: the same `NRL_NATIVE=1` build, obfuscated by
@@ -187,6 +193,8 @@ It fails when the p95 frame at ×2 or ×1 goes over its row in `scripts/perf-bud
 same job. On the hosted runner, which draws with software WebGL, main before the fix
 (11e512eaf) was 1.6–2.0 times slower than its web build and went over at least three of the
 five native rows in each of four runs; the build now matches the web build (0.96–1.10).
+The run carries on through Skip and three ×4 advances, with rows for the hand-off, Skip and
+a week, so a cost only the Workers of the app build carry fails it too (#1626).
 `device:perf` (above) is the check on a real phone.
 
 ## Play Store bundle (closed testing)

@@ -2,9 +2,8 @@
 //
 // Runs after the native build (`npm run build:android`, with NRL_NATIVE=1) and
 // before `npx cap sync android`, over the JS the APK ships (dist/assets/*.js);
-// `npm run build:ios` runs it the same way. It renames identifiers everywhere and
-// encodes the Worker chunks' string literals, so the bundle can't be read at a
-// glance once pulled out of the app. This only deters casual inspection — it is NOT
+// `npm run build:ios` runs it the same way. It renames identifiers everywhere, so the
+// bundle can't be read at a glance once pulled out of the app. This only deters casual inspection — it is NOT
 // real protection (see docs/android-test-build.md).
 //
 // It is never run for the web or GitHub Pages build: those keep readable bundles.
@@ -17,13 +16,12 @@
 // (self/onmessage/postMessage) keep working. The transform preserves behaviour, so
 // the match sim stays deterministic and its fingerprints are unchanged.
 //
-// String hiding (a base64-encoded string array) is applied only to the Worker
-// chunks — the match engine and the art generator, which hold the game's own logic
-// and run off the main thread. The main-thread chunks (the index chunk with Phaser
-// and the UI, plus the Guide and Match Lab chunks) get NO string array: it turns
-// hot property reads in the render loop (Phaser's sprite batching, the player
-// painters) into lookup calls and cost about 2× main-thread CPU in a live match on
-// a phone-sized screen (#1708; see docs/android-test-build.md).
+// No chunk gets a string array. It turns hot property reads into lookup calls: on the
+// main thread it cost about 2× CPU in a live match (#1708), and in the Workers it made
+// painting a fixture's art about 7× slower and playing a match about 11× slower, which
+// a coach waits for at every kick-off, Skip and week advance (#1626). It hid nothing
+// there either: the main chunks carry the same strings in the clear, because the page
+// runs the same match and art code. See docs/android-test-build.md.
 
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, dirname, relative, resolve } from 'node:path';
@@ -34,8 +32,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 // The assets folder: dist/assets unless another is given.
 const ASSETS = process.argv[2] ? resolve(process.argv[2]) : join(__dirname, '..', 'dist', 'assets');
 
-/** Moderate preset: name mangling, no control-flow/dead-code cost. String hiding is per chunk. */
-const BASE = {
+/** Moderate preset: name mangling only, no control-flow, dead-code or string-array cost. */
+const OPTIONS = {
   compact: true,
   controlFlowFlattening: false,
   deadCodeInjection: false,
@@ -51,20 +49,6 @@ const BASE = {
   sourceMap: false,
   target: 'browser',
 };
-
-/** Vite names the worker chunks `<name>Worker-<hash>.js` (matchWorker, artWorker). */
-const isWorkerChunk = (file) => /Worker-[^/]*\.js$/.test(file);
-
-/** Worker chunks: base64-encoded string array. Main-thread chunks: no string array (#1708). */
-const WORKER_STRINGS = {
-  stringArray: true,
-  stringArrayThreshold: 0.75,
-  stringArrayRotate: true,
-  stringArrayShuffle: true,
-  stringArrayEncoding: ['base64'],
-};
-
-const optionsFor = (file) => (isWorkerChunk(file) ? { ...BASE, ...WORKER_STRINGS } : BASE);
 
 const kib = (n) => (n / 1024).toFixed(1);
 
@@ -86,7 +70,7 @@ console.log(`Obfuscating the APK JS (${relative(process.cwd(), ASSETS)}):`);
 for (const f of files.sort()) {
   const p = join(ASSETS, f);
   const src = readFileSync(p, 'utf8');
-  const out = JavaScriptObfuscator.obfuscate(src, optionsFor(f)).getObfuscatedCode();
+  const out = JavaScriptObfuscator.obfuscate(src, OPTIONS).getObfuscatedCode();
   writeFileSync(p, out);
   before += Buffer.byteLength(src);
   after += Buffer.byteLength(out);

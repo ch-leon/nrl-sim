@@ -20,6 +20,9 @@
   },
   "native": {
     "budgets": {
+      "handoffMs": 1500,
+      "skipMs": 5000,
+      "weekMs": 2250,
       "match2xP95Ms": 140,
       "match1xP95Ms": 140,
       "matchMeanVsWeb": 1.45,
