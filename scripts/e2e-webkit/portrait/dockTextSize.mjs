@@ -6,7 +6,8 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
 /**
  * The sizes the dock phase runs at: #344's three (844×390 with an iPhone 14's insets, 667×375,
  * 956×330); a 956×440 iPhone with browser bars tucked away and simulated safe areas;
- * an iPhone SE on its side (568×320, where Settings scrolls to Coach calls), a landscape tablet and three
+ * an iPhone SE on its side (568×320, where Settings scrolls to Coach calls), a small Android (640×360) and
+ * an SE with Safari's bars (667×331), where PLAY WEEK sat on Club (#1832), a landscape tablet and three
  * narrow upright windows with a mouse (375×667, 320×568, 390×844: fine pointers stay below the
  * rotate prompt), where the dock stacks into two rows.
  */
@@ -16,6 +17,8 @@ const DOCK_RUNS = [
   { w: 956, h: 330, safe: NO_INSETS },
   { w: 956, h: 440, safe: { l: 62, t: 0, r: 62, b: 21 } },
   { w: 568, h: 320, safe: NO_INSETS, settingsScroll: true },
+  { w: 640, h: 360, safe: NO_INSETS, settingsScroll: true },
+  { w: 667, h: 331, safe: NO_INSETS, settingsScroll: true },
   { w: 1024, h: 768, safe: NO_INSETS },
   { w: 375, h: 667, safe: NO_INSETS, mouse: true },
   { w: 320, h: 568, safe: NO_INSETS, mouse: true },
