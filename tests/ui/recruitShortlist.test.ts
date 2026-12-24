@@ -49,10 +49,13 @@ describe('recruitFit: the card fit line', () => {
   });
 
   it('grows: 23 and under with a star to grow, and would not start', () => {
-    const young = { ...player('y', 'centre', 40), age: 19, ceilings: player('z', 'centre', 80).stats };
+    const { clubHistory: _ours, ...stranger } = player('y', 'centre', 40);
+    const young: Player = { ...stranger, age: 19, ceilings: player('z', 'centre', 80).stats };
     const fit = recruitFit(state([]), young);
     expect(fit.kind).toBe('grows');
-    expect(fit.text).toMatch(/^Grows to ★+½? · depth now$/);
+    expect(fit.text).toMatch(/^Grows to \d½?–\d½?★ · depth now$/); // a range until the Scout Office is level 3 (#544)
+    const office = [{ id: 'so', defId: 'scoutOffice', level: 3, gx: 0, gy: 0 }] as unknown as GameState['facilities'];
+    expect(recruitFit({ ...state([]), facilities: office }, young).text).toMatch(/^Grows to ★+½? · depth now$/);
     expect(fitBarText(fit)).toBe(fit.text);
     // Starting beats growing.
     expect(recruitFit(state([]), { ...young, stats: player('q', 'centre', 60).stats }).kind).toBe('starts');

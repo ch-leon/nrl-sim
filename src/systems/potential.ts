@@ -29,10 +29,12 @@ export function potentialStars(p: Pick<Player, 'position' | 'ceilings'>): number
   return starsForOverall(shownStats(p.position).reduce((sum, key) => sum + p.ceilings[key]!, 0) / 4);
 }
 
-/** Plain stars, with the same half-star character as #537. */
+/** "★★★½". */
+export const starRow = (stars: number): string => `${'★'.repeat(Math.floor(stars))}${Number.isInteger(stars) ? '' : '½'}`;
+
+/** Plain stars, with the same half-star character as #537. The real value: a screen asks systems/scouting.ts. */
 export function potentialText(p: Pick<Player, 'position' | 'ceilings'>): string {
-  const stars = potentialStars(p);
-  return `Potential: ${'★'.repeat(Math.floor(stars))}${Number.isInteger(stars) ? '' : '½'}`;
+  return `Potential: ${starRow(potentialStars(p))}`;
 }
 
 // #1358. The one change to a player's fixed potential. Use his actual bars at

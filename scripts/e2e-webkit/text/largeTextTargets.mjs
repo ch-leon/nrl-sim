@@ -320,7 +320,7 @@ export async function runLargeTextTargets(browser) {
             if (c.scrollHeight > c.clientHeight + 1 && oy !== 'auto' && oy !== 'scroll') out.push(`${c.className}: ${c.scrollHeight - c.clientHeight}px cut off, no scroll`);
           }
           const potential = document.querySelector('[data-potential]');
-          if (!potential || !/^Potential: ★*(?:½)?$/.test(potential.textContent)) {
+          if (!potential || !/^Potential: ★*½?(?: to ★*½? · .+)?$/.test(potential.textContent)) {
             out.push('missing plain Potential star line');
           } else {
             potential.scrollIntoView({ block: 'nearest' });
