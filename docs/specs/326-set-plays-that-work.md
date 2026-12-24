@@ -172,7 +172,7 @@ Flat 60-rated squads, home and away swapped. The old pick is the same code with 
 | Block shift | 0.09 | 0.55 | 0.08 | 0.59 |
 
 - **Each wide play now runs at least once every two matches.** The block shift comes off 45 to 46% of the time and makes 7.5 to 7.6 m a launch, against 32 to 37% and about 3.5 m for the few the old pick ran.
-- **Points share is a little lower:** 53.3% against 54.4% at IQ 60, and 53.7% against 56.4% at IQ 70 (±1.3). Either gap could be luck, but both point down, which fits: the half now shares launches with plays that make fewer metres than the cut-out. Both stay above the 51% target.
+- **It costs a clever Expansive side some points.** Over 3,000 matches a cell (these runs pooled with the reviewer's on fresh seeds), the points share at IQ 70 goes from 56.3% to 52.9%, a drop of 3.4 ± 1.25, which is more than luck. At IQ 60 it goes from 54.3% to 53.0%, a drop of 1.3 ± 1.25, which could still be luck. The half now shares launches with plays that make fewer metres than the cut-out. Both stay above the 51% target.
 - **Direct plays (1,000 matches a row):** the short-side raid goes from 0.46 to 0.86 launches a match in Balanced and from 0.45 to 0.84 in Tight. Points share is 47.2% in Balanced (47.0% before) and 46.4% in Tight (48.0% before), ±1.5. That is still below what the plays should be worth, and steps 4 and 5 look at it.
 
 ### The trial before the build
