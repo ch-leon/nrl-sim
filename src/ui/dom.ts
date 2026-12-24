@@ -1852,7 +1852,7 @@ body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100
 .nrl-table td { padding: 0 6px; height: 30px; border-top: 1px solid var(--nrl-line); white-space: nowrap; }
 .nrl-table td.nrl-num, .nrl-table th.nrl-num { text-align: right; }
 /* Back to the screen this one opened from: "◂ SQUAD". */
-.nrl-btn.nrl-back { min-height: 36px; padding: 0 10px; font-size: 0.875rem; border-radius: 8px; }
+.nrl-btn.nrl-back { flex: 0 0 auto; min-height: 36px; padding: 0 10px; font-size: 0.875rem; border-radius: 8px; }
 @media (pointer: coarse) { .nrl-btn.nrl-back { min-height: 44px; } }
 
 /* ── Toasts (ui:notify, #339): one at a time, in a lane over no control (toasts.ts
@@ -2046,6 +2046,10 @@ body.nrl-match-active .nrl-update-toast { display: none; }
     bottom: calc(max(4px, var(--nrl-nav-h, 0px)) + 20px + max(var(--nrl-tray-h, 0px), var(--nrl-week-receipt-h, 0px)));
   }
   html:root .nrl-toast-lane[data-lane="beside"] { left: calc(var(--nrl-rail-x) + 6px); }
+}
+/* Large or Larger text on a wider phone: three tiles across there too, or "STAFF & BOARD" is cut in a quarter of the sheet. */
+@media ${RAIL_QUERY} and (max-width: 1000px) {
+  html:root[data-text-size] .nrl-nav-sheet { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 /* With little height, keep the ordinary Play Week label to two lines. The tabs can scroll
    independently on an exceptionally short viewport without pushing Play Week off screen. */
