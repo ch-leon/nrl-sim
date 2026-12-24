@@ -888,6 +888,16 @@ export function listenForPress(): void {
  */
 export const HOVER_FILL = { raised: '#233050', accent: '#ff8540' } as const;
 
+/** Kit & colours with one view of each kit up and Front / Back to turn them, where there is no room for both. */
+const KIT_ONE_VIEW = `  .nrl-kit-art-trial .nrl-kit-body { gap: 10px; }
+  .nrl-kit-chibi { height: clamp(98px, 33vh, 134px); }
+  .nrl-kit-art-trial .nrl-kit-portrait { width: 58px; }
+  .nrl-kit-art-trial .nrl-kit-facing { display: flex; }
+  .nrl-kit-facing .nrl-btn { flex: 1; min-height: 44px; }
+  .nrl-kit-preview[data-facing="front"] [data-kit-view="back"],
+  .nrl-kit-preview[data-facing="back"] [data-kit-view="front"],
+  .nrl-kit-view-label { display: none; }`;
+
 /** Motion (#597): every entrance and transition in src/ui takes its time, curve and travel from these. */
 const MOTION_TOKENS = `--nrl-dur-press: 120ms;
   --nrl-dur-hit: 40ms;
@@ -1842,7 +1852,7 @@ body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100
 .nrl-table td { padding: 0 6px; height: 30px; border-top: 1px solid var(--nrl-line); white-space: nowrap; }
 .nrl-table td.nrl-num, .nrl-table th.nrl-num { text-align: right; }
 /* Back to the screen this one opened from: "◂ SQUAD". */
-.nrl-btn.nrl-back { min-height: 36px; padding: 0 10px; font-size: 0.875rem; border-radius: 8px; }
+.nrl-btn.nrl-back { flex: 0 0 auto; min-height: 36px; padding: 0 10px; font-size: 0.875rem; border-radius: 8px; }
 @media (pointer: coarse) { .nrl-btn.nrl-back { min-height: 44px; } }
 
 /* ── Toasts (ui:notify, #339): one at a time, in a lane over no control (toasts.ts
@@ -2001,6 +2011,8 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   html:root .nrl-dock-advance-label { font-size: 1rem; white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; line-height: 1.05; }
   /* The sub-line takes PLAY WEEK's width without widening the rail. */
   html:root .nrl-dock-advance-sub { width: 0; min-width: 100%; max-width: none; }
+  /* Cut at the end, not at a word: "Wk 26: v Bundab…" still says who, "Wk 26: v" doesn't. */
+  html:root .nrl-dock-advance-sub[data-rail-fixture] { white-space: nowrap; text-overflow: ellipsis; }
   /* Where the room beside the rail starts (less its 6px gap). With no rail up (the title, a live
      match) it is the usual 12px in from the left inset. */
   html:root { --nrl-rail-x: max(var(--nrl-rail-w), calc(6px + var(--nrl-safe-l))); }
@@ -2035,6 +2047,10 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   }
   html:root .nrl-toast-lane[data-lane="beside"] { left: calc(var(--nrl-rail-x) + 6px); }
 }
+/* Large or Larger text on a wider phone: three tiles across there too, or "STAFF & BOARD" is cut in a quarter of the sheet. */
+@media ${RAIL_QUERY} and (max-width: 1000px) {
+  html:root[data-text-size] .nrl-nav-sheet { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 /* With little height, keep the ordinary Play Week label to two lines. The tabs can scroll
    independently on an exceptionally short viewport without pushing Play Week off screen. */
 @media ${RAIL_QUERY} and (max-height: 340px) {
@@ -2059,9 +2075,9 @@ body.nrl-match-active .nrl-update-toast { display: none; }
     overflow: hidden; clip-path: inset(50%);
   }
 }
-/* 640×360 and 720×360 (#1832): the fixture's two lines under PLAY WEEK need the room at Larger,
-   so the rail closes up as it does at 340 and under, and Club keeps its 44px. */
-@media ${RAIL_QUERY} and (min-width: 621px) and (max-width: 740px) and (max-height: 370px) {
+/* 640×360 and 720×360 (#1832), 800×360 and 812×375 with a home bar: the fixture's two lines, or RESUME MATCH
+   with a count, need the room at Larger, so the rail closes up as it does at 340 and under, and Club keeps its 44px. */
+@media ${RAIL_QUERY} and (min-width: 621px) and (max-height: 380px) {
   html:root .nrl-dock { padding: 2px 4px; gap: 1px; }
   html:root .nrl-dock-tabs { gap: 0; }
   html:root .nrl-dock-statusbox { padding-block: 1px 2px; }
@@ -2340,6 +2356,9 @@ button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default;
 /* Each preview its own ringed panel. */
 .nrl-kit-preview { display: flex; gap: 8px; align-items: stretch; }
 .nrl-kit-preview figure { margin: 0; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 8px; border-radius: 14px; background: var(--nrl-panel); border: 1px solid var(--nrl-line); text-align: center; font-family: var(--nrl-f-num); font-size: 0.625rem; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--nrl-muted); }
+/* The whole name shows as it is typed (24 characters at most): with no room beside it, Rename goes under the box. */
+.nrl-kit .nrl-rename-row { flex-wrap: wrap; }
+.nrl-kit .nrl-rename-input { flex-basis: min(100%, 14.5rem); }
 /* Rename is the field's own outlined button; Save kit stays the screen's one primary. */
 .nrl-kit .nrl-rename-row > .nrl-btn { flex: 0 0 auto; padding: 0 14px; }
 .nrl-kit .nrl-btn.nrl-rename-save, .nrl-kit-actions .nrl-btn:not(.nrl-btn-primary) { background: transparent; color: var(--nrl-text); border: 1px solid color-mix(in srgb, var(--nrl-text) 30%, transparent); }
@@ -2381,14 +2400,13 @@ button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default;
 .nrl-kit-card .nrl-kit-portrait { margin-block: auto; }
 .nrl-kit-art-trial .nrl-kit-facing { display: none; }
 @media (max-width: 740px) {
-  .nrl-kit-art-trial .nrl-kit-body { gap: 10px; }
-  .nrl-kit-chibi { height: clamp(98px, 33vh, 134px); }
-  .nrl-kit-art-trial .nrl-kit-portrait { width: 58px; }
-  .nrl-kit-art-trial .nrl-kit-facing { display: flex; }
-  .nrl-kit-facing .nrl-btn { flex: 1; min-height: 44px; }
-  .nrl-kit-preview[data-facing="front"] [data-kit-view="back"],
-  .nrl-kit-preview[data-facing="back"] [data-kit-view="front"],
-  .nrl-kit-view-label { display: none; }
+${KIT_ONE_VIEW}
+}
+/* The rail and the notch leave the sheet far narrower than the screen (an iPhone 17e: 556 of 844), so go
+   by the sheet too: with both views up, the controls were left 80px and the name box none of it. */
+.nrl-kit { container: nrl-kit / inline-size; }
+@container nrl-kit (max-width: 46rem) {
+${KIT_ONE_VIEW}
 }
 @media (max-width: 540px) {
   .nrl-kit-art-trial .nrl-kit-body { flex-direction: column; }

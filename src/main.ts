@@ -73,6 +73,7 @@ import { openLeagueSelection } from './ui/screens/leagueSelection';
 import { openFixturesScreen, openLadderScreen } from './ui/screens/fixtures';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
 import { initMinorPremiershipCelebration } from './ui/seasonCelebration';
+import { initRewardMoments } from './ui/rewardMoment';
 import { financeSummary, initFinanceLedger, openFinanceScreen } from './ui/screens/finance';
 import { runwayWeeks } from './systems/runway';
 import { openContractsScreen } from './ui/screens/contracts';
@@ -94,7 +95,7 @@ import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
 import { clearLiveMatch, readLiveMatch } from './systems/liveMatchRecord';
 import { isLabHash } from './match/lab/controller';
 import { COMMERCIAL_AVAILABLE, commercialEnabled } from './commercial/flags';
-import { demoBlocked, initCommercial, recordFirstRun } from './commercial/demo';
+import { demoBlocked, initCommercial, recordFirstRun, setDemoSlot } from './commercial/demo';
 import { followReunionNews } from './prologue/reunion';
 import { introduceReunion } from './ui/prologue/reunion';
 import { showFirstDay } from './ui/prologue/firstDay';
@@ -190,6 +191,7 @@ async function boot(): Promise<void> {
   initUndo(); // a match starting ends the 5-second Undo (#370)
   initSeasonEndFeedback({onChooseLeague});
   initMinorPremiershipCelebration();
+  initRewardMoments();
   initFinanceLedger();
   initNewsInbox();
   setTitleArt(mountTitleScene);
@@ -335,7 +337,9 @@ async function boot(): Promise<void> {
     loading.remove();
     await showExpansionIntro();
   }
-  // The demo gate's slot (#362), and the paywall at the demo's end (#364).
+  // The slot a rename keeps the full game for, flag on or off (#1847).
+  setDemoSlot(getActiveSlot());
+  // The demo gate (#362), and the paywall at the demo's end (#364).
   if (commercialEnabled()) initCommercial(getActiveSlot(), () => {
     // The Local overlay owns its offer and keeps it behind both saved choices.
     if (!getState().prologue) openPaywall({ reason: 'demo' });

@@ -337,7 +337,7 @@ describe('the watched scrum feed (#327)', () => {
     return {
       home: { ...sideSheet('H', { rating: 60 }), plays: moves },
       away: { ...sideSheet('A', { rating: 60 }), plays: moves },
-      seed: 2, weather: 'clear', calls: [], speed: 8, coachSide: 'home',
+      seed: 1, weather: 'clear', calls: [], speed: 8, coachSide: 'home', // both sides are offered a move on seed 1 (2 before #1814)
       fixture: undefined, overlay: null, closeUpDone: () => {},
     };
   }
@@ -435,6 +435,7 @@ describe('the watched scrum feed (#327)', () => {
   it('plays an own scrum automatically when none of the equipped plays fits', () => {
     const o = fixture();
     o.home.plays = ['second-man'];
+    o.seed = 2; // a home feed with nothing to offer
     const sim = new LiveSim(o.home, o.away, o.seed, { touchJudges: true, weather: o.weather });
     while (!sim.finished) {
       sim.step();

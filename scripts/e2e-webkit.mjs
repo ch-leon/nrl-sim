@@ -90,6 +90,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //   npm run e2e:webkit -- --recruit-sign-bar-only (#1744, #1747 Sign whole with long player lines and a notice or the Undo up)
 //   npm run e2e:webkit -- --sign-build-reload-only (#1775 sign and build at the price shown, reload, both kept)
 //   npm run e2e:webkit -- --squad-dialog-only      (#1235 player-dialog ownership and focus)
+//   npm run e2e:webkit -- --sheet-names-only       (names whole on Lineup, the Squad list and Kit beside the rail and the notch)
 //   npm run e2e:webkit -- --size 956x330           (or E2E_SIZES="956x330 844x390")
 //   WEBKIT_PATH=/path/to/pw_run.sh npm run e2e:webkit
 //   E2E_URL=http://localhost:5173/ npm run e2e:webkit   (against a server you started)
@@ -124,6 +125,7 @@ import { runBuildCards } from './e2e-webkit/screens/buildCards.mjs';
 import { runSignBuildReload } from './e2e-webkit/screens/signBuildReload.mjs';
 import { runRecruitCards } from './e2e-webkit/screens/recruitCards.mjs';
 import { runRecruitSignBar } from './e2e-webkit/screens/recruitSignBar.mjs';
+import { runSheetNames } from './e2e-webkit/screens/sheetNames.mjs';
 import { runSquadCards, runSquadDialog } from './e2e-webkit/screens/squadCards.mjs';
 import { SCREEN_RUNS, runScreens, runLongNames } from './e2e-webkit/screens/screens.mjs';
 import { WALK_RUNS, runTutorialWalk } from './e2e-webkit/match/tutorialWalk.mjs';
@@ -205,6 +207,7 @@ const SECTIONS = [
   ['runRecruitSignBar', (b) => runRecruitSignBar(b)],
   ['runSquadCards', (b) => runSquadCards(b)],
   ['runSquadDialog', (b) => runSquadDialog(b)],
+  ['runSheetNames', (b) => runSheetNames(b)],
   ['runBuildCards', (b) => runBuildCards(b)],
   ['runSignBuildReload', (b) => runSignBuildReload(b)],
   ['runScreens', async (b) => { let f = 0; for (const run of SCREEN_RUNS) f += await runScreens(b, run); return f; }],
@@ -255,7 +258,7 @@ const GROUPS = {
   ],
   portrait: [
     'runCardParts', 'runChibiLineup', 'runPlayerAssignments', 'runIndividualChallenges', 'runFormerDerby', 'runSize',
-    'runPortrait', 'runGrounds', 'runSquadCards', 'runDockTextSize', 'runOfficeUnlocks', 'runCoachSays',
+    'runPortrait', 'runGrounds', 'runSquadCards', 'runSheetNames', 'runDockTextSize', 'runOfficeUnlocks', 'runCoachSays',
     'runCoachVoice', 'runDevSettings', 'runDevUnlock', 'runStaffPlaybookCards', 'runLongNames',
     'runSignBuildReload',
   ],
@@ -310,6 +313,7 @@ const MATCH_INTRO_ONLY = argv.includes('--match-intro-only');
 const SCRUMS_ONLY = argv.includes('--scrums-only');
 const DEV_ONLY = argv.includes('--dev-settings-only');
 const SQUAD_DIALOG_ONLY = argv.includes('--squad-dialog-only');
+const SHEET_NAMES_ONLY = argv.includes('--sheet-names-only');
 const GROUNDS_ONLY = argv.includes('--grounds-only');
 const SIGN_BAR_ONLY = argv.includes('--recruit-sign-bar-only');
 const SIGN_BUILD_ONLY = argv.includes('--sign-build-reload-only');
@@ -318,7 +322,7 @@ if (argv.includes('--group') && !GROUPS[GROUP]) {
   console.error(`bad --group "${GROUP ?? ''}": want one of ${Object.keys(GROUPS).join(', ')}`);
   process.exit(2);
 }
-if (GROUP && (PROLOGUE_ONLY || ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY || SIGN_BAR_ONLY || SIGN_BUILD_ONLY || LAB_REPLAY_ONLY || MATCH_WEATHER_ONLY || TRY_SHOT_ONLY || GROUNDS_ONLY || FULL_TIME_BEAT_ONLY || MATCH_INTRO_ONLY)) {
+if (GROUP && (PROLOGUE_ONLY || SHEET_NAMES_ONLY || ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY || SIGN_BAR_ONLY || SIGN_BUILD_ONLY || LAB_REPLAY_ONLY || MATCH_WEATHER_ONLY || TRY_SHOT_ONLY || GROUNDS_ONLY || FULL_TIME_BEAT_ONLY || MATCH_INTRO_ONLY)) {
   console.error('--group does not combine with a dedicated --*-only option');
   process.exit(2);
 }
@@ -329,6 +333,8 @@ const plan = PROLOGUE_ONLY
   ? SECTIONS.filter(([n]) => n === 'runRoguelite')
   : GROUNDS_ONLY
   ? SECTIONS.filter(([n]) => n === 'runGrounds')
+  : SHEET_NAMES_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runSheetNames')
   : SQUAD_DIALOG_ONLY
   ? SECTIONS.filter(([n]) => n === 'runSquadDialog')
   : SIGN_BAR_ONLY

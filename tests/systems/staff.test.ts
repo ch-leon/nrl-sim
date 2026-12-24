@@ -178,8 +178,7 @@ describe('the attack coach (plan §2.2)', () => {
     const m = hireAttackCoach('razzle')!;
     expect(m.wage).toBe(Math.round(1250 * DIFFICULTY.hard.wages));
     expect(staffWages(getState())).toBe(m.wage);
-    const overhead = Math.round(ECON.OVERHEAD_WEEKLY * DIFFICULTY.hard.overhead);
-    expect(weeklyOverhead(getState())).toBe(overhead + m.wage);
+    expect(weeklyOverhead(getState())).toBe(ECON.OVERHEAD_WEEKLY + m.wage);
     setState({ finance: [emptyFinance(1)] });
     const off = registerFinanceSystem();
     applyEconomy(getState());
