@@ -85,7 +85,9 @@ export interface Player {
   junior?: boolean; // Academy prospect awaiting signing (default false) — #42
   departed?: boolean; // left the club (contract expired / released): survives free-agent re-rolls — #40
   career?: StatTally; // folded from match events — #46
-  seasonStats?: StatTally & { season: number }; // current season only; stale when season differs
+  /** Current season only; stale when season differs. `benched` and `leftOut` count games he was fit for and did not
+   *  start, so he remembers how he was used when his renewal comes up (systems/renewalReasons.ts). */
+  seasonStats?: StatTally & { season: number; benched?: number; leftOut?: number };
   joinedSeason?: number; // first season at the club (drives clubLegend)
 }
 

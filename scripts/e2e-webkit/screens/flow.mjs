@@ -15,10 +15,10 @@ import { OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openDecisionsFromIn
 //   - N4: ×4 runs until one stops on a new card, which opens in place; once
 //     answered, Keep advancing (whole, with a toast up) carries on to the same end;
 //   - F1: Staff & Board from CLUB, objectives beside the staff;
-//   - F3: Renew is only open in the last season of a deal, and only when next
-//     season's cap can hold it. One tap on an open Renew queues that player
-//     ("QUEUED") and leaves the other rows where they were; a second tap on the
-//     same spot queues nobody else. A Renew that is not due stays "RENEW".
+//   - F3: Keep is only open in the last season of a deal, and only when the cash
+//     and next season's cap can hold it. It opens his new deal; signing it marks
+//     that row ("✓ 1 season") and leaves the other rows where they were; a second
+//     tap on the same spot signs nobody else. A Keep that is not due stays "KEEP".
 //     The table fits the sheet; Sell opens a review/refusal with a safe Cancel, and
 //     ◂ FINANCE stays clear of the title;
 //   - T2: after a reload, New game on the slot asks "Start over? This replaces …"
@@ -372,31 +372,35 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     }));
     const before = await rows();
     const first = before.find(r => r.eligible);
-    if (!first?.id) return ['no eligible Renew on Contracts'];
+    if (!first?.id) return ['no eligible Keep on Contracts'];
     const selector = `[data-contract-renew="${first.id}"]`;
     const renew = page.locator(selector);
     // The table fits the sheet at this text size: SELL whole, no sideways scroll (#350, #371).
     const out = await flowReach(page, [selector, '.nrl-contracts-table tbody tr:first-child .nrl-contract-actions .nrl-btn:last-child']);
     const wide = await page.evaluate(() => { const e = document.querySelector('.nrl-contracts-scroll'); return e.scrollWidth - e.clientWidth; });
     if (wide > 1) out.push(`the table is ${wide}px wider than the sheet`);
-    // Only a last-season deal with cap room is open. Everyone else stays "RENEW".
+    // Only a last-season deal the club can pay for is open. Everyone else stays "KEEP".
     const labelled = (word) => page.locator('[data-contract-renew]').evaluateAll((els, word) => els.filter((e) => (e.textContent ?? '').trim() === word).length, word);
-    const queuedBefore = await labelled('QUEUED');
-    const waitingBefore = await labelled('RENEW');
+    const waitingBefore = await labelled('KEEP');
+    const signed = () => page.locator('[data-contract-renew].nrl-contract-kept').count();
+    const signedBefore = await signed();
     // Measure after the sheet settles and use the same physical point for both taps.
     const point = await renew.evaluate(button => {
       const rect = button.getBoundingClientRect();
       const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
       return !button.disabled && button.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
     });
-    if (!point) return [...out, 'the eligible Renew button is disabled or covered'];
+    if (!point) return [...out, 'the eligible Keep button is disabled or covered'];
     await page.touchscreen.tap(point.x, point.y);
-    await renew.filter({ hasText: /^QUEUED$/ }).waitFor();
-    const queuedAfter = await labelled('QUEUED');
-    if (queuedAfter !== queuedBefore + 1) return [...out, `${queuedAfter - queuedBefore} rows read QUEUED after one tap`];
-    const label = (await renew.textContent()).trim();
-    if (label !== 'QUEUED') out.push(`the renewed row reads "${label}"`);
-    if ((await labelled('RENEW')) !== waitingBefore - 1) out.push('a Renew that was not due changed');
+    // KEEP opens his new deal: one season is picked, and its button is on screen.
+    await page.locator('[data-renewal-review]').waitFor();
+    await shot('f3-new-deal');
+    out.push(...await flowReach(page, ['[data-renewal-cancel]', '[data-renewal-length="1"]', '[data-renewal-confirm]']));
+    await page.locator('[data-renewal-confirm]').tap();
+    await renew.filter({ hasText: /^✓ 1 season/ }).waitFor();
+    const signedAfter = await signed();
+    if (signedAfter !== signedBefore + 1) return [...out, `${signedAfter - signedBefore} rows read as signed after one deal`];
+    if ((await labelled('KEEP')) < waitingBefore) out.push('a Keep that was not due changed');
     const after = await rows();
     await shot('f3-at-check');
     if (after.map((r) => r.id).join() !== before.map((r) => r.id).join()) out.push('the rows changed order');
@@ -407,7 +411,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     if (!sameRow) out.push('the same spot no longer hits the renewed row');
     await page.touchscreen.tap(point.x, point.y);
     await page.waitForTimeout(300);
-    if ((await labelled('QUEUED')) !== queuedAfter) out.push('a second tap on the same spot queued another player');
+    if ((await signed()) !== signedAfter || await page.locator('[data-renewal-review]').count()) out.push('a second tap on the same spot opened or signed another deal');
     // The header: ◂ FINANCE whole, and clear of CONTRACTS.
     out.push(...await page.evaluate(() => {
       const back = document.querySelector('.nrl-contracts .nrl-back');

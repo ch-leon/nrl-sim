@@ -554,7 +554,10 @@ export async function runLeagueSelection(browser) {
       const back = sheet.locator('[data-back]').first();
       assert((await back.textContent()).includes('League'), 'Contracts does not lead back to the league');
       await sheet.locator(`[data-contract-renew="${leaving[0].id}"]`).tap();
-      // A deal in its last season is replaced on the spot (no queued renewal): it now ends after this season.
+      await page.locator('[data-renewal-review]').waitFor();
+      await shot('new-deal');
+      await page.locator('[data-renewal-confirm]').tap();
+      // A deal that is over is replaced on the spot (no queued renewal): it now ends after this season.
       await page.waitForFunction(([id, season]) => {
         const deal = window.__nrlState().squad.find(p => p.id === id)?.deal;
         return !!deal && (deal.endSeason > season || !!deal.renewal);

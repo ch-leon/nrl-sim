@@ -87,8 +87,20 @@ export function applyMatchStats(squad: readonly Player[], events: readonly Match
     return {
       ...p,
       career: add(p.career ?? emptyTally(), delta),
-      seasonStats: { ...add(cur, delta), season },
+      seasonStats: { ...cur, ...add(cur, delta), season },
     };
+  });
+}
+
+/** Note the match for the fit players who did not start it: on the bench, or left out. Injuries and bans do not count. */
+export function noteSelection(squad: readonly Player[], sheet: Pick<MatchSide, 'roster' | 'bench'>, season: number, away: ReadonlySet<string> = new Set()): Player[] {
+  const starters = new Set(sheet.roster?.map(p => p.id));
+  const bench = new Set(sheet.bench?.map(p => p.id));
+  return squad.map((p) => {
+    if (starters.has(p.id) || p.junior || p.departed || p.injuredWeeks > 0 || (p.suspendedWeeks ?? 0) > 0 || away.has(p.id)) return p;
+    const cur = p.seasonStats && p.seasonStats.season === season ? p.seasonStats : { ...emptyTally(), season };
+    const key = bench.has(p.id) ? 'benched' : 'leftOut';
+    return { ...p, seasonStats: { ...cur, [key]: (cur[key] ?? 0) + 1 } };
   });
 }
 

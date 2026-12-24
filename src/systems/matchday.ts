@@ -38,7 +38,7 @@ import { rivalEdge } from '../match/league/spread';
 import { canUseWorker, MatchFallbackError, playMatchFallback, playMatchesInWorker } from './matchJobs';
 import { aiCoachSides, unlockedCalls } from '../match/league/calls';
 import { hasStaff } from './staff';
-import { applyMatchStats, emptyTally, foldEvents, recordMatchAward } from './stats';
+import { applyMatchStats, emptyTally, foldEvents, noteSelection, recordMatchAward } from './stats';
 import { matchActors } from '../sim/matchActors';
 import { injureRivalPlayers } from './rivals';
 import { playerRivalContext, rivalSheet } from './rivalRound';
@@ -284,7 +284,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     if (gear.bootDeal || gear.whiteBoots) recordLeagueMatchGear(fixture, gear);
   }
   const withAcademy = recordAcademyStart(before, applied, fixture, playedIds);
-  const squad = applyMatchStats(before.squad, sim.events, ownSheet, before.season);
+  const squad = noteSelection(applyMatchStats(before.squad, sim.events, ownSheet, before.season), ownSheet, before.season, lineupAbsences(before));
   const seriesDecider = isChampionsSeries(context?.instance) && fixture.round === 3;
   // The first actual result carries the receipt through the normal interval
   // checkpoint. A rollback, walkover or forfeit doesn't spend the reunion.

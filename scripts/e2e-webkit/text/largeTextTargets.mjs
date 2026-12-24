@@ -338,10 +338,11 @@ export async function runLargeTextTargets(browser) {
           if (!(await page.locator('[data-player-action="release"]').isEnabled())) out.push('Release should be available');
         }
         out.push(...await targetProblems(page, '[data-player-page] :is(.nrl-back, [data-player-tab], [data-player-action])', safe, false));
-        // #420: renew him (to a full-length deal); the greyed Renew then carries no price.
+        // #420: sign him for a season; the greyed Renew then carries no price.
         const renew = page.locator('[data-player-action="renew"]');
         if (await renew.isEnabled()) {
           await renew.tap();
+          await page.locator('[data-renewal-confirm]').tap();
           await page.waitForTimeout(200);
         }
         const label = (await renew.textContent()).trim();
