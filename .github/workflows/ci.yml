@@ -107,8 +107,8 @@ jobs:
     # 20-job allowance that open PRs queue behind. The nightly QA run still covers main.
     if: ${{ github.event_name != 'push' }}
     # Pinned: ubuntu-latest became Ubuntu 26.04 on 13 Nov 2026 and playwright-core 1.56.1
-    # had no WebKit for it. 1.66.1 does, so ubuntu-latest can come back in its own change:
-    # #1800 moved only the browser.
+    # had no WebKit for it. playwright-core-webkit's 1.66.1 does, so ubuntu-latest can come
+    # back in its own change: #1800 moved only the browser.
     runs-on: ubuntu-24.04
     # Cold WebKit dependency installs have taken 13–24 minutes (the Ubuntu mirror at ~110 kB/s)
     # before layout/playthrough checks begin; the package cache below takes that out on a warm
@@ -128,10 +128,10 @@ jobs:
       - name: Playwright version
         id: pw
         run: |
-          echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "version=$(node -p "require('playwright-core-webkit/package.json').version")" >> "$GITHUB_OUTPUT"
           echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
           echo "os=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
-      # The WebKit build is keyed on playwright-core's version.
+      # The WebKit build is keyed on playwright-core-webkit's version (scripts/e2e-webkit.mjs says why it has its own).
       - name: Cache WebKit
         uses: actions/cache@v4
         with:
@@ -139,7 +139,7 @@ jobs:
           key: ms-playwright-webkit-${{ runner.os }}-${{ steps.pw.outputs.version }}
       # The system libraries WebKit needs (--with-deps) are still installed every time, but
       # their .deb files are cached: downloading them (~125 MB) was the slow part. Keyed on the
-      # runner image and playwright-core; a new image restores the last set and fetches only
+      # runner image and playwright-core-webkit; a new image restores the last set and fetches only
       # what changed. Saved straight after the install, so a shard that fails later still saves.
       - name: Restore WebKit's system packages
         id: webkit-debs
@@ -156,7 +156,7 @@ jobs:
             sudo cp "$HOME"/.cache/webkit-debs/*.deb /var/cache/apt/archives/
           fi
       - name: Fetch WebKit
-        run: npx playwright-core install --with-deps webkit
+        run: node node_modules/playwright-core-webkit/cli.js install --with-deps webkit
       - name: Keep WebKit's system packages
         if: steps.webkit-debs.outputs.cache-hit != 'true'
         run: |
@@ -173,7 +173,7 @@ jobs:
           key: webkit-debs-${{ steps.pw.outputs.image }}-${{ steps.pw.outputs.version }}
       - name: Install the recording encoder
         if: matrix.group == 'screens'
-        run: npx playwright-core install ffmpeg
+        run: node node_modules/playwright-core-webkit/cli.js install ffmpeg
       - name: WebKit layout and portrait boot (${{ matrix.group }})
         run: npm run e2e:webkit -- --group ${{ matrix.group }}
       - name: Keep the browser evidence
