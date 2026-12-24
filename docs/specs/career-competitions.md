@@ -400,7 +400,7 @@ In standard careers, the last step is the Champions Series. Season Review sends 
 
 "Your fixtures" lists every remaining week of a League season. Between the club's matches it adds rest weeks, Open Cup dates, finals the club can still reach, and entry weeks and booked trips for Skills Camp, Big Mick's contests and the Open Cup. A cup or final the club is out of reads as a free week. These lines read the saved calendar, offers and bookings (`src/systems/seasonCalendar.ts`). They book nothing. Entry stays in the existing dialogs.
 
-History's "Old players" view lists former players still in the game, latest departure first, with each one's present club or free agency, how he left and any fee (`src/systems/formerPlayers.ts`). A row opens his player page. Retired players follow. The next-match preview names old players at that opponent.
+History's "Former players" view lists former players still in the game, latest departure first, with each one's present club or free agency, how he left and any fee (`src/systems/formerPlayers.ts`). A row opens his player page. Retired players follow. The next-match preview names old players at that opponent.
 
 Still open under [#578](https://github.com/ch-leon/nrl-sim/issues/578): news stories about former players, and the winning squad for league titles, which saves do not record.
 

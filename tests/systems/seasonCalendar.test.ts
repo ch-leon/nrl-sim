@@ -119,7 +119,7 @@ describe('old players', () => {
     const row = screen.querySelector(`[data-former-player="${player.id}"]`)!;
     expect(row.words()).toContain('Renamed Rovers'); expect(row.words()).toContain('Sold Season 1, Week 1 · $4,321');
     row.click();
-    expect(node(document.body).querySelector(`[data-player-page="${player.id}"]`)!.words()).toContain('Old players');
+    expect(node(document.body).querySelector(`[data-player-page="${player.id}"]`)!.words()).toContain('Former players');
     expect(node(document.body).querySelector(`[data-player-page="${player.id}"]`)!.words()).toContain('Renamed Rovers');
   });
 

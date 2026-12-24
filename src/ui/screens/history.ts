@@ -329,7 +329,7 @@ function buildOldPlayers(state: GameState, onPageClosed: (playerId: string) => v
   const left = { transfer: 'Sold', release: 'Released', expiry: 'Contract ended', retirement: 'Retired' } as const;
   const rows = formerPlayers(state).map(({ player: p, club, left: spell, fee }) => el('button', {
     class: 'nrl-history-old', attrs: { type: 'button', 'data-former-player': p.id },
-    onClick: () => openPlayerPage(p, club ? { kind: 'rival', club } : { kind: 'freeAgent' }, { backLabel: 'Old players', onClose: () => onPageClosed(p.id) }),
+    onClick: () => openPlayerPage(p, club ? { kind: 'rival', club } : { kind: 'freeAgent' }, { backLabel: 'Former players', onClose: () => onPageClosed(p.id) }),
   },
   el('strong', { text: p.name }),
   el('span', { class: 'nrl-history-old-club', text: `${club?.name ?? 'Free agent'} ▸` }),
@@ -359,7 +359,7 @@ export function openHistoryScreen(seriesSeason?: number): HTMLElement {
   };
   const seg = segmented<HistoryView>(
     [{ id: 'seasons', label: 'Seasons' }, { id: 'records', label: 'Records' },
-      { id: 'players', label: 'Old players' }, { id: 'trophies', label: 'Trophies' }],
+      { id: 'players', label: 'Former players' }, { id: 'trophies', label: 'Trophies' }],
     historyView,
     (id) => { historyView = id; seg.set(id); render(); },
     { label: 'History view' },
@@ -539,7 +539,7 @@ export const HISTORY_CSS = `
 .nrl-history-retired section { margin-top: 4px; }
 .nrl-history-retired section h3 { font-family: var(--nrl-f-num); font-size: 0.625rem; font-weight: 500; letter-spacing: 0.12em; color: var(--nrl-muted); }
 
-/* Old players still in the game: a tap opens his page at his club today. */
+/* Former players still in the game: a tap opens his page at his club today. */
 .nrl-history-old-players h2 { margin: 8px 0 4px; }
 .nrl-history-old-players p { margin: 0; font-size: 0.8125rem; color: var(--nrl-text-2); }
 .nrl-history-old-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 6px 12px; }
