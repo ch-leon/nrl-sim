@@ -153,6 +153,13 @@ never a decision: in test careers no club ever lost a top-13 player at season's 
   Saves from before this start counting from their next match.
 - A deal signed this week can be changed or taken back for its full fee until the
   week moves on.
+- A player the club kept cannot be sold in the first half of his new deal's first
+  season (from week 13 of 25; `saleHeldUntil`, [playerTransfers.ts](../../src/systems/playerTransfers.ts)).
+  A sale pays 60% of a year's pay and keeping him costs about 10%, so without this a
+  player about to leave for nothing could be kept and sold the same day at a profit.
+  Selling him before his old deal ends is still allowed, and so is selling him in a
+  later season of the new one. Players signed this season are not held: selling
+  them straight away already loses money.
 - Rival clubs still renew their players without a fee.
 - New signings still run to the end of the season only. The same one-to-three
   season choice for them is planned and not built.

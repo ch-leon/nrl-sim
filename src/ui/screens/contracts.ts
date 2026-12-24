@@ -252,7 +252,7 @@ function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): vo
     const nextFreed = terms.nextCapFreed > 0 ? ` and ${fmtMoney(terms.nextCapFreed)} next season` : '';
     release.title = `Two taps: pays ${fmtMoney(terms.payout)} and frees ${fmtMoney(terms.capFreed)} of this season's cap${nextFreed}. The signing fee is not refunded.`;
     const offer = quotePlayerSale(s, p.id);
-    const sell = button(offer.ok ? `SELL +${fmtShort(offer.offer.fee)}` : 'NO BUYER', () => {
+    const sell = button(offer.ok ? `SELL +${fmtShort(offer.offer.fee)}` : offer.reason === 'just-kept' ? 'SELL LATER' : 'NO BUYER', () => {
       arm(null);
       saleHost?.replaceChildren(saleConfirmation(p.id, {
         back: backButton(returnTo.label, returnTo.run),
