@@ -29,6 +29,7 @@ import { conversion } from '../../src/systems/miniMissions/conversion';
 import { curfew } from '../../src/systems/miniMissions/curfew';
 import * as variants from '../../src/systems/miniMissions/variants';
 import { regularMiniMissionGames } from '../../src/systems/miniMissions/facts';
+import { miniMissionView } from '../../src/systems/miniMissions/view';
 import { firstGradeIds, missionPlayerBlock } from '../../src/systems/missions';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { commitUndo, currentOffer, offerUndo } from '../../src/systems/undo';
@@ -326,6 +327,8 @@ describe('one candidate snapshot', () => {
     expect(ended.money).toBe(saved.money);
     expect(ended.miniMissions.active).toBeNull();
     expect(ended.miniMissions.results).toMatchObject([{ phase: 'ended', closedAt: now(saved), reason: expect.stringMatching(/coach/i) }]);
+    // Saved against the last week settled, shown as the week he called it off (#1808).
+    expect(miniMissionView(ended,ended.miniMissions.results[0]!).closedWeek).toBe(ended.week);
   });
 
   it('refuses stale people, a changed state reference, other slots, namespaces, reinstall and an active Undo', async () => {

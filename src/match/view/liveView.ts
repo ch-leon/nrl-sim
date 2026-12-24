@@ -9,7 +9,7 @@ import type { PlayerSnap, Snapshot, Side } from '../core/snapshot';
 import { lerp, type Vec } from '../core/vec';
 import type { PlayerAnim } from '../../art/match/players';
 import { PICKUP_BALL_X } from '../../art/match/moments';
-import { pictureContext, playerPicture, strideFor, tiredLevel, type PlayerPicture } from './playerPicture';
+import { pictureContext, playerPicture, strideFor, tiredLevel, type PictureContext, type PlayerPicture } from './playerPicture';
 import { tryScene, type TryScene } from './tryMob';
 import { breakMan, breakScene } from './walkOff';
 import { runOnScene, type RunOn } from './runOn';
@@ -167,6 +167,9 @@ export class LiveView {
     const world = (pos: Vec) => snap(project(pos));
     const pickupSpot = pickup && world(pickup.at);
     let reachingForBall = false;
+    // The last tick of a pass: the ball is still on its way, so he takes it at the end of the tick.
+    const arrival = consecutive && a < 1 && incoming?.via === 'pass' && incoming.arrivesTick === cur.tick ? cur.ball.holder : null;
+    let taking: { actor: ActorView; player: PlayerSnap; picture: PlayerPicture } | undefined;
     const phaseAge = Math.max(0, drawn - (cur.phase?.since ?? drawn));
     const brk = run ? runOnScene(cur, run) : heldUp ? null : breakScene(cur, phaseAge + heldTicks, phaseAge);
     if (brk) ctx.walkOff = new Map();
@@ -250,6 +253,11 @@ export class LiveView {
         && (picture?.action === 'highReach' || picture?.action === 'airCatch' || picture?.action === 'catch')) {
         const hand = actor.ballAnchor?.(picture);
         if (hand) frontReach = { actor, feet: w, hand: { x: w.x + hand.x, y: w.y + hand.y - (picture.lift ?? 0) } };
+      }
+      if (arrival && arrival.side === c.side && arrival.slot === c.slot && picture?.possession && !jumped && !brk && !mobNow && actor.ballAnchor
+        && !ctx.contactPlayers?.has(`${c.side}/${c.slot}/${c.who}`)) {
+        taking = { actor, player: c, picture: { ...picture } };
+        picture.possession = false;
       }
       // Feet y is the iso sort key; a tiny per-slot bias stops z-fighting flicker.
       actor.place(w.x, w.y, w.y + 1 + c.slot * 0.001 + (c.side === 'away' ? 0.0005 : 0));
@@ -335,7 +343,13 @@ export class LiveView {
     const flight = cb.flight ?? (cur.tick === prev.tick + 1 && cur.tick === pb.flight?.arrivesTick ? pb.flight : undefined);
     const grubber = flight?.grubber;
     const finishesOnTurf = !!flight && !cb.flight && cb.lift === 0 && cb.x === flight.to.x && cb.y === flight.to.y;
-    if (reachingForBall && pickupSpot && !grubber) {
+    if (taking) {
+      // From where the last free tick drew it, straight into his hands.
+      const tip = lerp(this.freeCentre(prev), this.handPoint(taking), a);
+      const feet = points.find(p => p.player.side === cb.holder!.side && p.player.slot === cb.holder!.slot)!;
+      this.s.ball.place(bw.x, bw.y, lift, Math.max(bw.y, feet.y) + 2, { ...motion, offsetX: tip.x - bw.x, offsetY: tip.y - (bw.y - lift + BALL_CENTRE_Y) });
+      this.s.focus?.carrier({ side: cb.holder!.side, x: bw.x, y: bw.y });
+    } else if (reachingForBall && pickupSpot && !grubber) {
       this.s.ball.place(pickupSpot.x, pickupSpot.y, 0, pickupSpot.y + 2);
       this.s.focus?.carrier(null);
     } else if (cb.holder && !reachingForBall) {
@@ -366,29 +380,9 @@ export class LiveView {
       const contact = this.contactState;
       const offload = contact?.kind === 'offload' && layout ? this.s.contact?.offloadAnchor?.(contact, layout) : undefined;
       const flightTick = offload ? (cur.tick - prev.tick <= 1 ? drawn : cur.tick) : motion.t;
-      const offset = passSpriteOffset(cur, flightTick, (ref, endpoint, flight) => {
-        const player = flightPlayer(cur, ref)!;
-        const actor = this.s.players[ref.side]?.[ref.slot];
-        if (endpoint === 'release' && offload) {
-          const carried = offloadFrom && actor?.ballAnchor?.(playerPicture(offloadFrom, offloadFrom, prev.tick, prev.ball.holder, this.screenDir));
-          return carried ? { x: carried.x + (offload.x - carried.x) * a, y: carried.y + (offload.y - carried.y) * a } : offload;
-        }
-        if (!actor?.ballAnchor) return undefined;
-        if (endpoint === 'release') {
-          const heading = flight.source!;
-          const face = screenPlayerFacing(heading, heading, this.screenDir);
-          const launchPlayer: PlayerSnap = { ...ref, x: flight.from.x, y: flight.from.y, pose: 'run', headX: heading.headX, headY: heading.headY, speed: heading.speed, odometer: heading.odometer, legs: heading.legs, blown: heading.blown };
-          const tired = tiredLevel(launchPlayer);
-          return actor.ballAnchor({ who: ref.who, action: 'carry', frame: 0, strideFrame: strideFor(launchPlayer, launchPlayer, flight.startedTick), ...(tired ? { tired } : {}), possession: true, ...face });
-        }
-        const picture = playerPicture(player, this.before(prev, player), cur.tick, null, this.screenDir, ctx);
-        if (!['idle', 'run', 'receive'].includes(picture.action) || ctx.contactPlayers?.has(`${ref.side}/${ref.slot}/${ref.who}`)) return undefined;
-        const anchor = actor.ballAnchor({ ...picture, action: 'catch', frame: 0, possession: true });
-        const actual = points.find(p => p.player.side === ref.side && p.player.slot === ref.slot && p.player.who === ref.who);
-        if (!actual) return undefined;
-        const target = toFieldPt(flight.to), aimed = this.s.fieldToWorld(target.fx, target.fy);
-        return { x: anchor.x + actual.x - aimed.x, y: anchor.y + actual.y - aimed.y };
-      }, LIFT_PX_PER_M);
+      // An offload starts in the carrier's own hands and moves out to the tackled man's reach as he throws.
+      const carried = offload && offloadFrom && this.s.players[offloadFrom.side]?.[offloadFrom.slot]?.ballAnchor?.(playerPicture(offloadFrom, offloadFrom, prev.tick, prev.ball.holder, this.screenDir));
+      const offset = this.passOffset(cur, prev, flightTick, ctx, points, carried ? lerp(carried, offload!, a) : offload);
       if (offset) {
         // The release is in front of the shared bodies even when the defender's feet sort lower.
         const depth = offload && flightTick < contact!.contact.startedTick + 2
@@ -396,8 +390,14 @@ export class LiveView {
         this.s.ball.place(bw.x, bw.y, lift, depth, { ...motion, offsetX: offset.x, offsetY: offset.y });
       }
       else {
+        // A dropped pass was on its way to a pair of hands: ease off that line instead of jumping to the bounce's.
+        const dropped = consecutive && incoming?.via === 'pass' && incoming.arrivesTick === cur.tick ? this.freeCentre(prev) : undefined;
+        const before = dropped && snap(project(pb));
         const hand = this.handAt(prev.tick) * (1 - a) + (cb.flight?.grubber ? 0 : this.handAt(cur.tick) * a);
-        this.s.ball.place(bw.x + hand, bw.y, lift, bw.y + 2, motion);
+        this.s.ball.place(bw.x + hand, bw.y, lift, bw.y + 2, dropped && before ? {
+          ...motion, offsetX: (dropped.x - before.x) * (1 - a),
+          offsetY: (dropped.y - (before.y - Math.round(pb.lift * LIFT_PX_PER_M) + BALL_CENTRE_Y)) * (1 - a),
+        } : motion);
       }
       this.s.focus?.carrier(null);
     }
@@ -405,8 +405,54 @@ export class LiveView {
     if (placed >= CUT_BODIES) this.s.cut?.();
     this.faded = !!brk;
     // Held balls are painted once in the player's hands (or the shared tackle).
-    const embedded = !reachingForBall && !!cb.holder && !!this.s.players[cb.holder.side][cb.holder.slot]?.paint;
+    const embedded = !taking && !reachingForBall && !!cb.holder && !!this.s.players[cb.holder.side][cb.holder.slot]?.paint;
     this.s.ball.setRendered?.(!embedded);
+  }
+
+  /** Screen centre of the ball in his hands at the end of the tick, as his picture draws it. */
+  private handPoint({ actor, player, picture }: { actor: ActorView; player: PlayerSnap; picture: PlayerPicture }): Vec {
+    const f = toFieldPt(player);
+    const feet = snap(this.s.fieldToWorld(f.fx, f.fy));
+    const at = actor.ballAnchor!(picture);
+    return { x: feet.x + at.x, y: feet.y + at.y - (picture.lift ?? 0) };
+  }
+
+  /** Screen centre of a pass in the air at the end of the snapshot's tick. Read from the snapshot, so a seek or a replay draws the same catch. */
+  private freeCentre(s: Snapshot): Vec {
+    const f = toFieldPt(s.ball);
+    const at = snap(this.s.fieldToWorld(f.fx, f.fy));
+    const points: ContactPoint[] = [];
+    const target = s.ball.flight && flightPlayer(s, s.ball.flight.receiver);
+    if (target) {
+      const t = toFieldPt(target);
+      points.push({ player: { side: target.side, slot: target.slot, who: target.who! }, ...snap(this.s.fieldToWorld(t.fx, t.fy)) });
+    }
+    const offset = this.passOffset(s, s, s.tick, pictureContext(s, s, this.s.highCatchLift), points);
+    return { x: at.x + (offset?.x ?? 0), y: at.y - Math.round(s.ball.lift * LIFT_PX_PER_M) + BALL_CENTRE_Y + (offset?.y ?? 0) };
+  }
+
+  /** A pass's correction from its ground track to the hands it left and the hands it is going to. `offload`: the point a tackled man lets it go from. */
+  private passOffset(s: Snapshot, before: Snapshot, tick: number, ctx: PictureContext, points: readonly ContactPoint[], offload?: Vec): Vec | null {
+    return passSpriteOffset(s, tick, (ref, endpoint, flight) => {
+      const player = flightPlayer(s, ref)!;
+      const actor = this.s.players[ref.side]?.[ref.slot];
+      if (endpoint === 'release' && offload) return offload;
+      if (!actor?.ballAnchor) return undefined;
+      if (endpoint === 'release') {
+        const heading = flight.source!;
+        const face = screenPlayerFacing(heading, heading, this.screenDir);
+        const launchPlayer: PlayerSnap = { ...ref, x: flight.from.x, y: flight.from.y, pose: 'run', headX: heading.headX, headY: heading.headY, speed: heading.speed, odometer: heading.odometer, legs: heading.legs, blown: heading.blown };
+        const tired = tiredLevel(launchPlayer);
+        return actor.ballAnchor({ who: ref.who, action: 'carry', frame: 0, strideFrame: strideFor(launchPlayer, launchPlayer, flight.startedTick), ...(tired ? { tired } : {}), possession: true, ...face });
+      }
+      const picture = playerPicture(player, this.before(before, player), s.tick, null, this.screenDir, ctx);
+      if (!['idle', 'run', 'receive'].includes(picture.action) || ctx.contactPlayers?.has(`${ref.side}/${ref.slot}/${ref.who}`)) return undefined;
+      const anchor = actor.ballAnchor({ ...picture, action: 'catch', frame: 0, possession: true });
+      const actual = points.find(p => p.player.side === ref.side && p.player.slot === ref.slot && p.player.who === ref.who);
+      if (!actual) return undefined;
+      const target = toFieldPt(flight.to), aimed = this.s.fieldToWorld(target.fx, target.fy);
+      return { x: anchor.x + actual.x - aimed.x, y: anchor.y + actual.y - aimed.y };
+    }, LIFT_PX_PER_M);
   }
 
   /** A substitute (the slot's man changed since the tick before) fades in over FADE_TICKS; anyone else is opaque. */

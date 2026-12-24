@@ -23,11 +23,12 @@ export function holdDate(page, now) {
 
 /**
  * The weekly summary card (#368) opens after each advance once the club is back.
- * Probes using this helper close that card, take the default kick and auto-resolve BIFF.
+ * Probes using this helper close that card and any win or miss card before it, take the default kick and auto-resolve BIFF.
  */
 export function closeWeekSummary() {
   new MutationObserver(() => {
     document.querySelector('[data-week-summary] [data-summary-close]')?.click();
+    document.querySelector('[data-reward-close]')?.click();
     document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
     document.querySelector('.biff[data-mode=intro] [data-hb-skip], .biff[data-mode=result] [data-hb-continue]')?.click();
   }).observe(document, { childList: true, subtree: true, attributeFilter: ['data-mode'] });

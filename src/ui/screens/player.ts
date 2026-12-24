@@ -566,15 +566,25 @@ export const PLAYER_CSS = `
   .nrl-player-actions .nrl-btn { min-width: 44px; padding-inline: 8px; }
 }
 /* A short Deal sheet at Larger text needs the same fallback when several
-   explanations in the footer leave too little room for contract text (#1459). */
-@media (max-height: 400px) {
-  html[data-text-size="larger"] .nrl-player:has(> .nrl-player-deal-foot .nrl-player-why > :nth-child(2)) {
+   explanations in the footer leave too little room for contract text (#1459),
+   and for anyone outside the nine, whose footer always says why his roles are shut (#1809). */
+@media (max-height: 480px) {
+  html[data-text-size="larger"] .nrl-player:has(.nrl-player-deal-foot .nrl-player-why > :nth-child(2), [data-player-role]:disabled) {
     display: block;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  html[data-text-size="larger"] .nrl-player:has(> .nrl-player-deal-foot .nrl-player-why > :nth-child(2)) > * + * { margin-top: 6px; }
-  html[data-text-size="larger"] .nrl-player:has(> .nrl-player-deal-foot .nrl-player-why > :nth-child(2)) > .nrl-player-panel { overflow-y: visible; }
+  html[data-text-size="larger"] .nrl-player:has(.nrl-player-deal-foot .nrl-player-why > :nth-child(2), [data-player-role]:disabled) > * + * { margin-top: 6px; }
+  html[data-text-size="larger"] .nrl-player:has(.nrl-player-deal-foot .nrl-player-why > :nth-child(2), [data-player-role]:disabled) > .nrl-player-panel { overflow-y: visible; }
+}
+/* Just over 400px (iPhone 17 Pro, Air, Pro Max) the header kept its full size, so with bigger text
+   his name had no width, stacked a letter to a line and left the contract no height (#1809). */
+@media (min-height: 400.02px) and (max-height: 480px) {
+  html[data-text-size] .nrl-player-head { gap: 8px; }
+  html[data-text-size] .nrl-player-portrait { width: 44px; }
+  html[data-text-size] .nrl-player-pills { gap: 4px; }
+  html[data-text-size] .nrl-player-pills .nrl-pill { min-height: 1.375rem; padding: 0 7px; font-size: 0.6875rem; gap: 4px; }
+  html[data-text-size] .nrl-player-head .nrl-stars { font-size: 0.875rem; }
 }
 html[data-text-size] .nrl-player-name { font-size: 1.125rem; overflow-wrap: break-word; }
 @media (max-width: 760px) {
@@ -758,6 +768,11 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       content.replaceChildren(saleReview);
       return;
     }
+    // Where the tab was, read before ◂ back moves to the new header and shortens the page. At bigger text
+    // the page itself scrolls, and Release must stay under the thumb for its second tap (#1809).
+    const old = content.querySelector<HTMLElement>('.nrl-player-panel');
+    const top = old?.scrollTop;
+    const pageTop = content.scrollTop;
     if (ctx.kind === 'rival') back.textContent = `◂ ${ctx.club.name}`;
     const m = playerPageModel(p, ctx, state);
     const lessons = state.miniMissions?.lessons?.filter(l => l.pupil.id === p.id) ?? [];
@@ -1066,10 +1081,10 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       } else panel.prepend(...links);
     }
     // A redraw (a job switched, a point spent, Rename) keeps the tab's place (#614).
-    const top = content.querySelector<HTMLElement>('.nrl-player-panel')?.getAttribute('data-player-panel') === tab
-      ? content.querySelector<HTMLElement>('.nrl-player-panel')!.scrollTop : 0;
+    const same = old?.getAttribute('data-player-panel') === tab && !panel.hasAttribute('data-mini-spending');
     content.replaceChildren(head, bar, panel, ...(foot ? [foot] : []));
-    if (top && !panel.hasAttribute('data-mini-spending')) panel.scrollTop = top;
+    if (same && top) panel.scrollTop = top;
+    if (same && pageTop) content.scrollTop = pageTop;
   };
 
   // A full sheet in the band above the dock (#203); ◂ back is the one close (#349 A5).

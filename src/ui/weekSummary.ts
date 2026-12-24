@@ -35,6 +35,7 @@ import { boardChip, fmtMoney, fmtMoneyShort } from './hud';
 import { infoPill, type Tone } from './parts';
 import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { FINANCE_LINE_LABELS } from './screens/finance';
+import { rewardMomentsWaiting } from './rewardMoment';
 import { isTutorialActive } from './tutorial';
 import { leagueFinalsRound, leagueSeasonView } from '../systems/leagueSeasonView';
 import { miniMissionWeekLine, miniMissionWeekUpdate, type MiniMissionUpdate } from './miniMissionReceipt';
@@ -463,7 +464,7 @@ export function initWeekSummary(opts: {
       advancing: advanceInProgress(),
       held: weekHeld(),
       matchOnScreen,
-      dialog: dialogOpen(),
+      dialog: dialogOpen() || rewardMomentsWaiting(),
       screen: activeScreen() !== null || (clubLoop && !!document.querySelector('.nrl-placebar:not([hidden]), .nrl-hud-menu:not([hidden]), [data-nav-more][aria-expanded="true"]')),
       tutorial: isTutorialActive(),
     });

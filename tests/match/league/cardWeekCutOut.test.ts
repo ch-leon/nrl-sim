@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { LiveSim } from '../../../src/match/league/live';
 import { FIELD_WIDTH } from '../../../src/match/core/field';
+import { applyTuning } from '../../../src/match/league/tuning';
 import { dist } from '../../../src/match/core/vec';
 import type { PlayId } from '../../../src/data/plays';
 
@@ -37,6 +38,9 @@ class CutOutRuck extends LiveSim {
     this.prepare();
     const dummy = this.dummyHalf('home');
     dummy.body.pos = { ...this.mark };
+    // The wingers have closed up in the ruck: a cut-out only launches when the ball can get there (#1814).
+    this.man(1).body.pos = { x: 47, y: this.man(5).body.pos.y - 20 };
+    this.man(2).body.pos = { x: 47, y: this.man(5).body.pos.y + 20 };
     this.ball = { kind: 'held', by: this.indexOf(dummy) };
     this.rng.next = () => roll;
     expect(this.launchPlay('ptb', dummy)).toBe(true);
@@ -76,6 +80,8 @@ class CutOutRuck extends LiveSim {
 
 describe('Card Week preparation for a called Cut-out (#944)', () => {
   it.each([{ y: 44, wing: 1, other: 2 }, { y: 24, wing: 2, other: 1 }])('moves the open winger from slot $wing onto the scripted receiving line during the ruck', ({ y, wing, other }) => {
+    // The pair's own set-up, without the closing up every side with plays does.
+    onTestFinished(applyTuning({ 'plays.closeUp': 0 }));
     const ordinary = new CutOutRuck(y, false);
     ordinary.prepare();
     const called = new CutOutRuck(y);
@@ -90,6 +96,15 @@ describe('Card Week preparation for a called Cut-out (#944)', () => {
     called.moveOnce();
     expect(dist(called.man(wing).body.pos, from)).toBeLessThan(1);
     expect(dist(called.man(wing).body.pos, wingTarget)).toBeLessThan(dist(from, wingTarget));
+  });
+
+  it('lines up the pair ahead of the general close-up: the half moves too', () => {
+    const unpaired = new CutOutRuck(44, false);
+    unpaired.prepare();
+    const pair = new CutOutRuck(44);
+    pair.prepare();
+    expect(pair.man(1).target).toEqual(unpaired.man(1).target);
+    expect(pair.man(5).target).not.toEqual(unpaired.man(5).target);
   });
 
   it('records the defender who intercepts an unpaired right cut-out without crediting the left winger', () => {
