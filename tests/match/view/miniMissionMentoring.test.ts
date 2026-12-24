@@ -171,6 +171,8 @@ it('films the first act that stood, and names a missed kick or forward pass for 
 });
 
 it('never films a passage the referee called back in a real match', () => {
+  // The kick-off chase (engine revision 51) moved seed 24's called-back first act past seed 100; the test is about the filming.
+  onTestFinished(applyTuning({ 'live.restartChaseOn': 0 }));
   // Find real first acts that came back for a scrum or penalty, then play those matches with the cameras on him.
   let wiped = 0;
   for (let seed = 1; seed <= 100 && !wiped; seed++) {
