@@ -11,6 +11,7 @@ import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueE
 import { captureMiniMissionAbandon, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { promiseWords, startsPromise } from '../../src/systems/miniMissions/promises';
 import { miniMissionDates } from '../../src/systems/miniMissions/settle';
+import { miniMissionView } from '../../src/systems/miniMissions/view';
 import { finishMatch, playSlot } from '../helpers/clubLoopCareer';
 import { accept, cash, draw, ezra, reload, start } from '../helpers/miniMissionDiscovery';
 import { clone, installCupTestHooks } from '../helpers/openCupCareer';
@@ -19,6 +20,8 @@ installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
 
 const promise = (s = getState()) => startsPromise(s,ezra(s).id);
+/** The week on the mission's own result screen (#1808). */
+const resultWeek = (s: GameState) => miniMissionView(s,s.miniMissions.results[0]!).closedWeek;
 const hurt = (injuredWeeks: number) => setState({squad:getState().squad.map(p => p.id === ezra().id ? {...p,injuredWeeks} : p)});
 function playOut() {
   for (let i = 0; getState().miniMissions.active && i < 30; i++) playSlot();
@@ -50,6 +53,7 @@ describe('the outcome he remembers', () => {
     start(ezra().id);
     const s = playOut();
     expect(promise(s)).toEqual({playerId:ezra().id,outcome:'kept',season:1,week:12});
+    expect(resultWeek(s)).toBe(12);
     expect(promiseWords(promise(s)!)).toMatchObject({when:'Season 1 · Week 12',short:'You kept your word'});
   });
 
@@ -60,13 +64,16 @@ describe('the outcome he remembers', () => {
     const s = playOut();
     expect(s.miniMissions.results[0]).toMatchObject({phase:'ended',used:2,won:0});
     expect(promise(s)).toMatchObject({outcome:'broken',season:1,week:11});
+    expect(resultWeek(s)).toBe(11);
   });
 
   it('remembers a promise the coach called off as broken', async () => {
     const quote = (await draw(), captureMiniMissionAbandon(accept().miniMissions.active!.terms.runKey));
     if (!quote.ok) throw Error(quote.message);
     expect(confirmMiniMission(quote.preview).ok).toBe(true);
-    expect(promise(reload())).toMatchObject({outcome:'broken',season:1,week:9});
+    const s = reload();
+    expect(promise(s)).toMatchObject({outcome:'broken',season:1,week:9});
+    expect([s.week,resultWeek(s)]).toEqual([9,9]);
   });
 
   it('blames nobody when the coach ends a run a long absence had already finished', async () => {
@@ -76,7 +83,9 @@ describe('the outcome he remembers', () => {
     const quote = captureMiniMissionAbandon(runKey);
     if (!quote.ok) throw Error(quote.message);
     expect(confirmMiniMission(quote.preview).ok).toBe(true);
-    expect(promise(reload())).toMatchObject({outcome:'interrupted',season:1,week:9});
+    const s = reload();
+    expect(promise(s)).toMatchObject({outcome:'interrupted',season:1,week:9});
+    expect([s.week,resultWeek(s)]).toEqual([9,9]);
   });
 
   it('remembers an injury that ends the run as cut short, even after a game on the bench', async () => {
