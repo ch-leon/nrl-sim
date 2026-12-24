@@ -2035,9 +2035,9 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   }
   html:root .nrl-toast-lane[data-lane="beside"] { left: calc(var(--nrl-rail-x) + 6px); }
 }
-/* Larger text on a wider phone: three tiles across there too, or "STAFF & BOARD" is cut in a quarter of the sheet. */
+/* Large or Larger text on a wider phone: three tiles across there too, or "STAFF & BOARD" is cut in a quarter of the sheet. */
 @media ${RAIL_QUERY} and (max-width: 1000px) {
-  html:root[data-text-size="larger"] .nrl-nav-sheet { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html:root[data-text-size] .nrl-nav-sheet { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 /* With little height, keep the ordinary Play Week label to two lines. The tabs can scroll
    independently on an exceptionally short viewport without pushing Play Week off screen. */
