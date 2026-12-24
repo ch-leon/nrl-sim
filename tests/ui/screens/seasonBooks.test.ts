@@ -7,7 +7,10 @@ import { fmtBooksHeading } from '../../../src/ui/screens/history';
 import { emptyFinance, FINANCE_LINES, type GameState, type SeasonFinance } from '../../../src/core/state';
 import { financeNet } from '../../../src/systems/economy';
 import { FINANCE_STARTING_CASH } from '../../../src/data/financeRules';
-import { STARTING_MONEY, difficultyMultipliers } from '../../../src/config';
+import { STARTING_MONEY } from '../../../src/config';
+
+/** What a career from before v28 opened with, as a share of STARTING_MONEY. The game itself opens on FINANCE_STARTING_CASH. */
+const PRE_V28_CASH_FACTOR = { easy: 1.5, normal: 1, hard: 0.75 } as const;
 
 const books = (season: number, lines: Partial<SeasonFinance>): SeasonFinance => ({ ...emptyFinance(season), ...lines, season });
 const net = (f: SeasonFinance): number => {
@@ -63,7 +66,7 @@ describe('historical corpus ledger data: season books add up to the balance', ()
       const s = saves[file] as GameState;
       for (const h of s.history) expect(seasonBooks(s, h.season), `season ${h.season}`).not.toBeNull();
       // Every movement booked: the starting balance plus every season's net is today's balance.
-      const start = s.version >= 28 ? FINANCE_STARTING_CASH[s.settings.difficulty] : Math.round(STARTING_MONEY * difficultyMultipliers(s.settings.difficulty).startingMoney);
+      const start = s.version >= 28 ? FINANCE_STARTING_CASH[s.settings.difficulty] : Math.round(STARTING_MONEY * PRE_V28_CASH_FACTOR[s.settings.difficulty]);
       expect(Math.round(start + s.finance.reduce((sum, f) => sum + net(f), 0))).toBe(Math.round(s.money));
       // So the open season's books close on today's balance.
       const open = s.finance[s.finance.length - 1]!;
