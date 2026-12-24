@@ -44,3 +44,22 @@ Desktop WebKit decoded each file with `AudioContext({ sampleRate: 48000 })` and 
 Decimal MB. Add 22,751 bytes per three-second take and 11,963.25 per short take for these projections only. Measure each real asset after trimming and encoding. At four seconds each, 15 mono clips would use 11.52 MB of samples at 48 kHz. On a device with a higher rate, admit fewer clips. File headers are included in the encode samples. Package overhead, JavaScript, manifest, temporary decode buffers, driver allocations and other sounds are outside those sample totals.
 
 **What would change the recommendation?** A natural joined call could reduce duplicate speech. A poor join favours fewer complete recordings. Loading every named line would exceed the proposed memory limit even if the download looks small. Recheck the installed build size, working memory, thermal behaviour and frame times with the paired phone test before expanding.
+
+## Stage 1 player names
+
+**Ready for Leon’s listening test.** Built against the plan at `164cc905e`. The approved C mix matched the checksum above. The original OpenAI Sound casting voice recorded three whole calls, three isolated surnames and three separate milestone phrases in a dry session. Each test pair has identical words and crowd timing, with speech matched to −19 LUFS. Joined samples use a natural pause of 130–220 ms after the separate name recording. These are edited samples, not the game scheduling separate clips.
+
+| Reel start | Spoken text, A then B | Whole M4A | Name M4A | Phrase M4A |
+| --- | --- | ---: | ---: | ---: |
+| 0 s | “Marlow! His first career try!” | 22,578 B | 9,955 B | 13,129 B |
+| 10 s | “Barrow! A try in his hundredth game!” | 23,898 B | 7,576 B | 15,502 B |
+| 20 s | “Sampson! That’s his hat-trick!” | 21,349 B | 7,820 B | 11,399 B |
+| Total | | 67,825 B | 25,351 B | 40,030 B |
+
+The three joined examples total 65,381 bytes, just 2,444 bytes smaller than the three whole lines. If a single take of every name worked with all three phrases, the 91-surname version would need 94 recordings instead of 273. Extrapolating only these nine measured files gives **0.81 MB joined or 6.17 MB whole**, excluding shared fallback calls, any extra emotional variants, delivery and manifest overhead. This estimate assumes matching inflection across all combinations. The trial only compares three pairs. A different recording of the name for each mood would reduce the saving.
+
+The comparison player and 30-second reel are private local listening assets in the Big Coach Sound Trial’s Name-Test folder. The mixed WAV SHA-256 is `87d13505719b68d80dbfc69b9272db607b1b944d73e0cc43500d11037ad24e97`. The answer order stays in the player. No audio, reference IDs or continuation files are in the repo.
+
+- Checked the six edited calls by ear with and without the crowd. A/B order is fixed for each pair across the reel and player. The browser version can switch the crowd off and records picks locally.
+- Desktop Chromium and WebKit at 375 × 812 passed playback controls, individual takes, pair selection, source reveal, preference and note retention after reload, and horizontal fit. Desktop WebKit decoded all nine mono AAC files at 48 kHz, totalling 3,269,184 bytes of audio samples. The MP3 decoded to 30 seconds.
+- Pending Leon’s ratings for each pairing on headphones and a phone speaker, pronunciation checks, and any objectionable gap, pitch or energy change. Keep whole takes as the pilot baseline until the comparison is judged. Distribution clearance, runtime scheduling, physical device performance and the 15-clip inventory remain unverified.
