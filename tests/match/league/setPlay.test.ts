@@ -17,7 +17,7 @@ import { checkPlan, type Plan } from '../../../src/match/balance/plan';
 import { cellsOf } from '../../../src/match/balance/sweep';
 import { measureCell } from '../../../src/match/balance/measure';
 import { CALLS, CallJudge, callResultText, type CallInput } from '../../../src/match/league/calls';
-import { PLAYS } from '../../../src/match/league/plays';
+import { PLAYS, type PlayTally } from '../../../src/match/league/plays';
 import { applyTuning } from '../../../src/match/league/tuning';
 import { zoneOf } from '../../../src/match/league/presets';
 import { supportSpots } from '../../../src/match/league/tactics';
@@ -66,6 +66,10 @@ class PlaySim extends LiveSim {
   }
   get script() {
     return this.scripted;
+  }
+  /** A side's launches, or how many of them ended one way, over all its plays. */
+  plays(side: Side, what: keyof PlayTally): number {
+    return Object.values(this.playsRun[side]).reduce((n, t) => n + t[what], 0);
   }
   man(side: Side, slot: number): Player {
     return this.at(side, slot);
@@ -223,10 +227,10 @@ describe('the launch and the script (plan §3.3)', () => {
       if (took < 0) continue;
       // The five-eighth option moves which seed completes first. Keep looking until
       // another home play has already launched. The away side still must not have.
-      if (sim.playsRun.launched.home <= 1) continue;
+      if (sim.plays('home', 'launched') <= 1) continue;
       expect(took).toBeGreaterThan(launch.tick);
-      expect(sim.playsRun.launched.home).toBeGreaterThan(1);
-      expect(sim.playsRun.launched.away).toBe(0);
+      expect(sim.plays('home', 'launched')).toBeGreaterThan(1);
+      expect(sim.plays('away', 'launched')).toBe(0);
       if (sim.phaseKind === 'play') expect(sim.snapshot().setPlay?.runner.slot).toBe(8);
       checked = true;
     }
@@ -266,8 +270,8 @@ describe('the launch and the script (plan §3.3)', () => {
     const metSim = new PlaySim(flat(['block-play']), A, 1);
     metSim.force = 0.2;
     expect(until(metSim, (e) => e.kind === 'play-breaks-down')).toBeNull();
-    expect(metSim.playsRun.launched.home).toBeGreaterThan(3);
-    expect(metSim.playsRun.brokeDown.home).toBe(0);
+    expect(metSim.plays('home', 'launched')).toBeGreaterThan(3);
+    expect(metSim.plays('home', 'brokeDown')).toBe(0);
   }, 60_000);
 
   it('an intercept flies to the lane defender', () => {
@@ -275,8 +279,8 @@ describe('the launch and the script (plan §3.3)', () => {
     const reachesDefender = (seed: number) => {
       const sim = new PlaySim(flat(['block-play', 'second-man']), A, seed, { length: { halves: 1, halfMinutes: 7 } });
       sim.force = 0.0001;
-      while (!sim.finished && sim.playsRun.intercepted.home === 0) sim.step();
-      expect(sim.playsRun.intercepted.home).toBe(1);
+      while (!sim.finished && sim.plays('home', 'intercepted') === 0) sim.step();
+      expect(sim.plays('home', 'intercepted')).toBe(1);
       expect(sim.snapshot().ball.holder).toBeNull();
       const caught = until(sim, e => e.kind === 'intercept' && e.side === 'away', sim.tick + 25);
       expect(caught).not.toBeNull();
@@ -292,9 +296,9 @@ describe('the launch and the script (plan §3.3)', () => {
         const sim = new PlaySim(flat(['block-play', 'second-man']), A, seed, { length: { halves: 1, halfMinutes: 7 } });
         sim.force = 0.0001;
         while (!sim.finished) {
-          const before = sim.playsRun.intercepted.home;
+          const before = sim.plays('home', 'intercepted');
           sim.step();
-          if (sim.playsRun.intercepted.home > before) old++;
+          if (sim.plays('home', 'intercepted') > before) old++;
         }
       }
       expect(old).toBeGreaterThan(0);

@@ -38,6 +38,7 @@ import type { Cell } from './sweep';
 import { KickReturns, kickReturnStats, type KickReturnStats } from './kickReturns';
 import { FLOW, FirstReceivers, LAST_TACKLES, ORIGINS, PlayWatch, RECEIVERS, ScoreLine, TERRITORY, Territory, TapWatch, emptyTapSamples, type TapSamples, type FlowKey, type LastTackleKey, type OriginKey, type ReceiverKey, type TerritoryKey } from './watch';
 
+import { SetPlayWatch, type SetPlayStats } from './setPlays';
 import { measureDraftPlays, type DraftSample, type prepareDraftTrial } from './cardWeekDraft';
 
 type DraftFixture = Awaited<ReturnType<typeof prepareDraftTrial>>;
@@ -277,6 +278,8 @@ export interface CellResult {
   trackedWin?: number;
   /** First starting winger on the written home side, over tracked matches. */
   winger?: { tries: Stat; lineBreaks: Stat };
+  /** The side `pointsShare` and the tracked rates are about. Absent in older results. */
+  trackedSide?: Side;
   /** Wins + half draws, with the sample standard error over matches (both orientations when requested). */
   pointsShare?: Stat;
   trackedCounts?: Record<SideCountKey, Stat>;
@@ -292,6 +295,8 @@ export interface CellResult {
   goalLine?: { minSets?: number; starts: number; matches: number; outcomes: Record<StandOutcome, number>; unfinished: number };
   /** Whether the tracked starter was injured on each seed in the written orientation. */
   weeklyFatigue?: Partial<Record<Side, { position: string; points: number; compareWith?: string; hurt: boolean[] }>>;
+  /** How each side's set plays ended and what they gained (#1813), over both orientations when the scenario plays both ways. Only where a side carries plays. */
+  setPlays?: SetPlayStats;
   /** Wall-clock seconds this cell took. */
   ms: number;
   /** Absent in results written before #648: read as not measured, never as zero. Last in the line so the older fields keep their place. */
@@ -805,6 +810,7 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
     const territoryPerSeed: Record<TerritoryKey, number>[] = [];
     const returnsPerSeed: ReturnType<KickReturns['result']>[] = [];
     const tapSamples = emptyTapSamples();
+    const setPlays = cell.scenario.home.plays?.length || cell.scenario.away.plays?.length ? new SetPlayWatch() : null;
     const goalLine = {
       // Revision 33 used a fixed third-set trigger. This file can be copied there for comparison.
       minSets: 'announceSet' in GOAL_LINE_STAND ? GOAL_LINE_STAND.announceSet : 3,
@@ -912,6 +918,8 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
             if (pts > 0 && e.side) score.note(sim.matchSeconds, e.side, pts);
           }
         }
+        const view = { phase: sim.phaseKind, lastPlay: sim.lastTackleUp, attacking: sim.inPossession, holder: sim.holderIndex, x: () => sim.ballX };
+        setPlays?.tick(tickEvents, view, sim.tackleCount, sim.possessionDirection, flip);
         if (flip) continue;
         const outH = sim.binnedOf('home') > 0;
         const outA = sim.binnedOf('away') > 0;
@@ -923,7 +931,6 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
           if (at <= windowS) breakWindows.early++;
           else if (at > halfS - windowS) breakWindows.late++;
         }
-        const view = { phase: sim.phaseKind, lastPlay: sim.lastTackleUp, attacking: sim.inPossession, holder: sim.holderIndex, x: () => sim.ballX };
         watch.tick(tickEvents, view);
         sim.tapWatch?.tick(sim.tick, tickEvents, view);
         receivers.tick(view, sim.tackleCount);
@@ -948,6 +955,7 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
           nextLegs += 3;
         }
       }
+      setPlays?.finish(sim.playsRun, flip);
       if (trial && !flip) draftSamples.push(measureDraftPlays(events, trial, seed));
       if (track) {
         const trackedSide = onSim(track);
@@ -1089,13 +1097,14 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
       draw: draws / seeds,
       ...(wingerMatches.length ? { winger: { tries: stat(wingerMatches.map(m => m.tries * scale)),
         lineBreaks: stat(wingerMatches.map(m => m.lineBreaks * scale)) } } : {}),
-      ...(track && trackedN > 0 ? { trackedWin: trackedWins / trackedN, trackedDraw: trackedDraws / trackedN, trackedSeeds: trackedN, pointsShare: stat(shares), trackedCounts: sideStats(trackedPerMatch), opponentCounts: sideStats(opponentPerMatch) } : {}),
+      ...(track && trackedN > 0 ? { trackedWin: trackedWins / trackedN, trackedDraw: trackedDraws / trackedN, trackedSeeds: trackedN, trackedSide: track, pointsShare: stat(shares), trackedCounts: sideStats(trackedPerMatch), opponentCounts: sideStats(opponentPerMatch) } : {}),
       legs: [...legSum.entries()].map(([minute, v]) => ({ minute, home: v.home / seeds, away: v.away / seeds })),
       ...(squads
         ? { nine: { ...(cell.scenario.home.squad ? { home: nineSum.home / seeds } : {}), ...(cell.scenario.away.squad ? { away: nineSum.away / seeds } : {}) } }
         : {}),
       ...(GOAL_LINE_STAND.on > 0 ? { goalLine } : {}),
       ...(fatigue.home || fatigue.away ? { weeklyFatigue: fatigue } : {}),
+      ...(setPlays ? { setPlays: setPlays.result() } : {}),
       ms: Date.now() - t0,
       watch,
     };

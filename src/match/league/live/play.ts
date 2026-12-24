@@ -26,7 +26,7 @@ import { WEATHER, puntCarry } from '../weather';
 import { SHAPES, openSideOf, type AttackingShape } from '../attackingShapes';
 import { LIVE } from './knobs';
 import { GOAL_LINE_STAND } from '../goalLineStand';
-import { other, type Player, type Phase, type PendingKick } from './types';
+import { other, type Player, type Phase, type PendingKick, type ScriptedPlay } from './types';
 import { LiveKicks } from './kicks';
 
 export abstract class LivePlay extends LiveKicks {
@@ -99,7 +99,7 @@ export abstract class LivePlay extends LiveKicks {
     if (intent) {
       if (this.phase.kind === 'play' && this.phase.shape?.openSide) this.phase.shape = null;
       this.endKickReturn();
-      if (this.scripted?.by === 'star') this.scripted = null;
+      if (this.scripted?.by === 'star') this.dropPlay();
       if (intent.kind === 'kick') {
         this.pendingControl[this.attacking] = null;
         if (this.tackles === SET_TACKLES - 1) {
@@ -339,6 +339,7 @@ export abstract class LivePlay extends LiveKicks {
       }
       if (s.bonusFor !== i) {
         s.bonusFor = i;
+        this.countEnding(s, 'cameOff');
         h.decided = true;
         this.burst(h);
       }
@@ -352,8 +353,8 @@ export abstract class LivePlay extends LiveKicks {
       const toward = this.playTarget(s);
       if (s.outcome === 'intercept' && toward && this.interceptThrow(h, toward)) {
         this.recordWingRelease(h, toward);
-        this.scripted = null;
-        this.playsRun.intercepted[s.side]++;
+        // A penalty or scrum called back before the throw stops the play instead.
+        this.dropPlay(this.thrownToDefence(s) ? 'intercepted' : 'fellApart');
         return 'done';
       }
       this.breakDown(h);
@@ -363,7 +364,7 @@ export abstract class LivePlay extends LiveKicks {
     const available = this.onField(next) && !this.locked(next);
     if (!available || dist(next.body.pos, h.body.pos) > (play.reachM ?? PLAYS.reachM)) {
       this.recordCutOutStop(h, available ? 'out-of-range' : 'unavailable');
-      this.scripted = null;
+      this.dropPlay();
       h.decided = false;
       return 'fall';
     }
@@ -374,7 +375,15 @@ export abstract class LivePlay extends LiveKicks {
     this.pass(h, next, 0, play.cutOut ? PLAYS.cutOutRead : 0);
     this.recordWingRelease(h, next);
     s.step++;
+    // A cut-out the lane defender read: the script runs on to his catch, as it always has.
+    if (this.thrownToDefence(s)) this.countEnding(s, 'intercepted');
     return 'done';
+  }
+
+  /** The pass just thrown is on its way to one of theirs. */
+  private thrownToDefence(s: ScriptedPlay): boolean {
+    const b = this.ball;
+    return b.kind === 'flight' && b.via === 'pass' && b.receiver !== null && this.players[b.receiver]!.side !== s.side;
   }
 
   /**
