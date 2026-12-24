@@ -1,4 +1,5 @@
 // #1355. A log entry is also the receipt for this run and unit, including a pause.
+import type { GameState } from '../../core/state';
 import { MINI_MISSIONS, type MiniMissionLogEntry, type MiniMissionResult, type MiniMissionRun, type MiniMissionUnit } from '../../data/miniMissions';
 
 export interface MiniMissionFact extends MiniMissionLogEntry { unit: MiniMissionUnit }
@@ -18,6 +19,19 @@ export function endMiniMission(run: Progress, closedAt: number, reason: string):
     result.curfew = curfew;
   }
   return result;
+}
+
+/** The slot a season's Week 1 counts from, while that season's calendar is still on file. */
+export function miniMissionSeasonStart(s: GameState, season: number): number | undefined {
+  return season === s.season ? s.competitions?.leagueCareer?.accepted?.startInterval
+    : s.history.find(h => h.season === season)?.league?.startInterval;
+}
+
+/** The week a finished run ended (#1808), counted from its season's start. Settlement
+ * dates an ending to its own week. One called off by hand is saved against the last
+ * week settled, and validation relies on that, so the week is put right here. */
+export function miniMissionClosedWeek(r: MiniMissionResult, start: number): number {
+  return r.closedAt - start + Number(r.reason === COACH_ENDED || r.reason === COACH_ENDED_ABSENT);
 }
 
 export function miniMissionLastChance(run: Progress, opportunities = Infinity): boolean {

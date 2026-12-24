@@ -51,7 +51,7 @@ describe('League career presentation', () => {
     expect(forecastFor(s)).toBeUndefined();
     s.week = 3; expect(forecastFor(s)).toBe(s.weather);
     expect(nextMatchChip(s)?.label).toContain('Week 3');
-    s.week = 2; expect(playWeekSub(s)).toContain('Week 3');
+    s.week = 2; expect(playWeekSub(s)).toMatch(/^Wk 3: v /);
   });
 
   it('reports the actual knockout winner for a tied score and preserves the decider', () => {
@@ -192,7 +192,7 @@ describe('admitted League cancellations', () => {
     const f = leagueSeasonView(s)!.next!.fixture; f.status = 'cancelled';
     expect(leagueCareerStateProblem(s)).toBeNull();
     expect(leagueSeasonView(s)!.currentLabel).toBe('No club fixture');
-    expect(playWeekSub(s)).toContain('No club fixture · Week 6:');
+    expect(playWeekSub(s)).toMatch(/^Wk 6: v \S.* · (home|away|neutral)$/);
     expect(playWeekSub(s)).not.toContain('round 1');
     expect(myFixtureRows(s, {}).find(row => row.fixtureId === f.id)?.res).toBe('Cancelled');
   }, 30_000);
@@ -208,7 +208,7 @@ describe('admitted League cancellations', () => {
     const view = leagueSeasonView(s)!;
     expect(view.next?.slot).toBe(6);
     expect(view.currentLabel).toBe('No club fixture');
-    expect(playWeekSub(s)).toContain('No club fixture · Week 6:');
+    expect(playWeekSub(s)).toMatch(/^Wk 6: v \S.* · (home|away|neutral)$/);
     expect(playWeekSub(s)).not.toContain('round 1');
     expect(myFixtureRows(s, {}).find(row => row.fixtureId === f.id)).toMatchObject({ res: 'Pending', tone: 'later' });
     setState(s);

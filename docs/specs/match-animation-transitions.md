@@ -28,6 +28,11 @@ The sim remains the authority for movement, participants, timing and possession.
   ball in and tucks it into his return. The hands follow the take tick while
   the feet follow the actual run. Replay seeks restore the same pose for the
   original interceptor while he holds the ball and is free to run.
+- A pass flies its last tick (#632). The arrival snapshot already names the
+  holder, so the view keeps the ball loose for that tick and runs it from its
+  last free spot to the drawn hands, which stay open until it arrives. A man
+  reaching back across his body keeps the ball on that side until the last
+  catch frame. A dropped pass eases off the line to the hands over one tick.
 - During the existing ground/release interval, the contact carrier rises into
   the body and ball anchors of the first play-the-ball frame. The head rotates
   upright with the body. Recovery fits quick and slow rucks; no extra wait is

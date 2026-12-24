@@ -1,0 +1,69 @@
+name: WebKit packages
+
+# Keeps the Ubuntu packages the `webkit (<group>)` jobs need (ci.yml) saved and current, so
+# those jobs install them without touching the Ubuntu mirror. The mirror is usually quick, but
+# on 23 and 24 Dec 2026 it was slow enough to hold a job up for 10 to 60 minutes.
+#
+# It has to run on main: a cache saved by a pull request can only be read by that same pull
+# request. The key ends in a hash of the package versions, so a day with nothing new saves
+# nothing, and ci.yml takes the newest set for its playwright-core version.
+on:
+  schedule:
+    - cron: '10 15 * * *' # 01:10 AEST, before the nightly QA run
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - package-lock.json # a new playwright-core can need other packages
+      - scripts/webkit-packages.sh
+      - .github/workflows/webkit-packages.yml
+  # A pull request that changes this tries it, and its own CI can then read the result.
+  pull_request:
+    paths:
+      - scripts/webkit-packages.sh
+      - .github/workflows/webkit-packages.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webkit-packages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  save:
+    name: save the WebKit packages
+    # The same system as webkit-shard in ci.yml: the packages only fit that one.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Download the packages
+        run: scripts/webkit-packages.sh fetch "$HOME/.cache/webkit-debs"
+      - name: Name the set
+        id: set
+        run: |
+          echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "hash=$(cd "$HOME/.cache/webkit-debs" && printf '%s\n' *.deb | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          du -sh "$HOME/.cache/webkit-debs"
+      - name: Save them
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/webkit-debs
+          key: webkit-debs-ubuntu24-${{ steps.set.outputs.version }}-${{ steps.set.outputs.hash }}
+      # The browser itself, for the same reason: ci.yml skips WebKit on main, so after a
+      # playwright-core update every new pull request would download it again.
+      - name: Cache WebKit
+        id: webkit
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-webkit-${{ runner.os }}-${{ steps.set.outputs.version }}
+      - name: Fetch WebKit
+        if: steps.webkit.outputs.cache-hit != 'true'
+        run: npx playwright-core install webkit

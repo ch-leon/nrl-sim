@@ -3,7 +3,7 @@
 // rolled here. The mission's own ending decides which way he remembers it.
 import type { GameState } from '../../core/state';
 import type { MiniMissionResult } from '../../data/miniMissions';
-import { COACH_ENDED, COACH_ENDED_ABSENT, MISSED_START } from './progress';
+import { COACH_ENDED, miniMissionClosedWeek, miniMissionSeasonStart, MISSED_START } from './progress';
 
 export type PromiseOutcome = 'kept' | 'broken' | 'interrupted';
 export interface StartsPromise {
@@ -38,11 +38,8 @@ export function startsPromise(s: GameState, playerId: string): StartsPromise | u
   const outcome = result && outcomeOf(result);
   if (!outcome) return;
   const { season } = result.terms;
-  const start = season === s.season ? s.competitions?.leagueCareer?.accepted?.startInterval
-    : s.history.find(h => h.season === season)?.league?.startInterval;
-  // Settlement dates an ending to its own week. Ending it by hand is dated to the last week settled.
-  const byHand = result.reason === COACH_ENDED || result.reason === COACH_ENDED_ABSENT;
-  return { playerId, outcome, season, ...(start === undefined ? {} : { week: result.closedAt - start + Number(byHand) }) };
+  const start = miniMissionSeasonStart(s, season);
+  return { playerId, outcome, season, ...(start === undefined ? {} : { week: miniMissionClosedWeek(result, start) }) };
 }
 
 export function promiseWords(p: StartsPromise): { line: string; when: string; short: string } {

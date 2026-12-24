@@ -102,6 +102,8 @@ In the [Australian example](../../tests/systems/miniMissionDiscovery.test.ts), E
 
 The mission's own ending decides which one applies. When a benched game leaves too few dates, the saved reason now says why. If he came out of that week hurt or banned and would otherwise have had the games, it is an enforced absence. If not, it is a missed start. Results saved before this only say that too few dates remained, so they read as cut short. A coach who ends the mission while there are still enough games left has called it off, even if the player is hurt. If an absence had already made three starts impossible, it reads as cut short. A run that ended because he left the club, a run still going and a player with no promise show nothing.
 
+The result screen and the renewal line share one way of working out the week ([issue #1808](https://github.com/ch-leon/nrl-sim/issues/1808), 24 December 2026). A mission the coach ends is saved against the last week settled, so both show the week after that. The saved value stays as it was, because save validation checks it.
+
 The [reader](../../src/systems/miniMissions/promises.ts) uses the twelve saved results, which carry over between seasons, so there is no new save field. At four offers a season a promise stays on file for about three seasons. This is words only: asks, morale, ratings, refusals, rewards and dice are untouched. It is a trial. If testers do not notice the line, remove it.
 
 ## Pass it on

@@ -1,6 +1,7 @@
 // The launch demo's two club weeks (#1321) in a real browser: poster, grounds, Squad,
 // Matchday, the semi and, when it is won, the grand final. The seeds fix each attempt,
 // not its results, so either branch is a pass and the log says which one was played.
+// The semi has to offer a BIFF, though: revision 52 (#1814) took it out of seed daa66d2b's.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,7 +14,7 @@ const LIVE = 'nrl-sim-finals:nrl-live-match-1';
 export async function playFinalsTrial(browser, url) {
   let failures = 0;
   for (const { width, height, seed, answer, fight } of [
-    { width: 844, height: 390, seed: 'daa66d2b', answer: 1, fight: 'skip' }, { width: 568, height: 320, seed: '22222222', answer: 0, fight: 'whistle' }]) {
+    { width: 844, height: 390, seed: '11111111', answer: 1, fight: 'skip' }, { width: 568, height: 320, seed: '22222222', answer: 0, fight: 'whistle' }]) {
     const dir = join(OUT_ROOT, 'webkit', 'finals-trial', `${width}x${height}`);
     mkdirSync(dir, { recursive: true });
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA, serviceWorkers: 'block' });
@@ -48,6 +49,15 @@ export async function playFinalsTrial(browser, url) {
       await nrl('prologue-start').tap();
       await guide.waitFor();
       await snap('02-grounds');
+      // A club message sits above the prompt, never over it: the prompt is the way on.
+      await page.evaluate(() => window.__nrlNotify({ text: 'The Wandering Dim Sim will take a sit-down now, coach. Club ▸ Sponsors, and bring a tray of snags.', kind: 'info' }));
+      const toast = page.locator('.nrl-toast').first();
+      await toast.waitFor();
+      await page.waitForTimeout(500);
+      const [message, prompt] = [await toast.boundingBox(), await guide.boundingBox()];
+      assert.ok(message.y + message.height <= prompt.y, 'a message covers the prompt');
+      await toast.tap();
+      await toast.waitFor({ state: 'detached' });
       for (const [screen, heading] of [['squad', 'Squad'], ['lineup', 'Matchday']]) {
         const open = guide.locator('button');
         assert.match(await open.innerText(), new RegExp(heading, 'i'));

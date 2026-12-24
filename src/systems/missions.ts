@@ -617,11 +617,11 @@ export function missionCalledHomeText(receipt: Pick<MissionReceipt, 'missionId' 
   return `${MISSIONS[receipt.missionId].name}: ${CALLED_HOME_LINES[receipt.missionId](receipt.playerName)}`;
 }
 
-/** One News line and toast for a mission that came back with the slot. */
+/** One News line for a mission that came back with the slot. The reward card shows it, so no toast repeats it. */
 export function missionReturnNotices(returned: MissionReceipt | null, state?: Pick<GameState, 'freeAgents' | 'squad' | 'clubLoop'>): Events['ui:notify'][] {
   if (!returned) return [];
   // A lunch that finished the bar signs the sponsor: its own News line and toast, as the last sit-down posts (#1023).
   const r = returned.reward;
   const signed = r?.kind === 'sponsorProgress' && r.steps >= 1 && !!state && sponsorSigned(state, r.sponsorId);
-  return [{ text: missionReturnText(returned, state), kind: 'success', from: 'coach' }, ...(signed ? [sponsorSignedNotice(r.sponsorId)] : [])];
+  return [{ text: missionReturnText(returned, state), kind: 'success', from: 'coach', ...(returned.calledHome ? {} : { quiet: true }) }, ...(signed ? [sponsorSignedNotice(r.sponsorId)] : [])];
 }

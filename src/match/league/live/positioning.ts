@@ -818,20 +818,37 @@ export abstract class LivePositioning extends LiveScrums {
       }
     }
     if (this.scripted && ph.kind === 'play') this.scriptTargets();
-    else if (this.cardWeekPairings[atk] && (ph.kind === 'tackle' || (ph.kind === 'ruck' && !ph.handover))
-      && this.pendingPlay[atk]?.startsWith('cut-out-winger')) {
-      this.prepareCalledCutOut(ph.carrier, ph.kind === 'tackle' ? 1 : 0);
+    else if (this.sheetPlays[atk].length > 0 && (ph.kind === 'tackle' || (ph.kind === 'ruck' && !ph.handover))) {
+      const ahead = ph.kind === 'tackle' ? 1 : 0;
+      const pair = this.cardWeekPairings[atk] && this.pendingPlay[atk]?.startsWith('cut-out-winger');
+      const set = pair && this.prepareCalledCutOut(ph.carrier, ahead);
+      if (!set && PLAYS.closeUp > 0) this.preparePlay(ph.carrier, ahead);
     }
   }
 
-  /** The named pair read the coach's call while the ball is being settled at the ruck. */
-  private prepareCalledCutOut(carrier: number, ahead: 0 | 1): void {
+  /** A play is coming at this ruck: a runner the ball could not reach closes on the man before him. Everyone else holds his line. */
+  private preparePlay(carrier: number, ahead: 0 | 1): void {
     const dummy = this.dummyHalf(this.attacking);
-    const next = this.playAtLaunch('ptb', dummy, ahead);
+    const next = this.playAtLaunch('ptb', dummy, ahead, false);
     if (!next) return;
+    for (let k = 1; k < next.men.length; k++) {
+      const from = next.men[k - 1]!, p = next.men[k]!;
+      if (dist(p.body.pos, from.body.pos) <= (next.play.reachM ?? PLAYS.reachM)
+        || p === dummy || this.indexOf(p) === carrier || p.subFor !== null || this.tick < p.busyUntil) continue;
+      p.target = receiverLine(from.body.pos, this.dir, next.ySign, next.play.script[k]!.latM);
+      p.through = false;
+      p.wantsSprint = true;
+    }
+  }
+
+  /** The named pair read the coach's call while the ball is being settled at the ruck. False when they are not the pair, or can't set up. */
+  private prepareCalledCutOut(carrier: number, ahead: 0 | 1): boolean {
+    const dummy = this.dummyHalf(this.attacking);
+    const next = this.playAtLaunch('ptb', dummy, ahead, false);
+    if (!next) return false;
     const [half, wing] = next.men;
     if (!half || !wing || !traitLevel(half.traits, 'playmaker') || !hasWingFinish(wing.traits)
-      || next.men.some(p => p === dummy || this.indexOf(p) === carrier || p.subFor !== null || this.tick < p.busyUntil)) return;
+      || next.men.some(p => p === dummy || this.indexOf(p) === carrier || p.subFor !== null || this.tick < p.busyUntil)) return false;
     // Set up through ordinary steering and gas. Launch and release still resolve from actual positions.
     const heel = this.behindRuck(this.players[carrier]!.body.pos);
     half.target = receiverLine(heel, this.dir, next.ySign, next.play.script[0]!.latM);
@@ -840,6 +857,7 @@ export abstract class LivePositioning extends LiveScrums {
     wing.target = receiverLine(half.body.pos, this.dir, next.ySign, next.play.script[1]!.latM);
     wing.through = false;
     wing.wantsSprint = dist(half.body.pos, wing.body.pos) > (next.play.reachM ?? PLAYS.reachM);
+    return true;
   }
 
   /** Legs of the onside men advancing in the line, excluding the ruck, cover and tacklers. */
