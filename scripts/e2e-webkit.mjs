@@ -96,6 +96,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //   E2E_URL=http://localhost:5173/ npm run e2e:webkit   (against a server you started)
 //   npm run e2e:webkit -- --group text              (one CI shard: match, text, screens, portrait;
 //                                                    see GROUPS at the end of this file)
+//   npm run e2e:webkit -- --group text --lanes 2    (two sections at a time, each lane in its own browser; CI does this)
 //
 // WebKit comes from WEBKIT_PATH or the browser registry (PLAYWRIGHT_BROWSERS_PATH) of
 // playwright-core-webkit: a newer playwright-core, for WebKit only. The WebKit in 1.56.1
@@ -105,6 +106,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 import { runCardMotion } from './e2e-webkit/screens/cardMotion.mjs';
 import { runFormerDerby } from './e2e-webkit/screens/derby.mjs';
 import { runUnlocks } from './e2e-webkit/screens/unlocks.mjs';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -395,10 +397,32 @@ const plan = PROLOGUE_ONLY
         ? SECTIONS.filter(([n]) => GROUPS[GROUP].includes(n))
         : SECTIONS;
 
-// Every step logs one `ok ` or `FAIL` line: count them per section for the closing tally.
+// How many sections play at once. A section keeps about two of a CI runner's four cores busy, so two fit.
+const LANES = argv.includes('--lanes') ? Number(argv[argv.indexOf('--lanes') + 1]) : 1;
+if (![1, 2].includes(LANES)) {
+  console.error('bad --lanes: want 1 or 2');
+  process.exit(2);
+}
+/** With two lanes, the sections of several minutes go first, so none is left to run on alone at the end. */
+const LONGEST = ['runGrandFinalWeek', 'runPlaytest', 'runScreens', 'runLargeTextTargets', 'runDockTextSize', 'runLeagueSelection', 'runIndividualChallenges'];
+/**
+ * These play on their own once the lanes are done, as a busy machine fails them: they check how long the game
+ * took over something, or play it on Playwright's faked clock, which leaves a slow page no time to draw (#1800).
+ */
+const TIMED = ['runTryShot', 'runFullTimeBeat', 'runMatchIntro', 'runLabsControls'];
+const rank = ([n]) => (LONGEST.includes(n) ? 0 : TIMED.includes(n) ? 2 : 1);
+const queue = LANES === 1 ? [...plan] : [...plan].sort((a, b) => rank(a) - rank(b));
+
+// Every step logs one `ok ` or `FAIL` line: count them per section for the closing tally. The
+// section is the one whose async context logged the line, as two can be playing at once.
 let okLines = 0, failLines = 0;
+const playing = new AsyncLocalStorage();
 const counted = (fn) => (...a) => {
-  if (typeof a[0] === 'string') { if (a[0].startsWith('ok ')) okLines++; else if (a[0].startsWith('FAIL')) failLines++; }
+  const section = playing.getStore();
+  if (typeof a[0] === 'string') {
+    if (a[0].startsWith('ok ')) { okLines++; if (section) section.ok++; }
+    else if (a[0].startsWith('FAIL')) { failLines++; if (section) section.fail++; }
+  }
   return fn(...a);
 };
 console.log = counted(console.log.bind(console));
@@ -407,25 +431,34 @@ let failed = 0;
 const tally = [];
 try {
   if (!PROLOGUE_ONLY) await startServer();
-  const browser = process.env.E2E_CHROMIUM_PATH
-    ? await chromium.launch({ executablePath: process.env.E2E_CHROMIUM_PATH, args: ['--no-sandbox'] })
-    : await webkit.launch(process.env.WEBKIT_PATH ? { executablePath: process.env.WEBKIT_PATH } : {});
-  log(`sections${GROUP ? ` (--group ${GROUP})` : ''}: ${plan.map(([n]) => n).join(', ')}`);
-  for (const [name, run] of plan) {
-    const t0 = Date.now(), ok0 = okLines, fail0 = failLines;
-    let f = await run(browser);
-    // A section returns how many of its checks failed. Anything else (a section that forgot its
-    // return gave undefined) would make `failed` NaN, which reads as none: every later section's
-    // FAIL lines were dropped and the run exited 0. Count it as a failure of the harness instead.
-    if (!Number.isInteger(f) || f < 0) {
-      log(`FAIL section ${name} returned ${f}, not a count of failed checks`);
-      f = 1;
+  const launch = () => process.env.E2E_CHROMIUM_PATH
+    ? chromium.launch({ executablePath: process.env.E2E_CHROMIUM_PATH, args: ['--no-sandbox'] })
+    : webkit.launch(process.env.WEBKIT_PATH ? { executablePath: process.env.WEBKIT_PATH } : {});
+  log(`sections${GROUP ? ` (--group ${GROUP})` : ''}${LANES > 1 ? `, ${LANES} at a time` : ''}: ${queue.map(([n]) => n).join(', ')}`);
+  const lane = async (sections) => {
+    const browser = await launch();
+    for (let next = sections.shift(); next; next = sections.shift()) {
+      const [name, run] = next;
+      const t0 = Date.now(), lines = { ok: 0, fail: 0 };
+      let f = await playing.run(lines, () => run(browser));
+      // A section returns how many of its checks failed. Anything else (a section that forgot its
+      // return gave undefined) would make `failed` NaN, which reads as none: every later section's
+      // FAIL lines were dropped and the run exited 0. Count it as a failure of the harness instead.
+      if (!Number.isInteger(f) || f < 0) {
+        log(`FAIL section ${name} returned ${f}, not a count of failed checks`);
+        f = 1;
+      }
+      failed += f;
+      tally.push({ name, s: Math.round((Date.now() - t0) / 1000), ...lines, failed: f });
+      log(`section ${name}: ${tally.at(-1).s}s, ${lines.ok} ok, ${lines.fail} FAIL`);
     }
-    failed += f;
-    tally.push({ name, s: Math.round((Date.now() - t0) / 1000), ok: okLines - ok0, fail: failLines - fail0, failed: f });
-    log(`section ${name}: ${tally.at(-1).s}s, ${tally.at(-1).ok} ok, ${tally.at(-1).fail} FAIL`);
-  }
-  await browser.close();
+    await browser.close();
+  };
+  const shared = LANES === 1 ? queue : queue.filter((s) => rank(s) < 2), alone = LANES === 1 ? [] : queue.filter((s) => rank(s) === 2);
+  // Every lane is waited for, so one that breaks doesn't cut the other's sections off.
+  const ends = await Promise.allSettled(Array.from({ length: LANES }, () => lane(shared)));
+  if (alone.length) ends.push(...await Promise.allSettled([lane(alone)]));
+  for (const end of ends) if (end.status === 'rejected') throw end.reason;
 } catch (err) {
   console.error(err);
   failed++;

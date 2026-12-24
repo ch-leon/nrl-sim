@@ -1,9 +1,10 @@
 // Render the shared parts in isolation until the screens pick them up.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { build } from 'esbuild';
 import { IPHONE_UA, OUT_ROOT } from '../common.mjs';
 
@@ -61,8 +62,8 @@ export async function runCardParts(browser) {
   mkdirSync(out, { recursive: true });
   // Compare skills and all current Kit bag items at both rendered sizes.
   const viteNode = fileURLToPath(import.meta.resolve('vite-node/cli'));
-  execFileSync(process.execPath, [viteNode, 'scripts/skill-icon-sheet.ts', join(out, 'skill-icons.png')]);
-  execFileSync(process.execPath, [viteNode, 'scripts/skill-icon-sheet.ts', join(out, 'gear-icons.png'), '--gear']);
+  await promisify(execFile)(process.execPath, [viteNode, 'scripts/skill-icon-sheet.ts', join(out, 'skill-icons.png')]);
+  await promisify(execFile)(process.execPath, [viteNode, 'scripts/skill-icon-sheet.ts', join(out, 'gear-icons.png'), '--gear']);
   // Bundle only for the browser probe so the production game needs no fixture route.
   const { outputFiles } = await build({
     stdin: { contents: FIXTURE, resolveDir: fileURLToPath(new URL('.', import.meta.url)) },
