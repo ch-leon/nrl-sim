@@ -578,14 +578,15 @@ export const PLAYER_CSS = `
   html[data-text-size="larger"] .nrl-player:has(.nrl-player-deal-foot .nrl-player-why > :nth-child(2), [data-player-role]:disabled) > * + * { margin-top: 6px; }
   html[data-text-size="larger"] .nrl-player:has(.nrl-player-deal-foot .nrl-player-why > :nth-child(2), [data-player-role]:disabled) > .nrl-player-panel { overflow-y: visible; }
 }
-/* Just over 400px (iPhone 17 Pro, Air, Pro Max) the header kept its full size, so with bigger text
-   his name had no width, stacked a letter to a line and left the contract no height (#1809). */
+/* Just over 400px (iPhone 17 Pro, Air, Pro Max) the header kept its full size, so his name had no width,
+   stacked up line on line and left the contract no height, at every text size (#1809, #1859). */
 @media (min-height: 400.02px) and (max-height: 480px) {
-  html[data-text-size] .nrl-player-head { gap: 8px; }
-  html[data-text-size] .nrl-player-portrait { width: 44px; }
-  html[data-text-size] .nrl-player-pills { gap: 4px; }
-  html[data-text-size] .nrl-player-pills .nrl-pill { min-height: 1.375rem; padding: 0 7px; font-size: 0.6875rem; gap: 4px; }
-  html[data-text-size] .nrl-player-head .nrl-stars { font-size: 0.875rem; }
+  .nrl-player-head { gap: 8px; }
+  .nrl-player-name { font-size: 1.125rem; }
+  .nrl-player-portrait { width: 44px; }
+  .nrl-player-pills { gap: 4px; }
+  .nrl-player-pills .nrl-pill { min-height: 1.375rem; padding: 0 7px; font-size: 0.6875rem; gap: 4px; }
+  .nrl-player-head .nrl-stars { font-size: 0.875rem; }
 }
 html[data-text-size] .nrl-player-name { font-size: 1.125rem; overflow-wrap: break-word; }
 @media (max-width: 760px) {
