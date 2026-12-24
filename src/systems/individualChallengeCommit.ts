@@ -4,6 +4,7 @@ import { exportOriginalSave, getActiveSlot, pendingLeagueSaveProblem, saveIfChan
 import { getState, loadState, stateInstallation, type GameState } from '../core/state';
 import { careerNamespace, playerCareer } from '../core/storage/local';
 import { acknowledgeNativeCheckpoint, nativeCheckpointRequired } from '../core/storage/nativeCheckpoint';
+import { saveJson } from '../core/storage/saveJson';
 import { failedIntervalProblem, leagueIntervalInProgress, weekHeld } from '../core/time';
 import type { ChallengeEditionId } from '../data/individualChallengeRules';
 import { challengeEngines } from '../data/individualChallenges';
@@ -57,7 +58,7 @@ export async function acknowledgeChallengeOutcome(editionId: ChallengeEditionId)
   if (o.namespace!==null || weekHeld() || leagueIntervalInProgress()) return refuseChallenge('held','The club interval owns this checkpoint.');
   try {
     let payload = exportOriginalSave(o.slot);
-    const expected = JSON.stringify(o.state);
+    const expected = saveJson(o.state);
     if (payload!==expected) {
       // Management edits are allowed between choices. Bring those bytes to the
       // same verified boundary before repairing the native copy.

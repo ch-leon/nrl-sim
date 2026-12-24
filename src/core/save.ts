@@ -47,6 +47,7 @@ import { registerTickHook, TICK_ORDER, unregisterTickHook, weekHeld, activePaidC
 import { clearLiveMatch, isLiveMatchRecord, savedCardsBelong, parseLiveMatch, LIVE_MATCH_EXPORT_FIELD, peelLiveMatchExport, readLiveMatch, writeLiveMatch } from '../systems/liveMatchRecord';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from './classicSave';
 import { CORRUPT_SAVE_KEY, LEGACY_SAVE_KEY, coachMilestonesKey, liveMatchKey, retiredNoticeKey, retiredSaveKey, saveMetaKey, slotKey } from './storageKeys';
+import { saveJson } from './storage/saveJson';
 import { BRAND } from '../brand';
 import { cleanName } from '../data/names';
 import { RENAME_UNSAVED_TEXT, keepGrandfathered } from '../commercial/demo';
@@ -983,7 +984,7 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
       if (matching?.preserve ?? (replacing && needsOriginalPreservation(original)))
         store.keepCorrupt(original, slot);
     }
-    const payload = options.payload ?? JSON.stringify(state);
+    const payload = options.payload ?? saveJson(state);
     if (options.skipIdentical && !matching?.preserve && original === payload) {
       // The career can be durable even if the separate reward write previously failed.
       if (state.roguelite) reconcileRogueliteProfile(state, store.storage);
@@ -1213,7 +1214,7 @@ function persistIfChanged(state: GameState, verifyPayload: boolean): boolean {
     const original = store.read(slot);
     if (!current()) return false;
     // Compare and write the same bytes without encoding a changed career twice.
-    const payload = JSON.stringify(state);
+    const payload = saveJson(state);
     if (original === payload) reconcileRogueliteProfile(state, store.storage);
     else if (!persistSlot(store, slot, state, original, {payload, verifyPayload, current})) return false;
     if (!current()) return false;
@@ -1506,7 +1507,7 @@ function retiredPayloads(storage: StorageLike, slot: number): string[] {
 
 function writeRetiredPayloads(storage: StorageLike, slot: number, payloads: string[]): void {
   const key = retiredSaveKey(slot);
-  const bytes = payloads.length ? JSON.stringify(payloads) : null;
+  const bytes = payloads.length ? saveJson(payloads) : null;
   if (bytes === null) storage.removeItem(key);
   else storage.setItem(key, bytes);
   if (storage.getItem(key) !== bytes) throw new Error('Retired save write did not land');
@@ -2082,7 +2083,7 @@ function prepareSaveImport(text: string, slot: number, leaseValid: () => boolean
       }
       const verify = !!installed.state.competitions?.leagueCareer || hasExecutableCupRewards(installed.state) || installed.state.competitionRewards.length > 0;
       if (verify) {
-        const options = {verifyPayload: true, current, replace: true, classicArchive, parkedMatch: peeled.live ? JSON.stringify(peeled.live) : null};
+        const options = {verifyPayload: true, current, replace: true, classicArchive, parkedMatch: peeled.live ? saveJson(peeled.live) : null};
         if (!persistSlot(store,slot,installed.state,expectedOriginal,options))
           return {ok: false, message: 'Could not save the career and its match. Check storage and retry the import.'};
         recordCareerReplacement(slot, namespace, installation);
