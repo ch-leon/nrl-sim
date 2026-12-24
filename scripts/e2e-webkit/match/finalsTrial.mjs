@@ -1,6 +1,7 @@
 // The launch demo's two club weeks (#1321) in a real browser: poster, grounds, Squad,
 // Matchday, the semi and, when it is won, the grand final. The seeds fix each attempt,
 // not its results, so either branch is a pass and the log says which one was played.
+// The semi has to offer a BIFF, though: revision 52 (#1814) took it out of seed daa66d2b's.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,7 +14,7 @@ const LIVE = 'nrl-sim-finals:nrl-live-match-1';
 export async function playFinalsTrial(browser, url) {
   let failures = 0;
   for (const { width, height, seed, answer, fight } of [
-    { width: 844, height: 390, seed: 'daa66d2b', answer: 1, fight: 'skip' }, { width: 568, height: 320, seed: '22222222', answer: 0, fight: 'whistle' }]) {
+    { width: 844, height: 390, seed: '11111111', answer: 1, fight: 'skip' }, { width: 568, height: 320, seed: '22222222', answer: 0, fight: 'whistle' }]) {
     const dir = join(OUT_ROOT, 'webkit', 'finals-trial', `${width}x${height}`);
     mkdirSync(dir, { recursive: true });
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA, serviceWorkers: 'block' });
