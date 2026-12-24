@@ -641,6 +641,12 @@ export abstract class LiveBase {
     return this.lapse !== null && this.lapse.defender === d && this.lapseHolds();
   }
 
+  /** A set play's lead man has him (`plays.holdTicks`): he stays with the runner and makes no tackle on the ball. */
+  protected playHolds(d: Player): Player | null {
+    const held = this.scripted?.held;
+    return held && this.tick < held.until && this.players[held.defender] === d ? this.players[held.runner]! : null;
+  }
+
   /** The men who can actually make the tackle: `committed` without the man ball-watching (the same array when nobody is). */
   protected realTacklers(committed: Player[]): Player[] {
     const l = this.lapse;

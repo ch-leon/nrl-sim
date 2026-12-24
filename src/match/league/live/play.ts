@@ -12,6 +12,7 @@ import { zoneOf, type AttackPlan } from '../presets';
 import { LAST_TACKLE, chooseLastPlay, earlyKickChance, lastTackleWeights, protectOnLast, type LastTackleRead } from '../lastTackle';
 import { CHASE, chaseLastWeights } from '../chase';
 import { FINISHER_M, TRAIT_PTS, announce, bootMult, stepTraits } from '../traits';
+import type { RoleRef } from '../../../data/plays';
 import { traitBoost, type TraitInstance } from '../../../data/traits';
 import { tiredness } from '../fatigue';
 import { HELD_UP, WRESTLE, ruckTicks } from '../wrestle';
@@ -21,7 +22,7 @@ import { CALLS } from '../calls';
 import { bombPeak } from '../kickContest';
 import { FORTY_TWENTY_ENABLED, FORTY_TWENTY_FROM_M, FORTY_TWENTY_INTO_M, TOUCH, inOwnInGoal } from '../touch';
 import { BIN } from '../sinbin';
-import { PLAYS, livePlay } from '../plays';
+import { PLAYS, livePlay, roleSlot } from '../plays';
 import { WEATHER, puntCarry } from '../weather';
 import { SHAPES, openSideOf, type AttackingShape } from '../attackingShapes';
 import { LIVE } from './knobs';
@@ -341,6 +342,7 @@ export abstract class LivePlay extends LiveKicks {
         s.bonusFor = i;
         this.countEnding(s, 'cameOff');
         h.decided = true;
+        if (s.men.length === 1 && play.holds !== undefined) this.holdDefender(s, play.holds);
         this.burst(h);
       }
       return 'carry';
@@ -375,9 +377,21 @@ export abstract class LivePlay extends LiveKicks {
     this.pass(h, next, 0, play.cutOut ? PLAYS.cutOutRead : 0);
     this.recordWingRelease(h, next);
     s.step++;
+    if (s.step >= s.men.length && play.holds !== undefined) this.holdDefender(s, play.holds);
     // A cut-out the lane defender read: the script runs on to his catch, as it always has.
     if (this.thrownToDefence(s)) this.countEnding(s, 'intercepted');
     return 'done';
+  }
+
+  /** The play's lead man takes the nearest free defender in front of him along as the last pass goes. */
+  private holdDefender(s: ScriptedPlay, who: RoleRef): void {
+    const runner = this.at(s.side, roleSlot(who, s.edge));
+    if (s.fromScrum || PLAYS.holdTicks <= 0 || !this.onField(runner) || this.locked(runner)) return;
+    const near = this.side(other(s.side))
+      .filter((d) => this.onField(d) && !this.locked(d) && this.retreatLine(d) === null && this.tick >= d.cooldownUntil
+        && (d.body.pos.x - runner.body.pos.x) * this.dir >= 0 && dist(d.body.pos, runner.body.pos) <= PLAYS.holdReachM)
+      .sort((a, b) => dist(a.body.pos, runner.body.pos) - dist(b.body.pos, runner.body.pos))[0];
+    if (near) s.held = { defender: this.indexOf(near), runner: this.indexOf(runner), until: this.tick + PLAYS.holdTicks };
   }
 
   /** The pass just thrown is on its way to one of theirs. */

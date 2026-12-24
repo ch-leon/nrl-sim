@@ -337,7 +337,7 @@ describe('the watched scrum feed (#327)', () => {
     return {
       home: { ...sideSheet('H', { rating: 60 }), plays: moves },
       away: { ...sideSheet('A', { rating: 60 }), plays: moves },
-      seed: 1, weather: 'clear', calls: [], speed: 8, coachSide: 'home', // both sides are offered a move on seed 1 (2 before #1814)
+      seed: 2, weather: 'clear', calls: [], speed: 8, coachSide: 'home', // both sides are offered a move on seed 2
       fixture: undefined, overlay: null, closeUpDone: () => {},
     };
   }

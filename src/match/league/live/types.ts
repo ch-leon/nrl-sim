@@ -203,6 +203,8 @@ export interface ScriptedPlay {
   fromScrum?: boolean;
   signatureCredited?: boolean;
   until: number;
+  /** The defender the play's lead man took with him, and till when. */
+  held?: { defender: number; runner: number; until: number };
   /** How it ended, once that is known: a play that came off stays scripted while its last man runs. */
   ended?: PlayEnding;
   /** A special (specials.md): which, whether the coach called it (else the player himself), and whether its verdict is in. */
