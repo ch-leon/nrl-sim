@@ -1075,7 +1075,10 @@ button.nrl-fixture-row:focus-visible { outline: 2px solid var(--nrl-accent); out
   .nrl-league-chip-pips { display: none; }
   .nrl-league-chips { max-width: 100%; gap: 4px; }
   .nrl-league-chip { gap: 4px; padding: 0 8px; }
-  /* The form column's room goes to the names; the preview has both sides' form. */
+}
+/* A notch's insets leave an 844px phone no more than a small one: the form column (px at every text
+   size) gives its room to the names, and the preview has both sides' form. */
+@container league (max-width: 600px) {
   .nrl-ladder-col-form, .nrl-ladder-table .nrl-ladder-form { display: none; }
 }
 

@@ -153,9 +153,9 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit-scouts-price[hidden] { display: none; }
 @container recruit-head (max-width: 37.5rem) {
   .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { padding-inline: 4px; max-width: 5.25rem; }
-  /* "SCOUTS", over its price or "Needs a Scout Office": the whole of it is still read out. */
+  /* "SCOUTS" over one line: its price, what it is short of, or when the Scout Office opens. The title has it all. */
   .nrl-recruit-scouts-short { display: inline; }
-  .nrl-recruit-scouts-send, .nrl-recruit-scouts-help { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .nrl-recruit-scouts-send, .nrl-recruit-scouts-help:not([data-opens]), .nrl-recruit-scouts:has([data-opens]:not([hidden])) > .nrl-btn-why { display: none; }
   .nrl-recruit-scouts-price { min-width: 0; max-width: 100%; }
   .nrl-recruit-scouts-price .nrl-loop-amount { flex-wrap: wrap; justify-content: center; gap: 1px 3px; max-width: 100%; }
   .nrl-recruit-scouts-price .nrl-loop-label { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
@@ -172,7 +172,7 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
   html[data-text-size="large"] .nrl-recruit-gauge-label > b { font-size: 0.65rem; }
   html[data-text-size="larger"] .nrl-recruit .nrl-recruit-head :is(.nrl-seg > .nrl-btn, .nrl-recruit-tools > .nrl-btn) { font-size: 0.65rem; }
   html[data-text-size="larger"] .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { padding-inline: 2px; max-width: 4.25rem; }
-  html[data-text-size="larger"] .nrl-recruit-scouts .nrl-btn-why { font-size: 0.5rem; }
+  html[data-text-size="larger"] .nrl-recruit-scouts :is(.nrl-btn-why, .nrl-recruit-scouts-help) { font-size: 0.5rem; }
   html[data-text-size="larger"] .nrl-recruit-gauge-label { font-size: 0.5rem; gap: 4px; letter-spacing: 0.02em; }
   html[data-text-size="larger"] .nrl-recruit-gauge-label > b { font-size: 0.575rem; }
 }
@@ -532,7 +532,7 @@ export function openRecruitScreen(): void {
   const scoutsWhy = el('span', { class: 'nrl-btn-why', attrs: { 'data-scouts-why': '' } });
   const scouts = button('', () => sendScouts(), { class: 'nrl-btn-outline nrl-recruit-scouts' });
   const scoutsHelp = el('span', { class: 'nrl-recruit-scouts-help', attrs: { id: 'nrl-recruit-scouts-help' } });
-  scouts.append(el('span', { class: 'nrl-recruit-scouts-send', text: 'Send the scouts' }), el('span', { class: 'nrl-recruit-scouts-short', text: 'Scouts', attrs: { 'aria-hidden': 'true' } }), scoutsPrice, scoutsWhy, scoutsHelp);
+  scouts.append(el('span', { class: 'nrl-recruit-scouts-send', text: 'Send the scouts' }), el('span', { class: 'nrl-recruit-scouts-short', text: 'Scouts' }), scoutsPrice, scoutsWhy, scoutsHelp);
   scouts.setAttribute('data-recruit-scouts', '');
 
   /** Preview the refresh, then ask (as RUN DRILL does). */
@@ -737,6 +737,8 @@ export function openRecruitScreen(): void {
     scouts.style.display = scouting ? '' : 'none';
     scoutsHelp.hidden = !scouting?.officeHelp;
     scoutsHelp.textContent = scouting?.officeHelp ?? '';
+    // Not open yet: when it opens is the line a narrow header keeps.
+    scoutsHelp.toggleAttribute('data-opens', !!scouting?.officeHelp && !isFacilityOpen(s, 'scoutOffice'));
     const { season, structural } = careerActionClock(s);
     if (scouting) {
       scoutsPrice.replaceChildren(currencyAmount('smarts', scouting.price));
