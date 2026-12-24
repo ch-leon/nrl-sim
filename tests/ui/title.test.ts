@@ -10,6 +10,7 @@ import { GROUND_MAX, NAME_MAX } from '../../src/data/names';
 import { DEFAULT_DIFFICULTY, DIFFICULTIES, DIFFICULTY } from '../../src/config';
 import { deleteSlot, listRetiredClassicSaves, loadCareer, SAVE_KEY, slotKey, writeSlot } from '../../src/core/save';
 import { createNewGame, type GameState } from '../../src/core/state';
+import { FINANCE_STARTING_CASH } from '../../src/data/financeRules';
 import { initLeague } from '../../src/systems/fixtures';
 
 function classicCareer(name: string, seed: number): GameState {
@@ -118,13 +119,12 @@ describe('difficulty guidance at setup (#480)', () => {
       normal: "The game as it's meant to be played.",
       hard: 'Less money, dearer wages, sharper rivals.',
     });
-    expect(DIFFICULTY.easy.startingMoney).toBeGreaterThan(1);
+    expect(FINANCE_STARTING_CASH.easy).toBeGreaterThan(FINANCE_STARTING_CASH.normal);
     expect(DIFFICULTY.easy.wages).toBeLessThan(1);
     expect(DIFFICULTY.easy.rivalEdge).toBeLessThan(0);
-    expect(DIFFICULTY.normal.startingMoney).toBe(1);
     expect(DIFFICULTY.normal.wages).toBe(1);
     expect(DIFFICULTY.normal.rivalEdge).toBe(0);
-    expect(DIFFICULTY.hard.startingMoney).toBeLessThan(1);
+    expect(FINANCE_STARTING_CASH.hard).toBeLessThan(FINANCE_STARTING_CASH.normal);
     expect(DIFFICULTY.hard.wages).toBeGreaterThan(1);
     expect(DIFFICULTY.hard.rivalEdge).toBeGreaterThan(0);
   });

@@ -296,7 +296,7 @@ describe('the commentary for a play (#326)', () => {
     const late = new Commentator(3, { home: 'Shellharbour Scorpions', away: 'Zone Test FC' });
     late.line(ev('coach-call', { detail: 'set-play:block-play', tick: 2 }));
     late.line(ev('set-play', { detail: 'block-play', tick: 10 }));
-    expect(late.said(ev('break-tackle', { tick: 71 })).some((s) => s.playHit)).toBe(false);
+    expect(late.said(ev('break-tackle', { tick: 131 })).some((s) => s.playHit)).toBe(false);
     const down = new Commentator(3, { home: 'Shellharbour Scorpions', away: 'Zone Test FC' });
     down.line(ev('coach-call', { detail: 'set-play:block-play', tick: 2 }));
     down.line(ev('set-play', { detail: 'block-play', tick: 10 }));

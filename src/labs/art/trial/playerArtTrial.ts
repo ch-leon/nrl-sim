@@ -8,12 +8,20 @@ import { getState } from '../../../core/state';
 import { LiveView } from '../../../match/view/liveView';
 import { el } from '../../../ui/dom';
 import { DEFAULTS } from './tiles';
+import type { Runner } from '../../../match/core/engine';
 import { watchRoll } from './heel';
+import { watchTake } from './passing';
 import { setDrillRenderer } from '../../../ui/screens/drillActor';
 import { drillRenderer } from './drill';
 import { setTitlePlayerArt } from '../../../art/titleTeam';
 import { titlePlayer } from './titlePlayer';
 import { TrialView, type Choice } from './view';
+
+/** What the drawings need to remember about the ticks just played. */
+function onStep(runner: Pick<Runner, 'prev' | 'cur'>): void {
+  watchRoll(runner);
+  watchTake(runner);
+}
 
 /** The opt-in developer lab owns this choice. It never enters a Flag, match seed or save. */
 export function artTrial(value: Choice) {
@@ -68,7 +76,7 @@ export function artTrial(value: Choice) {
     });
     return view;
   };
-  return { controls, createView, onStep: watchRoll };
+  return { controls, createView, onStep };
 }
 
 /** A scheduled game has the normal HUD and no lab controls. */
@@ -83,7 +91,7 @@ export function clubArt(size: 44 | 88): MatchArt {
 /** A standalone final has team sheets but no installed career to read. */
 export function fixtureArt(size: 44 | 88, career: boolean): MatchArt {
   return {
-    onStep: watchRoll,
+    onStep,
     createView(scene, sheets) {
       try {
         const view = new TrialView(scene, sheets, career ? getState() : undefined);
