@@ -361,15 +361,18 @@ Agreed 24 December 2026, part of [#832](https://github.com/ch-leon/nrl-sim/issue
 
 | | Before | After |
 | --- | --- | --- |
-| Top-league seasons that ended in a title | 52 of 143 (36%) | 29 of 131 (22%) |
-| The same, seasons 6 to 10 | 45 of 112 (40%) | 24 of 97 (25%) |
+| Top-league seasons that ended in a title | 52 of 143 (36%) | 35 of 129 (27%) |
+| The same, seasons 6 to 10 | 45 of 112 (40%) | 26 of 100 (26%) |
 | Player's club ahead of the best Big Three club, seasons 6 to 10 (median) | 8 points | 5 points |
-| The same, season 10 | 12 points | 7 points |
+| The same, season 10 | 12 points | 6 points |
 | Big Three squad at the start of a season | Falls from 18, all at 13 by season 9 | 18 nearly always, 16 at worst |
 | Coaches sacked | 1 of 24 | 3 of 24 |
-| Other top-league clubs' squads, season 10 (average) | 14.9 | 13.4 |
+| Other top-league clubs' squads, season 10 (average) | 14.9, 13 at the thinnest | 15.1, 15 at the thinnest |
+| Matches between other clubs forfeited for lack of 13 fit players, season 10: rival matches played out | about 10% (estimate) | none expected |
 
-Two of the three sackings came before any title, so they come from the fuller Big Three squads and not from the chase. The sample is too small to say how much sackings really rise. The other clubs' squads were already shrinking, and now shrink sooner because the Big Three sign from the same market. Their average rating is about the same (60.9 against 61.1), and every club can still field a side.
+Two of the three sackings came before any title, so they come from the fuller Big Three squads and not from the chase. The sample is small, but an earlier version of these rules also sacked 3 of 24, so expect a few more sackings than before.
+
+The forfeits matter mostly with **Play out rival matches** on (off by default), where rival matches injure players. The estimate uses 66 injuries counted in 401 rival matches, drawn over the season-10 squads of four careers. With the setting off, a few careers lost under one match a season to forfeits before, and none after.
 
 ### Career completion and score
 
