@@ -1,0 +1,1334 @@
+{
+  "name": "plays",
+  "description": "What is a playbook worth, and do its plays finish (#326, #1813)? The home side takes set plays into the match; the away side is the same nine on the same attack style without them. Each style with its own family (Balanced and Tight share the direct plays), then each play alone in the style it leans to, with every man on both sides at footy IQ 50, 60 and 70 and every other stat at 60. The 'IQ 50 v 60' rows put the side with plays ten points short of the other; the 'no plays' rows beside them say what the ten points cost on their own. Every row plays each seed both ways round, so the points share is over twice the seeds. Read the Set plays table at the top of the report: how each launch ended, and its metres beside ordinary plays from the same spots. The targets are in docs/specs/326-set-plays-that-work.md.",
+  "seeds": 500,
+  "scenarios": [
+    {
+      "name": "Balanced, direct plays, IQ 50",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "balanced"
+        },
+        "plays": [
+          "block-play",
+          "inside-ball",
+          "short-side-raid"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "balanced"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Tight, direct plays, IQ 50",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "grind"
+        },
+        "plays": [
+          "block-play",
+          "inside-ball",
+          "short-side-raid"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "grind"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Expansive, width plays, IQ 50",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "expansive"
+        },
+        "plays": [
+          "cut-out-winger",
+          "second-man",
+          "block-shift"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Kick-chase, kicking plays, IQ 50",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "kick-chase"
+        },
+        "plays": [
+          "kick-pass",
+          "chip-chase"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "kick-chase"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "All-out, razzle plays, IQ 50",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "all-out"
+        },
+        "plays": [
+          "tap-rambo",
+          "long-ball"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Block play alone, IQ 50",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "grind"
+        },
+        "plays": [
+          "block-play"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "grind"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Inside ball alone, IQ 50",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "grind"
+        },
+        "plays": [
+          "inside-ball"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "grind"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Short-side raid alone, IQ 50",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "all-out"
+        },
+        "plays": [
+          "short-side-raid"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Cut-out to the winger alone, IQ 50",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "expansive"
+        },
+        "plays": [
+          "cut-out-winger"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Second-man play alone, IQ 50",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "expansive"
+        },
+        "plays": [
+          "second-man"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Block shift alone, IQ 50",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "expansive"
+        },
+        "plays": [
+          "block-shift"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Kick-pass to the corner alone, IQ 50",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "kick-chase"
+        },
+        "plays": [
+          "kick-pass"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "kick-chase"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Chip and chase alone, IQ 50",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "kick-chase"
+        },
+        "plays": [
+          "chip-chase"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "kick-chase"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "The Rambo alone, IQ 50",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "all-out"
+        },
+        "plays": [
+          "tap-rambo"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "The long ball alone, IQ 50",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "all-out"
+        },
+        "plays": [
+          "long-ball"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Balanced, direct plays, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "balanced"
+        },
+        "plays": [
+          "block-play",
+          "inside-ball",
+          "short-side-raid"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "balanced"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Tight, direct plays, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "grind"
+        },
+        "plays": [
+          "block-play",
+          "inside-ball",
+          "short-side-raid"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "grind"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Expansive, width plays, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "expansive"
+        },
+        "plays": [
+          "cut-out-winger",
+          "second-man",
+          "block-shift"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Kick-chase, kicking plays, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "kick-chase"
+        },
+        "plays": [
+          "kick-pass",
+          "chip-chase"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "kick-chase"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "All-out, razzle plays, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "all-out"
+        },
+        "plays": [
+          "tap-rambo",
+          "long-ball"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Block play alone, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "grind"
+        },
+        "plays": [
+          "block-play"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "grind"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Inside ball alone, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "grind"
+        },
+        "plays": [
+          "inside-ball"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "grind"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Short-side raid alone, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "all-out"
+        },
+        "plays": [
+          "short-side-raid"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Cut-out to the winger alone, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "expansive"
+        },
+        "plays": [
+          "cut-out-winger"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Second-man play alone, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "expansive"
+        },
+        "plays": [
+          "second-man"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Block shift alone, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "expansive"
+        },
+        "plays": [
+          "block-shift"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Kick-pass to the corner alone, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "kick-chase"
+        },
+        "plays": [
+          "kick-pass"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "kick-chase"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Chip and chase alone, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "kick-chase"
+        },
+        "plays": [
+          "chip-chase"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "kick-chase"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "The Rambo alone, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "all-out"
+        },
+        "plays": [
+          "tap-rambo"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "The long ball alone, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "all-out"
+        },
+        "plays": [
+          "long-ball"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Balanced, direct plays, IQ 70",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "balanced"
+        },
+        "plays": [
+          "block-play",
+          "inside-ball",
+          "short-side-raid"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "balanced"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Tight, direct plays, IQ 70",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "grind"
+        },
+        "plays": [
+          "block-play",
+          "inside-ball",
+          "short-side-raid"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "grind"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Expansive, width plays, IQ 70",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "expansive"
+        },
+        "plays": [
+          "cut-out-winger",
+          "second-man",
+          "block-shift"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Kick-chase, kicking plays, IQ 70",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "kick-chase"
+        },
+        "plays": [
+          "kick-pass",
+          "chip-chase"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "kick-chase"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "All-out, razzle plays, IQ 70",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "all-out"
+        },
+        "plays": [
+          "tap-rambo",
+          "long-ball"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Block play alone, IQ 70",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "grind"
+        },
+        "plays": [
+          "block-play"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "grind"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Inside ball alone, IQ 70",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "grind"
+        },
+        "plays": [
+          "inside-ball"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "grind"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Short-side raid alone, IQ 70",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "all-out"
+        },
+        "plays": [
+          "short-side-raid"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Cut-out to the winger alone, IQ 70",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "expansive"
+        },
+        "plays": [
+          "cut-out-winger"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Second-man play alone, IQ 70",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "expansive"
+        },
+        "plays": [
+          "second-man"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Block shift alone, IQ 70",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "expansive"
+        },
+        "plays": [
+          "block-shift"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Kick-pass to the corner alone, IQ 70",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "kick-chase"
+        },
+        "plays": [
+          "kick-pass"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "kick-chase"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Chip and chase alone, IQ 70",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "kick-chase"
+        },
+        "plays": [
+          "chip-chase"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "kick-chase"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "The Rambo alone, IQ 70",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "all-out"
+        },
+        "plays": [
+          "tap-rambo"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "The long ball alone, IQ 70",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "all-out"
+        },
+        "plays": [
+          "long-ball"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 70
+        },
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Balanced, direct plays, IQ 50 v 60",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "balanced"
+        },
+        "plays": [
+          "block-play",
+          "inside-ball",
+          "short-side-raid"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "balanced"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Tight, direct plays, IQ 50 v 60",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "grind"
+        },
+        "plays": [
+          "block-play",
+          "inside-ball",
+          "short-side-raid"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "grind"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Expansive, width plays, IQ 50 v 60",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "expansive"
+        },
+        "plays": [
+          "cut-out-winger",
+          "second-man",
+          "block-shift"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Kick-chase, kicking plays, IQ 50 v 60",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "kick-chase"
+        },
+        "plays": [
+          "kick-pass",
+          "chip-chase"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "kick-chase"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "All-out, razzle plays, IQ 50 v 60",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "all-out"
+        },
+        "plays": [
+          "tap-rambo",
+          "long-ball"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Balanced, no plays, IQ 50 v 60",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "balanced"
+        }
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "balanced"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Tight, no plays, IQ 50 v 60",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "grind"
+        }
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "grind"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Expansive, no plays, IQ 50 v 60",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Kick-chase, no plays, IQ 50 v 60",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "kick-chase"
+        }
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "kick-chase"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "All-out, no plays, IQ 50 v 60",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 50
+        },
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    }
+  ]
+}
