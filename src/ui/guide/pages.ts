@@ -260,6 +260,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         heading: 'Recruiting',
         bullets: [
           'Scouting discovers up to 12 unsigned players every 4 weeks; it does not replace the people already in the world. Earlier Academy prospects and your club’s released or expired players remain accessible. Rivals recruit from that same population and need cash and salary-cap room. A signing costs one year’s wage up front (a quarter for an Academy prospect’s first signing). A Scout Office takes 10% off the fee per level.',
+          'You see a rival’s or free agent’s potential as a range of stars, like ★★★ to ★★★★½. Each Scout Office level narrows it and level 3 shows it exactly. Your own players, anyone who has played for you and Academy prospects always show it exactly.',
           `The pool sits around the league: at a new club its players are about ${LEAGUE.MEAN - LEAGUE.POOL_BELOW} overall, with a star now and then. More supporters, a Scout Office and an Academy lift it.`,
           'Each pre-season the Academy brings 3 prospects aged 17–19 into the pool, 4 with an Academy built and 5 at level 3; from level 2 they arrive as Young Guns.',
           'There is no minimum squad. A new club starts small, and you sign as many players as you want to cover injuries and expiring contracts. If you are short, the match still goes ahead: a man down, or with an empty bench. Nobody is signed for you: injuries and bans do not create replacements.',
