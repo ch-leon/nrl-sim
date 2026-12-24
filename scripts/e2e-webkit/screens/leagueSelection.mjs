@@ -82,6 +82,17 @@ async function confirmAnnualChoice(page, source, shot) {
   await warning.locator(actions[1]).tap();
   await warning.waitFor({ state: 'detached' });
 }
+/** The Big Three's summer card (#1871): it names all three clubs, its button is in reach, and closing it leaves the club on screen. */
+async function closeBigThreeNews(page, shot) {
+  const card = page.locator('[data-big3-news]');
+  await card.waitFor();
+  const reports = (await state(page)).competitions.leagueCareer.accepted.annualChanges.bigThree;
+  assert(await card.locator('[data-big3-club]').count() === reports.length && reports.length === 3, 'The Big Three card omits a club');
+  assert(!(await reachProblems(page, '[data-big3-news]', ['[data-big3-close]'])).length, 'The Big Three card cannot be closed');
+  if (shot) await shot('big-three-news');
+  await card.locator('[data-big3-close]').tap();
+  await card.waitFor({ state: 'detached' });
+}
 async function inspectChoice(page, shot) {
   const source = await state(page);
   const divisions = source.competitions.world.divisions;
@@ -274,7 +285,9 @@ export async function runLeagueSelection(browser) {
       assert((await invitation.innerText()).includes('Week 3 away'), 'Premier preview omitted the away game');
       assert(!(await reachProblems(page, CHOOSER, [CONFIRM])).length, 'Series confirmation is unreachable');
       await shot('premier-series-invitation');
+      assert((await page.locator('[data-nrl-league-chase]').innerText()).includes('78 → 80'), 'The chooser omits the Big Three aiming higher');
       await confirmAnnualChoice(page, source, shot);
+      await closeBigThreeNews(page, shot);
       const played = await state(page);
       const series = played.competitions.instances.find(i => i.season === 4 && i.definition.format.kind === 'series');
       assert(series?.entrantIds[1] === rivalId, 'Confirmation changed the invited rival');
@@ -316,6 +329,7 @@ export async function runLeagueSelection(browser) {
       await page.locator('[data-nrl-continue-1]').tap();
       const gateHasPennant = () => page.evaluate(() => window.__nrlGame?.scene.getScene('Grounds').entrance?.texture.key === 'decor-gate-pennant-s2');
       await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
+      await closeBigThreeNews(page);
       await skipIntro(page);
       assert(await gateHasPennant(), 'Championship season is missing from the entrance pennant');
       await shot('championship-pennant');

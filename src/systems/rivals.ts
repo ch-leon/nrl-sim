@@ -1,5 +1,5 @@
 import type { CareerActionClock } from '../core/season';
-import { bigThreeOf } from '../content/career/bigThree';
+import { BIG_THREE_SEAT_RESERVE, bigThreeOf } from '../content/career/bigThree';
 // src/systems/rivals.ts — rival clubs with real squads (GitHub #74). Each rival
 // keeps a persistent squad of Player objects on its RivalClub entry; its
 // `strength` is derived from that squad, so everything that reads strength (the
@@ -114,6 +114,9 @@ export const RIVAL_DEVELOPMENT = {
   ANCHOR_DEADBAND: 0.5,
   ANCHOR_MAX: 0.5,
 } as const;
+/** A chasing club's pre-season (chasePreseason): the chance of +1 on each stat a pass, and the most passes, so about 4 points at best. */
+export const PRESEASON_CHANCE = 0.25;
+export const PRESEASON_PASSES = 16;
 /** Tick order: before the free-agent refresh (60), so rivals pick from the pool the player saw. */
 export const RIVALS_TICK_ORDER = 59;
 
@@ -137,6 +140,12 @@ export function squadStrength(squad: readonly Player[]): number {
   const best = squad.map(overallRating).sort((a, b) => b - a).slice(0, ON_FIELD);
   const mean = best.reduce((t, n) => t + n, 0) / best.length;
   return Math.round(Math.min(STRENGTH_MAX, Math.max(STRENGTH_MIN, mean)));
+}
+
+/** What his shown stats average once he reaches his potential. */
+function ceilingRating(p: Player): number {
+  const keys = shownStats(p.position);
+  return keys.reduce((sum, key) => sum + (p.ceilings[key] ?? p.stats[key]), 0) / keys.length;
 }
 
 /** The club with its strength re-derived from its squad (unchanged if it has none). */
@@ -571,10 +580,60 @@ export interface RolloverResult {
   freeAgents: Player[];
 }
 
+/** Cap a Big Three club holding `held` players keeps for the seats still open after its next deal. */
+function seatReserve(held: number): number {
+  return Math.max(0, RIVAL_SQUAD_MIN - held - 1) * BIG_THREE_SEAT_RESERVE;
+}
+
+/** One pre-season signing for a club, or null when it has enough men or nobody it can afford. */
+function signOneAtRollover(club: RivalClub, pool: readonly Player[], season: number, giant: boolean): { club: RivalClub; pool: Player[] } | null {
+  const squad = club.squad!;
+  if (squad.length >= RIVAL_SQUAD_MIN) return null;
+  const cash = club.cash ?? AI_OPENING_CASH;
+  const position = weakestPosition(squad);
+  // A Big Three club buys the man he can become; the rest need someone for this week.
+  const worth = (p: Player): number => giant ? (overallRating(p) + ceilingRating(p)) / 2 : overallRating(p);
+  const affordable = (kept: number): Player[] => pool.filter(p => !p.junior && cash >= signingFeeQuote(salaryDemand(p), false)
+    && capRoomFor(squad, club.capAccount!, season, salaryDemand(p) + kept));
+  const within = affordable(giant ? seatReserve(squad.length) : 0);
+  // In a dear market nobody may leave that much room: then the cheapest man fills the seat.
+  const target = within.length === 0 ? affordable(0).sort((a, b) => salaryDemand(a) - salaryDemand(b) || a.id.localeCompare(b.id))[0]
+    : within.sort((a, b) => Number(b.position === position) - Number(a.position === position) || worth(b) - worth(a) || a.id.localeCompare(b.id))[0];
+  if (!target) return null;
+  const signed = openClubSpell(commitPlayer({ ...installPlayerHistory(target, 'unsigned', { season, week: 1 }), joinedSeason: season }, season, 1), club.id, { season, week: 1 }, 'signing');
+  return { club: { ...club, squad: [...squad, signed], cash: cash - signingFeeQuote(salaryDemand(target), false) }, pool: pool.filter(p => p.id !== target.id) };
+}
+
+/** Seats the Big Three still have open after the draft: the old market ran dry on them. */
+function openSeats(state: GameState, bigThree: ReadonlyMap<string, number>): number {
+  return state.league.clubs.reduce((n, c) => n + (bigThree.has(c.id) && c.id !== state.clubId && c.squad ? Math.max(0, RIVAL_SQUAD_MIN - c.squad.length) : 0), 0);
+}
+
+/** The Big Three's second go, at the season's new unsigned players. */
+function fillOpenSeats(state: GameState, bigThree: ReadonlyMap<string, number>): GameState {
+  const clubs = new Map(state.league.clubs.filter(c => bigThree.has(c.id) && c.id !== state.clubId && c.squad).map(c => [c.id, c] as const));
+  let pool = [...state.freeAgents];
+  let open = [...clubs.keys()];
+  while (open.length > 0) {
+    open = open.filter(id => {
+      const signed = signOneAtRollover(clubs.get(id)!, pool, state.season, true);
+      if (!signed) return false;
+      clubs.set(id, withDerivedStrength(signed.club));
+      pool = signed.pool;
+      return true;
+    });
+  }
+  return { ...state, freeAgents: pool, league: { ...state.league, clubs: state.league.clubs.map(c => clubs.get(c.id) ?? c) } };
+}
+
 /** Age actual people, honour surviving promises, renew within the annual cap,
- * then recruit real unsigned people. Only unavoidable minimum-roster vacancies
- * may receive a restricted, low-potential emergency scholarship. */
-export function rolloverRivals(clubs: readonly RivalClub[], rng: Rng, playerId = 'player', season = 1, freeAgents: readonly Player[] = []): RolloverResult {
+ * then recruit real unsigned people. Clubs take turns, one signing each, so the
+ * market never runs out on a club for where it sits in the list: the Big Three
+ * go first until their squads are full, then whoever is shortest of players.
+ * Only unavoidable minimum-roster vacancies may receive a restricted,
+ * low-potential emergency scholarship. */
+export function rolloverRivals(clubs: readonly RivalClub[], rng: Rng, playerId = 'player', season = 1, freeAgents: readonly Player[] = [],
+  bigThree: ReadonlyMap<string, number> = new Map()): RolloverResult {
   const retiredPlayers: Player[] = [];
   let juniors = 0;
   let pool = [...freeAgents];
@@ -595,8 +654,9 @@ export function rolloverRivals(clubs: readonly RivalClub[], rng: Rng, playerId =
     const ended = survivors.filter(p => (!p.deal || p.deal.endSeason < season) && !promisedIds.has(p.id))
       .sort((a, b) => overallRating(b) - overallRating(a) || a.id.localeCompare(b.id));
     const expired: Player[] = [];
+    const seats = (held: number): number => bigThree.has(club.id) ? seatReserve(held) : 0;
     for (const p of ended) {
-      const renewed = capRoomFor(kept, account, season, salaryDemand(p)) ? commitPlayer(p, season, 1) : undefined;
+      const renewed = capRoomFor(kept, account, season, salaryDemand(p) + seats(kept.length)) ? commitPlayer(p, season, 1) : undefined;
       if (renewed) {
         const { emergencyDealEndSeason: _end, emergencyForPlayerId: _source, ...ordinary } = renewed;
         kept.push(ordinary);
@@ -608,20 +668,26 @@ export function rolloverRivals(clubs: readonly RivalClub[], rng: Rng, playerId =
     pool.push(...expired);
     prepared.set(club.id, { club: { ...club, squad: kept, capAccount: reconcileProtection(kept, account, season) }, vacancies: [...aged.retired, ...expired].map(p => p.id) });
   }
+  const signOne = (id: string): boolean => {
+    const entry = prepared.get(id)!;
+    const signed = signOneAtRollover(entry.club, pool, season, bigThree.has(id));
+    if (!signed) return false;
+    prepared.set(id, { ...entry, club: signed.club });
+    pool = signed.pool;
+    return true;
+  };
+  const drawn = (id: string): number => hashString(`recruit:${season}:${id}`);
+  for (const giants of [true, false]) {
+    let open = [...prepared.keys()].filter(id => bigThree.has(id) === giants);
+    while (open.length > 0) {
+      const size = (id: string): number => prepared.get(id)!.club.squad!.length;
+      open.sort((a, b) => size(a) - size(b) || drawn(a) - drawn(b) || a.localeCompare(b));
+      open = open.filter(signOne);
+    }
+  }
   for (const [id, entry] of prepared) {
     let club = entry.club;
-    let squad = [...club.squad!];
-    let cash = club.cash ?? AI_OPENING_CASH;
-    while (squad.length < RIVAL_SQUAD_MIN) {
-      const position = weakestPosition(squad);
-      const target = pool.filter(p => !p.junior && cash >= signingFeeQuote(salaryDemand(p), false)
-        && capRoomFor(squad, club.capAccount!, season, salaryDemand(p)))
-        .sort((a, b) => Number(b.position === position) - Number(a.position === position) || overallRating(b) - overallRating(a) || a.id.localeCompare(b.id))[0];
-      if (!target) break;
-      squad.push(openClubSpell(commitPlayer({ ...installPlayerHistory(target, 'unsigned', { season, week: 1 }), joinedSeason: season }, season, 1), id, { season, week: 1 }, 'signing'));
-      cash -= signingFeeQuote(salaryDemand(target), false);
-      pool = pool.filter(p => p.id !== target.id);
-    }
+    const squad = [...club.squad!];
     const count = Math.min(Math.max(0, SQUAD_MIN - squad.length), entry.vacancies.length);
     const emergencyIds: string[] = [];
     for (let i = 0; i < count; i++) {
@@ -630,12 +696,32 @@ export function rolloverRivals(clubs: readonly RivalClub[], rng: Rng, playerId =
         emergencyDealEndSeason: season, emergencyForPlayerId: entry.vacancies[i]!, joinedSeason: season }, season, 1), id, { season, week: 1 }, 'emergency');
       squad.push(emergency); emergencyIds.push(emergency.id); juniors++;
     }
-    club = withDerivedStrength({ ...club, squad, cash, capAccount: protectAddedDeals(squad, club.capAccount!, season, emergencyIds) });
+    club = withDerivedStrength({ ...club, squad, capAccount: protectAddedDeals(squad, club.capAccount!, season, emergencyIds) });
     // A club that has grown into a Gold star's strength, or lost its star, names one for the season (#1584).
     club = { ...club, squad: withGoldStar(club.squad!, club) };
     prepared.set(id, { ...entry, club });
   }
   return { clubs: clubs.map(c => prepared.get(c.id)?.club ?? c), retired: retiredPlayers.length, juniors, retiredPlayers, freeAgents: pool };
+}
+
+/**
+ * The big pre-season a Big Three club puts in after its level rises (#1871): every
+ * player gains a little at a time, never past his potential, until the club
+ * rates at its new level or PRESEASON_PASSES run out. So the rating the coach
+ * is shown before the season is the one he will meet. `levels` holds only the
+ * clubs whose level rose; each has its own dice, so nothing else moves.
+ */
+export function chasePreseason(clubs: readonly RivalClub[], levels: ReadonlyMap<string, number>, season: number, rngSeed: number): RivalClub[] {
+  return clubs.map(club => {
+    const level = levels.get(club.id);
+    if (level === undefined || !club.squad) return club;
+    const rng = makeRng((hashString(`chase:${season}:${club.id}`) ^ rngSeed) >>> 0);
+    let next = club;
+    for (let pass = 0; pass < PRESEASON_PASSES && next.strength < level; pass++) {
+      next = withDerivedStrength({ ...next, squad: next.squad!.map(p => nudgeStats(p, PRESEASON_CHANCE, rng, 1)) });
+    }
+    return next;
+  });
 }
 
 /** State owner assigns durable birth IDs and archives losses in the same commit. */
@@ -649,7 +735,7 @@ export function rolloverRivalPopulationChecked(state: GameState, rng: Rng = make
 }
 
 function rolloverRivalPopulationCandidate(state: GameState, rng: Rng, checked = true): RivalPopulationResult {
-  const result = rolloverRivals(state.league.clubs, rng, state.clubId, state.season, state.freeAgents);
+  const result = rolloverRivals(state.league.clubs, rng, state.clubId, state.season, state.freeAgents, bigThreeOf(state.competitions?.world));
   let next = { ...state, league: { ...state.league, clubs: result.clubs }, freeAgents: result.freeAgents };
   const beforeIds = new Set(state.league.clubs.flatMap(c => c.squad ?? []).map(p => p.id));
   let fixed: ReturnType<typeof specialRecruitDraw> | undefined;
@@ -665,7 +751,11 @@ function rolloverRivalPopulationCandidate(state: GameState, rng: Rng, checked = 
       squad: c.squad!.map(p => replacements.get(p.id) ?? p), capAccount: { ...c.capAccount!, protectedIds: c.capAccount!.protectedIds.map(id => replacements.get(id)?.id ?? id),
         ...(c.capAccount!.protectedTerms ? { protectedTerms: c.capAccount!.protectedTerms.map(t => ({ ...t, playerId: replacements.get(t.playerId)?.id ?? t.playerId })) } : {}) } }) } };
   }
-  const market = intakeUnsignedMarket(archiveRetirees(reconcileShortlist(next), result.retiredPlayers, state));
+  const bigThree = bigThreeOf(state.competitions?.world);
+  const seats = openSeats(next, bigThree);
+  // The extra intake covers what the Big Three then sign, so the coach still finds a full market.
+  const intake = intakeUnsignedMarket(archiveRetirees(reconcileShortlist(next), result.retiredPlayers, state), seats);
+  const market = seats > 0 ? fillOpenSeats(intake, bigThree) : intake;
   if (checked && market.playerPopulation.lastMarketIntakeSeason < state.season) return { ok: false, state, notices: [], error: 'Unsigned market birth admission failed' };
   return { ok: true, state: refreshMarketShortlist(market), notices: [], rngSeed: rng.state() };
 }

@@ -7,6 +7,7 @@
 // likely to move in step. "How Nines works" is its own file, nines.ts, so the
 // match session can update it alone. No Phaser, no DOM.
 
+import { BIG_THREE_CHASE } from '../../content/career/bigThree';
 import { GEAR, gearDef } from '../../data/gear';
 import { gearSourceText } from '../gearCopy';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL } from '../../match/league/presets';
@@ -372,7 +373,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Rivals',
-        text: 'Rival squads age and develop. Each club’s rating comes from its best nine. At the start of a new season, rivals renew or release players. Clubs with cash and salary-cap room can sign free agents to fill gaps. Rivals play a little above their rating on Hard and below it on Easy.',
+        text: `Rival squads age and develop. Each club’s rating comes from its best nine. At the start of a new season, rivals renew or release players. Clubs with cash and salary-cap room can sign free agents to fill gaps, one signing each at a time. In the top league the Big Three get first go, and each title you win there makes them aim ${BIG_THREE_CHASE.STEP} points higher next season, up to ${BIG_THREE_CHASE.LIMIT}. A card tells you before the season starts. Rivals play a little above their rating on Hard and below it on Easy.`,
       },
     ],
   },

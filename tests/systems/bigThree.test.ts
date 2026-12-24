@@ -2,14 +2,16 @@
 // above the rest, with a bigger budget, and a board that never asks a club to
 // finish above all of them.
 import { describe, expect, it } from 'vitest';
-import { BIG_THREE, BIG_THREE_SQUAD_SIZE } from '../../src/content/career/bigThree';
+import { BIG_THREE, BIG_THREE_CHASE, BIG_THREE_SQUAD_SIZE, raisedBigThree } from '../../src/content/career/bigThree';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { UK_CAREER_PROFILE } from '../../src/content/career/uk';
 import type { RegionalCareerProfile } from '../../src/data/divisions';
 import type { GameState, RivalClub } from '../../src/core/state';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { activeSalary, publishedCap } from '../../src/systems/cap';
-import { developDivisionRivals, developRivalsWeek, rolloverRivalPopulationChecked } from '../../src/systems/rivals';
+import { SQUAD_MIN } from '../../src/config';
+import { shownStats } from '../../src/data/player';
+import { chasePreseason, developDivisionRivals, developRivalsWeek, rolloverRivalPopulationChecked } from '../../src/systems/rivals';
 import { AU_PACK } from '../../src/content/au';
 import { buildDivisionSchedule, type LeagueFields } from '../../src/data/divisions';
 import { buildSavedLeagueSchedule } from '../../src/data/leagueSchedule';
@@ -82,6 +84,56 @@ describe('Big Three (#840)', () => {
       expect(next.ok).toBe(true);
       s = next.state;
     }
+  });
+
+  it('fills all three squads every pre-season, wherever they sit in the club list', async () => {
+    for (const reversed of [false, true]) {
+      let s = await prepareLeagueCareer({ clubName: 'Big Three FC', seed: 4242 });
+      if (reversed) s = { ...s, league: { ...s.league, clubs: [...s.league.clubs].reverse() } };
+      const levels = BIG_THREE[AU_CAREER_PROFILE.id]!;
+      for (let season = 2; season <= 9; season++) {
+        // What a season of match income leaves them, near enough.
+        s = { ...s, season, week: 1, league: { ...s.league, clubs: s.league.clubs.map(c => ({ ...c, cash: (c.cash ?? 0) + 450_000 })) } };
+        const next = rolloverRivalPopulationChecked(s, makeRng(season * 31));
+        expect(next.ok).toBe(true);
+        s = next.state;
+        for (const id of Object.keys(levels)) {
+          const c = club(s, id);
+          expect(c.squad, `${id} season ${season}`).toHaveLength(BIG_THREE_SQUAD_SIZE);
+          expect(c.squad!.some(p => p.emergencyDealEndSeason !== undefined)).toBe(false);
+          expect(c.squad!.reduce((t, p) => t + activeSalary(p, season), 0)).toBeLessThanOrEqual(publishedCap(c.capAccount!));
+          expect(c.cash).toBeGreaterThanOrEqual(0);
+        }
+        // Nobody is left unable to name a match-day side.
+        for (const c of s.league.clubs) if (c.id !== s.clubId) expect(c.squad!.length).toBeGreaterThanOrEqual(SQUAD_MIN);
+        // A title every season: the chase at its limit must still leave a full squad under the cap.
+        const world = s.competitions!.world!;
+        s = { ...s, competitions: { ...s.competitions!, world: { ...world, bigThree: raisedBigThree(world.bigThree!) } } };
+        for (let week = 1; week <= 25; week++) {
+          s = { ...s, week, league: { ...s.league, clubs: developDivisionRivals(s, s.league.clubs, makeRng((season * 100 + week) >>> 0)) } };
+        }
+      }
+    }
+  });
+
+  it('raises each level by a step a title and never past the limit', () => {
+    let levels: Record<string, number> = { a: 78, b: 74, c: 90 };
+    levels = raisedBigThree(levels);
+    expect(levels).toEqual({ a: 78 + BIG_THREE_CHASE.STEP, b: 74 + BIG_THREE_CHASE.STEP, c: 90 });
+    for (let i = 0; i < 20; i++) levels = raisedBigThree(levels);
+    expect(levels).toEqual({ a: BIG_THREE_CHASE.LIMIT, b: BIG_THREE_CHASE.LIMIT, c: 90 });
+  });
+
+  it('trains a chasing club up to its new level before the season, never past a man’s potential', async () => {
+    const s = await prepareLeagueCareer({ clubName: 'Big Three FC', seed: 4242 });
+    const before = club(s, 'rival-reapers');
+    const clubs = chasePreseason(s.league.clubs, new Map([['rival-reapers', before.strength + 2]]), 2, 99);
+    const after = clubs.find(c => c.id === 'rival-reapers')!;
+    expect(after.strength).toBe(before.strength + 2);
+    after.squad!.forEach((p, i) => {
+      for (const key of shownStats(p.position)) expect(p.stats[key]).toBeLessThanOrEqual(Math.max(before.squad![i]!.stats[key], p.ceilings[key]!));
+    });
+    expect(clubs.filter((c, i) => c !== s.league.clubs[i]).map(c => c.id)).toEqual(['rival-reapers']);
   });
 
   it('never asks a club to finish above all three, or above any one of them', async () => {

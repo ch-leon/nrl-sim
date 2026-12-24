@@ -22,6 +22,23 @@ export const BIG_THREE_SQUAD_SIZE = 18;
  * level and the earned allowance at their maximum. Premier: $600k → $750k. */
 export const BIG_THREE_CAP = { purchasedLevel: 3, earnedBasisPoints: 1000 } as const;
 
+/** What a Big Three club keeps aside under its cap for each seat it has still to
+ * fill, about the pay of a 64-rated player: a coach with a big name and a good Scout
+ * Office lifts the whole market to about that. A stronger first side then costs it
+ * a dear reserve, who goes to the market, and never a full squad. */
+export const BIG_THREE_SEAT_RESERVE = 25_000;
+
+/** The chase (#1871): each Premier title the player's club wins lifts every Big
+ * Three level by STEP for the next season, and none past LIMIT, which sits just
+ * below a very strong club and still fits BIG_THREE_CAP. */
+export const BIG_THREE_CHASE = { STEP: 2, LIMIT: 84 } as const;
+
+/** The levels after a title. A club already at or above the limit keeps its own. */
+export function raisedBigThree(levels: BigThreeLevels): Record<string, number> {
+  return Object.fromEntries(Object.entries(levels).map(([id, level]) =>
+    [id, Math.max(level, Math.min(BIG_THREE_CHASE.LIMIT, level + BIG_THREE_CHASE.STEP))]));
+}
+
 /** A copy of the Big Three a new career built from this profile carries, if any. */
 export function bigThreeForProfile(profileId: string): Record<string, number> | undefined {
   const levels = BIG_THREE[profileId];

@@ -1,0 +1,22 @@
+/* What the Big Three did over the summer: one row a club, its rating, then who it signed. */
+.nrl-modal.nrl-big3-modal {
+  width: min(620px, 94vw); max-width: none; max-height: calc(100dvh - 16px - var(--nrl-safe-t) - var(--nrl-safe-b));
+  padding: 12px; overflow: hidden; display: flex;
+}
+.nrl-big3 { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+.nrl-big3 p, .nrl-big3 h2, .nrl-big3 h3 { margin: 0; }
+.nrl-big3-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
+.nrl-big3-kicker { color: var(--nrl-text-2); font: 700 .6875rem var(--nrl-f-num); text-transform: uppercase; letter-spacing: .075em; }
+.nrl-big3 h2 { font: 400 clamp(1.3rem, 4.5vw, 1.75rem) / 1.05 var(--nrl-f-display); }
+.nrl-big3-why { font-size: .875rem; line-height: 1.35; }
+.nrl-big3 ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.nrl-big3 li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline;
+  padding: 8px 12px; border: 1px solid var(--nrl-line); border-radius: 10px; background: var(--nrl-panel);
+}
+.nrl-big3 li h3 { font: 700 1rem / 1.2 var(--nrl-f-label); color: var(--nrl-text); }
+.nrl-big3-rating { font: 700 1.125rem / 1.2 var(--nrl-f-num); white-space: nowrap; }
+.nrl-big3 li[data-up] .nrl-big3-rating { color: #ffe1a0; }
+.nrl-big3-signed { grid-column: 1 / -1; font-size: .8125rem; line-height: 1.35; color: var(--nrl-text-2); }
+.nrl-big3-actions { flex: none; display: flex; justify-content: flex-end; }
+.nrl-big3-actions .nrl-btn { min-height: 44px; }

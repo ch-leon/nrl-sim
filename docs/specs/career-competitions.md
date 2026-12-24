@@ -335,6 +335,25 @@ After the normal rollover, play Game 1 at home in Week 1, Game 2 away in Week 3 
 
 Played Games 1 and 2 earn the normal trial payment for both clubs, in Weeks 1 and 4 respectively. Game 2's kickoff promise and result persist while payment is deferred to Week 4 settlement. The decider pays zero, adds no match XP and leaves the usual injury rules in play. Forfeits and cancellations pay zero. The title adds the Champions Series banner in History. The result is available immediately from the Series instance and remains in Season Review after old fixtures are pruned. There is no additional cash, reputation, capacity or recruitment award.
 
+### The Big Three's chase
+
+Agreed 24 December 2026, part of [#832](https://github.com/ch-leon/nrl-sim/issues/832), built in [#1871](https://github.com/ch-leon/nrl-sim/issues/1871). A club that keeps winning the top league should be chased, and should see it coming.
+
+**Recruiting.** At each new season rivals sign one player each at a time, so a club's place in the list no longer decides who gets anybody. The Big Three go first until they have 18 players. Then the other clubs take turns, shortest squad first. Every signing is a real unsigned player, paid for in cash and inside the club's cap. A Big Three club picks on rating and potential together, and keeps cap room for each seat it still has to fill, so a dear reserve goes to the market before a seat goes empty. If the old market runs dry on them, the season's intake grows by the seats they have open and they sign from it, so the coach still finds a full market.
+
+**The chase.** Each top-league finals title the player's club wins lifts all three clubs' levels by 2 for the next season, up to 84. That applies even if the club steps down a league afterwards. After a rise each club trains toward the new level before the season starts, never past a player's potential. The limit is what an 18-man squad can cost under their $750k cap. Levels do not fall again.
+
+**Shown, never silent.** The league chooser names the new levels before the coach confirms. Once the season is confirmed, a card says how each club's rating moved, who it signed and what it is aiming for. It opens when the club is in their league, or whenever a title has lifted them, and again on Continue until Week 1 is played.
+
+**Saved.** The raised levels are the saved world's `bigThree` list. The card reads the season's entry receipt (`annualChanges.bigThree`). A save from before this has no report, shows no card, and starts its chase from the next title. A career with no Big Three only gets the fairer recruiting.
+
+| Knob | File | Value | What it does |
+| --- | --- | --- | --- |
+| `BIG_THREE_CHASE.STEP` | `content/career/bigThree.ts` | 2 | Rating points added to each level per title |
+| `BIG_THREE_CHASE.LIMIT` | `content/career/bigThree.ts` | 84 | No title lifts a level past this. At 86, squads no longer fit the cap |
+| `BIG_THREE_SEAT_RESERVE` | `content/career/bigThree.ts` | $25,000 | Cap kept for each seat still open, about a 64-rated player's pay |
+| `PRESEASON_CHANCE` / `PRESEASON_PASSES` | `systems/rivals.ts` | 0.25 / 16 | How fast, and how far at most, a chasing club trains up before the season |
+
 ### Career completion and score
 
 Approved 12 December 2026 in [#823](https://github.com/ch-leon/nrl-sim/issues/823). The first official Series win completes the scored career. Save the opponent, Series result, season, week and score breakdown in the same verified write as the winning week's settlement. Show the result once after full time and stop a multi-week advance at that week. The earliest finish is Season 4, Week 3. A Series loss leaves the club free to qualify again.
