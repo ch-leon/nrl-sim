@@ -171,7 +171,7 @@ export function advanceFromClub(onAdvanceWeek?: () => void, onChooseLeague?: () 
   onAdvanceWeek?.();
 }
 
-/** PLAY WEEK's sub-line: "v Darwin · away", empty with no match left this season. Pure. */
+/** PLAY WEEK's sub-line: "v Darwin · away", or "Wk 6: v Darwin · away" in a week with no match, empty with no match left this season. Pure. */
 export function playWeekSub(s: DockMatchState): string {
   return playWeekText(s);
 }
@@ -184,11 +184,15 @@ function playWeekText(s: DockMatchState, next?: ReturnType<typeof nextDockMatch>
   const home = f.homeId === clubId;
   const opp = s.league.clubs.find((c) => c.id === (home ? f.awayId : f.homeId));
   const venue = dated?.fixture.neutral ? 'neutral' : home ? 'home' : 'away';
-  const date = dated && dated.slot !== s.week ? `${view!.currentLabel} · Week ${dated.slot}: ` : '';
+  const cup = dated && isOpenCupInstance(dated.instance);
+  const final = dated && (cup ? { name: 'Cup knockout' } : leagueFinalsRound(dated.instance, dated.fixture));
+  if (!opp) return '';
+  const match = `v ${placeName(opp.name)}`;
+  // No match this week: the dock cuts what doesn't fit, so the week and the opponent lead. The button's title says why.
+  if (dated && dated.slot !== s.week) return `Wk ${dated.slot}: ${match} · ${final ? `${final.name} · ` : ''}${venue}`;
   // The rail has one short line, and the coach must know a loss ends the cup run.
-  if (dated && opp && isOpenCupInstance(dated.instance)) return `${date}Cup knockout · ${venue}`;
-  const final = dated && leagueFinalsRound(dated.instance, dated.fixture);
-  return opp ? `${date}${final ? `${final.name} · ` : ''}v ${placeName(opp.name)} · ${venue}` : '';
+  if (cup) return `Cup knockout · ${venue}`;
+  return `${final ? `${final.name} · ` : ''}${match} · ${venue}`;
 }
 
 /** The PLAY WEEK button's label: the week, a parked match to resume, or the run's progress. */
@@ -457,7 +461,7 @@ export function createHud(opts: HudOpts = {}): Hud {
     advanceSub.textContent = answer ? answer.title : risk || playWeekText(s, next);
     advanceSub.toggleAttribute('data-mini-risk', !answer && !!risk);
     advanceSub.toggleAttribute('data-rail-fixture', !answer && !risk && !!next?.fixture && !playerMatchPending() && !leagueChoiceRequired(s));
-    advanceBtn.title = answer ? answerFirstTitle(answer) : [next && matchChipText(s, next)?.label, risk && mission?.title, risk].filter(Boolean).join(' · ');
+    advanceBtn.title = answer ? answerFirstTitle(answer) : [next?.dated && next.dated.slot !== s.week && next.view?.currentLabel, next && matchChipText(s, next)?.label, risk && mission?.title, risk].filter(Boolean).join(' · ');
   }
 
   /** Progress and Stop while a multi-week advance runs; the usual controls after it. */

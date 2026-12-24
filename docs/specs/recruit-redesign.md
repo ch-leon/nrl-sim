@@ -37,6 +37,7 @@ Recruit today packs six controls into one header row and hides cap room and bank
   - The muted discovery text ("next discovery in 2 weeks", or today's league-choice text).
   - Then on the right: a small Cards / List icon switch, `Sort ▾`, and `Send the scouts` with its price (today's button, rules and confirm, unchanged).
 - The run-on summary line (`sub`) goes. Its tooltip facts move to the gauges' titles. The bank is in the resource strip.
+- **24 Dec 2026: the two rows hold on a phone.** Where the header is 37.5rem wide or less, the gauges are two lines of text without their bars, the scouts' button reads "Scouts" over one line (its price, what it is short of, or when the Scout Office opens), and at the larger text sizes the header's buttons stop growing. Only a 568-wide phone still wraps to more.
 
 **2. Which players**
 - **Upgrades** is the new default. It lists players you can sign right now (`recruitAffordable` in `src/ui/recruitShortlist.ts`) whose signing projection places them in the nine ahead of someone in your current 13. Injured, suspended and away prospects show why they are unavailable. They and bench-only signings remain discoverable in Can sign and All. For paired positions, the fit line names the player in the projected signing slot; Coach's Pick ordering keeps the original best-fit gain. Biggest gain first.

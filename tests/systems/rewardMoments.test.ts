@@ -48,6 +48,7 @@ describe('Open Cup ties', () => {
     expect(stakes.cash).toBeGreaterThan(0);
     expect(stakes.line).toMatch(/^Win for \$[\d,]+\. Lose and you’re out\.$/);
     expect(playWeekSub(getState())).toMatch(/^Cup knockout · (home|away|neutral)$/);
+    expect(playWeekSub({ ...getState(), week: getState().week - 1 })).toMatch(/^Wk 7: v .+ · Cup knockout · (home|away|neutral)$/);
     expect(moment()).toBeUndefined();
     play(true);
     const won = moment()!;

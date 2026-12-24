@@ -453,8 +453,10 @@ function leagueStrip(name: string | null, items: StripItem[]): HTMLElement | nul
   if (!items.some((i) => i.id === leaguePanel)) leaguePanel = null;
   const bodies = items.map((item) => el('div', { class: 'nrl-league-panel', attrs: { id: `nrl-league-panel-${item.id}`, 'data-league-panel': item.id } }, ...item.body));
   const chips = items.map((item) => {
+    const [first, ...rest] = item.label.split(' ');
     const chip = el('button', { class: 'nrl-league-chip', attrs: { type: 'button', 'aria-controls': `nrl-league-panel-${item.id}`, 'data-league-chip': item.id } },
-      el('span', { class: 'nrl-league-chip-label', text: item.label }),
+      // "Career path": a narrow sheet shows its first word, and the rest is still read out.
+      el('span', { class: 'nrl-league-chip-label' }, first!, ...(rest.length ? [el('span', { class: 'nrl-league-chip-rest', text: ` ${rest.join(' ')}` })] : [])),
       ...(item.sub ? [el('span', { class: `nrl-league-chip-sub nrl-league-tone-${item.sub.tone}`, text: item.sub.text })] : []),
       // Board patience as the board block's pips, small: red at two or less.
       ...(item.sub?.max ? [el('span', { class: `nrl-league-chip-pips${(item.sub.patience ?? 0) <= 2 ? ' nrl-league-chip-pips-low' : ''}`,
@@ -1061,6 +1063,27 @@ button.nrl-fixture-row:focus-visible { outline: 2px solid var(--nrl-accent); out
 @media (max-width: 700px) { .nrl-screen.nrl-league { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 6px 12px; } }
 /* Beside the rail (#1633) the sheet is a narrow phone's width too: the ladder's names need the same room. */
 @media ${RAIL_QUERY} { .nrl-screen.nrl-league { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 6px 12px; } }
+/* A sheet too narrow for the segments to fit over the ladder's column (most phones on their side, more
+   of them at Larger text): History ran under the next-opponent card, which took its tap. The segments
+   have the row to themselves there, and the NEXT row in the list opens the same preview as the card.
+   In rem, so a larger Text size takes it sooner. */
+.nrl-screen.nrl-league { container: league / inline-size; }
+@container league (max-width: 36.5rem) {
+  .nrl-league > .nrl-screen-head { grid-column: 1 / -1; }
+  .nrl-league > .nrl-league-fixtures { grid-row: 2; }
+  .nrl-league .nrl-next-card { display: none; }
+  /* The chips on one line, so four or so clubs show under them: a word each, no pips (the board's
+     own block has them), and the league's name left to the career path. */
+  .nrl-league-strip-name, .nrl-league-chip-rest { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .nrl-league-chip-pips { display: none; }
+  .nrl-league-chips { max-width: 100%; gap: 4px; }
+  .nrl-league-chip { gap: 4px; padding: 0 8px; }
+}
+/* A notch's insets leave an 844px phone no more than a small one: the form column (px at every text
+   size) gives its room to the names, and the preview has both sides' form. */
+@container league (max-width: 600px) {
+  .nrl-ladder-col-form, .nrl-ladder-table .nrl-ladder-form { display: none; }
+}
 
 /* The next-match preview: a dialog over the League sheet. */
 .nrl-dialog-region .nrl-modal.nrl-next-modal { width: min(100%, 640px); background: var(--nrl-navy); }
