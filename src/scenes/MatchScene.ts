@@ -703,6 +703,7 @@ export class MatchScene extends Phaser.Scene {
         weather: live.weather,
         ...(live.injuryRate !== undefined ? { injuryRate: live.injuryRate } : {}),
         ...(live.difficultyEdge ? { difficultyEdge: live.difficultyEdge } : {}),
+        ...(live.ratingSpread !== undefined ? { ratingSpread: live.ratingSpread } : {}),
         calls: live.calls ?? [],
         controls: live.controls ?? [],
         ...(live.scuffles ? { scuffles:live.scuffles } : {}),

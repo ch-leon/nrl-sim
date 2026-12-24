@@ -83,6 +83,7 @@ stored 100 or 80 stays, and a stored 60 reads as the default. Choosing 80m now s
 | **Screens → Open every Office screen** | Staff & Board, Contracts and Finance show as open on the Office tiles and the Playbook's Staff link. It is UI-only (`src/labs/screenOverride.ts`): `GameState.unlocks` is never written, so turning it off locks them again, and the real openings (round 4, round 12, first home game) still land on time. Anything hired, signed or bought while it is on stays in the career, and the page says so. | Straight away, on this browser |
 | **Screens → Render at the old resolution** | The canvas is drawn in CSS pixels as it was before #627 (`src/world/density.ts` reads the override): the match zooms back to ×2 and a phone shows fewer players. It exists to compare frame rate on a real phone against device-density rendering. Nothing is saved. | After a reload, on this browser |
 | **Playtest career** | Set up playtest career, or Return to my career (below). | Refused during a live, parked or resumable match, on the Match scene, and during Advance Until |
+| **Short Roguelite run** | Play the short run (below). Not shown in a playtest career. | As the playtest career |
 | **Experiments → Match controls** | Unchanged from Labs. Off by default. | The next match |
 | **Experiments → Spoken match commentary** | Off, Stock clips or Phone voice. Stock clips use placeholder recordings for the spike. [Voice commentary spike](voice-commentary-spike.md). | The next watched match |
 | **Reset all** (class `nrl-labs-off`) | Turns the experiments and overrides off. The hints already seen stay. It hides the page only when `VITE_DEV_SETTINGS` is off; while the switch is on, the entry stays in Settings with everything off (the logo unlock is left as it is). In a playtest career it first leaves the way Return does; any playtest keys left behind are cleared. | Mid-match in a playtest career it is refused and changes nothing |
@@ -136,6 +137,17 @@ inside its frame at phone landscape (844×390, 667×375 and 568×320).
   commercial run, so it can't grandfather or un-grandfather a real career. The
   demo gate applies to it as it does to any career.
 - The save format is unchanged (`SAVE_VERSION` 23).
+
+### The short Roguelite run
+
+A rough trial of a nine-match Roguelite run ([spec](short-roguelite-run.md)). It is a
+playtest career with its own preset (`short-run`), so it goes in and out the same way
+and has the same isolation. It starts from an ordinary Local Roguelite club, `Short Run
+XIII`, with a new seed each time, and boot opens the run's own screens
+(`src/labs/shortRun/`) in place of the grounds. The run itself is kept in
+`SHORT_RUN_KEY` inside the playtest namespace. **Leave** on its screens is Return.
+The TEST CAREER tag is hidden on the run's own screens, where it would cover their
+titles, and shows during matches. `<html data-nrl-dev>` is unchanged.
 
 ## Marker contract (analytics and anything else that must leave testing out)
 
