@@ -670,3 +670,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261224-211934-standard | standard | e363aea | main | [report](runs/20261224-211934-standard/report.md) |
 | 20261224-221912-standard | standard | 6cfba0b | main | [report](runs/20261224-221912-standard/report.md) |
 | 20261224-222616-meet-the-pass | meet-the-pass | a6873af | claude/project-thread-s3iy0h | [report](runs/20261224-222616-meet-the-pass/report.md) |
+| 20261224-232651-standard | standard | 606dff1 | main | [report](runs/20261224-232651-standard/report.md) |
