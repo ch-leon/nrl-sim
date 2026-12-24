@@ -47,6 +47,14 @@ export function conversionAvailable(s: GameState, t: ConversionTerms) {
     && canonicalLeagueJson(conversionAgreement(recruit.deal)) === canonicalLeagueJson(t.deal);
 }
 
+/** Rivals train before the week's own checks read the save. If that took the recruit's room for both
+ * gains, the invitation goes first, so it can't fail the week. The ordinary offer stays. */
+export function lapseConversion(s: GameState): GameState {
+  const t = s.miniMissions?.invitation?.terms;
+  return t?.kind === 'rivalUnsettled' && !conversionAvailable(s,t)
+    ? {...s,miniMissions:{...s.miniMissions,invitation:null}} : s;
+}
+
 function teachers(s: GameState) {
   const side = resolveLineup(s.lineup,s.squad,awayPlayerIds(s));
   const prop = side.starters[LINEUP_SLOTS.indexOf('prop')];
