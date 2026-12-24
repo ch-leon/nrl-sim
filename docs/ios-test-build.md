@@ -172,9 +172,8 @@ is intended, not observed.
   Final Week, the demo and the paywall, buying through the local test store at no
   charge), as the Android test APK does. **Developer settings is in Settings**, the same
   as the Android test build.
-- **Obfuscated** the same way as the APK's JavaScript: names renamed everywhere, string
-  literals hidden in the Worker chunks only, so the main-thread render loop runs at full
-  speed (#1708; see
+- **Obfuscated** the same way as the APK's JavaScript: names renamed everywhere, and
+  no string hiding, which slowed matches and week advances (#1708, #1626; see
   [the Android doc's note](android-test-build.md#a-note-on-obfuscation-not-real-protection)).
 - **60 frames a second, expected.** The spec notes iOS web views cap drawing at 60 even
   on 120Hz phones; the sim steps at 20Hz, so that would be fine. *Not yet checked.*

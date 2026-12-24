@@ -47,9 +47,9 @@
 //
 // --native (#1708) measures the build the Android and iPhone apps ship instead: built
 // with NRL_NATIVE=1 and obfuscated by scripts/obfuscate-dist.mjs, as `build:android`
-// does, then served the same way. It stops after the match playback windows (the app's
-// frame rate is what the web build never showed) and checks the budget file's
-// `native.budgets`; its output goes to e2e-output/perf-native. When a web run of the
+// does, then served the same way. It stops after the ×4 advances: the match playback
+// windows, and the moments that wait on a Worker (the hand-off, Skip and a week, #1626),
+// are what the web build never showed. It checks the budget file's `native.budgets`; its output goes to e2e-output/perf-native. When a web run of the
 // same commit has left e2e-output/perf/report.json (the QA job runs it first), the
 // native run also reports each window's mean frame interval against the web build's
 // (`match2xMeanVsWeb`, …): the same runner, minutes apart, so a cost only the native
@@ -111,14 +111,8 @@ const PLAY_WINDOWS = [
  * Console errors a native build is expected to raise in a desktop browser (--native).
  * Each is matched on its text or the failing resource's URL, and counted in the report.
  */
-/**
- * How long the hand-off may take to show the match controls. The native build's is far
- * slower here (3-15 s on the hosted runner against under 1 s for the web build; its
- * Worker chunks keep their string array and each Worker reply is held back ×throttle),
- * and it has no budget row, so the native run waits longer rather than fail before the
- * playback it is for.
- */
-const HANDOFF_TIMEOUT_MS = NATIVE ? 60000 : 15000;
+/** How long the hand-off may take to show the match controls before the run gives up. */
+const HANDOFF_TIMEOUT_MS = 15000;
 const NATIVE_EXPECTED_ERRORS = [
   { why: 'a Capacitor plugin with no web version', test: (text) => text.includes('Not implemented on web.') },
   { why: 'the app icon the native build does not ship (/icons/icon-192.png)', test: (_text, url) => /\/icons\/icon-192\.png$/.test(url ?? '') },
@@ -616,11 +610,6 @@ async function run() {
     });
   }
   await page.screenshot({ path: join(OUT, 'match-play.png') });
-  // The native run is for the app's frame rate: it ends with the playback windows.
-  if (NATIVE) {
-    await browser.close();
-    return;
-  }
   // Skip is in the pause sheet (#348 M3); the timing starts at the sheet's Skip.
   await clickTimed('.nrl-mo-controls [data-pause]');
   await page.waitForSelector('.nrl-mo-sheet [data-skip]');
@@ -651,6 +640,12 @@ async function run() {
   const perWeek = weekSum ? Math.round(msSum / weekSum) : null;
   result.timings['tick per week (×4 advances)'] = { ms: perWeek, notes: `${weekSum} weeks in ${msSum} ms` };
   log(`${String(perWeek).padStart(6)} ms  tick per week (×4 advances)`);
+  // The native run is for what the app's own build costs: playback and each kind of
+  // Worker wait are measured by now. The season's end is the web run's.
+  if (NATIVE) {
+    await browser.close();
+    return;
+  }
 
   // A League season's finals and rollover follow its saved calendar. Closing
   // the final interval holds on the same week number until a league is chosen.

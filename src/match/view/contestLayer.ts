@@ -7,7 +7,7 @@
 import type Phaser from 'phaser';
 import type { Side, SimEvent, Snapshot } from '../core/snapshot';
 import { FIELD_WIDTH, toFieldPt } from '../core/field';
-import { reducedMotion } from './impact';
+import { reducedMotionQuery } from './impact';
 
 /** How long a mark stays up, real ms. */
 export const CONTEST_MS = 800;
@@ -94,7 +94,8 @@ export class ContestLayer {
   private readonly catchInk: Phaser.GameObjects.Graphics;
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly live: { mark: ContestMark; born: number }[] = [];
-  private readonly reduced = reducedMotion();
+  /** Read as each frame is drawn, so a change to Reduce Motion mid-match shows at once (#1778). */
+  private readonly motion = reducedMotionQuery();
   private now = 0;
 
   constructor(scene: Phaser.Scene, depth: number, catchDepth: number) {
@@ -180,7 +181,7 @@ export class ContestLayer {
   ): void {
     const at = feet(mark.side, mark.slot) ?? worldOf(mark.x, mark.y, toWorld);
     const y = at.y - 22;
-    const spread = this.reduced ? 0 : Math.min(1, age / 240);
+    const spread = this.motion?.matches ? 0 : Math.min(1, age / 240);
     const inner = Math.max(24, 15 * px) + spread * 6 * px;
     // Side rays keep the centre clear, even where the held ball extends beyond the sprite.
     for (const side of [-1, 1]) {

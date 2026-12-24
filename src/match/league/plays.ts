@@ -213,6 +213,18 @@ export function playOutcome(r: number, odds: { fail: number; intercept: number }
   return r < odds.fail ? 'breakdown' : 'ok';
 }
 
+/**
+ * How a launched play ended (docs/specs/326-set-plays-that-work.md, R1), one each:
+ * its last man took the ball on or its kick was struck; it broke down; its pass
+ * was picked off; the ball-carrier was tackled before his turn was done; or it
+ * fell apart (out of time, a man out of reach, a dropped ball, a stoppage).
+ */
+export const PLAY_ENDINGS = ['cameOff', 'brokeDown', 'intercepted', 'tackledFirst', 'fellApart'] as const;
+export type PlayEnding = (typeof PLAY_ENDINGS)[number];
+
+/** One play's launches and how they ended. The endings add up to the launches, less one still running. */
+export type PlayTally = Record<'launched' | PlayEnding, number>;
+
 /** Where the ball is for a play: what the live sim's refusal and the half's auto rule both read. */
 export interface PlayFacts {
   from: PlayFrom;

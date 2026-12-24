@@ -47,7 +47,7 @@ export function showBiff(opts: Options): BiffHandle {
     <section class="intro">
       <h1>BIFF<span>!</span></h1>
       <button class="help" data-biff-help aria-label="How to fight">?</button>
-      <p class="stakes"><b></b><span>Win it and your side lifts. Both get binned.</span></p>
+      <p class="stakes"><b></b><span>Win it and your side lifts.</span> <span>Both get binned.</span></p>
       <article class="pick player"><span class="tag">You</span><canvas></canvas><b></b><small></small></article>
       <article class="pick rival"><span class="tag">Rival</span><canvas></canvas><b></b><small></small></article>
       <footer><button data-hb-skip>Skip</button><button class="primary" data-hb-start>Square up ▸</button></footer>

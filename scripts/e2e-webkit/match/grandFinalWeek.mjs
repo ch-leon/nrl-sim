@@ -110,6 +110,49 @@ export async function runGrandFinalWeek(browser) {
         document.documentElement.setAttribute('data-text-size', 'larger');
       });
     };
+    // The stakes line follows Text size (#1806) and stays clear of the title, cards, buttons and faces,
+    // whatever the names. 800×700 is a narrow desktop window, where it sits below the buttons.
+    const checkBiffStakes = async () => {
+      const old = await page.evaluate(() => {
+        const names = [...document.querySelectorAll('.biff .pick b')];
+        const text = names.map(n => n.textContent);
+        names[0].textContent = 'Christopher Featherstonehaugh';
+        names[1].textContent = 'Bartholomew Quartermaine-Penhallow';
+        return { text, scale: document.documentElement.style.getPropertyValue('--nrl-text-scale') };
+      });
+      for (const [w, h] of [[568, 320], [844, 390], [932, 430], [800, 700]]) {
+        await page.setViewportSize({ width: w, height: h });
+        const fonts = [];
+        for (const scale of [1, 1.3]) {
+          await page.evaluate(s => document.documentElement.style.setProperty('--nrl-text-scale', s), String(scale));
+          await page.waitForTimeout(150);
+          const seen = await page.evaluate(() => {
+            const rect = s => document.querySelector('.biff ' + s).getBoundingClientRect();
+            const line = rect('.stakes');
+            const covers = ['h1', '.help', '.pick.player', '.pick.rival', '.pick.player .tag', '.pick.rival .tag',
+              '[data-hb-skip]', '[data-hb-start]'].filter(s => {
+              const r = rect(s);
+              return Math.min(line.right, r.right) - Math.max(line.left, r.left) > 1
+                && Math.min(line.bottom, r.bottom) - Math.max(line.top, r.top) > 1;
+            });
+            // The fighters are drawn on the canvas: their brows start about 42% of the way down.
+            if (line.top < innerHeight * .6 && line.bottom > innerHeight * .42) covers.push('faces');
+            if (line.left < 0 || line.right > innerWidth || line.top < 0 || line.bottom > innerHeight) covers.push('screen edge');
+            return { covers, font: parseFloat(getComputedStyle(document.querySelector('.biff .stakes')).fontSize) };
+          });
+          assert.deepEqual(seen.covers, [], `BIFF stakes line at ${w}×${h}, text ${scale}`);
+          fonts.push(seen.font);
+          await snap(`07-stakes-${w}x${h}-${scale === 1 ? 'normal' : 'larger'}`);
+        }
+        assert.ok(fonts[0] >= 12, `BIFF stakes line is ${fonts[0]} px at ${w}×${h}`);
+        assert.ok(Math.abs(fonts[1] / fonts[0] - 1.3) < .01, 'BIFF stakes line ignores Text size');
+      }
+      await page.setViewportSize({ width, height });
+      await page.evaluate(({ text, scale }) => {
+        document.querySelectorAll('.biff .pick b').forEach((n, i) => { n.textContent = text[i]; });
+        document.documentElement.style.setProperty('--nrl-text-scale', scale);
+      }, old);
+    };
     const biffGuideFits = async () => {
       const [content, room, top] = await page.locator('.biff .guide').evaluate(g => [g.scrollHeight, g.clientHeight, g.scrollTop]);
       assert.ok(content <= room && top === 0, 'BIFF controls overflow: ' + content + ' in ' + room);
@@ -245,6 +288,7 @@ export async function runGrandFinalWeek(browser) {
           });
           await tap('[data-biff-block]');
         } else {
+          await checkBiffStakes();
           await checkBiffGuide();
           await tap('[data-hb-skip]');
         }
