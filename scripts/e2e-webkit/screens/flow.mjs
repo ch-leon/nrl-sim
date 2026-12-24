@@ -1,7 +1,7 @@
 import { confirmStartingLeague, playTrials } from '../common.mjs';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openDecisionsFromInbox, setupStep, slotMenu } from '../common.mjs';
+import { OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openDecisionsFromInbox, setupStep, slotMenu, holdDate } from '../common.mjs';
 
 // ── The flow fixes, end to end (#350) ────────────────────────────────────────
 // At 667×375 and at an iPhone SE's 568×320, with Settings › Text size on Larger
@@ -114,7 +114,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
 
   await step('t1-setup', async () => {
     // Seed 7 gives Flow FC a last-season deal. Some random squads have no eligible renewal (#1129).
-    await page.clock.setFixedTime(new Date(573 * 4294967296 + 7));
+    await holdDate(page, 573 * 4294967296 + 7);
     await page.goto(BASE);
     // Set up the club, then choose the starting options.
     await page.waitForSelector('[data-nrl-clubname]');
