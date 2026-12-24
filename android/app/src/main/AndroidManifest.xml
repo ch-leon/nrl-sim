@@ -39,4 +39,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- navigator.vibrate in the web view (src/ui/haptics.ts). Granted at install, no prompt. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 </manifest>
