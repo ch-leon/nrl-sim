@@ -29,7 +29,7 @@ export interface LeagueFixtureView {
 }
 
 /** Only division knockout matches count towards the League premiership. */
-export function leagueFinalsRound(instance: CompetitionInstance, fixture: CompetitionFixture) {
+export function leagueFinalsRound(instance: CompetitionInstance, fixture: Pick<CompetitionFixture, 'stageId' | 'round'>) {
   if (instance.definition.format.kind !== 'league' || !instance.definition.format.finalsSize) return undefined;
   const stages = instance.definition.stages.filter(stage => stage.kind === 'knockout');
   const index = stages.findIndex(stage => stage.id === fixture.stageId);

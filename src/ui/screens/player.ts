@@ -649,6 +649,8 @@ function fitnessPill(p: Player, pct: number): HTMLElement {
  */
 export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
   onClose?: (returnToOwner: boolean) => void; spend?: boolean; restoreSquad?: () => void;
+  /** What Back says, opened from somewhere other than its club or list. */
+  backLabel?: string;
 } = {}): HTMLElement {
   ensurePlayerStyles();
   ensurePartsStyles();
@@ -699,7 +701,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
   };
   // Rename (#398): the field's open, and what's typed survives a re-render.
   let renaming: string | null = null;
-  const back = backButton(backLabel(opened), finish);
+  const back = backButton(opts.backLabel ?? backLabel(opened), finish);
 
   /** The deals (Sign / Renew / Sell / Release) as buttons, with the two-tap Release and the sale review. */
   const dealButtons = (p: Player, m: PlayerPageModel): HTMLElement | null => {
@@ -757,7 +759,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
     const old = content.querySelector<HTMLElement>('.nrl-player-panel');
     const top = old?.scrollTop;
     const pageTop = content.scrollTop;
-    if (ctx.kind === 'rival') back.textContent = `◂ ${ctx.club.name}`;
+    if (ctx.kind === 'rival' && !opts.backLabel) back.textContent = `◂ ${ctx.club.name}`;
     const m = playerPageModel(p, ctx, state);
     const lessons = state.miniMissions?.lessons?.filter(l => l.pupil.id === p.id) ?? [];
     const exchanges = state.miniMissions?.exchanges?.filter(e => e.player.id === p.id) ?? [];
