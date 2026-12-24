@@ -15,10 +15,17 @@ export function enableCardWeek() {
  * machine the page then has no time left to draw, and Playwright's wait for a still element runs out.
  */
 export function holdDate(page, now) {
-  return page.addInitScript((now) => {
-    const Real = Date;
-    window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } };
-  }, now);
+  return page.addInitScript(fixDate, now);
+}
+/** The same, starting on the page as it stands: for a walk that needs the date part-way through. */
+export async function holdDateFromHere(page, now) {
+  await holdDate(page, now);
+  await page.evaluate(fixDate, now);
+}
+/** Runs in the page, so it is self-contained. */
+function fixDate(now) {
+  const Real = Date;
+  window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } };
 }
 
 /**
