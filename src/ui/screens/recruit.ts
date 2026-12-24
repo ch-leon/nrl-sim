@@ -6,6 +6,7 @@ import { missionFinds } from '../../systems/playerCareer';
 // Built on the DOM UI kit (src/ui/dom.ts). No Phaser imports.
 
 import { el, button, closeModal, guardDoubleTap, hintScroll, openModal, openScreen, RAIL_QUERY, segmented } from '../dom';
+import { settledRender } from '../settledRender';
 import { getState, stateInstallation, type GameState, type Player } from '../../core/state';
 import { headlineTrait, traitLabel } from '../../data/traits';
 import { bus } from '../../core/events';
@@ -448,7 +449,7 @@ interface SigningMotion { id: string; hold: SigningHold | null; stop?: () => voi
  * line (recruitFit). In Cards a tap on a card puts the sign bar where the dock was: the
  * fee from cash, the wage on the cap and the cap room after, who he'd start ahead of, and
  * Sign ▸, which plays the signing (the card stamps SIGNED and flies into the Squad tab). The
- * List keeps its rows and SIGN inline. Re-renders on every 'state:changed', so a signing or
+ * List keeps its rows and SIGN inline. Re-renders on 'state:changed' (settledRender), so a signing or
  * its Undo shows live. Idempotent: reopening replaces the open instance. A Bush Bus recruit
  * (#998) and the scouts' new faces (#994) are pinned first wherever they are listed.
  */
@@ -977,9 +978,10 @@ export function openRecruitScreen(): void {
     onRecruitClosed();
   }, 'recruit');
   render();
-  const off = bus.on('state:changed', render);
+  const { flush, stop } = settledRender(screen, render);
+  const offSigned = bus.on('player:signed', flush); // the signing's own motion reads the redrawn cards
   turned?.observe(list);
-  unsub = () => { off(); turned?.disconnect(); cancelSigningMotion(); };
+  unsub = () => { stop(); offSigned(); turned?.disconnect(); cancelSigningMotion(); };
 }
 
 /** Map a signPlayer failure reason to player-facing copy. */

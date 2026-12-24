@@ -98,7 +98,7 @@ No dice are rolled for this. The cap of four plays a half and the two-set cooldo
 
 Every family lands in the 52–56% band when the side has the IQ for it.
 
-- **Kicking comes down.** The first thing to try is limiting the kick-pass to tackle 5, which gave 54.5% in a trial.
+- **Kicking comes down.** The kick-pass goes on tackle 5 only, inside 20 m of the line. It was tackles 4 and 5 inside 25 m.
 - **Direct plays go up.** Like for like, block play gains about a metre less than an ordinary run (6.7 m against 7.7 m) and the inside ball gains nothing (5.9 m against 6.2 m). Taking both means more such runs: 5.7 a match instead of about 3.6. In a trial that pair won only 44.0%.
 - **Razzle is checked** once the rules above are in.
 - **Ordinary attacking shapes stay switched off for a side that carries plays**, as now. Two trials that switched them back on lowered three of the four families tested.
@@ -174,6 +174,21 @@ Flat 60-rated squads, home and away swapped. The old pick is the same code with 
 - **Each wide play now runs at least once every two matches.** The block shift comes off 45 to 46% of the time and makes 7.5 to 7.6 m a launch, against 32 to 37% and about 3.5 m for the few the old pick ran.
 - **It costs a clever Expansive side some points.** Over 3,000 matches a cell (these runs pooled with the reviewer's on fresh seeds), the points share at IQ 70 goes from 56.3% to 52.9%, a drop of 3.4 ± 1.25, which is more than luck. At IQ 60 it goes from 54.3% to 53.0%, a drop of 1.3 ± 1.25, which could still be luck. The half now shares launches with plays that make fewer metres than the cut-out. Both stay above the 51% target.
 - **Direct plays (1,000 matches a row):** the short-side raid goes from 0.46 to 0.86 launches a match in Balanced and from 0.45 to 0.84 in Tight. Points share is 47.2% in Balanced (47.0% before) and 46.4% in Tight (48.0% before), ±1.5. That is still below what the plays should be worth, and steps 4 and 5 look at it.
+
+### What step 4 measured ([#1816](https://github.com/ch-leon/nrl-sim/issues/1816))
+
+Kick-chase against the same side without plays, flat 60-rated squads, home and away swapped, on top of step 3. Points share:
+
+| | Tackles 4–5, inside 25 m (before) | Tackle 5, inside 25 m | Tackle 5, inside 20 m (now) |
+|---|---|---|---|
+| Both kicking plays, IQ 60 | 55.1% ±1.1 | 53.0% ±1.1 | 53.0% ±0.8 |
+| Both kicking plays, IQ 70 | 56.6% ±1.1 | 54.3% ±1.1 | 54.0% ±1.1 |
+| Kick-pass alone, IQ 60 | 56.5% ±1.1 | 56.1% ±0.8 | 54.3% ±0.8 |
+| Chip and chase alone, IQ 60 | 50.0% ±1.1 | not affected | not affected |
+
+- ±1.1 is 2,000 matches and ±0.8 is 4,000.
+- Tackle 5 on its own left the kick-pass alone on the 56% limit, so it also has to be closer to the line. Taking away the winger's chance under the ball (`plays.kickPassChase` 0) made no difference: 56.0% against 56.1% on the same 2,000 matches.
+- The kick-pass goes 0.77 times a match beside the chip (1.69 before) and 0.97 times on its own (1.91 before).
 
 ### The trial before the build
 
