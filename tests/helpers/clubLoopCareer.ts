@@ -2,7 +2,7 @@
 import { expect } from 'vitest';
 import { preparePack } from '../../src/content';
 import { bus, type Events } from '../../src/core/events';
-import { getState, setState, type GameState } from '../../src/core/state';
+import { getState, type GameState } from '../../src/core/state';
 import { advanceWeek, failedIntervalProblem, weekHeld } from '../../src/core/time';
 import { registerAllSystems } from '../../src/qa/soak';
 import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -11,6 +11,7 @@ import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
 import { drawEvent } from '../../src/systems/events';
 import { makeRng } from '../../src/utils/rng';
+import { restClubStories } from './clubStories';
 
 /** Sample both dice for deck coverage. A fixed career and week replay the same
  * mission preference, even when the ordinary event die changes (#1359).
@@ -20,11 +21,6 @@ export function sampleLeagueDraw(s: GameState, now: number, seed: number) {
   const leagueCareer = { ...competitions.leagueCareer!, scheduleSeed: seed };
   return drawEvent({ ...s, competitions: { ...competitions, leagueCareer } }, now, makeRng(seed));
 }
-
-/** The first club stories (#942). They join the weekly draw, so they are rested in these careers:
- *  the seeded mission scenarios keep the draws they were written around. Clear the cooldowns to deal them. */
-const CLUB_STORIES = ['twinTrial', 'bestMan', 'cursedJersey', 'luckyBoots', 'seatNumberOne', 'muralMixUp', 'pieTrial',
-  'fenceSigns', 'borrowedBoots', 'everybodysTipping'];
 
 export async function leagueCareer(seed = 42): Promise<void> {
   await preparePack('au');
@@ -36,9 +32,8 @@ export async function leagueCareer(seed = 42): Promise<void> {
   const entered = confirmLeagueEntry(preview.preview);
   if (!entered.ok) throw Error(entered.message);
   registerAllSystems();
-  const { eventDeck } = getState();
-  setState({ eventDeck: { ...eventDeck, cooldowns: { ...eventDeck.cooldowns,
-    ...Object.fromEntries(CLUB_STORIES.map(id => [id, 9_999])) } } });
+  // The seeded mission scenarios keep the draws they were written around.
+  restClubStories();
 }
 
 /** Play to registration week and enter before the draw. */

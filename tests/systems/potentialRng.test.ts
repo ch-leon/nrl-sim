@@ -1,6 +1,7 @@
 // The season RNG stream values were pinned with matches played on the 100m field.
 import '../helpers/stagedReplay';
 import '../helpers/onField100';
+import { restClubStories } from '../helpers/clubStories';
 import { BEFORE_RUNNING_LINES } from '../helpers/runningLines';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 // Stored ceilings and weekly player-page reads preserve the season RNG stream.
@@ -72,7 +73,9 @@ import { contractsEndingSoon } from '../../src/systems/contracts';
 // Goal-line defence (#1629, revision 44) moves it again with BIFF on.
 // Morale on match day (revision 50) moves the main stream to 3782523015; with morale.swing
 // at 0 the earlier pin still holds, and so do the pins under it.
-const MAIN_SEED_AFTER_SEASON = 3782523015;
+// The first ten club stories (#942) deal this career other decisions and move the main stream
+// to 1950957202 (was 3782523015). The older reference seasons below rest them, and their pins stay.
+const MAIN_SEED_AFTER_SEASON = 1950957202;
 const BEFORE_MORALE = 1950957202;
 const BEFORE_BIFF = 3782523015;
 const NO_BIFF = { 'scuffle.high': 0, 'scuffle.bigHit': 0, 'scuffle.ruck': 0 };
@@ -91,12 +94,13 @@ describe('the rng stream (#369)', () => {
   it.each([0, 1])('weekly potential and dot reads preserve the season stream with habit AI=%i', (ai) => {
     const restore = applyTuning({ 'counters.ai.on': ai });
     try {
-      const season = (readPages: boolean) => {
+      const season = (readPages: boolean, stories = false) => {
         bus.clear();
         createNewGame('Rng', 1);
         // Compare with the same automatic point policy the historical pins used.
         setState({ settings: { ...getState().settings, spendPointsMyself: false } });
         initLeague(getState());
+        if (!stories) restClubStories();
         registerAllSystems();
         let looked = 0;
         if (readPages) registerTickHook('test-look', TICK_ORDER.autosave, () => {
@@ -109,8 +113,8 @@ describe('the rng stream (#369)', () => {
         advanceWeeks(WEEKS_PER_SEASON);
         return { looked, season: getState().season, seed: getState().rngSeed };
       };
-      const control = season(false);
-      const viewed = season(true);
+      const control = season(false, true);
+      const viewed = season(true, true);
       expect(control.season).toBe(2);
       expect(viewed.season).toBe(2);
       expect(viewed.looked).toBe(WEEKS_PER_SEASON);

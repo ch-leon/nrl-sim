@@ -10,10 +10,9 @@ import { getState, type GameState, type PendingEvent } from '../../src/core/stat
 import { bus } from '../../src/core/events';
 import { EVENTS } from '../../src/config';
 import { makeRng } from '../../src/utils/rng';
+import { CLUB_STORIES as STORIES } from '../helpers/clubStories';
 import type { FacilityDefId } from '../../src/data/facility';
 
-const STORIES = ['twinTrial', 'bestMan', 'cursedJersey', 'luckyBoots', 'seatNumberOne', 'muralMixUp', 'pieTrial',
-  'fenceSigns', 'borrowedBoots', 'everybodysTipping'];
 const card = (id: string): EventCardDef => cardById(id)!;
 
 beforeEach(() => bus.clear());
