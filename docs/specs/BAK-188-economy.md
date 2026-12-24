@@ -314,6 +314,8 @@ burn (wages ×1.15, running costs ×1.2 and the soak manager signing while its w
 stays above −$3,000), not the small lines.
 
 **Prize, grant and the Easy gate (season pass after N12, retuned after #307).**
+*The gate factor is gone (24 Dec 2026, #836): League match pay comes from `matchCashQuote`,
+which never read it. The prize factor still scales the board grant. The rest is the record.*
 `DIFFICULTY.*.prize` scales finals prize money and the board's cash grant together
 (Easy ×0.85, Normal ×1, Hard ×1.2) and `DIFFICULTY.*.gate` scales gate receipts
 (Easy ×0.96, Normal and Hard ×1). Normal's gate still follows reputation, form and the

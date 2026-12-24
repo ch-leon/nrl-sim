@@ -181,14 +181,12 @@ export interface DifficultyMultipliers {
    * × Classic finals payouts and board grant quotes (board.ts).
    */
   prize: number;
-  /** Legacy gate multiplier. League venue payments use matchCashQuote. */
-  gate: number;
 }
 
 export const DIFFICULTY: Record<Difficulty, DifficultyMultipliers> = {
-  easy: { startingMoney: 1.5, wages: 0.9, injuryRate: 0.7, rivalEdge: -2, startRating: 4, overhead: 0.8, prize: 0.85, gate: 0.96 },
-  normal: { startingMoney: 1, wages: 1, injuryRate: 1, rivalEdge: 0, startRating: 0, overhead: 1, prize: 1, gate: 1 },
-  hard: { startingMoney: 0.75, wages: 1.15, injuryRate: 1.4, rivalEdge: 0.5, startRating: -4, overhead: 1.2, prize: 1.2, gate: 1 },
+  easy: { startingMoney: 1.5, wages: 0.9, injuryRate: 0.7, rivalEdge: -2, startRating: 4, overhead: 0.8, prize: 0.85 },
+  normal: { startingMoney: 1, wages: 1, injuryRate: 1, rivalEdge: 0, startRating: 0, overhead: 1, prize: 1 },
+  hard: { startingMoney: 0.75, wages: 1.15, injuryRate: 1.4, rivalEdge: 0.5, startRating: -4, overhead: 1.2, prize: 1.2 },
 };
 
 /** Whole dollars after a difficulty factor. ×1 leaves an integer amount unchanged. */
