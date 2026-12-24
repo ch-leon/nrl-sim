@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-21
+Last updated: 2026-12-24
 
 Status checked against GitHub on 7 Nov 2026. Merged tooling is not the same as a
 live gameplay change; work still open below has not shipped.
@@ -255,6 +255,12 @@ turning these into new work:
 
 Source: Leon. Approval and delivery status are stated per item; an approved
 direction does not mean its implementation has shipped.
+
+**[Caller C remembers your players](../specs/caller-c-commentary.md) · 24 December 2026.**
+Leon chose the Straight Cooked caller and a player's first career try, once across all divisions.
+The proposed trial adds a try in game 100 and a hat-trick. Compare complete lines with joined
+names, then check the [15-clip pilot](../superpowers/plans/2026-12-24-caller-c.md) on phones.
+Coverage, download options and public rollout depend on listening and performance results.
 
 **Career opportunities (approved 16 Nov 2026; foundation execution started earlier).**
 The [v0.2 design](../specs/career-opportunities.md) and

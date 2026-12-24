@@ -6,6 +6,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **24 December 2026 · Direction selected by Leon.** [Caller C and first career try](../../../specs/caller-c-commentary.md#what-a-coach-should-hear). Use the Straight Cooked audition as the voice reference. A first try belongs to the recorded career across all clubs and divisions. Trial named milestones and trim content if performance suffers. Pilot budgets and release settings remain proposals.
+
 - **23 December 2026 · Approved for implementation.** Players wear [hats, glasses, piercings, face paint and wilder hair](../../../plans/2026-12-chibi-art-and-animation.md#squad-portrait-review) from outside the usual rugby gear. Leon kept 51 of 57 trial looks and chose "heaps", about eight players in ten. Heart sunnies, the nose and lip studs, white zinc, the chinstrap and the dyed bushranger were dropped. The looks are cosmetic and free: they are not gear, and nothing sells or unlocks them. [#1768](https://github.com/ch-leon/nrl-sim/pull/1768)
 
 - **23 December 2026 · Approved (Leon).** [Sound effects are CC0 recordings](sound-effects-are-cc0-recordings.md), not synthesised in code. Leon has listened and is happy, with the catch of a kick redone after his first listen.

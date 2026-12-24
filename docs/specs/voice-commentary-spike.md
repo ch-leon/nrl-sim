@@ -1,5 +1,7 @@
 # Spoken match commentary spike (#981)
 
+[Caller C and player milestones](caller-c-commentary.md) is the proposed follow-up from 24 December 2026. The modes below describe the existing experiment.
+
 Open **Settings → Developer settings → Experiments → Spoken match commentary**.
 The choice takes effect at the next watched match. Reset all returns it to Off.
 
