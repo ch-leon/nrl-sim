@@ -75,6 +75,14 @@ the weekly XP calculation. Rival development can lower even a young
 player’s Stamina, so only compare today’s bar with the award while his
 spell at the club remains unbroken and he is under 31.
 
+[The fans pick](club-mini-missions.md#the-fans-pick) freezes three votes.
+Each needs a different reserve, a real displaced starter in the saved sheets
+and its own week from the next three League games. Every honoured vote has
+exactly one episode, matching the run’s log, fixture, score and voted spot. A
+first involvement needs a known act, a possible clock and, for an offload
+only, a named receiver who was at the club for that game. Episodes outlive the log. They then answer to the
+player’s club spells and the archived draw.
+
 ## Outcomes
 
 | Outcome | Handling |

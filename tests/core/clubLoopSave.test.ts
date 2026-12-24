@@ -13,6 +13,8 @@ import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { leagueSlotState } from '../helpers/leagueSlot';
 import { supporterSnags } from '../../src/systems/clubLoop';
+import { sponsorUnlocked } from '../../src/systems/sponsors';
+import { acceptVotes, drawVotes, game, honour, nextGame } from '../helpers/miniMissionTelevision';
 
 installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
@@ -133,4 +135,23 @@ it('pays each settled League slot once, saved with its marker (#965)', async () 
   expect(getState().clubLoop).toEqual(paid);
   // The settled slots were autosaved with the balances and the marker together.
   expect(JSON.parse(bytes.get(slotKey(1))!).clubLoop).toEqual(paid);
+});
+
+it('saves the fan documentary, its supporters and the new sponsor talks together (#1363)', async () => {
+  await drawVotes();
+  acceptVotes();
+  honour();
+  game();
+  nextGame();
+  honour();
+  setState({ reputation: 44 });
+  const before = getState();
+  expect(sponsorUnlocked(before, 'studsAndDuds')).toBe(false);
+  const s = game();
+  const saved = JSON.parse(bytes.get(slotKey(1))!);
+  expect(saved.miniMissions.episodes).toHaveLength(2);
+  expect(saved.reputation).toBe(s.reputation);
+  expect(saved.finance[0].events - before.finance[0].events).toBe(5000);
+  expect(saved.clubLoop.supporters.reached).toContain('gotASong');
+  expect(sponsorUnlocked(s, 'studsAndDuds')).toBe(true);
 });

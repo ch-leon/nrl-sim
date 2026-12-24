@@ -97,15 +97,18 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //   npm run e2e:webkit -- --group text              (one CI shard: match, text, screens, portrait;
 //                                                    see GROUPS at the end of this file)
 //
-// WebKit comes from WEBKIT_PATH or playwright-core's browser registry
-// (PLAYWRIGHT_BROWSERS_PATH); CI fetches it with `playwright-core install --with-deps webkit`.
+// WebKit comes from WEBKIT_PATH or the browser registry (PLAYWRIGHT_BROWSERS_PATH) of
+// playwright-core-webkit: a newer playwright-core, for WebKit only. The WebKit in 1.56.1
+// crashes mid-test (#1800), and 1.66.1 draws the club about a third slower in the QA
+// runner's Chrome, so the Chrome scripts keep playwright-core. Both packages claim the
+// `npx playwright-core` command: install WebKit through this one's own cli.js, as CI does.
 import { runCardMotion } from './e2e-webkit/screens/cardMotion.mjs';
 import { runFormerDerby } from './e2e-webkit/screens/derby.mjs';
 import { runUnlocks } from './e2e-webkit/screens/unlocks.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { webkit, chromium } from 'playwright-core';
+import { webkit, chromium } from 'playwright-core-webkit';
 import { argv, SIZES, log, startServer, stopServer } from './e2e-webkit/common.mjs';
 import { runSize } from './e2e-webkit/portrait/size.mjs';
 import { runPortrait } from './e2e-webkit/portrait/portrait.mjs';

@@ -545,7 +545,7 @@ const paths: Record<MiniMissionKind, [string, string]> = {
 
 const a = { id: 'a', name: 'Ezra' }, b = { id: 'b', name: 'Mick' };
 function run(kind: MiniMissionKind): MiniMissionRun {
-  const vote = {reserveId: a.id, starterId: b.id, slot: 8};
+  const vote = {reserveId: a.id, starterId: b.id, slot: 8, week: 3};
   const h = header(kind, {season:1, clubId:'player', week:2});
   const terms: Record<MiniMissionKind, MiniMissionTerms> = {
     unhappyTalk: {...h, kind:'unhappyTalk', people:[a,b], profile:'forwards', slot:8},
