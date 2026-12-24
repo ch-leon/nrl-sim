@@ -24,8 +24,11 @@ case "$mode" in
     ;;
   install)
     compgen -G "$dir/*.deb" > /dev/null || { echo "no saved packages in $dir"; exit 1; }
-    # apt refuses, and changes nothing, if a package is missing or older than the machine's own.
-    sudo apt-get install -y --no-install-recommends "$(realpath "$dir")"/*.deb
+    # With no sources apt only knows these files. Otherwise it prefers the mirror's copy of the same
+    # version and downloads it. It refuses, and changes nothing, if a package is missing or older
+    # than the machine's own.
+    sudo apt-get install -y --no-install-recommends \
+      -o Dir::Etc::sourcelist=/dev/null -o Dir::Etc::sourceparts=/dev/null "$(realpath "$dir")"/*.deb
     ;;
   *) echo "unknown mode: $mode" >&2; exit 2 ;;
 esac
