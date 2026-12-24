@@ -429,9 +429,10 @@ export const PLAYER_CSS = `
 .nrl-player-stats :is(.nrl-spend-plus, .nrl-spend-capped) { grid-area: 2 / 2; }
 .nrl-player-stats .nrl-stat-value { grid-area: 2 / 1; }
 /* The help button is the whole tile; its ? sits beside the number, where the + goes while spending. */
-.nrl-player-stats .nrl-stat-tile { position: relative; }
+.nrl-player-stats .nrl-stat-tile { position: relative; cursor: pointer; }
+.nrl-player-stats .nrl-stat-tile > :is(.nrl-stat-label, .nrl-stat-value, .nrl-stat-bar, .nrl-spend-capped) { position: relative; z-index: 1; }
 .nrl-btn.nrl-stat-help { position: absolute; inset: 0; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 14px; background: none; box-shadow: none; color: transparent; }
-/* It lies over the number, so no press or hover may fill it. */
+/* It is the whole tile, so no press or hover may fill it. */
 .nrl-btn.nrl-stat-help:active:not(:disabled) { background: none; transform: none; }
 @media (hover: hover) and (pointer: fine) { .nrl-btn.nrl-stat-help:hover:not(:disabled) { background: none; } }
 .nrl-stat-help::after { content: '?'; position: absolute; right: 10px; top: 50%; width: 1.25rem; height: 1.25rem; margin-top: -0.5rem; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--nrl-line); display: grid; place-items: center; font-size: 0.75rem; line-height: 1; color: var(--nrl-text-2); }
@@ -825,12 +826,15 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         const tile = statTile({ ...st, label: st.focus ? `${st.label} · Training` : st.label });
         tile.classList.add('nrl-statrow');
         const open = helpFor === st.key;
-        const help = button('?', () => {
+        const toggle = (): void => {
           helpFor = open ? null : st.key;
           render();
           content.querySelector<HTMLElement>(`[data-stat-help="${st.key}"]`)?.focus({ preventScroll: true });
           if (helpFor) content.querySelector<HTMLElement>('[data-stat-help-text]')?.scrollIntoView({ block: 'nearest' });
-        }, { class: 'nrl-stat-help' });
+        };
+        const help = button('?', toggle, { class: 'nrl-stat-help' });
+        // The words and the bar lie over the button, so a tap on them is the tile's; the + and the ? take their own.
+        tile.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest?.('button')) toggle(); });
         help.setAttribute('data-stat-help', st.key);
         help.setAttribute('aria-label', `What ${st.label} does for a ${p.position}`);
         help.setAttribute('aria-expanded', String(open));
