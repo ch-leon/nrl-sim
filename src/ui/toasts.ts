@@ -414,7 +414,10 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean;
       dockLeft: play && play.width > 0 ? dock.getBoundingClientRect().left : 0,
       toastH: 0,
     });
-    setLane('dock', g.left === null ? '' : `left: ${g.left}px; width: ${g.width}px; transform: none; justify-content: flex-start;`);
+    // The launch demo's prompt (finalsGuide.ts) is in this lane's place too, and it says what to do next: sit above it.
+    const guide = document.querySelector('.gf-guide:not([hidden])')?.getBoundingClientRect();
+    const above = guide && guide.height > 0 ? `bottom: ${Math.ceil(window.innerHeight - guide.top) + TOAST_LIFT_GAP}px;` : '';
+    setLane('dock', above + (g.left === null ? '' : `left: ${g.left}px; width: ${g.width}px; transform: none; justify-content: flex-start;`));
     const toastRect = shown?.getBoundingClientRect();
     const toastH = toastRect?.height ?? 0;
     // Bottom action bars can't scroll around the toast. Lift those sheets as we do for the install hint

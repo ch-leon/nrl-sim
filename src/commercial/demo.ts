@@ -78,6 +78,11 @@ function readFirstRun(): FirstRun | null {
   return firstRun;
 }
 
+/** The careers on the record. A damaged one lists only what can be read: a rename reads it in the public build too. */
+function recorded(run: FirstRun | null): FirstRun['slots'] {
+  return Array.isArray(run?.slots) ? run.slots.filter((s) => !!s) : [];
+}
+
 /** The record as it is now: another tab may have renamed a club since this one read it. Unreadable, what this tab has. */
 function latestFirstRun(): FirstRun | null {
   const kept = readFirstRun();
@@ -113,7 +118,7 @@ export function setDemoSlot(slot: number): void {
 /** Whether the career in `slot` was on the device before the commercial build: the same slot, the same club. */
 export function isGrandfathered(slot: number, state: Pick<GameState, 'clubName'>): boolean {
   if (!GRANDFATHER_EXISTING_SAVES) return false;
-  const listed = (run: FirstRun | null): boolean => run?.slots?.some((s) => s.slot === slot && s.clubName === state.clubName) === true;
+  const listed = (run: FirstRun | null): boolean => recorded(run).some((s) => s.slot === slot && s.clubName === state.clubName);
   return listed(readFirstRun()) || listed(latestFirstRun());
 }
 
@@ -128,8 +133,9 @@ export function keepGrandfathered(state: Pick<GameState, 'clubName' | 'prologue'
   if (careerNamespace() || state.prologue) return true;
   if (!isGrandfathered(activeSlot, state)) return true;
   const run = latestFirstRun()!;
-  if (run.slots.some((s) => s.slot === activeSlot && s.clubName === clubName)) return true;
-  const next: FirstRun = { ...run, slots: [...run.slots, { slot: activeSlot, clubName }] };
+  const slots = recorded(run);
+  if (slots.some((s) => s.slot === activeSlot && s.clubName === clubName)) return true;
+  const next: FirstRun = { ...run, slots: [...slots, { slot: activeSlot, clubName }] };
   try {
     const storage = commercialStorage();
     const raw = JSON.stringify(next);

@@ -181,7 +181,7 @@ describe.each([['Kit & colours', viaKit], ['a names file', viaNamesFile]] as con
 
   it('with the flag off, a rename writes nothing for a career that isn’t on the record', () => {
     __setCommercial(false);
-    for (const raw of [undefined, '{}', 'not json', JSON.stringify({ at: 1, slots: [{ slot: 2, clubName: 'Old Mates' }] })]) {
+    for (const raw of [undefined, '{}', 'null', '{"slots":{}}', '{"slots":"x"}', '{"slots":[null]}', 'not json', JSON.stringify({ at: 1, slots: [{ slot: 2, clubName: 'Old Mates' }] })]) {
       if (raw === undefined) storage.map.delete(FIRST_RUN_KEY);
       else storage.map.set(FIRST_RUN_KEY, raw);
       reload();
