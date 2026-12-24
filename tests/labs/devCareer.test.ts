@@ -7,7 +7,7 @@ import {
 } from '../../src/core/save';
 import { createNewGame, getState, hasCareer, loadState, setState, SAVE_VERSION } from '../../src/core/state';
 import { careerNamespace, setCareerNamespace, type StorageLike } from '../../src/core/storage/local';
-import { DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, DEVICE_ID_KEY, LABS_KEY, liveMatchKey, saveMetaKey, slotKey } from '../../src/core/storageKeys';
+import { DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, DEVICE_ID_KEY, LABS_KEY, liveMatchKey, saveMetaKey, SHORT_RUN_KEY, slotKey } from '../../src/core/storageKeys';
 import { checksumOf, parseMeta } from '../../src/core/storage/meta';
 import { clearLiveMatch, writeLiveMatch } from '../../src/systems/liveMatchRecord';
 import {
@@ -431,4 +431,18 @@ describe('analytics stays off for a real developer session, not for the Settings
     expect(labsVisible()).toBe(true);
     expect(labsBlocksAnalytics()).toBe(true);
   });
+});
+
+it('the short run goes in and out the same way, and leaves none of its own record behind', () => {
+  normalCareer();
+  const before = storage.dump(isNormal);
+  expect(enterTestCareer(deps(), 'short-run')).toEqual({ ok: true });
+  expect(testCareer()).toMatchObject({ preset: 'short-run', fresh: true });
+  __unlockSaves();
+  __setLabs(null);
+  expect(bootCareerNamespace()).toMatchObject({ preset: 'short-run', fresh: true });
+  storage.setItem(DEV_TEST_PREFIX + SHORT_RUN_KEY, '{"version":1}');
+  expect(returnToNormalCareer(deps())).toEqual({ ok: true });
+  expect(storage.getItem(DEV_TEST_PREFIX + SHORT_RUN_KEY)).toBeNull();
+  expect(storage.dump(isNormal)).toEqual(before);
 });

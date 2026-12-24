@@ -268,6 +268,8 @@ export interface LivePlaybackOptions {
   injuryRate?: number;
   /** The difficulty's edge to the rival, after the rating spread (N12.2); absent on Normal. */
   difficultyEdge?: DifficultyEdge;
+  /** Share of the rating gap this match keeps; absent: RATING.spread. */
+  ratingSpread?: number;
   calls: CallInput[];
   /** Plan changes at the breaks so far (N11); a resumed match brings its own. */
   plans?: PlanInput[];
@@ -423,7 +425,7 @@ export class LivePlayback {
     this.highlights = new HighlightCalls(opts.seed);
     this.commentator = new Commentator(opts.seed, { home: home.name, away: away.name }, { home, away }, { knockout: !!opts.knockout });
     // Exactly the sim runMatch would play: same sheets, seed, weather, injury rate, difficulty and calls.
-    const simOpts: LiveOptions = { touchJudges: true, ...(opts.scuffles ? { scuffles:opts.scuffles } : {}), weather: opts.weather, calls: opts.calls, plans: this.plans, controls: this.controls, ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}), ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}), ...(opts.aiCoach?.length ? { aiCoach: opts.aiCoach } : {}), ...(opts.aiRival ? { aiRival: opts.aiRival } : {}), ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}), ...(opts.goldenPoint ? { goldenPoint: true } : {}) };
+    const simOpts: LiveOptions = { touchJudges: true, ...(opts.scuffles ? { scuffles:opts.scuffles } : {}), weather: opts.weather, calls: opts.calls, plans: this.plans, controls: this.controls, ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}), ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}), ...(opts.ratingSpread !== undefined ? { ratingSpread: opts.ratingSpread } : {}), ...(opts.aiCoach?.length ? { aiCoach: opts.aiCoach } : {}), ...(opts.aiRival ? { aiRival: opts.aiRival } : {}), ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}), ...(opts.goldenPoint ? { goldenPoint: true } : {}) };
     this.simOpts = simOpts;
     // The coach's specials wait for his call in a match he is watching (specials.md, rule 7): a marker in the
     // call list, so a resume, a replay, Skip and a Flag code all play them the same. A resumed match brings its own.
@@ -1084,6 +1086,7 @@ export class LivePlayback {
       ...(this.plans.length ? { plans: this.plans.map((p) => ({ ...p, tactics: { ...p.tactics } })) } : {}),
       ...(o.injuryRate !== undefined ? { injuryRate: o.injuryRate } : {}),
       ...(o.difficultyEdge ? { difficultyEdge: o.difficultyEdge } : {}),
+      ...(o.ratingSpread !== undefined ? { ratingSpread: o.ratingSpread } : {}),
       ...(o.aiCoach?.length ? { aiCoach: o.aiCoach } : {}),
       ...(o.aiRival ? { aiRival: o.aiRival } : {}),
       ...(o.breakRuleSides?.length ? { breakRuleSides: o.breakRuleSides } : {}),

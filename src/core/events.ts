@@ -57,6 +57,8 @@ export interface LiveMatchData {
   knockout?: boolean;
   /** The difficulty's edge to the rival, after the rating spread (N12.2); absent on Normal. */
   difficultyEdge?: DifficultyEdge;
+  /** Share of the rating gap this match keeps; absent on every career match (labs/shortRun sets it). */
+  ratingSpread?: number;
 }
 
 /** Event name -> payload type map (verbatim from ARCHITECTURE §5). */
