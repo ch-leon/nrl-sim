@@ -926,7 +926,11 @@ export class AudioEngine {
     this.unsubs.push(bus.on('match:play-called', () => this.playSfx('playCalled')));
     this.unsubs.push(bus.on('match:play-hit', ({ how }) => {
       if (how === 'miss') this.playSfx('miss', { gain: 0.35 });
-      else this.setCrowdBase(crowdLevel(this.ballX, this.momentum), playHitSwell(how));
+      else {
+        this.setCrowdBase(crowdLevel(this.ballX, this.momentum), playHitSwell(how));
+        // A clean break sends the same whoosh this tick: SFX_GAP plays it once. A try has its own roar.
+        if (how !== 'try') this.playSfx('whoosh');
+      }
     }));
     this.unsubs.push(bus.on('ui:notify', () => this.playSfx('click')));
     this.unsubs.push(

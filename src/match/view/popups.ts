@@ -19,7 +19,7 @@ export interface Popup {
   ms: number;
   /** Third line: the special skill that fired ("DANCING FEET II"), in the trait colour. */
   trait?: string;
-  /** A set play just called (#825): the word snaps in. The layer drops the snap under reduced motion. */
+  /** A set play just called, or coming off (#825): the word snaps in. The layer drops the snap under reduced motion. */
   punch?: boolean;
   /** A play that broke down (#825): the same word, drawn quieter. */
   muted?: boolean;
@@ -140,6 +140,14 @@ const KICK_WORDS: Readonly<Record<string, string>> = {
  */
 export function callPaidPopup(result: string): Popup {
   return { word: "COACH'S CALL!", sub: result.toUpperCase(), tone: 'attack', big: false, ms: POPUP_BIG_MS };
+}
+
+/**
+ * A half break (#638) has no shout of its own. Off the play the coach called it is the moment
+ * he called it for (#825), so it gets the clean break's word.
+ */
+export function playBreakPopup(player: string | undefined): Popup {
+  return { word: WORDS['line-break']!.word, sub: surnameOf(player).toUpperCase(), tone: 'attack', big: true, ms: POPUP_BIG_MS, punch: true };
 }
 
 export function surnameOf(name: string | undefined): string {
