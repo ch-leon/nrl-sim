@@ -60,7 +60,7 @@ import { episodeText } from '../../systems/miniMissions/television';
 import { xpText, focusLabel, spendPoint, spendPointBlock, spendSquadPoint } from '../../systems/training';
 import { LINEUP_SLOTS, commitLineup, effectiveRating, resolveLineup, setCaptain, setKicker, learningProp, statsAt } from '../../systems/lineup';
 import { kickerAndCaptain } from '../../match/league/sheets';
-import { potentialText } from '../../systems/potential';
+import { potentialView, potentialViewText } from '../../systems/scouting';
 import { renamePlayer } from '../../systems/rename';
 import { nameField, renameButton } from '../rename';
 import { awayPlayerIds, campDisposalProblem } from '../../systems/playerAssignments';
@@ -301,6 +301,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
   const clock = careerActionClock(state);
   p = contractActionView(state, p);
   const squad = ctx.kind === 'squad';
+  const known = potentialView(state, p).exact;
   const headline = headlineTrait(p.position, p.traits);
   const queuedDeal = p.deal?.renewal;
   const annual = clock.structural ? activeSalary(p, clock.season) : p.deal?.salary ?? salaryDemand(p);
@@ -327,7 +328,8 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
       label: key === 'footyIQ' ? activePack().vocab.iqStat : STAT_LABELS.find(([k]) => k === key)![1],
       value: Math.round(p.stats[key]),
       key,
-      ceiling: Math.round(p.ceilings[key] ?? p.stats[key]),
+      // Under scout fog the ceilings would add up to his exact potential (#544).
+      ...(known ? { ceiling: Math.round(p.ceilings[key] ?? p.stats[key]) } : {}),
       focus: squad && focus === key,
     })),
     trainingFocus: squad ? focusLabel(focus) : null,
@@ -357,7 +359,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
       ? { games: p.seasonStats.games, tries: p.seasonStats.tries, tackles: p.seasonStats.tackles, lineBreaks: p.seasonStats.lineBreaks }
       : squad ? { games: 0, tries: 0, tackles: 0, lineBreaks: 0 } : null,
     career: p.career ?? null,
-    potential: potentialText(p),
+    potential: potentialViewText(state, p),
     actions: playerActions(p, ctx, state),
   };
 }

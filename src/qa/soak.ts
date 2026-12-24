@@ -12,7 +12,7 @@ import { createNewGame, FINANCE_LINES, getState, loadState, setState, type Finan
 import { advanceWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../core/time';
 import { bus, type Events } from '../core/events';
 import { migrateState, MIGRATIONS } from '../core/save';
-import { CAREER_SCORE_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION } from '../core/saveVersions';
+import { CAREER_SCORE_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION } from '../core/saveVersions';
 import { EVENTS, ON_FIELD, SEASON_ROUNDS, SQUAD_CAP, WEEKS_PER_SEASON, type Difficulty } from '../config';
 import { finalsSeeds, initLeague, isFinalsRound } from '../systems/fixtures';
 import { registerGameSystems } from '../systems/registerGameSystems';
@@ -401,6 +401,8 @@ export function checkState(s: GameState): string[] {
 export function asOldSave(s: GameState, version: number): Record<string, unknown> {
   const raw = JSON.parse(JSON.stringify(s)) as Record<string, unknown> & GameState;
   const out: Record<string, unknown> = raw;
+  // The squad behind each League title arrives in v66 (#578).
+  if (version < TITLE_SQUAD_SAVE_VERSION) for (const row of raw.history) if (row.league) delete row.league.titleSquad;
   if (version < MINI_MISSIONS_SAVE_VERSION) delete out.miniMissions;
   if (version < ECONOMY_SINKS_SAVE_VERSION && raw.clubLoop?.sponsors) {
     // Sponsor renewals and the Skills Camp record arrive in v65 (#1308).

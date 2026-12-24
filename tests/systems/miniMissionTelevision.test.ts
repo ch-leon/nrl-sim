@@ -14,6 +14,7 @@ import { miniMissionBooking, settleMiniMissions } from '../../src/systems/miniMi
 import { episodeText } from '../../src/systems/miniMissions/television';
 import { validMiniMissions } from '../../src/systems/miniMissions/validation';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
+import { settledMoments } from '../../src/systems/rewardMoments';
 import { playSlot } from '../helpers/clubLoopCareer';
 import { acceptVotes, active, beau, drawVotes, game, honour, nextGame, rafe, reece, terms, veto, votesQuote, zane } from '../helpers/miniMissionTelevision';
 import { reload } from '../helpers/miniMissionMentoring';
@@ -34,6 +35,9 @@ function sell(p: Player) {
   if (!move.ok) throw Error(move.message);
   return move.state;
 }
+
+/** The win or miss card for the programme that this settlement closed. */
+const card = (before: GameState, after: GameState) => settledMoments(before,after).find(m => m.id.startsWith('mini:'));
 
 describe('The fans pick (#1363)', () => {
   it('publishes three real reserves, the starters they displace and the next three League games', async () => {
@@ -101,6 +105,8 @@ describe('The fans pick (#1363)', () => {
     expect(done.miniMissions.results[0]).toMatchObject({phase:'complete',won:2,used:3,reason:expect.stringMatching(/\$5,000.*\+180 supporters/)});
     expect(events(done)-events(before)).toBe(5000);
     expect(paid).toMatchObject([{delta:5000,booked:true}]);
+    expect(card(before,done)).toMatchObject({outcome:'won',why:'The documentary went to air.',
+      prizes:[{value:'$5,000',label:'programme fee'},{value:'+180',label:'supporters'}]});
     // The same settlement reaches 1,800 supporters, so talks with the sports store open.
     expect(before.clubLoop.supporters.reached).not.toContain('gotASong');
     expect(done.clubLoop.supporters.reached).toContain('gotASong');
@@ -131,6 +137,8 @@ describe('The fans pick (#1363)', () => {
     expect(end.miniMissions.results[0]).toMatchObject({phase:'ended',won:0,used:2});
     expect(events(end)).toBe(events(before));
     expect(end.miniMissions.episodes).toBeUndefined();
+    expect(card(before,end)).toMatchObject({outcome:'missed',why:end.miniMissions.results[0].reason,
+      prizes:[{value:'$5,000'},{label:'supporters'}]});
   });
 
   it('only counts the voted man in the voted spot', async () => {
@@ -183,6 +191,7 @@ describe('The fans pick (#1363)', () => {
     const done = game(0,60);
     expect(done.miniMissions.results[0].reason).toMatch(/\$5,000 · \+90 supporters/);
     expect(done.reputation).toBeLessThanOrEqual(100);
+    expect(card(before,done)!.prizes[1].value).toBe('+90');
     expect(events(done)-events(before)).toBe(5000);
   });
 

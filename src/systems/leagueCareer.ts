@@ -78,7 +78,9 @@ export function closeLeagueSeason(state: GameState, previousMissions = state.min
     ...(next.roguelite && !next.roguelite.libraryEarned ? {roguelite: {...next.roguelite, libraryEarned: true}} : {}),
     history: next.history.map(h => h.season === state.season ? {...h, league: {
     ...leagueHistoryFacts(close, instance, own.leagueId, state.clubId), ...(titlePrize ? {titlePrize} : {}),
-    ...(series ? {championsSeries: series} : {})}, review} : h),
+    ...(series ? {championsSeries: series} : {}),
+    // The title is decided in this last interval, when nobody can join or leave.
+    ...(outcome.premiership && next.squad.length ? {titleSquad: next.squad.map((p): [string, string] => [p.id, p.name])} : {})}, review} : h),
     competitions: {...c, leagueCareer: {...progress, phase: 'next-season-choice', close,
       access: leagueAccessFromClose(progress, close, c.world, c.instances)},
     calendar: {...calendar, status: 'awaiting-next-season', elapsedIntervals: close.endingInterval}}};

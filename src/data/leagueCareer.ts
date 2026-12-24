@@ -82,6 +82,9 @@ export interface LeagueHistoryFacts {
   /** Absence means no award was recorded, including titles closed before this rule. */
   titlePrize?: LeagueTitlePrizeReceipt;
   championsSeries?: ChampionsSeriesResult;
+  /** Everyone registered when the club won this title, as [id, name] to keep saves small (#578).
+   * Absent for a title won before v66. */
+  titleSquad?: [id: string, name: string][];
   final?: { fixtureId: string; homeId: string; awayId: string; result: CompetitionResult };
   lastPlayerFinal?: {fixtureId: string; stageId: string; stageName: string; round: number; slot: number;
     homeId: string; awayId: string; result: CompetitionResult};
@@ -166,6 +169,8 @@ export function leagueHistoryFacts(close: LeagueCloseFacts, instance: Competitio
 const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const keys = (v: Record<string, unknown>, allowed: readonly string[]): boolean => Object.keys(v).every(k => allowed.includes(k));
 const integer = (v: unknown, min = 1): v is number => Number.isSafeInteger(v) && (v as number) >= min;
+const validTitleSquad = (v: unknown): boolean => Array.isArray(v) && v.length > 0
+  && v.every(p => Array.isArray(p) && p.length === 2 && p.every(text)) && new Set(v.map(p => p[0])).size === v.length;
 function canonical(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(canonical);
   if (!record(v)) return v;
@@ -408,7 +413,7 @@ export function validateLeagueHistory(state: GameState, format: number = state.v
     const h = row.league;
     if (!record(row) || !keys(row, ['season', 'ladderPosition', 'premiership', 'wins', 'losses', 'draws', 'pointsFor', 'pointsAgainst', 'topScorer', 'review', 'league'])
       || row.season !== index + 1 || typeof row.premiership !== 'boolean' || !integer(row.ladderPosition)
-      || !record(h) || !keys(h, ['closeId', 'leagueId', 'instanceId', 'startInterval', 'endingInterval', 'slotCount', 'fieldSize', 'regularRounds', 'finalsSize', 'minorPremierId', 'championId', 'final', 'lastPlayerFinal', 'titlePrize', 'championsSeries'])
+      || !record(h) || !keys(h, ['closeId', 'leagueId', 'instanceId', 'startInterval', 'endingInterval', 'slotCount', 'fieldSize', 'regularRounds', 'finalsSize', 'minorPremierId', 'championId', 'final', 'lastPlayerFinal', 'titlePrize', 'championsSeries', 'titleSquad'])
       || h.closeId !== leagueCloseId(c.world.profile.id, row.season) || !c.world.divisions.some(d => d.id === h.leagueId)
       || h.instanceId !== `${c.world.profile.id}:${h.leagueId}:s${row.season}:i0`
       || h.startInterval !== endingInterval || !integer(h.slotCount) || h.endingInterval !== endingInterval + h.slotCount
@@ -480,13 +485,14 @@ export function validateLeagueHistory(state: GameState, format: number = state.v
       if (!Number.isSafeInteger(prizeTotal) || booked === null || (booked ?? 0) !== prizeTotal || (row.review!.money?.in ?? 0) < prizeTotal)
         return 'league career title prize books';
     }
+    if (h.titleSquad !== undefined && (!row.premiership || !validTitleSquad(h.titleSquad))) return 'league career title squad';
     if (row.premiership) priorTitles.add(h.leagueId);
     const source = c.instances.find(i => i.id === h.instanceId);
     if (source) {
       let close: LeagueCloseFacts;
       try {close = leagueCloseFacts(c.world, c.instances, row.season, h.startInterval);} catch {return 'league career history source';}
       const fact = close.leagues.find(l => l.instanceId === source.id)!;
-      const { titlePrize: _titlePrize, championsSeries: _series, ...sporting } = h;
+      const { titlePrize: _titlePrize, championsSeries: _series, titleSquad: _squad, ...sporting } = h;
       if (!source.entrantIds.includes(state.clubId) || !equal(sporting, leagueHistoryFacts(close, source, h.leagueId, state.clubId))
         || row.ladderPosition !== fact.standings.find(r => r.clubId === state.clubId)?.position) return 'league career history source facts';
       const fixtures = source.fixtures.filter(f => f.status === 'completed' && source.definition.stages.find(s => s.id === f.stageId)?.kind === 'league'

@@ -266,6 +266,8 @@ export interface LiveOptions {
   aiRival?: { side: 'home' | 'away'; difficulty: import('../../../config').Difficulty };
   /** The difficulty (N12.2): rating points the player's rival plays with on every stat, after the spread (spread.ts). Absent on Normal. */
   difficultyEdge?: DifficultyEdge;
+  /** Share of the rating gap this match keeps (spread.ts). Absent: RATING.spread. The short run (labs) sets it. */
+  ratingSpread?: number;
 }
 
 /** A change of plan at a break (N11): the side's presets from the next restart. A match is { seed, sheets, calls[], plans[] }. */

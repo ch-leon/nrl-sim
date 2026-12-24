@@ -7,7 +7,8 @@ import { SQUAD_CAP } from '../config';
 import { overallRating, playerStars, positionLabel } from '../data/player';
 import { signingFee } from '../systems/freeagency';
 import { capRoomFor, salaryDemand } from '../systems/cap';
-import { potentialStars } from '../systems/potential';
+import { potentialView } from '../systems/scouting';
+import { starRow } from '../systems/potential';
 import { LINEUP_SLOTS, POSITION_SHORT, playerFit, effectiveRating, resolveLineup, placeSigning } from '../systems/lineup';
 import { lineupAbsences } from '../systems/playerAvailability';
 import { ordinal } from '../utils/ordinal';
@@ -21,13 +22,16 @@ export function recruitAffordable(state: GameState, p: Player): boolean {
 
 /**
  * What a young man's line says he grows to (SuperCOOKED 34): "Grows to ★★★★½" when his
- * ceilings are at least a star above where he is now and he is 23 or under; else null. Pure.
+ * potential is at least a star above where he is now and he is 23 or under; else null.
+ * Under scout fog (#544) it reads "Grows to 3–4½★", and only the range decides whether it
+ * shows: the real value would give itself away by the line being there or not. Pure.
  */
-export function growsToText(p: Player): string | null {
+export function growsToText(state: GameState, p: Player): string | null {
   if (p.age > 23 || !p.ceilings) return null;
-  const to = potentialStars(p);
-  if (to < playerStars(p) + 1) return null;
-  return `Grows to ${'★'.repeat(Math.floor(to))}${Number.isInteger(to) ? '' : '½'}`;
+  const { low, high } = potentialView(state, p);
+  if (high < playerStars(p) + 1) return null;
+  const figure = (stars: number): string => `${Math.floor(stars) || ''}${Number.isInteger(stars) ? '' : '½'}`;
+  return `Grows to ${low === high ? starRow(high) : `${figure(low)}–${figure(high)}★`}`;
 }
 
 /** Today's starting side, worked out once for a whole list of fit lines. */
@@ -51,7 +55,7 @@ export function recruitFitContext(state: GameState): FitContext {
  */
 export interface RecruitFit {
   kind: 'starts' | 'grows' | 'depth' | 'bench';
-  /** "Starts: +7 on Brady at CE", "Grows to ★★★★ · depth now", "Depth: 4th prop", "Wouldn't start: 3rd winger". */
+  /** "Starts: +7 on Brady at CE", "Grows to ★★★★ · depth now" ("3–4½★" under scout fog), "Depth: 4th prop", "Wouldn't start: 3rd winger". */
   text: string;
   /** Rating difference at the relevant slot. Only a 'starts' fit promises an immediate start. */
   gain: number;
@@ -104,7 +108,7 @@ export function recruitFit(state: GameState, p: Player, ctx: FitContext = recrui
     const text = at.over ? `Starts: +${at.gain} on ${surname(at.over)} at ${POSITION_SHORT[at.slot]}` : `Starts: fills ${POSITION_SHORT[at.slot]}`;
     return { kind: 'starts', text, ...at, rankingGain };
   }
-  const grows = growsToText(p);
+  const grows = growsToText(state, p);
   if (grows) return { kind: 'grows', text: `${grows} · depth now`, ...at, rankingGain };
   const ovr = overallRating(p);
   const mates = ctx.squad.filter((m) => m.position === p.position);
