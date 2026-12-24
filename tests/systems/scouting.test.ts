@@ -42,7 +42,7 @@ describe('scout fog on potential (#544)', () => {
     }
   });
 
-  it('gives the real potential no usual place in the range', () => {
+  it('favours no place in the range when it is free to slide', () => {
     for (const [level, places] of [[0, 4], [1, 3], [2, 2]] as const) {
       const seen = new Map<number, number>();
       for (const id of ids) {
@@ -72,6 +72,8 @@ describe('scout fog on potential (#544)', () => {
     for (const p of s.squad) expect(potentialView(s, p)).toEqual({ low: potentialStars(p), high: potentialStars(p), exact: true });
     const spell = { clubId: s.clubId } as NonNullable<Player['clubHistory']>['spells'][number];
     expect(potentialKnown(s, other('x', 40, 72, { clubHistory: { academyDiscountUsed: true, spells: [spell] } as unknown as NonNullable<Player['clubHistory']> }))).toBe(true);
+    // He left before careers kept club histories: no spells, only the mark his release made.
+    expect(potentialKnown(s, other('x', 40, 72, { departed: true, clubHistory: { spells: [], academyDiscountUsed: true } }))).toBe(true);
     expect(potentialKnown(s, other('x', 40, 72, { junior: true }))).toBe(true);
     expect(potentialKnown(s, other('x', 40, 72))).toBe(false);
   });

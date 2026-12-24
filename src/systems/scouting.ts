@@ -16,7 +16,8 @@ export interface PotentialView { low: number; high: number; exact: boolean }
  * selling him does not make you forget) or on an Academy prospect.
  */
 export function potentialKnown(state: FogState, p: Player): boolean {
-  return p.junior === true || state.squad.some((m) => m.id === p.id)
+  // `departed` is only ever set by this club's own releases and expiries; older careers have no spells for them.
+  return p.junior === true || p.departed === true || state.squad.some((m) => m.id === p.id)
     || p.clubHistory?.spells.some((s) => s.clubId === state.clubId) === true;
 }
 
@@ -30,7 +31,8 @@ function roll(id: string, step: number, sides: number): number {
 /**
  * How many half stars of a `width`-wide range sit under his real potential. Built out from
  * the exact answer one half star at a time, so a narrower range is always inside a wider
- * one, and his real potential is equally likely to be anywhere in it: its middle says nothing.
+ * one, and this step favours no place in it. {@link potentialView} then slides it up to the
+ * stars he has now, so a man with little left to grow (most veterans) sits near the bottom.
  */
 function halfStarsUnder(id: string, width: number): number {
   let under = 0;
@@ -42,7 +44,7 @@ function halfStarsUnder(id: string, width: number): number {
  * The range the Scout Office's level allows (POTENTIAL_FOG_HALF_STARS). It never starts
  * below the stars he already has or passes five; it slides along instead, so its width gives
  * nothing away. It depends only on him and the level: opening a screen again, a reload or
- * another week shows the same range, until he gets better than its bottom end.
+ * another week shows the same range. Once he gets better than its bottom end it moves up with him.
  */
 export function potentialView(state: FogState, p: Player): PotentialView {
   const real = potentialStars(p) * 2;
