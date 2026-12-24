@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep, resizeScreen } from '../common.mjs';
 import { textSize } from '../text/textSize.mjs';
 import { withDrillDiagnostics } from './drillsDiagnostics.mjs';
 
@@ -224,11 +224,11 @@ export async function runDrills(browser) {
       await shot('training-focus-larger');
       if (width === 844) {
         step('check TRAINING focus at 568x320, larger text');
-        await page.setViewportSize({ width: 568, height: 320 });
+        await resizeScreen(page, { width: 568, height: 320 });
         await page.waitForTimeout(300);
         await checkFocus('568x320 larger');
         await page.screenshot({ path: join(out, '568x320-training-focus-larger.png') });
-        await page.setViewportSize({ width, height });
+        await resizeScreen(page, { width, height });
         await page.waitForTimeout(300);
       }
       step('open Settings from the focus');
