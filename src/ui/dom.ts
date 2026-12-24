@@ -2011,6 +2011,8 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   html:root .nrl-dock-advance-label { font-size: 1rem; white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; line-height: 1.05; }
   /* The sub-line takes PLAY WEEK's width without widening the rail. */
   html:root .nrl-dock-advance-sub { width: 0; min-width: 100%; max-width: none; }
+  /* Cut at the end, not at a word: "Wk 26: v Bundab…" still says who, "Wk 26: v" doesn't. */
+  html:root .nrl-dock-advance-sub[data-rail-fixture] { white-space: nowrap; text-overflow: ellipsis; }
   /* Where the room beside the rail starts (less its 6px gap). With no rail up (the title, a live
      match) it is the usual 12px in from the left inset. */
   html:root { --nrl-rail-x: max(var(--nrl-rail-w), calc(6px + var(--nrl-safe-l))); }
@@ -2069,9 +2071,9 @@ body.nrl-match-active .nrl-update-toast { display: none; }
     overflow: hidden; clip-path: inset(50%);
   }
 }
-/* 640×360 and 720×360 (#1832): the fixture's two lines under PLAY WEEK need the room at Larger,
-   so the rail closes up as it does at 340 and under, and Club keeps its 44px. */
-@media ${RAIL_QUERY} and (min-width: 621px) and (max-width: 740px) and (max-height: 370px) {
+/* 640×360 and 720×360 (#1832), 800×360 and 812×375 with a home bar: the fixture's two lines, or RESUME MATCH
+   with a count, need the room at Larger, so the rail closes up as it does at 340 and under, and Club keeps its 44px. */
+@media ${RAIL_QUERY} and (min-width: 621px) and (max-height: 380px) {
   html:root .nrl-dock { padding: 2px 4px; gap: 1px; }
   html:root .nrl-dock-tabs { gap: 0; }
   html:root .nrl-dock-statusbox { padding-block: 1px 2px; }
