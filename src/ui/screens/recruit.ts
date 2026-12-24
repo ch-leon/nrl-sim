@@ -109,10 +109,14 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
   .nrl-recruit-tools > .nrl-btn { padding: 0 8px; }
   .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { max-width: 8.5rem; padding: 2px 6px; white-space: normal; text-align: center; }
 }
-@container recruit-head (max-width: 550px) {
+@container recruit-head (max-width: 37.5rem) {
   .nrl-recruit-row { gap: 2px 4px; }
   .nrl-recruit-gauges { gap: 4px; }
-  .nrl-recruit-gauge { min-width: 3.7rem; }
+  /* Two lines of text, one over the other, with no bars: a header of two rows leaves the cards most of the sheet. */
+  .nrl-recruit-gauges { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px; }
+  .nrl-recruit-gauge { min-width: 0; }
+  .nrl-recruit-gauge-label { flex-direction: row; align-items: baseline; gap: 6px; }
+  .nrl-recruit-gauge-bar { display: none; }
   .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { padding-inline: 4px; letter-spacing: 0.02em; }
   .nrl-recruit-tools { gap: 4px; }
   .nrl-recruit-tools > .nrl-btn { padding-inline: 4px; }
@@ -142,19 +146,35 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit-groups > .nrl-btn { padding: 0 11px; font-size: 0.875rem; white-space: nowrap; }
 @media (max-width: 760px) { .nrl-recruit-groups > .nrl-btn { padding: 0 8px; font-size: 0.8125rem; } }
 .nrl-recruit-scouts-help { font: 600 0.625rem/1.1 var(--nrl-f-body); color: var(--nrl-text-2); letter-spacing: 0; text-transform: none; }
-.nrl-recruit-scouts-help[hidden] { display: none; }
+.nrl-recruit-scouts-help[hidden], .nrl-recruit-scouts-short { display: none; }
 /* SEND THE SCOUTS (#994), beside Sort: its label, then the price, or why it can't go (.nrl-btn-why). */
 .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 2px 10px; line-height: 1.1; }
 .nrl-recruit-scouts-price { display: inline-flex; font-family: var(--nrl-f-body); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .nrl-recruit-scouts-price[hidden] { display: none; }
-@container recruit-head (max-width: 550px) {
+@container recruit-head (max-width: 37.5rem) {
   .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { padding-inline: 4px; max-width: 5.25rem; }
+  /* "SCOUTS" over one line: its price, what it is short of, or when the Scout Office opens. The title has it all. */
+  .nrl-recruit-scouts-short { display: inline; }
+  .nrl-recruit-scouts-send, .nrl-recruit-scouts-help:not([data-opens]), .nrl-recruit-scouts:has([data-opens]:not([hidden])) > .nrl-btn-why { display: none; }
   .nrl-recruit-scouts-price { min-width: 0; max-width: 100%; }
   .nrl-recruit-scouts-price .nrl-loop-amount { flex-wrap: wrap; justify-content: center; gap: 1px 3px; max-width: 100%; }
   .nrl-recruit-scouts-price .nrl-loop-label { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .nrl-recruit-tools > [data-sort-menu] { min-width: 44px; font-size: 0.75rem; }
   .nrl-recruit .nrl-recruit-layout > .nrl-btn { padding-inline: 4px; }
   .nrl-recruit-which > .nrl-btn { font-size: 0.75rem; }
+  /* Larger text: the header's controls stop at about Large, so they keep to their two rows. */
+  html[data-text-size="larger"] .nrl-recruit .nrl-recruit-head :is(.nrl-seg > .nrl-btn, .nrl-recruit-tools > .nrl-btn) { font-size: 0.7rem; }
+}
+/* The smallest phones (640 and 667 wide): no smaller than Normal's, and still two rows. */
+@container recruit-head (max-width: 530px) {
+  html[data-text-size="large"] .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { font-size: 0.72rem; }
+  html[data-text-size="large"] .nrl-recruit-gauge-label { font-size: 0.55rem; gap: 4px; letter-spacing: 0.02em; }
+  html[data-text-size="large"] .nrl-recruit-gauge-label > b { font-size: 0.65rem; }
+  html[data-text-size="larger"] .nrl-recruit .nrl-recruit-head :is(.nrl-seg > .nrl-btn, .nrl-recruit-tools > .nrl-btn) { font-size: 0.65rem; }
+  html[data-text-size="larger"] .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { padding-inline: 2px; max-width: 4.25rem; }
+  html[data-text-size="larger"] .nrl-recruit-scouts :is(.nrl-btn-why, .nrl-recruit-scouts-help) { font-size: 0.5rem; }
+  html[data-text-size="larger"] .nrl-recruit-gauge-label { font-size: 0.5rem; gap: 4px; letter-spacing: 0.02em; }
+  html[data-text-size="larger"] .nrl-recruit-gauge-label > b { font-size: 0.575rem; }
 }
 /* A face the scouts just brought: marked until the screen closes. */
 .nrl-chip-new { color: var(--nrl-pos); }
@@ -512,7 +532,7 @@ export function openRecruitScreen(): void {
   const scoutsWhy = el('span', { class: 'nrl-btn-why', attrs: { 'data-scouts-why': '' } });
   const scouts = button('', () => sendScouts(), { class: 'nrl-btn-outline nrl-recruit-scouts' });
   const scoutsHelp = el('span', { class: 'nrl-recruit-scouts-help', attrs: { id: 'nrl-recruit-scouts-help' } });
-  scouts.append(el('span', { text: 'Send the scouts' }), scoutsPrice, scoutsWhy, scoutsHelp);
+  scouts.append(el('span', { class: 'nrl-recruit-scouts-send', text: 'Send the scouts' }), el('span', { class: 'nrl-recruit-scouts-short', text: 'Scouts' }), scoutsPrice, scoutsWhy, scoutsHelp);
   scouts.setAttribute('data-recruit-scouts', '');
 
   /** Preview the refresh, then ask (as RUN DRILL does). */
@@ -717,6 +737,8 @@ export function openRecruitScreen(): void {
     scouts.style.display = scouting ? '' : 'none';
     scoutsHelp.hidden = !scouting?.officeHelp;
     scoutsHelp.textContent = scouting?.officeHelp ?? '';
+    // Not open yet: when it opens is the line a narrow header keeps.
+    scoutsHelp.toggleAttribute('data-opens', !!scouting?.officeHelp && !isFacilityOpen(s, 'scoutOffice'));
     const { season, structural } = careerActionClock(s);
     if (scouting) {
       scoutsPrice.replaceChildren(currencyAmount('smarts', scouting.price));

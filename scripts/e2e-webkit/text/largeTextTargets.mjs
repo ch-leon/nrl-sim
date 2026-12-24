@@ -18,6 +18,8 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
  *     above, below and either side of its middle still lands on it), with no page scroll;
  *   - #418: the decisions chip's Review is tapped over the chip's 44px height, and the
  *     chip is clear of the board chip and the dock;
+ *   - the 24 Dec 2026 emulator play-test: SEASON's segments, the ladder's first clubs, Recruit's two-row
+ *     header, Contracts, Coach calls, CLUB's tiles and the resource strip (league-sheet, words-whole);
  *   - #1379: "The board wants" atop SEASON ▸ Ladder: 44px goal rows, words whole, the
  *     detail opening and closing in place.
  * The text size goes on the root the way Settings puts it there (textSize.ts
@@ -419,6 +421,60 @@ export async function runLargeTextTargets(browser) {
         rec.notes.push(`block ${closed.size} closed, ${opened.size} open; ${await page.locator(`${block} .nrl-board-goal`).count()} goals`);
         return out;
       });
+      // The emulator play-test, 24 Dec 2026: SEASON's segments clear of the next-opponent card (it sat on History
+      // and took its tap), and the ladder's clubs on show before a scroll.
+      await step('league-sheet', async (rec) => {
+        await home();
+        await openNav(page, 'ladder');
+        // The board's block (board-wants, above) stays open between visits: close it, for the ladder's room.
+        const board = page.locator('[data-league-chip="board"]');
+        if (await board.getAttribute('aria-expanded') === 'true') await board.tap();
+        await page.waitForTimeout(250);
+        const out = await targetProblems(page, '.nrl-league [data-dock-seg]', safe, false);
+        const clubs = await page.evaluate(() => {
+          const col = document.querySelector('.nrl-league-ladder');
+          col.scrollTop = 0;
+          const foot = Math.min(col.getBoundingClientRect().bottom, document.querySelector('.nrl-league').getBoundingClientRect().bottom);
+          return [...document.querySelectorAll('.nrl-ladder-table tbody tr')].filter((r) => r.getBoundingClientRect().bottom <= foot + 1).length;
+        });
+        const want = H < 340 ? 2 : 3;
+        if (clubs < want) out.push(`${clubs} whole clubs on the ladder (want ${want})`);
+        rec.notes.push(`${clubs} whole clubs`);
+        await page.screenshot({ path: join(OUT, `league-${size}.png`) });
+        return out;
+      });
+      // The same play-test: Recruit's filters in two rows (568 wide wraps still), Contracts' buttons and
+      // CLUB's tiles with their words whole, and Coach calls' back button clear of its title.
+      await step('words-whole', async (rec) => {
+        const out = [];
+        /** Each `sel` whose text runs out of the box it is drawn in. */
+        const cut = (sel) => page.locator(sel).evaluateAll((els) => els.filter((e) => e.getClientRects().length).flatMap((e) => {
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          const t = range.getBoundingClientRect(), r = (e.closest('.nrl-btn') ?? e).getBoundingClientRect();
+          return t.left < r.left - 0.5 || t.right > r.right + 0.5 ? [`"${e.textContent.trim()}" is cut (${Math.round(t.width)} in ${Math.round(r.width)}px)`] : [];
+        }));
+        await home();
+        await openNav(page, 'recruit');
+        await page.waitForTimeout(250);
+        const head = await page.locator('.nrl-recruit-head').evaluate((e) => e.getBoundingClientRect().height);
+        rec.notes.push(`Recruit's header ${Math.round(head)}px`);
+        if (W > 600 && head > 104) out.push(`Recruit's header is ${Math.round(head)}px, over two rows`);
+        await home();
+        await openNav(page, 'contracts');
+        await page.waitForTimeout(250);
+        out.push(...await cut('.nrl-contract-actions .nrl-btn'));
+        await home();
+        await openNav(page, 'calls');
+        await page.waitForTimeout(250);
+        out.push(...await cut('.nrl-calls .nrl-back'));
+        await home();
+        await openNav(page, 'office');
+        await page.waitForTimeout(250);
+        out.push(...await cut('.nrl-nav-sheet .nrl-office-name'));
+        await page.locator('.nrl-nav [data-nav-more]').tap();
+        return out;
+      });
       // #418, #1378: with a card due, the grounds have no chip; the ✉ is the red pill beside ⚙ and
       // PLAY WEEK reads ANSWER 1 FIRST. Both take a tap and keep their words whole at large text.
       await step('decisions-due', async (rec) => {
@@ -431,6 +487,9 @@ export async function runLargeTextTargets(browser) {
         const out = await topRightProblems(page);
         out.push(...await targetProblems(page, '[data-nav-inbox]', safe, false)); // a 32px chip padded to 44 by ::after, like ⚙
         out.push(...await targetProblems(page, red, safe));
+        // The money and the currencies stay on one line beside the red pill (568 wide has no room for it at Larger).
+        const lines = await page.locator('.nrl-resource-slot:not([hidden])').evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
+        if (W > 600 && lines > 1) out.push(`the resource strip is on ${lines} lines`);
         const label = await page.locator(`${red} .nrl-dock-advance-label`).evaluate((e) => ({ text: e.textContent.trim(), clipped: e.scrollWidth > e.clientWidth + 1 }));
         if (label.clipped) out.push(`"${label.text}" is cut off`);
         if (await page.locator('.nrl-hub-chips, [data-decisions-chip]').count()) out.push('a chip is mounted on the grounds');
