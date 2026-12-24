@@ -535,7 +535,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     text: '{player} is best man at a wedding and the away bus leaves during his speech. He\'s shown us the speech. The bus might be back before he\'s done.',
     weight: 5, cooldown: 40, answerWeeks: 1, subject: 'any', when: { nextMatch: 'away' },
     choices: [
-      { label: 'Let him travel later', effects: [{ kind: 'playerMorale', amount: 12 }, { kind: 'squadMorale', amount: -2, exceptSubject: true }], outcome: '{player} is making his own way after the speech. The boys have to warm up one short, and they\'re filthy about missing the cake.' },
+      { label: 'Let him travel later', effects: [{ kind: 'playerMorale', amount: 12 }, { kind: 'squadMorale', amount: -2, exceptSubject: true }], outcome: '{player} stayed for the speech and made his own way. The boys warmed up one short, and they\'re filthy about missing the cake.' },
       { label: 'Keep him on the bus', effects: [{ kind: 'playerMorale', amount: -8 }, { kind: 'squadMorale', amount: 3, exceptSubject: true }], outcome: '{player} will do the speech by phone from the back seat. The boys have asked for a rehearsal. The groom has asked for a new best man.' },
     ],
     defaultChoice: 0,
