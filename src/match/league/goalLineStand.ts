@@ -9,6 +9,9 @@ export const GOAL_LINE_STAND = {
   edgeWeight: 1.1,
   earlyKick: 0.08,
   cornerBombWeight: 0.5,
+  readM: 0,
+  readMen: 2,
+  readRush: 0,
 };
 
 export const STAND_OUTCOMES = ['try', 'strip', 'error', 'held-up', 'turnover', 'outside-20', 'goal-attempt', 'clock'] as const;

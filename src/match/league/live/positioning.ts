@@ -722,12 +722,16 @@ export abstract class LivePositioning extends LiveScrums {
     // A wrestle on: the free defenders close by come in to help finish it.
     const w = ph.kind === 'tackle' ? ph.wrestle : null;
     const wrestling = w && ph.kind === 'tackle' ? this.players[ph.carrier]! : null;
+    // Close to their own line the defenders go to the man the pass is for while the ball is in the air.
+    const read = ph.kind === 'play' && !carrier && flight?.via === 'pass' && receiver && receiver.side === atk
+      && this.toLineFor(atk, flight.to) <= GOAL_LINE_STAND.readM ? receiver : null;
     const committed = ph.kind === 'play' && carrier
       ? this.committed(carrier, defenders)
+      : read ? this.committed(read, defenders).slice(0, GOAL_LINE_STAND.readMen)
       : w && wrestling
         ? this.committed(wrestling, defenders).filter((d) => dist(d.body.pos, wrestling.body.pos) < LIVE.joinM).slice(0, WRESTLE.maxMen - w.men.length)
         : [];
-    const target = carrier ?? wrestling;
+    const target = carrier ?? wrestling ?? read;
     const dummy = carrier && this.activeDummy(carrier);
     // Markers stand over the mark through the ruck and hold there until released.
     const markers: Player[] = inRuck
@@ -735,9 +739,9 @@ export abstract class LivePositioning extends LiveScrums {
       : this.tick < this.ruckPlayedAt + LIVE.markerReleaseTicks * dplan.markerHold
         ? this.markers.map((i) => this.players[i]!).filter((d) => d.side === def && !committed.includes(d))
         : [];
-    if ((ph.kind === 'play' && carrier) || heelLive) {
+    if ((ph.kind === 'play' && carrier) || heelLive || (read && GOAL_LINE_STAND.readRush > 0)) {
       // The heel puts the ball in play; only defenders who completed their retreat can come up.
-      const want = (carrier?.body.pos.x ?? (splitSpot ?? this.behindRuck(this.mark)).x) + this.dir * 2.5;
+      const want = (carrier?.body.pos.x ?? read?.body.pos.x ?? (splitSpot ?? this.behindRuck(this.mark)).x) + this.dir * 2.5;
       const pace = this.lineSpeedFromLegs(defenders, markers, committed, def);
       const stepM = dplan.lineSpeed * pace * (GAS.cruise / LIVE.lineCruiseRef) * TICK_S;
       // Rush up toward the carrier, never past him.
