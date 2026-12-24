@@ -64,6 +64,7 @@ import { CALL_RESULT_MS, COACH_CALLS, callIsBench, callMoment, callIsKickoff, ca
 import { runMatch } from '../match/league/match';
 import { canUseWorker, playMatchesInWorker } from '../systems/matchJobs';
 
+import { inFinalsTrial } from '../prologue/finalsTrial';
 import { showBiff, type BiffHandle } from '../match/biff/dialog';
 import { initAudio } from '../fx/audio';
 import { VoiceCommentary } from '../fx/voiceCommentary';
@@ -703,6 +704,7 @@ export class MatchScene extends Phaser.Scene {
         weather: live.weather,
         ...(live.injuryRate !== undefined ? { injuryRate: live.injuryRate } : {}),
         ...(live.difficultyEdge ? { difficultyEdge: live.difficultyEdge } : {}),
+        ...(live.ratingSpread !== undefined ? { ratingSpread: live.ratingSpread } : {}),
         calls: live.calls ?? [],
         controls: live.controls ?? [],
         ...(live.scuffles ? { scuffles:live.scuffles } : {}),
@@ -1817,10 +1819,11 @@ export class MatchScene extends Phaser.Scene {
   }
 
   /**
-   * A called play came off (#825): pull in on the carrier for a beat. A try already
+   * A called play came off (#825): a buzz, and pull in on the carrier for a beat. A try already
    * zooms on its own event. Reduced motion leaves the camera where it is.
    */
   private zoomForCalledPlay(how: 'bust' | 'break' | 'try'): void {
+    haptic('success');
     if (how === 'try' || reducedMotion()) return;
     this.beatZoom = ZOOM_DEFAULT + 1;
     this.zoomTarget = this.viewZoom(this.beatZoom);
@@ -1917,7 +1920,7 @@ export class MatchScene extends Phaser.Scene {
     this.toggleTray(false);
     this.scuffleCard = showBiff({
       prompt, home:this.home, away:this.away, side:this.live?.coachSide ?? this.live?.planSide ?? 'home',
-      save:winner => pb.recordScuffle(winner),
+      demo:inFinalsTrial(), save:winner => pb.recordScuffle(winner),
       club:getState(), sound:kind => initAudio().playSfx(kind),
       resume:() => { this.scuffleCard = null; pb.release(); },
     });

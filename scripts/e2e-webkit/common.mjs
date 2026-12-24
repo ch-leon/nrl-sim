@@ -15,10 +15,17 @@ export function enableCardWeek() {
  * machine the page then has no time left to draw, and Playwright's wait for a still element runs out.
  */
 export function holdDate(page, now) {
-  return page.addInitScript((now) => {
-    const Real = Date;
-    window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } };
-  }, now);
+  return page.addInitScript(fixDate, now);
+}
+/** The same, starting on the page as it stands: for a walk that needs the date part-way through. */
+export async function holdDateFromHere(page, now) {
+  await holdDate(page, now);
+  await page.evaluate(fixDate, now);
+}
+/** Runs in the page, so it is self-contained. */
+function fixDate(now) {
+  const Real = Date;
+  window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } };
 }
 
 /**
@@ -112,7 +119,8 @@ export function watchPage(browser, page) {
   for (const event of ['crash', 'close']) page.on(event, () => gone.push(event));
   return async () => {
     await new Promise((r) => setTimeout(r, 250)); // The error can land before its event.
-    return `[page ${gone.join(' then ') || 'open'}, browser ${browser.isConnected() ? 'connected' : 'gone'}]`;
+    const dialogs = gone.length ? [] : await page.locator('.nrl-modal').evaluateAll((all) => all.map((n) => n.textContent.trim().slice(0, 120))).catch(() => []);
+    return `[page ${gone.join(' then ') || 'open'}, browser ${browser.isConnected() ? 'connected' : 'gone'}${dialogs.length ? `, showing ${JSON.stringify(dialogs)}` : ''}]`;
   };
 }
 
@@ -345,6 +353,30 @@ export async function openNav(page, id) {
   await page.locator(`.nrl-nav-sheet [data-screen="${id}"]`).tap();
 }
 
+/**
+ * Close whichever of the welcome card and the tutorial a League career opened with, once it has loaded or a league is
+ * confirmed. Each is up by then or not coming, so one that is up is waited on: a slow runner can need seconds to take
+ * the tap, and a welcome card left open covers the dock.
+ */
+export async function skipGuidance(page) {
+  await page.locator('[data-nrl-league-loading]').waitFor({ state: 'detached' });
+  for (const [card, close] of [['[data-expansion-intro]', '[data-expansion-work]'], ['.nrl-tutorial', '.nrl-tutorial-skip']]) {
+    if (!(await page.locator(card).count())) continue;
+    await page.locator(close).tap();
+    await page.locator(card).waitFor({ state: 'detached' });
+  }
+}
+
+/**
+ * Change the screen's size and wait for the game's canvas to follow. Behind a sheet on a busy runner it can keep the old
+ * size for seconds, and until then a smaller screen's page measures as wide as the old one.
+ */
+export async function resizeScreen(page, size) {
+  await page.setViewportSize(size);
+  await page.waitForFunction(({ width }) => innerWidth === width
+    && Math.abs(document.querySelector('#game-root canvas').getBoundingClientRect().width - width) <= 1, size);
+}
+
 /** Its dock tab, if it has one showing: true when tapped. */
 async function dockTab(page, id) {
   const direct = page.locator(`.nrl-nav > .nrl-btn[data-screen="${id}"]`);
@@ -395,12 +427,27 @@ export async function setMatchSpeed(page, speed) {
   if (now !== String(speed)) throw new Error(`the speed button reads ×${now}, not ×${speed}`);
 }
 
+const closingRewards = new WeakSet();
+/**
+ * A week can win something by chance, such as gear for a long injury. Its card opens on the grounds
+ * and holds the payout and the dock until closed, so close each one as a player would, reloads included.
+ */
+async function closeRewardCards(page) {
+  if (closingRewards.has(page)) return;
+  closingRewards.add(page);
+  const close = () => new MutationObserver(() => document.querySelector('[data-reward-close]')?.click())
+    .observe(document, { childList: true, subtree: true });
+  await page.addInitScript(close);
+  await page.evaluate(close);
+}
+
 /**
  * One PLAY WEEK. A League career may ask about closing event entries, then a decision,
  * then either a match or a rest week that simply moves on.
  * Returns 'match' or 'week'.
  */
 export async function advanceOnce(page) {
+  await closeRewardCards(page);
   const before = await page.evaluate(() => {
     // For the failure message below (#1829): did the tap arrive, and what did the game say to it? A toast is long gone by then.
     window.__advanceWatch?.stop();

@@ -58,7 +58,7 @@ describe('the Sponsor Board blurb', () => {
 
 describe('the scouting blurbs (N12)', () => {
   it('say how much a level lifts the free-agent pool, in overall points', () => {
-    expect(facilityBlurb(FACILITY_CATALOG.scoutOffice)).toBe('Better free-agent pool (+3 overall per level); signing fees 10% cheaper per level');
+    expect(facilityBlurb(FACILITY_CATALOG.scoutOffice)).toBe('Better free-agent pool (+3 overall per level); signing fees 10% cheaper per level. Narrows the potential shown for rivals and free agents; exact at level 3');
     expect(facilityBlurb(FACILITY_CATALOG.academy)).toContain('Better free-agent pool (+2.5 overall per level)');
   });
 });

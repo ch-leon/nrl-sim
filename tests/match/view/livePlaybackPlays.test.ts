@@ -491,3 +491,33 @@ describe('the watched scrum feed (#327)', () => {
     pb.destroy();
   });
 });
+
+describe('a called play coming off (#825)', () => {
+  it('names every line break and try off the coach’s play on the banner, and leaves the match as it was', () => {
+    const home = sideSheet('H', { rating: 75, plays: ['block-play', 'second-man', 'cut-out-winger'] }), away = sideSheet('A', { rating: 55 });
+    let breaks = 0;
+    for (const seed of [1, 2, 3]) {
+      const calls: CallInput[] = [];
+      const shown: string[] = [];
+      let hits: string[] = [];
+      const verdicts: CallVerdict[] = [];
+      const live = new LivePlayback(fakeScene(), {
+        home, away, seed, weather: 'clear', speed: 8, calls, fixture: undefined, coachSide: 'home', closeUpDone: () => {},
+        overlay: new Proxy({ flashPlayHit: (how: string, play: string) => { hits.push(how); shown.push(play); } }, { get: (t, p) => (p in t ? t[p as keyof typeof t] : () => undefined) }) as unknown as LivePlaybackOptions['overlay'],
+        onCallResult: (v) => { if (v.call === 'set-play' && v.side === 'home') { verdicts.push(v); if (v.how === 'line-break' || (v.how === 'try' && v.paid)) { breaks++; expect(hits, `seed ${seed} tick ${live.tick}`).toContain(v.how === 'try' ? 'try' : 'break'); } } },
+      });
+      for (let i = 0; i < 9000 && !live.finished; i++) {
+        live.update(50);
+        if (live.controlPhase !== 'ruck' || live.controlAttacking !== 'home') continue;
+        const play = live.playsOf('home').find((p) => live.callRefusal('home', 'set-play', p) === null);
+        if (play) { hits = []; live.call('home', 'set-play', play); }
+      }
+      expect(verdicts.length).toBeGreaterThan(0);
+      expect(shown.every(Boolean)).toBe(true);
+      const again = runMatch(home, away, { seed, weather: 'clear', calls });
+      expect([again.homeScore, again.awayScore]).toEqual([live.score.home, live.score.away]);
+      live.destroy();
+    }
+    expect(breaks).toBeGreaterThan(0);
+  }, 30_000);
+});

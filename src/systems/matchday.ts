@@ -1,3 +1,4 @@
+import { oldBoyTryStory } from './formerPlayerNews';
 import { settleOldBoysDay } from './oldBoysDay';
 import { samePreparation } from '../data/roguelitePreparations';
 import { recordCard, withLastMatch } from './cardWeek';
@@ -38,7 +39,7 @@ import { rivalEdge } from '../match/league/spread';
 import { canUseWorker, MatchFallbackError, playMatchFallback, playMatchesInWorker } from './matchJobs';
 import { aiCoachSides, unlockedCalls } from '../match/league/calls';
 import { hasStaff } from './staff';
-import { applyMatchStats, emptyTally, foldEvents, recordMatchAward } from './stats';
+import { applyMatchStats, emptyTally, foldEvents, noteSelection, recordMatchAward } from './stats';
 import { matchActors } from '../sim/matchActors';
 import { injureRivalPlayers } from './rivals';
 import { playerRivalContext, rivalSheet } from './rivalRound';
@@ -284,7 +285,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     if (gear.bootDeal || gear.whiteBoots) recordLeagueMatchGear(fixture, gear);
   }
   const withAcademy = recordAcademyStart(before, applied, fixture, playedIds);
-  const squad = applyMatchStats(before.squad, sim.events, ownSheet, before.season);
+  const squad = noteSelection(applyMatchStats(before.squad, sim.events, ownSheet, before.season), ownSheet, before.season, lineupAbsences(before));
   const seriesDecider = isChampionsSeries(context?.instance) && fixture.round === 3;
   // The first actual result carries the receipt through the normal interval
   // checkpoint. A rollback, walkover or forfeit doesn't spend the reunion.
@@ -350,6 +351,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     : goldenPoint ? ' in golden point'
     // A league round still level after golden point (its whistle is the second half-time) stands as a draw.
     : us === them && sim.events.filter((e) => e.kind === 'half-time').length > 1 ? ' after golden point' : '';
+  const oldBoy = oldBoyTryStory(before, ownSheet === home ? away : home, sim.events);
   return (): void => {
     bus.emit('ui:notify', {
       text: `${before.competitions?.leagueCareer ? fixtureNoticeLabel(before, fixture) : context ? `${context.instance.definition.name}, ${context.fixture.round}` : roundLabel(fixture.round)}: ${verdict} ${us}–${them}${seedingNote}`,
@@ -357,6 +359,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
       kind: verdict === 'WIN' ? 'success' : 'info',
     });
     for (const text of injuryToasts) bus.emit('ui:notify', { text, kind: 'danger' });
+    if (oldBoy) bus.emit('ui:notify', oldBoy);
   };
 }
 

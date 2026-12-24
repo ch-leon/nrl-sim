@@ -123,7 +123,7 @@ Card levels II and III are built from the same base needs, so Card Week and Rogu
 | Fell apart | A muted pop-up, a commentary line and a tag on the tray tile |
 | Tackled first | Commentary line only |
 
-It has to be readable at ×1 and ×2. The feel of the tap and the pay-off belongs to [#825](https://github.com/ch-leon/nrl-sim/issues/825).
+It has to be readable at ×1 and ×2. The feel of the tap and the pay-off belongs to [#825](https://github.com/ch-leon/nrl-sim/issues/825): the moment a coach-called play busts a tackle, breaks the line (a half break counts) or scores, it slows the match, pulls the camera in and shows a PLAY CALLED banner, or a credit on the try's banner. A verdict of a line break or a try then drops the COACH'S CALL! pop-up, which would say it twice; a play that comes off on ground alone keeps it.
 
 ### R7. Full time says what the plays did
 

@@ -21,7 +21,7 @@ import { getState, hasCareer, setState } from '../core/state';
 import { setCareerNamespace, browserStorage, type StorageLike } from '../core/storage/local';
 import {
   CORRUPT_SAVE_KEY, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, DEVICE_ID_KEY, LEGACY_SAVE_KEY,
-  liveMatchKey, recoveryKey, saveMetaKey, slotKey,
+  liveMatchKey, recoveryKey, SHORT_RUN_KEY, saveMetaKey, slotKey,
 } from '../core/storageKeys';
 import { weekHeld } from '../core/time';
 import { advanceInProgress } from '../core/advance';
@@ -29,7 +29,7 @@ import { playerMatchPending } from '../systems/matchday';
 import { readLiveMatch } from '../systems/liveMatchRecord';
 import { hireAttackCoach } from '../systems/staff';
 import { buyPlay, ownedPlays, togglePlay } from '../systems/playbook';
-import { releaseBuild, setTestCareer, testCareer, turnAllOff, type TestCareerMarker } from './flags';
+import { releaseBuild, setTestCareer, testCareer, turnAllOff, type PlaytestPreset, type TestCareerMarker } from './flags';
 
 /** Every key a career keeps: what the backup holds and what the playtest namespace may hold. */
 export function careerKeys(slots = SLOT_COUNT): string[] {
@@ -129,7 +129,7 @@ export function restoreNormalCareer(storage: StorageLike): RestoreResult {
 
 /** Remove every key the playtest career may have written. */
 export function clearTestCareer(storage: StorageLike): void {
-  for (const key of careerKeys()) {
+  for (const key of [...careerKeys(), SHORT_RUN_KEY]) {
     try { storage.removeItem(DEV_TEST_PREFIX + key); } catch { /* best effort */ }
   }
 }
@@ -152,7 +152,7 @@ const pageDeps = (): SwitchDeps => ({
  * normal keys are written only if the career has an unsaved change (the same save
  * Save & quit makes); after the backup this page writes no save at all.
  */
-export function enterTestCareer(deps: SwitchDeps = pageDeps()): SwitchResult {
+export function enterTestCareer(deps: SwitchDeps = pageDeps(), preset: PlaytestPreset = 'block-play'): SwitchResult {
   if (releaseBuild()) return { ok: false, why: 'There is no playtest career in this build.' };
   const wait = transitionRefusal(deps.probe);
   if (wait) return { ok: false, why: wait };
@@ -168,7 +168,7 @@ export function enterTestCareer(deps: SwitchDeps = pageDeps()): SwitchResult {
     return { ok: false, why: 'There was no room to back up your career, so nothing was switched. Reload to carry on.' };
   }
   clearTestCareer(storage);
-  const marker: TestCareerMarker = { preset: 'block-play', fresh: true, from: getActiveSlot() };
+  const marker: TestCareerMarker = { preset, fresh: true, from: getActiveSlot() };
   if (!setTestCareer(marker)) {
     storage.removeItem(DEV_TEST_BACKUP_KEY);
     return { ok: false, why: "The switch couldn't be written, so nothing was switched. Reload to carry on." };
@@ -235,11 +235,11 @@ export function resetAll(deps: SwitchDeps = pageDeps()): SwitchResult {
  * normal boot. Always null in a release build (testCareer() reads no marker there), so a
  * stray marker can never load the playtest namespace.
  */
-export function bootCareerNamespace(): { fresh: boolean } | null {
+export function bootCareerNamespace(): { fresh: boolean; preset: PlaytestPreset } | null {
   const marker = testCareer();
   if (!marker) return null;
   setCareerNamespace(DEV_TEST_PREFIX);
-  return { fresh: marker.fresh };
+  return { fresh: marker.fresh, preset: marker.preset };
 }
 
 /** The playtest career's club, so it reads as a test everywhere it is named. */
