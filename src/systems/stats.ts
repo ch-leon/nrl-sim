@@ -87,7 +87,8 @@ export function applyMatchStats(squad: readonly Player[], events: readonly Match
     return {
       ...p,
       career: add(p.career ?? emptyTally(), delta),
-      seasonStats: { ...cur, ...add(cur, delta), season },
+      seasonStats: { ...add(cur, delta), season,
+        ...(cur.benched !== undefined ? { benched: cur.benched } : {}), ...(cur.leftOut !== undefined ? { leftOut: cur.leftOut } : {}) },
     };
   });
 }

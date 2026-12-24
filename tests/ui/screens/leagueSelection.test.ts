@@ -322,6 +322,7 @@ describe('League selection dialog', () => {
 
     warning.querySelector('[data-contract-expiry-review]')!.click();
     body.querySelector(`[data-contract-renew="${expiring!.id}"]`)!.click();
+    body.querySelector('[data-renewal-confirm]')!.click();
     expect(getState().squad.find(p => p.id === expiring!.id)).toMatchObject({
       stats: expiring!.stats, xp: expiring!.xp, deal: { startSeason: 2, endSeason: 2 },
     });
@@ -362,6 +363,7 @@ describe('League selection dialog', () => {
       warning.querySelector('[data-contract-expiry-review]')!.click();
       expect(body().querySelector('[data-nrl-league-selection]')).toBeNull();
       body().querySelector(`[data-contract-renew="${expiring.id}"]`)!.click();
+      body().querySelector('[data-renewal-confirm]')!.click();
       expect(confirm).not.toHaveBeenCalled();
     };
 
