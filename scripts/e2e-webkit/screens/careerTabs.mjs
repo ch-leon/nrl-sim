@@ -1,7 +1,7 @@
 // Two real pages in one storage partition. The owner stays at its saved
 // league choice, so another tab has a stable career to open, copy or delete.
 import assert from 'node:assert/strict';
-import { BASE, confirmStartingLeague, setupStep, slotMenu } from '../common.mjs';
+import { BASE, confirmStartingLeague, setupStep, slotMenu, holdDate } from '../common.mjs';
 
 const choice = '[data-nrl-league-selection]';
 const slotOne = '[data-nrl-continue-1]';
@@ -20,7 +20,7 @@ async function newClub(owner, clubName) {
 async function openPair(page, report) {
   const owner = await page.context().newPage();
   owner.on('pageerror', error => report.errors.push(error.message));
-  await owner.clock.setFixedTime(new Date(573 * 4294967296 + 7));
+  await holdDate(owner.context(), 573 * 4294967296 + 7);
   await owner.goto(BASE);
   await newClub(owner, 'First Club');
   await page.bringToFront();

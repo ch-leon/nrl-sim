@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, NO_INSETS, setupStep, toGrounds } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, NO_INSETS, setupStep, toGrounds, holdDate } from '../common.mjs';
 
 // ── The dock at every text size (#344) ──────────────────────────────────────
 /**
@@ -209,7 +209,7 @@ export async function runDockTextSize(browser) {
     const tabNames = () => page.locator('.nrl-nav').ariaSnapshot();
 
     await step('setup', async (rec) => {
-      await page.clock.setFixedTime(new Date('2026-11-18T00:00:00Z'));
+      await holdDate(page, Date.parse('2026-11-18T00:00:00Z'));
       await page.goto(BASE);
       await page.waitForSelector('[data-nrl-clubname]');
       await page.evaluate((s) => {

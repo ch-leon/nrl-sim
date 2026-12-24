@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, reachProblems, recruitListView, setupStep, slotMenu, unlockDevSettings } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, reachProblems, recruitListView, setupStep, slotMenu, unlockDevSettings, holdDate } from '../common.mjs';
 
 // ── Landscape screens (#336, #344, #347, #343, #351) ─────────────────────────
 // Every nav screen and the main popups on a phone held sideways. Each must show
@@ -1224,7 +1224,7 @@ export async function runLongNames(browser) {
       log(`${problems.length ? 'FAIL' : 'ok '} long names ${width}x${height} ${name}${problems.length ? ` — ${problems.join('; ')}` : ''}`);
     };
     try {
-      await page.clock.setFixedTime(new Date('2026-11-18T00:00:00Z'));
+      await holdDate(page, Date.parse('2026-11-18T00:00:00Z'));
       await page.goto(BASE);
       await setupStep(page, 1);
       await page.locator('[data-nrl-clubname]').fill('Long Names FC');
