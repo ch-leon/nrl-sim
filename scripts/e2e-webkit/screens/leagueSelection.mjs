@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openDecisionsFromInbox, openNav, openLeaguePanel, reachProblems, skipFromPill, log, setupStep, toGrounds } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openDecisionsFromInbox, openNav, openLeaguePanel, reachProblems, skipFromPill, log, setupStep, toGrounds, holdDate } from '../common.mjs';
 
 const CHOOSER = '[data-nrl-league-selection]';
 const CONFIRM = '[data-nrl-league-confirm]';
@@ -153,7 +153,7 @@ export async function runLeagueSelection(browser) {
   {
     const pack = 'au';
     await record('au-fresh-reload-match', { width: 844, height: 390 }, async (page, report, shot) => {
-      await page.clock.setFixedTime(new Date(573 * 4294967296 + 7));
+      await holdDate(page, 573 * 4294967296 + 7);
       await page.goto(BASE);
       await page.waitForFunction(() => !document.querySelector('[data-nrl-start]')?.disabled);
       await setupStep(page);

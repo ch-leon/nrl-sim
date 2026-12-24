@@ -43,6 +43,7 @@ import { RAIL_QUERY, ARMED_CLASS, activeScreen, armGuard, armedTap, backButton, 
 import { cardFace, ensureCardPartStyles } from '../cards';
 import { ensurePartsStyles, fitnessTone, skillIcon, starsEl, statTile, statusPill, type Tone } from '../parts';
 import { ensurePlayerTableStyles } from '../playerTable';
+import { statHelp } from '../statHelp';
 import { fmtMoney } from './finance';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { wornGear } from '../../systems/gear';
@@ -430,6 +431,20 @@ export const PLAYER_CSS = `
 .nrl-player-stats :is(.nrl-stat-label, .nrl-stat-bar) { grid-column: 1 / -1; }
 .nrl-player-stats :is(.nrl-spend-plus, .nrl-spend-capped) { grid-area: 2 / 2; }
 .nrl-player-stats .nrl-stat-value { grid-area: 2 / 1; }
+/* The help button is the whole tile; its ? sits beside the number, where the + goes while spending. */
+.nrl-player-stats .nrl-stat-tile { position: relative; cursor: pointer; }
+.nrl-player-stats .nrl-stat-tile > :is(.nrl-stat-label, .nrl-stat-value, .nrl-stat-bar, .nrl-spend-capped) { position: relative; z-index: 1; }
+.nrl-btn.nrl-stat-help { position: absolute; inset: 0; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 14px; background: none; box-shadow: none; color: transparent; }
+/* It is the whole tile, so no press or hover may fill it. */
+.nrl-btn.nrl-stat-help:active:not(:disabled) { background: none; transform: none; }
+@media (hover: hover) and (pointer: fine) { .nrl-btn.nrl-stat-help:hover:not(:disabled) { background: none; } }
+.nrl-stat-help::after { content: '?'; position: absolute; right: 10px; top: 50%; width: 1.25rem; height: 1.25rem; margin-top: -0.5rem; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--nrl-line); display: grid; place-items: center; font-size: 0.75rem; line-height: 1; color: var(--nrl-text-2); }
+.nrl-btn.nrl-stat-help[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--nrl-text); }
+.nrl-stat-help[aria-expanded="true"]::after { background: var(--nrl-text); color: var(--nrl-navy); }
+.nrl-stat-tile:has(:is(.nrl-spend-plus, .nrl-spend-capped)) > .nrl-stat-help::after { display: none; }
+.nrl-player-stats .nrl-spend-plus { z-index: 1; }
+.nrl-player-help { padding: 8px 12px; border-radius: 10px; background: var(--nrl-panel); font-size: 0.8125rem; line-height: 1.4; color: var(--nrl-text-2); }
+.nrl-player-help b { color: var(--nrl-text); font-weight: 600; }
 @media (max-width: 520px) {
   .nrl-player-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -651,6 +666,8 @@ function fitnessPill(p: Player, pct: number): HTMLElement {
  */
 export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
   onClose?: (returnToOwner: boolean) => void; spend?: boolean; restoreSquad?: () => void;
+  /** What Back says, opened from somewhere other than its club or list. */
+  backLabel?: string;
 } = {}): HTMLElement {
   ensurePlayerStyles();
   ensurePartsStyles();
@@ -658,6 +675,8 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
   let tab: PlayerTab = 'stats';
   // Spending level points by hand (§7 #1): the tiles take a + while it is open.
   let spending = opts.spend === true;
+  // The stat whose help is open under the tiles (#546): tap a tile to open it, again to shut it.
+  let helpFor: keyof PlayerStats | null = null;
   let armed: PlayerActionId | null = null;
   // The armed button's wait (#612, dom.ts armGuard): four seconds or a tap anywhere else puts
   // it back in place, with no re-render under that tap.
@@ -701,7 +720,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
   };
   // Rename (#398): the field's open, and what's typed survives a re-render.
   let renaming: string | null = null;
-  const back = backButton(backLabel(opened), finish);
+  const back = backButton(opts.backLabel ?? backLabel(opened), finish);
 
   /** The deals (Sign / Renew / Sell / Release) as buttons, with the two-tap Release and the sale review. */
   const dealButtons = (p: Player, m: PlayerPageModel): HTMLElement | null => {
@@ -759,7 +778,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
     const old = content.querySelector<HTMLElement>('.nrl-player-panel');
     const top = old?.scrollTop;
     const pageTop = content.scrollTop;
-    if (ctx.kind === 'rival') back.textContent = `◂ ${ctx.club.name}`;
+    if (ctx.kind === 'rival' && !opts.backLabel) back.textContent = `◂ ${ctx.club.name}`;
     const m = playerPageModel(p, ctx, state);
     const lessons = state.miniMissions?.lessons?.filter(l => l.pupil.id === p.id) ?? [];
     const exchanges = state.miniMissions?.exchanges?.filter(e => e.player.id === p.id) ?? [];
@@ -826,6 +845,20 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       const tiles = el('div', { class: 'nrl-player-stats' }, ...m.stats.map((st) => {
         const tile = statTile({ ...st, label: st.focus ? `${st.label} · Training` : st.label });
         tile.classList.add('nrl-statrow');
+        const open = helpFor === st.key;
+        const toggle = (): void => {
+          helpFor = open ? null : st.key;
+          render();
+          content.querySelector<HTMLElement>(`[data-stat-help="${st.key}"]`)?.focus({ preventScroll: true });
+          if (helpFor) content.querySelector<HTMLElement>('[data-stat-help-text]')?.scrollIntoView({ block: 'nearest' });
+        };
+        const help = button('?', toggle, { class: 'nrl-stat-help' });
+        // The words and the bar lie over the button, so a tap on them is the tile's; the + and the ? take their own.
+        tile.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest?.('button')) toggle(); });
+        help.setAttribute('data-stat-help', st.key);
+        help.setAttribute('aria-label', `What ${st.label} does for a ${p.position}`);
+        help.setAttribute('aria-expanded', String(open));
+        tile.append(help);
         if (spending) {
           const key = st.key;
           if (spendPointBlock(p, key) === 'at-ceiling') tile.append(el('span', { class: 'nrl-spend-capped', text: 'At ceiling' }));
@@ -858,7 +891,13 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         }
         return tile;
       }));
-      panel.append(tiles, ...role, el('div', { class: 'nrl-player-line', attrs: { 'data-player-development': '' } },
+      // What the tapped stat does for his position. Spending drops the prompt: the short sheet needs the room.
+      const helpText = helpFor && statHelp(p.position, helpFor);
+      const help = helpFor && helpText
+        ? [el('div', { class: 'nrl-player-help', attrs: { role: 'status', 'data-stat-help-text': helpFor } },
+          el('b', { text: `${m.stats.find((st) => st.key === helpFor)!.label} for a ${p.position}: ` }), helpText)]
+        : spending ? [] : [el('div', { class: 'nrl-player-line', attrs: { 'data-stat-help-prompt': '' }, text: `Tap a stat to see what it does for a ${p.position}.` })];
+      panel.append(tiles, ...help, ...role, el('div', { class: 'nrl-player-line', attrs: { 'data-player-development': '' } },
         el('b', { text: 'Development' }),
         ` · ${m.xp} · Every ${PROGRESSION.XP_PER_LEVEL} XP earns ${PROGRESSION.POINTS_PER_LEVEL} stat point.`));
       if (ctx.kind === 'squad' && clubLoopOn(state) && !p.junior && !p.departed) {

@@ -199,7 +199,7 @@ Where WebKit can be installed, exercise both the new renderer-specific test and
 the repository's Safari suite (the four CI shards together cover the full suite):
 
 ```bash
-npx playwright-core install --with-deps webkit
+node node_modules/playwright-core-webkit/cli.js install --with-deps webkit
 E2E_URL=http://localhost:4173/ E2E_BROWSER=webkit E2E_OUT=/tmp/nrl-art-release/live-webkit node scripts/e2e-live-art.mjs
 npm run e2e:webkit
 ```

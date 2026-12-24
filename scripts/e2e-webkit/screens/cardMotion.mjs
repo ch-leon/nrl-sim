@@ -2,7 +2,7 @@ import { checkCardMotionFit, tapAndPauseCardMotion } from './cardMotionFit.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, enableCardWeek, IPHONE_UA, OUT_ROOT, confirmStartingLeague, setupStep } from '../common.mjs';
+import { BASE, enableCardWeek, IPHONE_UA, OUT_ROOT, confirmStartingLeague, setupStep, holdDate } from '../common.mjs';
 
 const pick = '[data-card-pick]';
 const layer = '.nrl-card-motion-layer';
@@ -13,7 +13,7 @@ async function start(browser, viewport, reducedMotion) {
   await context.addInitScript(enableCardWeek);
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
-  await page.clock.setFixedTime(new Date(573 * 4294967296 + 7));
+  await holdDate(page, 573 * 4294967296 + 7);
   await page.goto(BASE);
   await setupStep(page);
   await page.locator('[data-nrl-card-week]').check();

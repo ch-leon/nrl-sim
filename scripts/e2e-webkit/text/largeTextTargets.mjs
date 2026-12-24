@@ -52,7 +52,10 @@ function targetProblems(page, sel, safe, band = true) {
         continue;
       }
       const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
-      const pts = band ? [[0, 0], [0, -21], [0, 21], [-21, 0], [21, 0]] : [[0, 0]];
+      // A hair inside 21px: WebKit gives a tap to a touching neighbour from 1px before the shared edge, so on a
+      // target exactly 44px tall ±21 is a tie that a card at a fraction of a pixel can lose. 43.9px still fails.
+      const reach = 20.98;
+      const pts = band ? [[0, 0], [0, -reach], [0, reach], [-reach, 0], [reach, 0]] : [[0, 0]];
       const miss = pts.filter(([dx, dy]) => { const h = document.elementFromPoint(cx + dx, cy + dy); return !h || !e.contains(h); });
       if (miss.length) {
         out.push(`${name} ${Math.round(r.width)}×${Math.round(r.height)}: taps at ${miss.map(([dx, dy]) => `${dx},${dy} hit ${document.elementFromPoint(cx + dx, cy + dy)?.className || '?'}`).join('; ')}`);
