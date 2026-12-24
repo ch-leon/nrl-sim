@@ -42,6 +42,8 @@ import { buildSkillsCampCard } from './playerAssignments';
 import { ordinal } from '../../utils/ordinal';
 import { fmtMoney } from '../../utils/money';
 import { careerPath } from '../../systems/careerPath';
+import { seasonCalendarNotes, type CalendarNote } from '../../systems/seasonCalendar';
+import { formerPlayers } from '../../systems/formerPlayers';
 import { leagueTitleRewardPreview } from '../../systems/leagueTitleRewards';
 import { openHistoryScreen } from './history';
 import { finalsStatusRow, SEASON_STATUS_CSS } from '../seasonStatus';
@@ -229,6 +231,15 @@ function calendarFixtureRow(f: LeagueFixtureView, view: LeagueSeasonView, names:
     home, neutral: f.fixture.neutral, tone, res };
 }
 
+/** A week without a club match, or an event's entry or trip, as one quiet line. */
+function calendarNote(n: CalendarNote): HTMLElement {
+  return el('div', { class: `nrl-calendar-note nrl-calendar-${n.kind}`, attrs: { 'data-calendar-note': n.kind, 'data-slot': String(n.slot) } },
+    el('span', { class: 'nrl-fixture-rd', text: `W${n.slot}` }),
+    el('span', { class: 'nrl-calendar-note-text' },
+      el('span', { class: 'nrl-calendar-note-title', text: n.title }),
+      el('span', { class: 'nrl-calendar-note-detail', text: n.detail })));
+}
+
 function buildCalendarFixtures(state: GameState, view: LeagueSeasonView): LeagueColumn {
   const col = el('div', { class: 'nrl-league-col nrl-league-fixtures nrl-league-calendar-fixtures' });
   const label = el('span', { class: 'nrl-label nrl-league-label' });
@@ -242,8 +253,12 @@ function buildCalendarFixtures(state: GameState, view: LeagueSeasonView): League
     toggle.textContent = fixturesView === 'mine' ? 'All games ▸' : '◂ Yours';
     toggle.setAttribute('data-fixtures-view', fixturesView === 'mine' ? 'all' : 'mine');
     if (fixturesView === 'mine') {
+      // The weeks between the club's matches (#578), each before the first match of a later week.
+      const notes = seasonCalendarNotes(state, view);
+      const notesBefore = (slot: number): void => { while (notes.length && notes[0]!.slot < slot) list.append(calendarNote(notes.shift()!)); };
       for (const f of view.fixtures.filter(f => f.fixture.homeId === view.clubId || f.fixture.awayId === view.clubId)) {
         const r = calendarFixtureRow(f, view, names, view.clubId);
+        notesBefore(f.slot ?? Infinity);
         const attrs = { 'data-fixture-id': f.fixture.id, 'data-slot': f.slot === null ? 'undated' : String(f.slot), 'data-player': 'true',
           'aria-label': `${r.label} · ${r.opponent} · ${r.neutral ? 'Neutral' : r.home ? 'Home' : 'Away'} · ${r.res}` };
         const row = r.tone === 'next'
@@ -254,6 +269,7 @@ function buildCalendarFixtures(state: GameState, view: LeagueSeasonView): League
         if (r.tone === 'next') current = item;
         list.append(item);
       }
+      notesBefore(Infinity);
     } else {
       let dateGroup = '';
       let header: HTMLElement | undefined;
@@ -823,6 +839,8 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   if (p.bestThree.length > 0) {
     line('Their best', p.bestThree.map((b) => `${b.name} (${b.position} ${Math.round(b.overall)})`).join(' · '));
   }
+  const old = formerPlayers(state).filter(f => f.club?.id === p.opponent.id);
+  if (old.length) line('Old faces', `${old.slice(0, 3).map(f => `${f.player.name} (left Season ${f.left.end.season})`).join(' · ')}${old.length > 3 ? ` · and ${old.length - 3} more` : ''}`);
   line('Head to head', fmtHeadToHead(p.headToHead));
   if (p.weather) line('Conditions', fmtWeather(p.weather));
   card.append(lines);
@@ -1049,6 +1067,13 @@ button.nrl-fixture-row:focus-visible { outline: 2px solid var(--nrl-accent); out
 .nrl-fixture-D { color: var(--nrl-text-2); }
 .nrl-fixture-next { color: var(--nrl-accent); font-family: var(--nrl-f-label); font-size: 0.875rem; font-weight: 700; letter-spacing: 0.06em; }
 .nrl-fixture-later { color: var(--nrl-muted); }
+/* The weeks between the club's matches (#578): a quiet line, events marked in the accent. */
+.nrl-calendar-note { flex: 0 0 auto; display: flex; align-items: baseline; gap: 10px; padding: 5px 10px; border-radius: 8px; border: 1px dashed var(--nrl-line); font-size: 0.75rem; line-height: 1.35; color: var(--nrl-text-2); }
+.nrl-calendar-note-text { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; }
+.nrl-calendar-note-title { overflow-wrap: anywhere; }
+.nrl-calendar-note-detail { color: var(--nrl-muted); overflow-wrap: anywhere; }
+.nrl-calendar-event { border-style: solid; border-left: 3px solid var(--nrl-accent); }
+.nrl-calendar-event .nrl-calendar-note-title { color: var(--nrl-text); font-weight: 600; }
 /* Every game: a round's label, then its games. */
 .nrl-fixtures-round { margin-top: 6px; flex: 0 0 auto; }
 .nrl-fixtures-round[data-current] { color: var(--nrl-accent); }
