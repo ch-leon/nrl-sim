@@ -20,7 +20,7 @@ import type { CaptureResult } from 'posthog-js/dist/module.slim';
 
 const TOKEN = 'phc_TESTtoken0123456789abcdef';
 const PROD: AnalyticsEnv = { DEV: false, MODE: 'production', VITE_POSTHOG_KEY: TOKEN };
-const PAGE: AnalyticsPage = { hash: '', search: '', labs: false, automated: false };
+const PAGE: AnalyticsPage = { hash: '', search: '', labs: false, automated: false, consent: true };
 const CONTEXT = { app_build: '2026-11-07 abc1234', platform: 'web', app_env: 'dev' };
 
 describe('when analytics may run (config.ts)', () => {

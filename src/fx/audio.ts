@@ -38,6 +38,7 @@ import { startTutorial } from '../ui/tutorial';
 import { leagueSeasonView } from '../systems/leagueSeasonView';
 import { canInstall, promptInstall } from './pwa';
 import { privacyLink } from '../ui/privacyLink';
+import { shareStatsRow } from '../ui/shareStats';
 import { careerNamespace } from '../core/storage/local';
 import { currentCareerMode } from '../labs/coordinateSwitch';
 import { withSlotWriter } from '../core/storage/writerSession';
@@ -1149,6 +1150,8 @@ export function initAudioUi(): () => void {
   // The segmented group is named "Text size" for a screen reader; the label above it is the visible one.
   const textSizeRow = el('div', { class: 'nrl-audio-row nrl-settings-textsize' }, textSize.el);
 
+  const shareStats = shareStatsRow(); // #455: none on a build that never sends stats
+
   const installBtn = button('Install app', () => {
     void promptInstall().then((outcome) => {
       if (outcome !== 'unavailable') syncInstallVisibility();
@@ -1272,7 +1275,7 @@ export function initAudioUi(): () => void {
         // The launch demo's club is not a career to take away or swap out (#1321).
         ...(inFinalsTrial() ? [] : [label('Your save', 'nrl-settings-save-label'),
           el('div', { class: 'nrl-audio-row nrl-audio-btnrow nrl-settings-pair' }, exportBtn, replayBtn), importRow]),
-        installRow, openAllRow, changesRow(), privacyLink()),
+        installRow, openAllRow, changesRow(), ...(shareStats ? [shareStats.row] : []), privacyLink()),
     ),
     // #398: text only, so it costs the popup no row; under the right column, as in the mockup.
     el('p', { class: 'nrl-settings-disclaimer', text: BRAND.disclaimer }),
@@ -1288,7 +1291,7 @@ export function initAudioUi(): () => void {
     labs.remove();
     if (devSettingsEntryVisible()) content.querySelector('.nrl-settings-col:last-child')?.append(labs);
     syncInstallVisibility();
-    for (const t of [mute, coachCalls, keyMoments, liveRivals, weekSummary, teamLetters, spendPoints, ...(vibration ? [vibration] : [])]) t.sync();
+    for (const t of [mute, coachCalls, keyMoments, liveRivals, weekSummary, teamLetters, spendPoints, ...(vibration ? [vibration] : []), ...(shareStats ? [shareStats] : [])]) t.sync();
     textSize.set(textSizeOf(getState().settings.textSize));
     slider.value = String(Math.round(clampVolume(getState().settings.volume) * 100));
     showVolume();
@@ -1374,7 +1377,8 @@ export function openTitleSettings(onRemove?: () => void, onArchiveDelete?: () =>
   }
   const retiredSaves = el('section', { class: 'nrl-retired-saves' });
   renderRetiredSaves(retiredSaves, onArchiveDelete);
-  content.append(changesRow(), retiredSaves, privacyLink());
+  const shareStats = shareStatsRow();
+  content.append(changesRow(), retiredSaves, ...(shareStats ? [shareStats.row] : []), privacyLink());
   openModal(content, { ...SETTINGS_MODAL, ...(onRemove ? { onRemove } : {}) });
 }
 
@@ -1482,6 +1486,8 @@ function ensureAudioStyles(): void {
     .nrl-settings-col:first-child > :nth-child(n+3):nth-child(-n+5) { grid-column: 2; }
     .nrl-settings-col:first-child > :nth-child(n+6), .nrl-settings-col:last-child > :nth-child(3) { grid-column: 3; }
     .nrl-settings-col:last-child > :nth-child(n+4) { grid-column: 4; }
+    /* Under the text sizes, where there is room: in column 4 it pushed the privacy link off screen. */
+    .nrl-settings-col:last-child > .nrl-share-toggle { grid-column: 1; }
     /* Back beside the heading, as it was, so it costs no row. */
     .nrl-settings-disclaimer { position: absolute; top: 0; left: 9.5rem; right: 3rem; height: 32px; margin: 0; display: flex; align-items: center; }
   }
