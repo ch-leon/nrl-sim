@@ -139,7 +139,7 @@ describe('League management action clock', () => {
   it('rejects a pending sale quote after acceptance even at the same effective date', () => {
     const s=marked();const p=s.squad[0]!;
     p.stats={speed:85,strength:85,stamina:85,handling:85,kicking:85,footyIQ:85};
-    p.deal!.renewal={salary:2000,startSeason:2,endSeason:2};
+    p.deal={salary:2000,startSeason:1,endSeason:2}; // a deal already running: a player just kept is held
     s.league.clubs.forEach(c=>{if(c.squad)c.cash=1_000_000;});
     const q=quotePlayerSale(s,p.id);expect(q.ok).toBe(true);if(!q.ok)return;
     expect(applyPlayerSale(s,q.offer).ok).toBe(true);

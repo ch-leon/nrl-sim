@@ -223,7 +223,7 @@ export function playerActions(p: Player, ctx: PlayerContext, state: GameState): 
     },
     {
       id: 'sell',
-      label: sale.ok ? `Sell +${fmtMoney(sale.offer.fee)}` : 'No buyer',
+      label: sale.ok ? `Sell +${fmtMoney(sale.offer.fee)}` : sale.reason === 'just-kept' ? 'Sell later' : 'No buyer',
       enabled: sale.ok,
       ...(sale.ok ? { detail: `Review offer from ${state.league.clubs.find(c => c.id === sale.offer.buyerId)!.name}.` } : { why: sale.message }),
     },
