@@ -147,7 +147,10 @@ describe('playWhen: every catalogue entry (plan §3.2)', () => {
     expect(playWhen(long, { from: 'tap', tackle: 1, toLine: 50, touchM: 30, last: false, kickAway: false })).toBeNull();
     expect(playWhen(long, { from: 'ptb', tackle: 1, toLine: 50, touchM: 30, last: false, kickAway: false })).toBeNull();
     expect(playWhen(long, { from: 'ptb', tackle: 2, toLine: 50, touchM: 30, last: false, kickAway: false })).toBe('not from here');
-    expect(playWhen(PLAYS_BY_ID['kick-pass'], { from: 'ptb', tackle: 5, toLine: 25, touchM: 30, last: true, kickAway: false })).toBeNull();
+    expect(playWhen(PLAYS_BY_ID['kick-pass'], { from: 'ptb', tackle: 5, toLine: 20, touchM: 30, last: true, kickAway: false })).toBeNull();
+    // The kick-pass goes on tackle 5 only, inside 20 m (#1816).
+    expect(playWhen(PLAYS_BY_ID['kick-pass'], { from: 'ptb', tackle: 5, toLine: 21, touchM: 30, last: false, kickAway: false })).toBe('not from here');
+    expect(playWhen(PLAYS_BY_ID['kick-pass'], { from: 'ptb', tackle: 4, toLine: 20, touchM: 30, last: false, kickAway: false })).toBe('not from here');
   });
 });
 

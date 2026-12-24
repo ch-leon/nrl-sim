@@ -166,7 +166,7 @@ export const PLAY_LIST: readonly Play<BasePlayId>[] = [
   },
   {
     id: 'kick-pass', name: 'Kick-pass to the corner', short: 'Kick-pass', style: 'kick-chase', family: 'kicking', from: ['ptb'],
-    when: { toLineM: [0, 25], tackles: [4, 5], side: 'open' },
+    when: { toLineM: [0, 20], tackles: [5, 5], side: 'open' },
     roles: [{ who: 5, job: 'kicker', iq: 60 }, { who: 'wing', job: 'chaser', iq: 55 }],
     script: [{ to: 5, latM: 4 }],
     decoys: [],

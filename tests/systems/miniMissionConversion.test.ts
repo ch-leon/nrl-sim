@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { advanceUntil } from '../../src/core/advance';
 import { migrateState, saveIfChanged } from '../../src/core/save';
 import { careerActionClock } from '../../src/core/season';
+import { registerTickHook, TICK_ORDER } from '../../src/core/time';
 import { getState, loadState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { overallRating, shownStats } from '../../src/data/player';
@@ -75,6 +76,22 @@ describe('Make me a prop (#1360)', () => {
     expect(hunter()?.learnedProp).toBeUndefined();
     expect(getState().miniMissions).toMatchObject({invitation:null,active:null});
     expect(confirmMiniMission(terms).ok).toBe(false);
+  });
+
+  it('finishes the week when the rival trains his recruit past the promised gain while the offer waits', async () => {
+    await draw();
+    // Leave the recruit one point short of room for the four Strength, as a rival's weekly training can.
+    registerTickHook('test-rival-training',TICK_ORDER.match + 1,() => {
+      const s = getState();
+      setState({league:{...s.league,clubs:s.league.clubs.map(c => !c.squad ? c : {...c,
+        squad:c.squad.map(p => p.id === hunterId() ? {...p,stats:{...p.stats,strength:p.ceilings.strength! - 3}} : p)})}});
+    });
+    const { week } = getState();
+    playSlot();
+    const s = reload();
+    expect(s.week).toBe(week + 1);
+    expect(s.miniMissions.invitation).toBeNull();
+    expect(s.eventDeck.pending.some(e => e.id === event)).toBe(true);
   });
 
   it.each([true,false])('uses the kickoff roster for scouting and stat previews when learning is %s', async learning => {
