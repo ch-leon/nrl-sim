@@ -1,3 +1,4 @@
+import { oldBoyTryStory } from './formerPlayerNews';
 import { settleOldBoysDay } from './oldBoysDay';
 import { samePreparation } from '../data/roguelitePreparations';
 import { recordCard, withLastMatch } from './cardWeek';
@@ -350,6 +351,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     : goldenPoint ? ' in golden point'
     // A league round still level after golden point (its whistle is the second half-time) stands as a draw.
     : us === them && sim.events.filter((e) => e.kind === 'half-time').length > 1 ? ' after golden point' : '';
+  const oldBoy = oldBoyTryStory(before, ownSheet === home ? away : home, sim.events);
   return (): void => {
     bus.emit('ui:notify', {
       text: `${before.competitions?.leagueCareer ? fixtureNoticeLabel(before, fixture) : context ? `${context.instance.definition.name}, ${context.fixture.round}` : roundLabel(fixture.round)}: ${verdict} ${us}–${them}${seedingNote}`,
@@ -357,6 +359,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
       kind: verdict === 'WIN' ? 'success' : 'info',
     });
     for (const text of injuryToasts) bus.emit('ui:notify', { text, kind: 'danger' });
+    if (oldBoy) bus.emit('ui:notify', oldBoy);
   };
 }
 

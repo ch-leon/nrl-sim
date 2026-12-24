@@ -19,6 +19,7 @@ import { WEEKS_PER_SEASON } from '../config';
 import { inTrials } from './season';
 import { demoStops } from '../commercial/demo';
 import { hasStructuralCalendar, isPlayableLeagueCareer, leagueValidationRuntimeKey, settleStructuralCalendar, structuralAdvanceProblem, structuralSeasonResolved } from '../systems/competitionCalendar';
+import { formerPlayerNews } from '../systems/formerPlayerNews';
 import { closeLeagueSeason } from '../systems/leagueCareer';
 import { withLessonUses, type MissionUse } from '../systems/miniMissions/evidence';
 import { acceptedMiniMissionMatch, type MiniMissionMatch } from '../systems/miniMissions/facts';
@@ -703,6 +704,8 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState, paus
       for (const notice of milestoneNotices(settled, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
       // A sponsor the slot unlocked: its milestone marked, or the Physio Centre seen (#1023).
       for (const notice of sponsorUnlockNotices(settled, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
+      const oldBoys = formerPlayerNews(interval.source, next);
+      if (oldBoys && current()) bus.emitSettled('ui:notify', oldBoys, current);
       if (final && current()) {
         if (!settled.sacked && next.sacked) bus.emitSettled('board:sacked', next.sacked, current);
         if (current()) {
