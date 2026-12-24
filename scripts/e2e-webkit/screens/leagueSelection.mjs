@@ -249,7 +249,9 @@ export async function runLeagueSelection(browser) {
       await page.locator('[data-nrl-continue-1]').tap();
       await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
       await skipGuidance(page);
-      if (!(await page.locator(CHOOSER).isVisible())) await openChoice(page);
+      // A choice that is due opens by itself, its panel a frame before its contents. Looking just once
+      // could fall in between, and the dock behind is already shut to taps.
+      await page.locator(CHOOSER).waitFor();
       await closeChoice(page);
       await openNav(page, 'ladder'); // the career path, on SEASON's league sheet (#1378)
       await openLeaguePanel(page, 'about'); // behind the strip's Career path chip (#1651)

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bus } from '../../src/core/events';
 import { getState, loadState, setState } from '../../src/core/state';
+import { careerActionClock } from '../../src/core/season';
 import { careerFixture } from '../helpers/playerCareer';
 import { applyPlayerSale, confirmPlayerSale, quotePlayerSale, transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { ownerOf, validatePlayerPopulation } from '../../src/systems/playerCareer';
@@ -64,6 +65,29 @@ describe('funded player transfers', () => {
       expect(confirmPlayerSale(q.offer)).toMatchObject({ok:false,reason:'stale-offer'});
       expect(getState()).toBe(before);
     } finally {setActiveSlot(originalSlot);}
+  });
+  it('holds a player the club has just kept until halfway through his new deal\'s first season', () => {
+    const { s, p } = fixture();
+    s.season = 2; p.deal = { salary: 1000, startSeason: 2, endSeason: 3 };
+    const at = (season: number, week: number) => quotePlayerSale({ ...s, season, week }, p.id);
+    const half = Math.floor(careerActionClock(s).duration / 2) + 1;
+    expect(at(2, 1)).toMatchObject({ ok: false, reason: 'just-kept', message: expect.stringContaining(`week ${half}`) });
+    expect(at(2, half - 1).ok).toBe(false);
+    expect(at(2, half).ok).toBe(true);
+    expect(at(3, 1).ok).toBe(true); // the second season of the same deal
+    const before = structuredClone(s);
+    const open = at(2, half); if (!open.ok) throw Error(open.message);
+    expect(applyPlayerSale({ ...s, week: 1 }, { ...open.offer, week: 1 }).ok).toBe(false); // an offer cannot skip the hold
+    expect(s).toEqual(before);
+  });
+  it('does not hold a player on his old deal with a renewal signed, or one who joined this season', () => {
+    const { s, p } = fixture();
+    p.deal = { salary: 1000, startSeason: 1, endSeason: 1, renewal: { salary: 2000, startSeason: 2, endSeason: 2 } };
+    expect(quotePlayerSale({ ...s, week: 1 }, p.id).ok).toBe(true);
+    s.season = 2; s.week = 1; p.deal = { salary: 1000, startSeason: 2, endSeason: 2 };
+    const last = p.clubHistory!.spells.length - 1;
+    p.clubHistory!.spells[last] = { ...p.clubHistory!.spells[last]!, start: { season: 2, week: 1 } };
+    expect(quotePlayerSale(s, p.id).ok).toBe(true);
   });
   it('does not refuse a thin squad (no minimum, 4 Dec 2026) but still refuses restricted emergency grants', () => {
     const { s, p } = fixture(); s.squad = s.squad.slice(0, 13);
