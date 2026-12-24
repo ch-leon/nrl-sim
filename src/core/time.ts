@@ -23,6 +23,7 @@ import { closeLeagueSeason } from '../systems/leagueCareer';
 import { withLessonUses, type MissionUse } from '../systems/miniMissions/evidence';
 import { acceptedMiniMissionMatch, type MiniMissionMatch } from '../systems/miniMissions/facts';
 import type { MiniMissionFact } from '../systems/miniMissions/progress';
+import { lapseConversion } from '../systems/miniMissions/conversion';
 import { projectedMiniMissionSheets, settleMiniMissions } from '../systems/miniMissions/settle';
 import { programmePaid, programmeReason } from '../systems/miniMissions/television';
 import { MINI_MISSIONS, miniMissionFixtureKey, miniMissionTickKey, type ConditioningRecord, type MiniMissionDraw, type MiniMissionSheet } from '../data/miniMissions';
@@ -726,7 +727,7 @@ function finishWeek(week: number, interval: LeagueInterval | undefined, pauseFin
   if (hasStructuralCalendar(s)) {
     // A result that never landed, or a competition that can never finish, is closed
     // and logged. The interval still ends, so a later advance is not held forever.
-    const settled = settleStructuralCalendar(s, week);
+    const settled = settleStructuralCalendar(lapseConversion(s), week);
     if (interval?.kind === 'league') {
       finishLeagueInterval(interval, settled, pauseFinalPublication);
       return;
