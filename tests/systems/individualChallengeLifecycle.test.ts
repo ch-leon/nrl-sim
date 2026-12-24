@@ -1,3 +1,4 @@
+import { settledMoments } from '../../src/systems/rewardMoments';
 import { startMickTestCareer } from '../data/mickDerbyFixture';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +15,7 @@ import * as native from '../../src/core/storage/nativeCheckpoint';
 import { fileForKey, type NativeFiles } from '../../src/core/storage/nativeMirror';
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../../src/core/time';
+import { saveJson } from '../../src/core/storage/saveJson';
 import { addFacility, spendMoney } from '../../src/data/club';
 import { CHALLENGE_EDITIONS, CHALLENGE_RATINGS, LEGACY_CHALLENGE_RULE_VERSION, type ChallengeActor, type ChallengeEditionId } from '../../src/data/individualChallengeRules';
 import { advanceChallengeProgress, initialChallengeProgress, resolveSeededChallengeAction } from '../../src/systems/individualChallengeEngine';
@@ -197,7 +199,7 @@ it.each(['state','install','slot','namespace','write'] as const)('refuses a stal
   try {
     expect(await confirmChallengeAction(selection)).toMatchObject({ok:false,reason:fault==='write'?'storage':'stale'});
     expect(record().contest!.clashes).toHaveLength(0);
-    expect(bytes.get(slotKey(1))).toBe(JSON.stringify(original));
+    expect(bytes.get(slotKey(1))).toBe(saveJson(original));
   } finally { setCareerNamespace(null); setActiveSlot(1); }
 });
 it('preserves legal edits, rejects duplicate commits and defers the away player’s development',async()=>{
@@ -292,7 +294,7 @@ it('keeps the completed atomic candidate and exact original after a final write 
   expect(challengeQualified(settled)).toBe(award.cash>0);
   store.setItem.mockImplementation((key,value)=>{bytes.set(key,value);});
   expect(retryPendingLeagueSave()).toBeNull();
-  expect(bytes.get(slotKey(1))).toBe(JSON.stringify(settled));
+  expect(bytes.get(slotKey(1))).toBe(saveJson(settled));
   expect(settleIndividualChallenge(settled)).toBe(settled);
   expect(saveIfChanged(settled,true)).toBe(true);
 });
@@ -572,6 +574,15 @@ it('pays repeat annual titles once and accepts a different Invitational entrant 
     expect(receipts).toEqual([owned ?? { gearId, source, season: before.season,
       elapsedIntervals: before.competitions!.calendar!.elapsedIntervals + 1 }]);
     expect(notices).toHaveLength(owned ? 0 : 1);
+    const card = settledMoments(before,getState()).find(m => m.id === completed.id)!;
+    expect(card).toMatchObject({outcome:'won',title:`${completed.contest!.edition.honour}!`});
+    expect(card.prizes.map(p => p.label)).toEqual(['club purse',...(owned ? [] : ['in the kit bag']),`for ${completed.participantName}`]);
+    const lost = structuredClone(getState());
+    const beaten = currentIndividualChallenge(lost,edition)!;
+    Object.assign(beaten.contest!.progress,{result:'lost'});
+    lost.clubLoop.gear = before.clubLoop.gear;
+    expect(settledMoments(before,lost).find(m => m.id === completed.id)).toMatchObject({outcome:'missed',title:'The crew takes the title',
+      prizes:[{value:completed.award!.cash === 8000 ? '$8,000' : '$16,000'},...(owned ? [] : [{label:'gear'}]),{label:'title'}],next:expect.stringContaining('He still brought home')});
     expect(loadSlot()).toMatchObject({ status: 'ok', state: { clubLoop: getState().clubLoop } });
     expect(settleIndividualChallenge(getState())).toBe(getState());
     return completed;

@@ -26,6 +26,8 @@ export const IOS_INSTALL_HINT_KEY = 'nrlsim.iosInstallHintShown';
 /** Store prompts are device preferences, independent of the current career. */
 export const IOS_LOOKUP_KEY = 'nrlsim.iosLookupAt';
 export const UPDATE_DISMISSED_KEY = 'nrlsim.dismissedUpdate';
+/** 'yes' or 'no' to sharing play stats on this device (#455); absent until asked. Never in a career. */
+export const SHARE_STATS_KEY = 'nrlsim.shareStats';
 /** The last mute and volume the game used, for the title song before a career loads (#977). */
 export const SOUND_PREFS_KEY = 'nrlsim.soundPrefs';
 /** 'on' shows the match intros in a browser driven by automation, which goes without them otherwise (matchIntro.ts). */
@@ -70,6 +72,8 @@ export const ACADEMY_PIN_KEY = 'nrl-sim-roguelite-pin:academy';
  * test write: `nrl-sim-devtest:nrl-sim-save-slot-1` and so on.
  */
 export const DEV_TEST_PREFIX = 'nrl-sim-devtest:';
+/** The short Roguelite run in the playtest career (labs/shortRun), always under DEV_TEST_PREFIX. */
+export const SHORT_RUN_KEY = 'nrl-sim-short-run';
 /** The normal career's keys, byte for byte, as they were when a playtest career was set up (#519). */
 export const DEV_TEST_BACKUP_KEY = 'nrl-sim-devtest-backup';
 /** A normal key found changed on the way back, kept here before the backup is put back (#519). */

@@ -159,6 +159,15 @@ export const SPECIAL_MAGNITUDE = {
   morale: 1, // +morale/week per level of Canteen/Coach's Office (systems/morale.ts)
 } satisfies Partial<Record<FacilitySpecial, number>>;
 
+/**
+ * Scout fog (#544): how wide a rival's or free agent's potential shows, in half stars, by
+ * Scout Office level (0 = none built). Level 3 is exact. Assumed starting widths.
+ */
+export const POTENTIAL_FOG_HALF_STARS: readonly [number, number, number, number] = [3, 2, 1, 0];
+/** From this age he has little left to grow, so his range is never wider than POTENTIAL_FOG_VETERAN_HALF_STARS. */
+export const POTENTIAL_FOG_VETERAN_AGE = 31;
+export const POTENTIAL_FOG_VETERAN_HALF_STARS = 1;
+
 /** Level scaling multiplier applied to the XP bonus and special magnitude. */
 export const LEVEL_MULT: readonly [number, number, number] = [1, 1.6, 2.2];
 

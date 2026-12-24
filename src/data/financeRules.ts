@@ -51,6 +51,15 @@ export function signingFeeQuote(annualDemand: number, academy: boolean, scoutLev
   return money(annualDemand * (academy ? 0.25 : 1) * (1 - scoutLevel * 0.1));
 }
 
+/** Cash to keep a player, as a share of his yearly pay for each season he signs. */
+export const RENEWAL_FEE_RATE = 0.1;
+/** The signing-on fee: charged once, upfront, for every season of the new deal. `swing` is his own reasons (renewalReasons.ts). */
+export function renewalFeeQuote(annualSalary: number, seasons: number, swing = 0): number {
+  finite(annualSalary, 0, Number.MAX_SAFE_INTEGER, 'annual salary'); finite(swing, -1, 1, 'fee swing');
+  if (!Number.isInteger(seasons) || seasons < 1 || seasons > 3) throw new Error('Invalid renewal length');
+  return money(annualSalary * RENEWAL_FEE_RATE * seasons * (1 + swing));
+}
+
 /** An offer is not a completed sale: #572 must find and debit a real buyer. */
 export function saleOfferQuote(annualDemand: number): number {
   finite(annualDemand, 0, Number.MAX_SAFE_INTEGER, 'annual demand');

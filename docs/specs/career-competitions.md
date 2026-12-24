@@ -396,6 +396,16 @@ Club shows the next career action and opens the existing League screen. League s
 
 In standard careers, the last step is the Champions Series. Season Review sends the coach to the existing annual chooser. Confirming Premier accepts the named invitation. Confirming a lower league passes up that preseason's Series and preserves Premier access. The live Series shows the opponent, series tally and next game. Game 3 needs a 1–1 split. A Series loss points to winning Premier again. The path links to the first Series banner in History, where #823 supplies the saved score. Recruitment, prizes, trial payments and fixture schedules use their existing rules. [#578](https://github.com/ch-leon/nrl-sim/issues/578)
 
+### The season calendar and old players
+
+"Your fixtures" lists every remaining week of a League season. Between the club's matches it adds rest weeks, Open Cup dates, finals the club can still reach, and entry weeks and booked trips for Skills Camp, Big Mick's contests and the Open Cup. A cup or final the club is out of reads as a free week. These lines read the saved calendar, offers and bookings (`src/systems/seasonCalendar.ts`). They book nothing. Entry stays in the existing dialogs.
+
+History's "Former players" view lists former players still in the game, latest departure first, with each one's present club or free agency, how he left and any fee (`src/systems/formerPlayers.ts`). A row opens his player page. Retired players follow. The next-match preview names old players at that opponent.
+
+News follows them too (`src/systems/formerPlayerNews.ts`). Each line reads something the career recorded: a try against the club, a title won at another club, a new club or a retirement. There is at most one line a match and one for a settled week or new season, straight to the inbox with no toast. Nothing rolls dice or is saved.
+
+History's Trophies view lists every League title, newest first, with the squad that won it. The season close records that squad from save v66 as `[id, name]` pairs in `history[].league.titleSquad`, about 45 bytes a player. The title is decided in the calendar's last week, so the squad at the close is the squad on the day. A title won before v66 says that no squad is on record; loading never guesses one.
+
 ## 7. Integrated rollover
 
 The audited legacy baseline order increments counters first, then review snapshot (1),

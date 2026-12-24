@@ -1,7 +1,7 @@
 // #1104: the real Sponsors sheet, with a scrollable catalogue and a pinned action.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, confirmStartingLeague, log, pictureProblems, reachProblems, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, confirmStartingLeague, log, pictureProblems, reachProblems, setupStep, resizeScreen } from '../common.mjs';
 
 const SCREEN = '[data-sponsors-screen]';
 const LIST = '[data-sponsors-list]';
@@ -48,7 +48,7 @@ export async function runSponsorCards(browser) {
       [375, 667, 'larger', 1.3],
     ]) {
       const tag = `${width}×${height} ${size}`;
-      await page.setViewportSize({ width, height });
+      await resizeScreen(page, { width, height });
       await page.evaluate(([size, scale]) => {
         document.documentElement.setAttribute('data-text-size', size);
         document.documentElement.style.setProperty('--nrl-text-scale', scale);

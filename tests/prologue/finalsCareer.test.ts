@@ -20,6 +20,7 @@ import { cardById } from '../../src/data/events';
 import { chooseEvent } from '../../src/systems/events';
 import { getCurrentFixture } from '../../src/systems/fixtures';
 import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidation';
+import { settledMoments } from '../../src/systems/rewardMoments';
 import { finalsPrompt } from '../../src/ui/prologue/finalsGuide';
 import type { MemStorage } from '../commercial/memStorage';
 import { localStore } from './local';
@@ -92,8 +93,12 @@ describe('the finals club (#1321)', () => {
     await open(run);
     expect(finalsPrompt(getState())!.screen).toBe('squad');
     expect(await reload(run)).toBe('semi');
+    const semi = getState();
     controlledSportingInterval(true);
     const after = getState();
+    // A new coach never earned the supporters the club came with, so no milestone card opens here.
+    expect(semi.clubLoop.supporters.reached.length).toBeGreaterThan(0);
+    expect(settledMoments(semi, after).filter(m => m.id.startsWith('milestone:'))).toEqual([]);
     expect([after.week, finalsStage(after)!.at, trialOver(after)]).toEqual([FINAL_WEEK, 'final', null]);
     expect(['rival-stingrays', 'rival-wolves']).toContain(own().fixtures.find(f => f.slot === FINAL_WEEK && [f.homeId, f.awayId].includes('player'))!
       [getCurrentFixture(after, 'player')!.homeId === 'player' ? 'awayId' : 'homeId']);

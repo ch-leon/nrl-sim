@@ -10,6 +10,8 @@ import { gearDef } from '../../data/gear';
 import { honourIcon } from '../honoursArt';
 import { initCareerCelebration } from '../seasonCelebration';
 import { retiredPlayerRecords } from '../playerHistory';
+import { formerPlayers } from '../../systems/formerPlayers';
+import { openPlayerPage, positionLabel } from './player';
 import { miniMissionHistory } from '../miniMission';
 import { episodeCards } from '../miniMissionEpisodes';
 import { getState, type GameState, type SeasonRecord, type Player } from '../../core/state';
@@ -289,7 +291,8 @@ function buildRecords(state: GameState): HTMLElement {
 
 function buildTrophies(state: GameState): HTMLElement {
   const honours = [...competitionHonours(state, state.clubId)].sort((a, b) => b.season - a.season);
-  const { trophySeason } = leagueTitleRewards(state);
+  const { pennantSeason, trophySeason } = leagueTitleRewards(state);
+  const titles = historyNewestFirst(state.history).filter(entry => entry.premiership);
   const laces = state.clubLoop.gear.owned.find(gear => gear.gearId === 'goldLaces' && gear.source === 'minorPremiership');
   const minorSeasons = new Set(state.history.filter(entry => entry.league?.minorPremierId === state.clubId).map(entry => entry.season));
   if (clubMinorPremiership(state)) minorSeasons.add(state.season);
@@ -297,10 +300,18 @@ function buildTrophies(state: GameState): HTMLElement {
     ? [{ season: h.season, result: h.league.championsSeries }] : []);
   const current = championsSeriesResult(state.competitions?.instances.find(i => i.season === state.season && isChampionsSeries(i)), state.clubId);
   if (current?.wins === 2 && !seriesTitles.some(s => s.season === state.season)) seriesTitles.push({ season: state.season, result: current });
-  if (!honours.length && trophySeason === undefined && !minorSeasons.size && !seriesTitles.length) return el('p', { class: 'nrl-screen-empty nrl-history-empty', text: 'No trophies yet.' });
+  if (!honours.length && !titles.length && !minorSeasons.size && !seriesTitles.length) return el('p', { class: 'nrl-screen-empty nrl-history-empty', text: 'No trophies yet.' });
   const title = (kind: Parameters<typeof honourIcon>[0], name: string, detail: string, score?: string): HTMLElement =>
     el('div', { class: 'nrl-history-trophy-title' }, honourIcon(kind),
       el('div', {}, el('h2', { text: name }), el('p', { text: detail }), ...(score ? [el('strong', { text: score })] : [])));
+  const squadList = (heading: string, players: readonly { id: string; name: string }[]): HTMLElement[] => [
+    el('h3', { text: heading }),
+    el('ul', { class: 'nrl-history-trophy-squad' }, ...players.map(player => el('li', {
+      text: player.name, attrs: { 'data-trophy-player-id': player.id },
+    }))),
+  ];
+  const leagueName = (id: string | undefined): string =>
+    state.competitions?.world?.divisions.find(division => division.id === id)?.name ?? 'League';
 
   return el('div', { class: 'nrl-history-trophies' },
     ...seriesTitles.reverse().map(({ season, result }) => {
@@ -309,8 +320,16 @@ function buildTrophies(state: GameState): HTMLElement {
         title('series', `${CHAMPIONS_SERIES_NAME} winners`, `Season ${season} · Won ${result.wins}–${result.losses} against ${rival}`,
           state.careerCompletion?.season === season ? `Career score ${state.careerCompletion.score.toLocaleString('en-AU')} · Week ${state.careerCompletion.week}` : undefined));
     }),
-    ...(trophySeason === undefined ? [] : [el('article', { class: 'nrl-history-trophy', attrs: { 'data-premier-trophy': '' } },
-      title('lid', LEAGUE_TITLE_REWARDS[2].name, `Season ${trophySeason} · Premier League champions`))]),
+    // Every League title with the squad that won it (#578). The first Premier League title is the Big Tin Lid.
+    ...titles.map(({ season, league }) => {
+      const lid = season === trophySeason;
+      const squad = league?.titleSquad;
+      return el('article', { class: 'nrl-history-trophy', attrs: { 'data-league-title': String(season), ...(lid ? { 'data-premier-trophy': '' } : {}) } },
+        title(lid ? 'lid' : season === pennantSeason ? 'pennant' : 'cup', lid ? LEAGUE_TITLE_REWARDS[2].name : `${leagueName(league?.leagueId)} premiers`,
+          `Season ${season}${lid ? ' · Premier League champions' : ''}`),
+        ...(squad ? squadList('The squad that won it', squad.map(([id, name]) => ({ id, name })))
+          : [el('p', { class: 'nrl-history-title-unrecorded', text: 'No squad on record for this one.' })]));
+    }),
     ...[...minorSeasons].sort((a, b) => b - a).map(season =>
       el('article', { class: 'nrl-history-trophy', attrs: { 'data-minor-premiership-shield': String(season) } },
         title('shield', 'Minor Premiership Shield', `Season ${season} · First on the regular-season ladder`),
@@ -319,25 +338,46 @@ function buildTrophies(state: GameState): HTMLElement {
     ...honours.map(honour =>
     el('article', { class: 'nrl-history-trophy', attrs: { 'data-competition-honour': honour.id } },
       title('cup', honour.title, `Season ${honour.season} · Champion: ${honour.clubName}`),
-      el('h3', { text: 'Registered squad at the final' }),
-      el('ul', { class: 'nrl-history-trophy-squad' }, ...honour.players.map(player => el('li', {
-        text: player.name, attrs: { 'data-trophy-player-id': player.id },
-      }))),
+      ...squadList('Registered squad at the final', honour.players),
     )));
+}
+
+/** The club's old players still in the game, each opening his page at his club today (#578), then the retired. */
+function buildOldPlayers(state: GameState, onPageClosed: (playerId: string) => void): HTMLElement {
+  const left = { transfer: 'Sold', release: 'Released', expiry: 'Contract ended', retirement: 'Retired' } as const;
+  const rows = formerPlayers(state).map(({ player: p, club, left: spell, fee }) => el('button', {
+    class: 'nrl-history-old', attrs: { type: 'button', 'data-former-player': p.id },
+    onClick: () => openPlayerPage(p, club ? { kind: 'rival', club } : { kind: 'freeAgent' }, { backLabel: 'Former players', onClose: () => onPageClosed(p.id) }),
+  },
+  el('strong', { text: p.name }),
+  el('span', { class: 'nrl-history-old-club', text: `${club?.name ?? 'Free agent'} ▸` }),
+  el('small', { text: `${positionLabel(p.position)} · age ${p.age} · ${left[spell.departure ?? 'release']} Season ${spell.end.season}, Week ${spell.end.week}${fee ? ` · ${fmtMoney(fee)}` : ''}` })));
+  return el('div', { class: 'nrl-history-old-players' },
+    el('h2', { class: 'nrl-label', text: `Still playing · ${rows.length}` }),
+    ...(rows.length ? [el('div', { class: 'nrl-history-old-list' }, ...rows)] : [el('p', { text: 'Nobody you have let go is still playing.' })]),
+    el('h2', { class: 'nrl-label', text: `Retired · ${state.playerPopulation.retired.length}` }),
+    retiredPlayerRecords(state));
 }
 
 /** Open the History sheet (3l): past seasons from GameState.history, and the club's records. */
 export function openHistoryScreen(seriesSeason?: number): HTMLElement {
   ensureHistoryStyles();
-  const state = getState();
+  let state = getState();
   if (seriesSeason !== undefined) historyView = 'trophies';
   const body = el('div', { class: 'nrl-history-body' });
-  const views = { seasons: buildSeasonsTable, records: buildRecords, players: retiredPlayerRecords, trophies: buildTrophies };
+  const views = { seasons: buildSeasonsTable, records: buildRecords, players: (s: GameState) => buildOldPlayers(s, pageClosed), trophies: buildTrophies };
   let tools: HTMLElement | null = null;
   const render = (): void => { body.replaceChildren(...(tools ? [tools] : []), views[historyView](state)); };
+  // A signing, release or rename on his page: draw the list from the career as it is now.
+  const pageClosed = (playerId: string): void => {
+    if (!body.isConnected || state === getState()) return;
+    state = getState();
+    render();
+    (body.querySelector<HTMLElement>(`[data-former-player="${playerId}"]`) ?? seg.buttons.get(historyView))?.focus({ preventScroll: true });
+  };
   const seg = segmented<HistoryView>(
     [{ id: 'seasons', label: 'Seasons' }, { id: 'records', label: 'Records' },
-      { id: 'players', label: 'Retired players' }, { id: 'trophies', label: 'Trophies' }],
+      { id: 'players', label: 'Former players' }, { id: 'trophies', label: 'Trophies' }],
     historyView,
     (id) => { historyView = id; seg.set(id); render(); },
     { label: 'History view' },
@@ -519,11 +559,22 @@ export const HISTORY_CSS = `
 .nrl-history-retired section { margin-top: 4px; }
 .nrl-history-retired section h3 { font-family: var(--nrl-f-num); font-size: 0.625rem; font-weight: 500; letter-spacing: 0.12em; color: var(--nrl-muted); }
 
+/* Former players still in the game: a tap opens his page at his club today. */
+.nrl-history-old-players h2 { margin: 8px 0 4px; }
+.nrl-history-old-players p { margin: 0; font-size: 0.8125rem; color: var(--nrl-text-2); }
+.nrl-history-old-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 6px 12px; }
+.nrl-history-old { pointer-events: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; min-height: 44px; padding: 8px 12px; border: 1px solid var(--nrl-line); border-radius: 12px; background: var(--nrl-panel); color: var(--nrl-text); font: inherit; font-size: 0.8125rem; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.nrl-history-old strong { font-family: var(--nrl-f-label); font-size: 0.9375rem; }
+.nrl-history-old-club { color: var(--nrl-accent); }
+.nrl-history-old small { grid-column: 1 / -1; font-size: 0.75rem; color: var(--nrl-text-2); }
+.nrl-history-old:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
+.nrl-history-old:active { background: var(--nrl-raised-hover); }
+
 .nrl-history-trophies { display: grid; gap: 8px; padding: 4px 0; }
 .nrl-history-trophy { padding: 10px 14px; border-radius: 12px; background: var(--nrl-panel); border: 1px solid var(--nrl-line); overflow-wrap: anywhere; }
 .nrl-history-trophy-title { display: flex; gap: 12px; align-items: center; }
 .nrl-history-trophy-title > .nrl-honour-icon { flex: 0 0 auto; width: 48px; height: 51px; }
-.nrl-history-trophy-title + h3 { margin-top: 10px; }
+.nrl-history-trophy > .nrl-history-trophy-title + h3 { margin-top: 10px; }
 .nrl-history-trophy .nrl-history-title-reward { margin: 7px 0 0 60px; color: #ffe1a0; }
 .nrl-history-trophy h2 { margin: 0; color: var(--nrl-accent); font-family: var(--nrl-f-display); font-size: 1.125rem; font-weight: 400; letter-spacing: -0.02em; text-transform: uppercase; line-height: 1.15; }
 .nrl-history-trophy p { margin: 3px 0 0; font-size: 0.8125rem; color: var(--nrl-text-2); }

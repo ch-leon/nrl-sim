@@ -2,6 +2,7 @@
 // buzzes (the native plugin, then navigator.vibrate), what switches it off, and that a device
 // with neither is a quiet no-op. The vitest env has no DOM, so elements are a small stand-in.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { haptic, hapticFor, hapticsAvailable, setHapticsEnabled, VIBRATE_PATTERNS, wireHaptics } from '../../src/ui/haptics';
 
 /** A navigator whose vibrate minds its `this`, as a browser's does ("Illegal invocation"). */
@@ -150,14 +151,23 @@ describe('hapticsAvailable(): whether Settings shows the switch', () => {
     expect(hapticsAvailable()).toBe(false);
   });
 
-  it('in the app, the plugin', () => {
+  it('in the app, the plugin or a web view that can vibrate, whichever haptic() would use', () => {
     vibratingNavigator();
     media('pointer: coarse');
     nativeApp();
-    expect(hapticsAvailable()).toBe(false);
+    expect(hapticsAvailable()).toBe(true); // Android
+    expect(haptic('tap')).toBe(true);
+    vi.stubGlobal('navigator', {});
+    expect(hapticsAvailable()).toBe(false); // iPhone
+    expect(haptic('tap')).toBe(false);
     nativeApp({ impact: async () => {}, notification: async () => {} });
     expect(hapticsAvailable()).toBe(true);
   });
+});
+
+it('the Android app asks for the vibration permission, or its web view ignores every buzz', () => {
+  const manifest = readFileSync(new URL('../../android/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8');
+  expect(manifest).toContain('<uses-permission android:name="android.permission.VIBRATE" />');
 });
 
 /** An element that answers the selectors haptics.ts asks: compounds of tag, class and attribute, `>` and descent. */

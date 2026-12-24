@@ -5,6 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { RATING, edgeSheets, rivalEdge, spreadSheets } from '../../../src/match/league/spread';
 import { DIFFICULTY } from '../../../src/config';
+import { runMatch } from '../../../src/match/league/match';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { teamSheetFromRival } from '../../../src/match/league/sheets';
 
@@ -36,6 +37,13 @@ describe('rating spread (pure)', () => {
     // …and the side as a whole is closer to the other.
     const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
     expect(mean(speeds(h))).toBeLessThan(mean(speeds(home)));
+  });
+  it('a match that names no spread of its own keeps the knob’s; the short run’s keeps more of the gap', () => {
+    const home = sideSheet('H', { rating: 60 });
+    const away = sideSheet('A', { rating: 40 });
+    const plain = runMatch(home, away, { seed: 5 });
+    expect(runMatch(home, away, { seed: 5, ratingSpread: RATING.spread })).toEqual(plain);
+    expect(runMatch(home, away, { seed: 5, ratingSpread: 0.4 })).not.toEqual(plain);
   });
   it('is a knob by name', () => {
     expect(typeof RATING.spread).toBe('number');

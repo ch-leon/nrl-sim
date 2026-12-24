@@ -21,7 +21,7 @@ describe('public/privacy.html', () => {
   const html = readFileSync('public/privacy.html', 'utf8');
 
   it('says what the game collects, where, and who it is not for', () => {
-    for (const phrase of ['PostHog', 'EU', 'no accounts', 'no ads', "don't sell", 'under 13', 'Privacy Act', 'Effective 11 December 2026']) {
+    for (const phrase of ['PostHog', 'EU', 'no accounts', 'no ads', "don't sell", 'under 13', 'Privacy Act', 'Effective 24 December 2026', 'unless you agree', 'Share play stats']) {
       expect(html.toLowerCase()).toContain(phrase.toLowerCase());
     }
   });

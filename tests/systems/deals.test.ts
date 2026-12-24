@@ -4,7 +4,7 @@ import { initLeague } from '../../src/systems/fixtures';
 import { bus } from '../../src/core/events';
 import { importSave } from '../../src/core/save';
 import { signingFee, signPlayer, releasePlayer } from '../../src/systems/freeagency';
-import { renewEarly } from '../../src/systems/contracts';
+import { renewalQuote, renewEarly } from '../../src/systems/contracts';
 import { commitment, publishedCap, releaseTerms, renewalAsk, salaryDemand } from '../../src/systems/cap';
 import { trainWeek } from '../../src/systems/training';
 import { registerEconomySystem } from '../../src/systems/economy';
@@ -79,7 +79,7 @@ describe('a signing needs the cash and the cap, both or neither', () => {
   });
 });
 
-describe('a renewal is free and does not touch this deal', () => {
+describe('a renewal costs its fee once and does not touch this deal', () => {
   it('queues one season after the current promise, and a second call changes nothing', () => {
     const player = getState().squad[0]!;
     const deal = { salary: player.deal!.salary, startSeason: 1, endSeason: 1 };
@@ -88,17 +88,18 @@ describe('a renewal is free and does not touch this deal', () => {
       money: 123_456,
       squad: getState().squad.map(p => p.id === player.id ? { ...p, deal, contractWeeks: 60 } : p),
     });
-    const before = getState().money;
+    const { fee } = renewalQuote(getState(), getState().squad.find(p => p.id === player.id)!);
+    const after = getState().money - fee;
     expect(renewEarly(getState(), player.id).ok).toBe(true);
     const queued = getState().squad.find(p => p.id === player.id)!;
-    expect(getState().money).toBe(before);
+    expect(getState().money).toBe(after);
     expect(queued.contractWeeks).toBe(60);
     expect(queued.wage).toBe(player.wage);
     expect(queued.deal!.salary).toBe(deal.salary);
     expect(queued.deal!.renewal).toMatchObject({ startSeason: 2, endSeason: 2 });
     const first = queued.deal;
     expect(renewEarly(getState(), player.id).reason).toBe('already-renewed');
-    expect(getState().money).toBe(before);
+    expect(getState().money).toBe(after);
     expect(getState().squad.find(p => p.id === player.id)!.deal).toEqual(first);
     expect(getState().squad.find(p => p.id === player.id)!.contractWeeks).toBe(60);
 

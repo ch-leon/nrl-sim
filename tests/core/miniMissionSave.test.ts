@@ -185,7 +185,7 @@ describe('mini mission save boundary (#1353)', () => {
     const played = await career();
     expect(played.miniMissions.sheets.map(sheet => sheet.fixtureId)).toEqual(games(played).slice(-2).map(f => f.id));
     expect({ ...played.miniMissions, sheets: [] }).toEqual(empty());
-    expect(SAVE_VERSION).toBe(65);
+    expect(SAVE_VERSION).toBe(66);
     expect(MIGRATIONS.find(m => m.from === 62)?.to).toBe(63);
     expect(MIGRATIONS.find(m => m.from === 63)?.to).toBe(64);
     expect(MIGRATIONS.find(m => m.from === 64)?.to).toBe(65);
@@ -197,7 +197,7 @@ describe('mini mission save boundary (#1353)', () => {
     const raw = JSON.stringify({ ...withoutMiniMissions(current), version });
     const installed = installImportedSave(raw, 2);
     if (!installed.ok) throw Error(installed.message);
-    expect(installed.state).toEqual({ ...prior, version: 65, miniMissions: empty() });
+    expect(installed.state).toEqual({ ...prior, version: SAVE_VERSION, miniMissions: empty() });
     expect(exportRecoverySaves(2)).toContain(raw);
     roundTrip(installed.state);
   });
@@ -206,7 +206,7 @@ describe('mini mission save boundary (#1353)', () => {
     const prior = withoutMiniMissions(createNewGame('Old', 10));
     const old = { ...prior, season: 4, version };
     const bytes = JSON.stringify(old);
-    expect(migrateState(old)).toMatchObject({ ok: true, state: { version: 65, miniMissions: empty(4) } });
+    expect(migrateState(old)).toMatchObject({ ok: true, state: { version: SAVE_VERSION, miniMissions: empty(4) } });
     expect(JSON.stringify(old)).toBe(bytes);
   });
 

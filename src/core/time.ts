@@ -19,10 +19,12 @@ import { WEEKS_PER_SEASON } from '../config';
 import { inTrials } from './season';
 import { demoStops } from '../commercial/demo';
 import { hasStructuralCalendar, isPlayableLeagueCareer, leagueValidationRuntimeKey, settleStructuralCalendar, structuralAdvanceProblem, structuralSeasonResolved } from '../systems/competitionCalendar';
+import { formerPlayerNews } from '../systems/formerPlayerNews';
 import { closeLeagueSeason } from '../systems/leagueCareer';
 import { withLessonUses, type MissionUse } from '../systems/miniMissions/evidence';
 import { acceptedMiniMissionMatch, type MiniMissionMatch } from '../systems/miniMissions/facts';
 import type { MiniMissionFact } from '../systems/miniMissions/progress';
+import { lapseConversion } from '../systems/miniMissions/conversion';
 import { projectedMiniMissionSheets, settleMiniMissions } from '../systems/miniMissions/settle';
 import { programmePaid, programmeReason } from '../systems/miniMissions/television';
 import { MINI_MISSIONS, miniMissionFixtureKey, miniMissionTickKey, type ConditioningRecord, type MiniMissionDraw, type MiniMissionSheet } from '../data/miniMissions';
@@ -689,7 +691,8 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState, paus
         }, current);
       }
       if (white.notice && current()) bus.emitSettled('ui:notify', { text: white.notice, kind: 'success' }, current);
-      for (const notice of gearRewardNotices(interval.source, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
+      // News keeps gear and milestones; the reward card shows them, so neither toasts (docs/specs/reward-moments.md).
+      for (const notice of gearRewardNotices(interval.source, next)) if (current()) bus.emitSettled('ui:notify', { ...notice, quiet: true }, current);
       const aired = programmePaid(interval.source, next);
       if (aired && current()) bus.emit('money:changed', { reason: programmeReason(), delta: aired, balance: getState().money,
         booked: true, stamp: { season: settled.season, week } });
@@ -698,10 +701,12 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState, paus
         balance: getState().money, booked: true, stamp: {season: back.season, week}});
       for (const notice of missionReturnNotices(back, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
       for (const notice of missionOfferNotices(next, offers)) if (current()) bus.emitSettled('ui:notify', notice, current);
-      // A milestone the slot (or the season close) reached: a News line and a toast (#987).
-      for (const notice of milestoneNotices(settled, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
+      // A milestone the slot (or the season close) reached: a News line (#987).
+      for (const notice of milestoneNotices(settled, next)) if (current()) bus.emitSettled('ui:notify', { ...notice, quiet: true }, current);
       // A sponsor the slot unlocked: its milestone marked, or the Physio Centre seen (#1023).
       for (const notice of sponsorUnlockNotices(settled, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
+      const oldBoys = formerPlayerNews(interval.source, next);
+      if (oldBoys && current()) bus.emitSettled('ui:notify', oldBoys, current);
       if (final && current()) {
         if (!settled.sacked && next.sacked) bus.emitSettled('board:sacked', next.sacked, current);
         if (current()) {
@@ -726,7 +731,7 @@ function finishWeek(week: number, interval: LeagueInterval | undefined, pauseFin
   if (hasStructuralCalendar(s)) {
     // A result that never landed, or a competition that can never finish, is closed
     // and logged. The interval still ends, so a later advance is not held forever.
-    const settled = settleStructuralCalendar(s, week);
+    const settled = settleStructuralCalendar(lapseConversion(s), week);
     if (interval?.kind === 'league') {
       finishLeagueInterval(interval, settled, pauseFinalPublication);
       return;
