@@ -340,17 +340,18 @@ export async function runLargeTextTargets(browser) {
           const selector = '[data-player-page] .nrl-player-why .nrl-attn';
           const reasons = await page.locator(selector).allTextContents();
           if (reasons.length !== 2 || !reasons.some((reason) => reason.startsWith('Roles: starters only')) ||
-              !reasons.some((reason) => reason.startsWith('Renew: A renewal can be queued in season '))) {
+              !reasons.some((reason) => reason.startsWith('Renew: He can sign a new deal in season '))) {
             out.push(`expected the reserve and renewal explanations, got ${JSON.stringify(reasons)}`);
           }
           out.push(...await targetProblems(page, selector, safe, false));
           if (!(await page.locator('[data-player-action="release"]').isEnabled())) out.push('Release should be available');
         }
         out.push(...await targetProblems(page, '[data-player-page] :is(.nrl-back, [data-player-tab], [data-player-action])', safe, false));
-        // #420: renew him (to a full-length deal); the greyed Renew then carries no price.
+        // #420: sign him for a season; the greyed Renew then carries no price.
         const renew = page.locator('[data-player-action="renew"]');
         if (await renew.isEnabled()) {
           await renew.tap();
+          await page.locator('[data-renewal-confirm]').tap();
           await page.waitForTimeout(200);
         }
         const label = (await renew.textContent()).trim();

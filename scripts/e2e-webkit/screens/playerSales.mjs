@@ -135,7 +135,8 @@ export async function runPlayerSales(browser) {
         let renewalNotice;
         if (screen === 'contracts') {
           await page.locator(`[data-contract-renew="${renewalPlayer.id}"]`).tap();
-          renewalNotice = page.locator('.nrl-toast-text').filter({ hasText: `Renewal queued for ${renewalPlayer.name}` });
+          await page.locator('[data-renewal-confirm]').tap();
+          renewalNotice = page.locator('.nrl-toast-text').filter({ hasText: `${renewalPlayer.name} signs` });
           await renewalNotice.waitFor({ state: 'visible' });
         }
         const before = await page.evaluate(() => window.__nrlState());

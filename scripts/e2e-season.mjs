@@ -1265,6 +1265,7 @@ async function play() {
     if (!(await renew.count())) return 'no contract to renew';
     const label = await renew.textContent();
     await press(renew);
+    await press(page.locator('[data-renewal-confirm]'));
     rec.notes.push(`tapped ${label}`);
   });
   // Back to Finance by the Contracts sheet's ◂ FINANCE.

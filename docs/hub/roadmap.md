@@ -106,10 +106,12 @@ live gameplay change; work still open below has not shipped.
   New careers now keep cash and the annual cap apart ([#557](https://github.com/ch-leon/nrl-sim/issues/557)):
   salaries are a season commitment and do not leave the bank. Signings, renewals
   and releases now follow the cash and cap rules ([#558](https://github.com/ch-leon/nrl-sim/issues/558)):
-  a signing needs the fee and cap room, a renewal is free, only in the last
-  season of the current deal, and must fit the cap in the season it starts.
+  a signing needs the fee and cap room. Keeping a player now costs a signing-on fee
+  for one, two or three seasons, moved by his morale, memory and attitude
+  ([Keeping a player](../specs/finance-prototype.md#keeping-a-player)); it is only open in the last
+  season of the current deal and must fit the cap in every season it covers.
   A release is refused when the cash is short. Choosing two or three seasons
-  at signing is not in this slice; it stays with the finance presentation
+  for a new signing is still to come
   ([#561](https://github.com/ch-leon/nrl-sim/issues/561)). Rival signings now need both cap room and cash.
   Played-match income and investment costs ([PR #695](https://github.com/ch-leon/nrl-sim/pull/695))
   replace passive weekly income with saved, once-only fixture receipts. Staff

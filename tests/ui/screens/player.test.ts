@@ -12,6 +12,7 @@ import { activePack } from '../../../src/content';
 import { MORALE, SQUAD_CAP, SQUAD_MIN } from '../../../src/config';
 import { signingFee } from '../../../src/systems/freeagency';
 import { releaseTerms, renewalAsk } from '../../../src/systems/cap';
+import { renewalQuote } from '../../../src/systems/contracts';
 import { discoveredFreeAgents } from '../../../src/systems/playerCareer';
 import { commitUndo, currentOffer, undoNow } from '../../../src/systems/undo';
 import { closeModal } from '../../../src/ui/dom';
@@ -209,7 +210,7 @@ describe('playerPageModel', () => {
     const [renew, sell, release] = playerActions(p, { kind: 'squad' }, s);
     expect(renew!.label).toBe('Renew');
     expect(renew!.detail).toContain(`${ask.salary.toLocaleString('en-US')}`);
-    expect(renew!.detail).toContain('No fee');
+    expect(renew!.detail).toContain(`Signing-on fee from $${renewalQuote(s, p).fee.toLocaleString('en-US')}`);
     expect(renew!.enabled).toBe(true);
     expect(sell!.enabled).toBe(true);
     expect(sell!.label).toMatch(/^Sell \+/);
@@ -220,8 +221,7 @@ describe('playerPageModel', () => {
 
     const queued = { ...p, deal: { salary: p.deal?.salary ?? ask.salary, startSeason: s.season, endSeason: s.season, renewal: { salary: ask.salary, startSeason: s.season + 1, endSeason: s.season + 1 } } };
     expect(playerActions(queued, { kind: 'squad' }, s)[0]).toMatchObject({ enabled: false });
-    expect(playerActions(p, { kind: 'squad' }, { ...s, money: 0 })[0]!.label).toBe('Renew');
-    expect(playerActions(p, { kind: 'squad' }, { ...s, money: 0 })[0]!.enabled).toBe(true);
+    expect(playerActions(p, { kind: 'squad' }, { ...s, money: 0 })[0]).toMatchObject({ label: 'Renew', enabled: false });
     const thin = { ...s, squad: s.squad.slice(0, SQUAD_MIN), money: 1_000_000 };
     const acts = playerActions(thin.squad[0]!, { kind: 'squad' }, thin);
     // No squad minimum (4 Dec 2026): a thin squad can still sell and release.

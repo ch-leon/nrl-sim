@@ -119,18 +119,20 @@ export function commitPlayer(player: Player, season: number, seasons = seasonsFo
 }
 
 /**
- * Early renewal starts a new one-season agreement. It begins the season after
- * the promise already signed, so the stored span never grows past three seasons.
- * With no current deal, the new agreement is this season.
+ * A renewal starts a new agreement of one to three seasons at a fixed salary. It
+ * begins the season after the promise already signed. With no current deal, the
+ * new agreement starts this season.
  */
-export function renewedAgreement(deal: SignedDeal | undefined, season: number, salary: number): SignedDeal {
-  if (!deal || deal.endSeason < season) return { salary, startSeason: season, endSeason: season };
+export type RenewalLength = 1 | 2 | 3;
+export const RENEWAL_LENGTHS: readonly RenewalLength[] = [1, 2, 3];
+export function renewedAgreement(deal: SignedDeal | undefined, season: number, salary: number, seasons: RenewalLength = 1): SignedDeal {
+  if (!deal || deal.endSeason < season) return { salary, startSeason: season, endSeason: season + seasons - 1 };
   const startSeason = deal.endSeason + 1;
   return {
     salary: deal.salary,
     startSeason: deal.startSeason,
     endSeason: deal.endSeason,
-    renewal: { salary, startSeason, endSeason: startSeason },
+    renewal: { salary, startSeason, endSeason: startSeason + seasons - 1 },
   };
 }
 
