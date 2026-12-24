@@ -90,6 +90,8 @@ From the plays that fit the field position and tackle, and are off cooldown, he 
 2. then the one least likely to break down
 3. then the one highest in the coach's list
 
+`plays.auto.suits` 0 puts the old rule back (the first in the list). The Hard rival coach and scrums use the same rule; a scrum still looks for a shift before a solo move.
+
 No dice are rolled for this. The cap of four plays a half and the two-set cooldown stay. Lineup, the Playbook and the guide page say that the half picks the one that suits and that the order breaks ties.
 
 ### R4. Each family of plays is worth buying
