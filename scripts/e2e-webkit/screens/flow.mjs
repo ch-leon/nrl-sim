@@ -396,6 +396,11 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     await page.locator('[data-renewal-review]').waitFor();
     await shot('f3-new-deal');
     out.push(...await flowReach(page, ['[data-renewal-cancel]', '[data-renewal-confirm]']));
+    // His lengths scroll, and a card can be taller than the strip at Larger text: its middle must take the tap.
+    if (!await page.locator('[data-renewal-length="1"]').evaluate((card) => {
+      const r = card.getBoundingClientRect();
+      return card.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2));
+    })) out.push('the one-season choice is covered at its middle');
     await page.locator('[data-renewal-confirm]').tap();
     await renew.filter({ hasText: /^✓ KEPT\s*1 season/ }).waitFor();
     const signedAfter = await signed();
