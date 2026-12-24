@@ -402,6 +402,10 @@ export async function setMatchSpeed(page, speed) {
  */
 export async function advanceOnce(page) {
   const before = await page.evaluate(() => {
+    // A week can win something by chance, such as gear for a long injury. Its card opens on the grounds
+    // before the payout and holds it until closed, so close each one as a player would.
+    window.__rewardCloser ??= new MutationObserver(() => document.querySelector('[data-reward-close]')?.click());
+    window.__rewardCloser.observe(document.body, { childList: true, subtree: true });
     // For the failure message below (#1829): did the tap arrive, and what did the game say to it? A toast is long gone by then.
     window.__advanceWatch?.stop();
     const at = performance.now(), clicks = [], said = [];
