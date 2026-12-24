@@ -152,7 +152,7 @@ never a decision: in test careers no club ever lost a top-13 player at season's 
   the games he was fit for and did not start; injuries, bans and trips do not count.
   Saves from before this start counting from their next match.
 - A deal signed this week can be changed or taken back for its full fee until the
-  week moves on.
+  week moves on or the game is reloaded (the receipt is not saved).
 - Rival clubs still renew their players without a fee.
 - New signings still run to the end of the season only. The same one-to-three
   season choice for them is planned and not built.
