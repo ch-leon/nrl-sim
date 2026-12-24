@@ -328,6 +328,32 @@ the report on the run's summary page and publishes it to `balance-log`. Run any 
 from the Actions tab (**Balance → Run workflow**, plan path and optional seeds); jobs
 can run for up to about 5½ hours.
 
+## Set plays (#1813)
+
+When a side in a scenario carries `plays`, the report opens with a **Set plays** table:
+one row for each play a side launched. The counts are in `results*.jsonl` as `setPlays`.
+With `bothWays` they pool both orientations, by the side as written.
+`balance/plans/plays.json` runs every family and every play against the same side without
+plays. The [spec](../docs/specs/326-set-plays-that-work.md) has the targets.
+
+- **Points share**: the tracked side's wins plus half its draws, on that side's rows.
+- **Launches a match**, then how they ended, as shares that add up to 100%. **Came off**:
+  the last man took his turn with the ball, or the kick was struck. **Broke down**: the
+  launch's roll went against it. **Intercepted**: a pass was thrown to a defender.
+  **Tackled first**: the ball-carrier was tackled before the last man had it. **Fell
+  apart**: everything else, mostly running out of time or a man out of reach.
+- **Metres**: from the ball at the restart to its last spot in that side's hands before a
+  tackle, a loss, a stoppage or a score, for every launch however it ended. A play that was
+  kicked away has no metres, so the kick plays show a dash.
+- **Ordinary, same side / other side**: the metres of plays with no set play called, from
+  the same restart (play-the-ball, tap or scrum), on the same tackle and in the same 10 m of
+  field, weighted by where the set play was launched. The two differ because a side that
+  carries plays runs no ordinary attacking shapes. A launch from a spot where either side
+  has nothing to compare is left out; `compared` in the JSONL says how many were in.
+- **Try**: the share of those launches that ended in a try before the next tackle or loss of
+  the ball, a regathered kick included, beside ordinary plays from the same spots, kicked or
+  not. The ± on metres treats each launch as an independent draw.
+
 ## Strategy counter baselines (#458)
 
 - `counters-matrix.json`: all five current attacks (including **Grind**, whose
