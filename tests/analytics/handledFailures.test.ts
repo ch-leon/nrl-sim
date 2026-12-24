@@ -8,6 +8,7 @@ import {
 import { beforeSend } from '../../src/analytics/clientConfig';
 import { sanitizeExceptionProperties } from '../../src/analytics/exceptions';
 import { HANDLED_MAX, HANDLED_TYPE, sanitizeHandledProperties } from '../../src/analytics/handledFailures';
+import { keepShareChoice } from '../../src/analytics/consent';
 import type { AnalyticsEnv, AnalyticsPage } from '../../src/analytics/config';
 import { noteSaveFailure, observeSaveFailures, writeFailureCode, type SaveFailure } from '../../src/core/saveFailures';
 import { __setStorage, captureSlot, getSlotSummaries, setActiveSlot, slotKey, writeSlot, type StorageLike } from '../../src/core/save';
@@ -15,7 +16,7 @@ import { bus } from '../../src/core/events';
 import { createNewGame, SAVE_VERSION } from '../../src/core/state';
 
 const PROD: AnalyticsEnv = { DEV: false, MODE: 'production', VITE_POSTHOG_KEY: 'phc_TESTtoken0123456789abcdef', VITE_APP_ENV: 'dev' };
-const PAGE: AnalyticsPage = { hash: '', search: '', labs: false, automated: false };
+const PAGE: AnalyticsPage = { hash: '', search: '', labs: false, automated: false, consent: true };
 const CONTEXT = { app_build: '2026-12-19 abc1234', platform: 'web', app_env: 'dev' };
 const domError = (name: string, code = 0): Error => Object.assign(new Error(`${name}: Coach Leon me@example.com`), { name, code });
 
@@ -52,6 +53,7 @@ describe('save.ts reports failed writes and reads, never refusals, empties or re
     removeItem: (k) => { map.delete(k); },
   });
   beforeEach(() => {
+    keepShareChoice('yes'); // #455: so a page read for real is refused for the reason under test
     bus.clear();
     map = new Map();
     failSet = null;

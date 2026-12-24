@@ -18,7 +18,7 @@ A fixture start means opening a distinct live match through Play Week. Resuming 
 
 Firsts and returns cover careers created with this instrumentation enabled. Continued or imported saves with unknown history contribute fixture and half-time totals. The game keeps a small record beside each local save to remember which steps have happened. Replacing or deleting that slot clears its record. Exporting a career leaves the record on the original device. A browser with unavailable storage can count its current visit only.
 
-PostHog rotates its anonymous visitor hash daily. Use event totals for these ratios. A career can contribute its start this week and its second fixture next week, so a weekly ratio is a trend across careers of different ages. Allow time for new starters to return. The data cannot reconstruct a person's path between days, tie a signup or install to a career, or give an exact signup-cohort retention rate.
+Only players who said yes to sharing play stats are counted (opt-in since 24 December 2026, #455). PostHog rotates its anonymous visitor hash daily. Use event totals for these ratios. A career can contribute its start this week and its second fixture next week, so a weekly ratio is a trend across careers of different ages. Allow time for new starters to return. The data cannot reconstruct a person's path between days, tie a signup or install to a career, or give an exact signup-cohort retention rate.
 
 ## The demo and one-off unlock
 
