@@ -198,8 +198,9 @@ export function fitChips(list: HTMLElement): void {
   const cells = Array.from(list.querySelectorAll<HTMLElement>('.nrl-row-who'));
   if (cells.length === 0 || typeof getComputedStyle !== 'function') return; // no layout (the tests' DOM)
   const pad = parseFloat(getComputedStyle(cells[0]!).paddingRight) || 0;
-  // Where the name has a line of its own (Squad on a phone), the rest share the one under it.
-  const nameAlone = getComputedStyle(cells[0]!.querySelector('.nrl-row-name')!).flexBasis === '100%';
+  // Where the name has a line of its own (Squad on a phone), the rest share the one under it. Recruit's cell holds no name.
+  const name = cells[0]!.querySelector('.nrl-row-name');
+  const nameAlone = name !== null && getComputedStyle(name).flexBasis === '100%';
   // Tight: what it shows runs past the cell's edge, out of the foot of its row, or onto a third line.
   const tight = (who: HTMLElement): boolean => {
     const right = who.getBoundingClientRect().right - pad + 0.5;
