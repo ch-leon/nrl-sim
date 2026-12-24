@@ -1,3 +1,4 @@
+import { RIVAL_SQUAD_MIN } from './rivals';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
 import type { RunningCamp } from '../data/playerAssignments';
 import { SAVE_VERSION, type GameState } from '../core/state';
@@ -160,7 +161,7 @@ function admissionProblem(state: GameState, runningCamp?: RunningCamp, runningCh
       const changes = receipt.annualChanges;
       const lineup = leagues.find(i => i.id === receipt.quote.definitionInstanceId)!.definition.lineup;
       if (changes && (changes.retirements !== state.playerPopulation.retired.filter(p => p.retiredAt.season === state.season).length
-        || changes.academyBirths > juniorCount(3) + lineup.minSquad || changes.marketBirths > MARKET_SHORTLIST_SIZE
+        || changes.academyBirths > juniorCount(3) + lineup.minSquad || changes.marketBirths > MARKET_SHORTLIST_SIZE + Object.keys(c.world!.bigThree ?? {}).length * RIVAL_SQUAD_MIN
         || changes.rivalRenewals > (state.league.clubs.length - 1) * lineup.maxSquad))
         return { reason: 'invalid', message: 'Invalid annual League population counts.' };
     }

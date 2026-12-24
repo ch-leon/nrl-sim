@@ -1,6 +1,8 @@
 // The accepted instance owns the sporting rules and dates. Financial and strength
 // quotes freeze what the coach saw, even as people and contracts later change.
 import { annualCapQuote, DIVISION_TIERS, FINANCE_TIERS, type FinanceLevel, type FinanceTier } from './financeRules';
+import type { Position } from '../core/state';
+import { POSITIONS } from './player';
 import type { CompetitionInstance } from './competition';
 import type { CompetitionWorldMetadata } from './competitionDivisions';
 import type { LeagueEntryReceipt } from './leagueCareer';
@@ -13,6 +15,15 @@ export interface EntryQuote {
   opponents: OpponentQuote[];
   commitments: ClubCommitmentQuote[];
 }
+/** What a Big Three club did over the summer (#1871), as the coach is shown it before the season. */
+export interface BigThreeReport {
+  clubId: string;
+  /** The level it aims for: higher after the player's club wins the top league. */
+  level: { from: number; to: number };
+  /** The club's rating as last season closed and as this one opens. */
+  strength: { from: number; to: number };
+  signed: { playerId: string; name: string; position: Position; rating: number }[];
+}
 export interface AnnualEntryChanges {
   opponents: OpponentQuote[];
   commitments: ClubCommitmentQuote[];
@@ -20,6 +31,8 @@ export interface AnnualEntryChanges {
   academyBirths: number;
   marketBirths: number;
   rivalRenewals: number;
+  /** Absent in a career with no Big Three, and in a season entered before #1871. */
+  bigThree?: BigThreeReport[];
 }
 
 const exact = (v: unknown, names: string[]): v is Record<string, unknown> =>
@@ -44,6 +57,18 @@ function validCommitment(v: unknown, season: number, rank: number): v is ClubCom
       && y.protectedExcess === Math.max(0, y.committed - cap));
 }
 
+const between = (n: unknown, lo: number, hi: number): boolean => Number.isInteger(n) && (n as number) >= lo && (n as number) <= hi;
+
+function validBigThree(v: unknown, world: CompetitionWorldMetadata): boolean {
+  const levels = world.bigThree;
+  return !!levels && Array.isArray(v) && v.length === Object.keys(levels).length && new Set(v.map(r => r?.clubId)).size === v.length
+    && v.every(r => exact(r, ['clubId', 'level', 'strength', 'signed']) && typeof r.clubId === 'string' && Object.prototype.hasOwnProperty.call(levels, r.clubId)
+      && exact(r.level, ['from', 'to']) && between(r.level.from, 1, 100) && r.level.to === levels[r.clubId] && (r.level.from as number) <= (r.level.to as number)
+      && exact(r.strength, ['from', 'to']) && between(r.strength.from, 30, 90) && between(r.strength.to, 30, 90)
+      && Array.isArray(r.signed) && r.signed.every(p => exact(p, ['playerId', 'name', 'position', 'rating']) && typeof p.playerId === 'string' && !!p.playerId
+        && typeof p.name === 'string' && !!p.name && POSITIONS.includes(p.position as Position) && between(p.rating, 1, 100)));
+}
+
 /** Validate receipt arithmetic and canonical IDs against the retained draw.
  * The historical salaries and ratings are independent of today's roster. */
 export function validEntrySnapshots(receipt: LeagueEntryReceipt, world: CompetitionWorldMetadata, instances: readonly CompetitionInstance[], playerId: string): boolean {
@@ -66,7 +91,9 @@ export function validEntrySnapshots(receipt: LeagueEntryReceipt, world: Competit
   }
   const a = receipt.annualChanges;
   if (receipt.season === 1) return a === null;
-  return exact(a, ['opponents', 'commitments', 'retirements', 'academyBirths', 'marketBirths', 'rivalRenewals'])
+  const names = ['opponents', 'commitments', 'retirements', 'academyBirths', 'marketBirths', 'rivalRenewals'];
+  return exact(a, a && a.bigThree !== undefined ? [...names, 'bigThree'] : names)
+    && (a.bigThree === undefined || validBigThree(a.bigThree, world))
     && validSide(a.opponents, a.commitments) && a.commitments.every((c, i) => c.previousTier === q.commitments[i]!.tier
       && c.tier === q.commitments[i]!.tier && c.cap === q.commitments[i]!.cap && c.purchasedLevel === q.commitments[i]!.purchasedLevel
       && c.earnedBasisPoints === q.commitments[i]!.earnedBasisPoints)

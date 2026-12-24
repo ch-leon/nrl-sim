@@ -69,6 +69,7 @@ import { openLineupScreen, openPlanScreen, openPlaysScreen } from './ui/screens/
 import { openRecruitScreen } from './ui/screens/recruit';
 import { leagueChoiceRequired } from './systems/leagueSeasonView';
 import { firstClubBackdrop, onFirstGroundsFrame } from './ui/firstClubBackdrop';
+import { showBigThreeNews } from './ui/bigThreeNews';
 import { openLeagueSelection } from './ui/screens/leagueSelection';
 import { openFixturesScreen, openLadderScreen } from './ui/screens/fixtures';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
@@ -719,6 +720,7 @@ async function boot(): Promise<void> {
       const release = holdFirstClubBackdrop();
       try { await showExpansionIntro(); } finally { release(); }
     }
+    await showBigThreeNews(holdFirstClubBackdrop);
     if (stateInstallation() === installation && !getState().sacked && !weekHeld()) startTutorial();
   }
 }

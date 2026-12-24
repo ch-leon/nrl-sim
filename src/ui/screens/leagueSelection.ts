@@ -6,6 +6,7 @@ import type { ClubCommitmentQuote } from '../../data/leagueEntryReceipt';
 import { previewLeagueEntries, type LeagueEntryPreview, type LeaguePreviewResult } from '../../systems/leagueEntry';
 import { confirmLeagueEntry, confirmLeagueEntryInTasks, type LeagueEntryConfirmationResult } from '../../systems/leagueEntryCommit';
 import { expiringPlayers } from '../../systems/cap';
+import { nextBigThree } from '../../systems/bigThreeChase';
 import { squadStrength } from '../../systems/rivals';
 import { fmtMoney } from '../../utils/money';
 import { reviewContractExpiry } from '../contractExpiry';
@@ -358,6 +359,9 @@ function renderPreview(detail: HTMLElement, preview: LeagueEntryPreview, state: 
   }));
   if (phase === 'next-season-choice') {
     detail.append(el('p', { class: 'nrl-league-note', text: 'This preview uses squads and signed deals before the annual changes. Training, retirements and recruitment can change squad strength.' }));
+    const chase = nextBigThree(state).filter(club => club.to > club.from);
+    if (chase.length) detail.append(el('p', { class: 'nrl-league-note', attrs: { 'data-nrl-league-chase': '' },
+      text: `You won the title, so the Big Three aim higher next season: ${chase.map(club => `${clubName(club.clubId)} ${club.from} → ${club.to}`).join(', ')}.` }));
   }
   const financials = preview.quote.commitments.find(c => c.clubId === state.clubId);
   const movements = preview.movements.filter(m => m.clubId !== state.clubId);
