@@ -112,7 +112,8 @@ export function watchPage(browser, page) {
   for (const event of ['crash', 'close']) page.on(event, () => gone.push(event));
   return async () => {
     await new Promise((r) => setTimeout(r, 250)); // The error can land before its event.
-    return `[page ${gone.join(' then ') || 'open'}, browser ${browser.isConnected() ? 'connected' : 'gone'}]`;
+    const dialogs = gone.length ? [] : await page.locator('.nrl-modal').evaluateAll((all) => all.map((n) => n.textContent.trim().slice(0, 120))).catch(() => []);
+    return `[page ${gone.join(' then ') || 'open'}, browser ${browser.isConnected() ? 'connected' : 'gone'}${dialogs.length ? `, showing ${JSON.stringify(dialogs)}` : ''}]`;
   };
 }
 
@@ -395,17 +396,28 @@ export async function setMatchSpeed(page, speed) {
   if (now !== String(speed)) throw new Error(`the speed button reads ×${now}, not ×${speed}`);
 }
 
+const closingRewards = new WeakSet();
+/**
+ * A week can win something by chance, such as gear for a long injury. Its card opens on the grounds
+ * and holds the payout and the dock until closed, so close each one as a player would, reloads included.
+ */
+async function closeRewardCards(page) {
+  if (closingRewards.has(page)) return;
+  closingRewards.add(page);
+  const close = () => new MutationObserver(() => document.querySelector('[data-reward-close]')?.click())
+    .observe(document, { childList: true, subtree: true });
+  await page.addInitScript(close);
+  await page.evaluate(close);
+}
+
 /**
  * One PLAY WEEK. A League career may ask about closing event entries, then a decision,
  * then either a match or a rest week that simply moves on.
  * Returns 'match' or 'week'.
  */
 export async function advanceOnce(page) {
+  await closeRewardCards(page);
   const before = await page.evaluate(() => {
-    // A week can win something by chance, such as gear for a long injury. Its card opens on the grounds
-    // before the payout and holds it until closed, so close each one as a player would.
-    window.__rewardCloser ??= new MutationObserver(() => document.querySelector('[data-reward-close]')?.click());
-    window.__rewardCloser.observe(document.body, { childList: true, subtree: true });
     // For the failure message below (#1829): did the tap arrive, and what did the game say to it? A toast is long gone by then.
     window.__advanceWatch?.stop();
     const at = performance.now(), clicks = [], said = [];
