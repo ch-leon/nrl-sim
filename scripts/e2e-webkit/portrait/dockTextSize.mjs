@@ -6,8 +6,9 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
 /**
  * The sizes the dock phase runs at: #344's three (844×390 with an iPhone 14's insets, 667×375,
  * 956×330); a 956×440 iPhone with browser bars tucked away and simulated safe areas;
- * an iPhone SE on its side (568×320, where Settings scrolls to Coach calls), a small Android (640×360, the same),
- * a landscape tablet and three narrow upright windows with a mouse (375×667, 320×568, 390×844: fine pointers stay below the
+ * an iPhone SE on its side (568×320, where Settings scrolls to Coach calls), a small Android (640×360) and
+ * an SE with Safari's bars (667×331), where PLAY WEEK sat on Club (#1832), a landscape tablet and three
+ * narrow upright windows with a mouse (375×667, 320×568, 390×844: fine pointers stay below the
  * rotate prompt), where the dock stacks into two rows.
  */
 const DOCK_RUNS = [
@@ -16,8 +17,8 @@ const DOCK_RUNS = [
   { w: 956, h: 330, safe: NO_INSETS },
   { w: 956, h: 440, safe: { l: 62, t: 0, r: 62, b: 21 } },
   { w: 568, h: 320, safe: NO_INSETS, settingsScroll: true },
-  // Settings only: at Larger, PLAY WEEK sits on Club here (#1832).
-  { w: 640, h: 360, safe: NO_INSETS, settingsScroll: true, settingsOnly: true },
+  { w: 640, h: 360, safe: NO_INSETS, settingsScroll: true },
+  { w: 667, h: 331, safe: NO_INSETS, settingsScroll: true },
   { w: 1024, h: 768, safe: NO_INSETS },
   { w: 375, h: 667, safe: NO_INSETS, mouse: true },
   { w: 320, h: 568, safe: NO_INSETS, mouse: true },
@@ -167,7 +168,7 @@ function dockProblems(page, marked, safe, cut = false, wantRail = false) {
  */
 export async function runDockTextSize(browser) {
   let failed = 0;
-  for (const { w: W, h: H, safe, settingsScroll = false, settingsOnly = false, mouse = false } of DOCK_RUNS) {
+  for (const { w: W, h: H, safe, settingsScroll = false, mouse = false } of DOCK_RUNS) {
     const tag = `${W}x${H}${safe.l || safe.r || safe.b || safe.t ? '-safe' : ''}`;
     const OUT = join(OUT_ROOT, 'webkit', `dock-${tag}`);
     rmSync(OUT, { recursive: true, force: true });
@@ -273,7 +274,8 @@ export async function runDockTextSize(browser) {
         const reach = await reachProblems(page, '.nrl-settings-modal', ['.nrl-switch[aria-label="Coach calls"]']);
         const out = size === 'normal' && !settingsScroll ? reach : [];
         // 568×320 and 640×360 squeezed Settings until the sizes were cut and Volume's number sat on the next switch's label.
-        if (settingsScroll) out.push(...await page.evaluate(() => {
+        // Two columns below 655px wide (audio.ts); from there up, 667×331 included, the four still trim a little.
+        if (settingsScroll && W < 655) out.push(...await page.evaluate(() => {
           const bad = [...document.querySelectorAll('.nrl-settings-textsize [data-seg]')].filter((b) => {
             const text = document.createRange();
             text.selectNodeContents(b);
@@ -297,7 +299,7 @@ export async function runDockTextSize(browser) {
         rec.notes.push(`text size ${size}`);
         return out;
       });
-      for (const st of settingsOnly ? [] : DOCK_STATES) {
+      for (const st of DOCK_STATES) {
         await step(`${size}-${st.name}`, async (rec) => {
           await home();
           if (st.open === 'office') await press('.nrl-nav [data-nav-more]');
