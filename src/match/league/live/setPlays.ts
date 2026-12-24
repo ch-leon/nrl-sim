@@ -1062,6 +1062,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     else if (kickedTo) this.emit('play-breaks-down', `${h.name} kicks it straight to ${kickedTo.name} — ${title} breaks down`, h);
     else this.emit('play-breaks-down', `${h.name} can't find ${toward ? toward.name : 'his man'} — ${title} breaks down`, h);
     this.events[this.events.length - 1]!.detail = s.id;
+    if (kickedTo) this.events[this.events.length - 1]!.toSlot = kickedTo.slot;
     if (!kickedTo) this.tucked = this.indexOf(h);
   }
 

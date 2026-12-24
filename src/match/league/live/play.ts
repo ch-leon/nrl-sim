@@ -312,7 +312,8 @@ export abstract class LivePlay extends LiveKicks {
    * the script: the caller, then each man after him. The launch's one roll
    * is played out at the caller's moment (engaged, once, as any carrier
    * decides): a breakdown and he tucks it (the wasted tackle); an intercept
-   * and the pass flies to the lane defender (none there: a breakdown). When
+   * and the pass flies to the lane defender, or the nearest who can reach it
+   * (nobody yet: he holds on and throws it late; off a scrum, a breakdown). When
    * it comes off, the pass goes to the next man with no roll of the passer's
    * own (unread, or read at `plays.cutOutRead` for a cut-out), a kick play's
    * kick is struck, and the last man takes the line on with the play's bonus.

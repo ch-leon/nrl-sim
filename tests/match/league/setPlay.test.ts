@@ -296,6 +296,7 @@ describe('the launch and the script (plan §3.3)', () => {
     sim.force = 0;
     const bd = until(sim, (e) => e.kind === 'play-breaks-down');
     expect(bd?.text).toMatch(/kicks it straight to A /);
+    expect(bd?.toSlot).toBeDefined();
     const struck = until(sim, (e) => e.kind === 'kick');
     expect(struck?.side).toBe('home');
     const to = sim.kickedTo();
