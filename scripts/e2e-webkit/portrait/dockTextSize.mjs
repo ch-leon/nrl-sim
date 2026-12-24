@@ -274,8 +274,8 @@ export async function runDockTextSize(browser) {
         const reach = await reachProblems(page, '.nrl-settings-modal', ['.nrl-switch[aria-label="Coach calls"]']);
         const out = size === 'normal' && !settingsScroll ? reach : [];
         // 568×320 and 640×360 squeezed Settings until the sizes were cut and Volume's number sat on the next switch's label.
-        // Two columns below 655px wide (audio.ts); from there up, 667×331 included, the four still trim a little.
-        if (settingsScroll && W < 655) out.push(...await page.evaluate(() => {
+        // 667×331 cut them too (#1846). Two columns or four, by the room the card has (audio.ts), so check every size.
+        out.push(...await page.evaluate(() => {
           const bad = [...document.querySelectorAll('.nrl-settings-textsize [data-seg]')].filter((b) => {
             const text = document.createRange();
             text.selectNodeContents(b);
