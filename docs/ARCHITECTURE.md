@@ -39,7 +39,10 @@
    [self-hosted fonts](../src/ui/fonts.css) are Oswald for labels, Inter for
    text, JetBrains Mono for figures and Archivo Black for display type.
    The [dock](../src/ui/nav.ts) holds Club, Squad, League, Build and Office.
-   [Touch phones](../src/ui/orientation.ts) use landscape throughout. The
+   [Touch phones](../src/ui/orientation.ts) use landscape throughout, where the
+   dock (a rail down the left) and the notch can leave a sheet 250px narrower than
+   the screen: lay a sheet out by its own width, with an `@container` query in rem
+   so Text size counts, not by the screen's. The
    world's art stays pixel art (`image-rendering: pixelated`). Tokens and helpers
    in `src/ui/dom.ts`.
 
