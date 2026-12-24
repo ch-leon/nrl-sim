@@ -82,6 +82,20 @@ function offerFor(state: GameState, sellerId: string, buyerId: string, p: Player
   const clock = careerActionClock(state);
   return { playerId: p.id, sellerId, buyerId, fee, season: clock.season, week: clock.week, playerFingerprint: fingerprint(p), ...(clock.structural ? { actionKey: clock.key } : {}) };
 }
+/**
+ * The first week a player the club kept can be sold, or null when he can go now. In the first
+ * season of a new deal he stays until halfway: otherwise a player about to leave for nothing
+ * could be kept for a small fee and sold for more the same day. A player signed this season,
+ * and one in a later season of his deal, are not held. Read from his deal and club history.
+ */
+export function saleHeldUntil(state: GameState, player: Player): number | null {
+  const clock = careerActionClock(state);
+  const { deal, clubHistory } = contractActionView(state, player);
+  const joined = clubHistory?.spells[clubHistory.spells.length - 1]?.start.season;
+  if (!deal || deal.startSeason !== clock.season || joined === undefined || joined >= deal.startSeason) return null;
+  const from = Math.floor(clock.duration / 2) + 1;
+  return clock.week < from ? from : null;
+}
 /** Need first, then an improvement at the position, then stable club ID. No RNG. */
 function preparePlayerSale(state: GameState, playerId: string): SalePreview {
   const p = state.squad.find(x => x.id === playerId);
@@ -89,6 +103,8 @@ function preparePlayerSale(state: GameState, playerId: string): SalePreview {
   const fee = saleOfferQuote(salaryDemand(p));
   const sellerRefusal = checkSeller(state, state.clubId, playerId, fee);
   if (sellerRefusal) return sellerRefusal;
+  const held = saleHeldUntil(state, p);
+  if (held) return refuse('just-kept', `He only just signed to stay. You can sell him from week ${held}.`);
   const candidates = state.league.clubs.filter(c => c.id !== state.clubId && c.squad).map(c => {
     const position = c.squad!.filter(x => x.position === p.position);
     return { id: c.id, need: Math.max(0, 2 - position.length), improvement: overallRating(p) - Math.max(0, ...position.map(overallRating)) };

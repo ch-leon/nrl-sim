@@ -374,7 +374,7 @@ Two of the three sackings came before any title, so they come from the fuller Bi
 
 The forfeits matter mostly with **Play out rival matches** on (off by default), where rival matches injure players. The estimate uses 66 injuries counted in 401 rival matches, drawn over the season-10 squads of four careers. With the setting off, a few careers lost under one match a season to forfeits before, and none after.
 
-**With paid renewals.** The table predates [signing-on fees for keeping a player](finance-prototype.md) (#1876). With both, 16 careers before and after the chase: titles in 39 of 93 top-league seasons (42%) before and 31 of 93 (33%) after, the median lead in seasons 6 to 10 9 points before and 4 after, and 3 coaches sacked before against 1 after. The two changes do not pile up on each other.
+**With paid renewals.** The table predates [signing-on fees for keeping a player](finance-prototype.md) (#1876). With both, 16 careers before and after the chase: titles in 39 of 93 top-league seasons (42%) before and 31 of 93 (33%) after, the median lead in seasons 6 to 10 down from 9 points to 4, and 3 coaches sacked before against 1 after. The two changes do not pile up on each other.
 
 ### Career completion and score
 

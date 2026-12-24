@@ -248,7 +248,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
           'Keeping him means picking 1, 2 or 3 seasons and paying the signing-on fee for all of them now. It also needs cap room in every season he signs for. A longer deal costs more today and locks his pay, whether he gets better or fades. You can change or take back a deal in the week you sign it, until you close the game.',
           'The fee goes up or down with what he thinks of you, and the reasons sit beside the price: his morale, how often you picked him when he was fit, promises kept or broken, long service, titles won together and his attitude. Loyal players take less and money-first players want more. Together the reasons stop at 30% off or 40% on top.',
           'The renewal ask follows his ability now, with a small change for age and potential. It does not move because he is unhappy, and the club’s supporter count does not inflate it. A signed salary stays fixed until that deal ends.',
-          'Sell previews a real buying club, its fee and the existing contract before you confirm. The buyer must have cash, squad space and salary-cap room. With no eligible buyer, nothing moves. Release costs the payout shown and is refused when cash is short. Neither action is blocked by squad size.',
+          'Sell previews a real buying club, its fee and the existing contract before you confirm. The buyer must have cash, squad space and salary-cap room. With no eligible buyer, nothing moves. A player you have just kept cannot be sold until halfway through the first season of his new deal. Release costs the payout shown and is refused when cash is short. Neither action is blocked by squad size.',
         ],
       },
       {
