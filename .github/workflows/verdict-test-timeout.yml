@@ -1,0 +1,23 @@
+# Throwaway test for the review of #1866; this branch is not for merging.
+name: verdict-test-timeout
+on:
+  push:
+    branches: [claude/project-thread-wg8kjg]
+permissions: {}
+jobs:
+  slow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: sleep 150
+  verdict:
+    needs: slow
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          SLOW: ${{ needs.slow.result }}
+        run: |
+          echo "slow: $SLOW"
+          [ "$SLOW" = success ]
