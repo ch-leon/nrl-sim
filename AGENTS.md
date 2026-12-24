@@ -100,5 +100,5 @@ matches `playwright-core` at `/opt/pw-browsers/chromium`.
 overrides the path). `npm run e2e:webkit` needs WebKit, which setup does not install:
 
 ```bash
-npx playwright-core install --with-deps webkit
+node node_modules/playwright-core-webkit/cli.js install --with-deps webkit
 ```

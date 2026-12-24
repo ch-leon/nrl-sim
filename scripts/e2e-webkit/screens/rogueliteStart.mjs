@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, setupStep, toGrounds } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, setupStep, toGrounds, holdDate } from '../common.mjs';
 import { showOpeningLibrary, skipOpeningReveal } from './rogueliteOpening.mjs';
 
 const management = '[data-nrl-management]';
@@ -42,7 +42,7 @@ export async function checkRogueliteStart(browser) {
   const shot = name => page.screenshot({ path: join(out, name + '.png'), animations: 'disabled' });
   const firstSave = () => page.evaluate(() => localStorage.getItem('nrl-sim-save-slot-1'));
   try {
-    await page.clock.setFixedTime(new Date(573 * 4294967296 + 7));
+    await holdDate(page, 573 * 4294967296 + 7);
     await page.goto(BASE);
     await setupStep(page);
     await page.evaluate(() => document.fonts.ready);

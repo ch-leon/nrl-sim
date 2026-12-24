@@ -2,7 +2,8 @@
 // E2E_URL=http://localhost:5173 CHROMIUM_PATH=/usr/bin/chromium node scripts/e2e-live-art.mjs
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { chromium, webkit } from 'playwright-core';
+import { chromium } from 'playwright-core';
+import { webkit } from 'playwright-core-webkit';
 import { setupStep } from './e2e-webkit/newClub.mjs';
 const out = process.env.E2E_OUT ?? 'e2e-output/live-art';
 await mkdir(out, {recursive:true});

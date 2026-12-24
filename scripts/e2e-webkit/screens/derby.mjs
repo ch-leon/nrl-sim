@@ -1,7 +1,7 @@
 // Real new-game setup and watched/skip result, with screenshots in the CI artifact only.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, confirmStartingLeague, playTrials, BASE, OUT_ROOT, openNav, closeWeekSummary, log, setupStep } from '../common.mjs';
+import { advanceOnce, confirmStartingLeague, playTrials, BASE, OUT_ROOT, openNav, closeWeekSummary, log, setupStep, holdDate } from '../common.mjs';
 
 export async function runFormerDerby(browser) {
   const out = join(OUT_ROOT, 'webkit', 'former-derby');
@@ -19,7 +19,7 @@ export async function runFormerDerby(browser) {
     try {
       await page.addInitScript(closeWeekSummary);
       // Setup uses Date.now() >>> 0: seed 7 has Launceston at home in round one.
-      await page.clock.setFixedTime(new Date(417 * 4294967296 + 7));
+      await holdDate(page, 417 * 4294967296 + 7);
       await page.goto(BASE);
       await page.waitForFunction(() => !document.querySelector('[data-nrl-start]')?.disabled);
       await setupStep(page);
