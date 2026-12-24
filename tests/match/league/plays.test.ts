@@ -138,7 +138,7 @@ describe('playWhen: every catalogue entry (plan §3.2)', () => {
     // The short side needs the ball near touch; every other side does not.
     expect(playWhen(play, { ...ok, touchM: PLAYS.shortSideM + 1 })).toBe(play.when.side === 'short' ? 'not from here' : null);
   });
-  it('reads as the table: the block play from your half to theirs on tackles 1–3; the long ball on tackle 1 only', () => {
+  it('reads as the table: the block play from your half to theirs on tackles 1–3; the long ball on tackles 1–2', () => {
     const block = PLAYS_BY_ID['block-play'];
     expect(playWhen(block, { from: 'ptb', tackle: 2, toLine: 35, touchM: 30, last: false, kickAway: false })).toBeNull();
     expect(playWhen(block, { from: 'ptb', tackle: 2, toLine: 15, touchM: 30, last: false, kickAway: false })).toBe('not from here');
@@ -146,7 +146,8 @@ describe('playWhen: every catalogue entry (plan §3.2)', () => {
     const long = PLAYS_BY_ID['long-ball'];
     expect(playWhen(long, { from: 'tap', tackle: 1, toLine: 50, touchM: 30, last: false, kickAway: false })).toBeNull();
     expect(playWhen(long, { from: 'ptb', tackle: 1, toLine: 50, touchM: 30, last: false, kickAway: false })).toBeNull();
-    expect(playWhen(long, { from: 'ptb', tackle: 2, toLine: 50, touchM: 30, last: false, kickAway: false })).toBe('not from here');
+    expect(playWhen(long, { from: 'ptb', tackle: 2, toLine: 50, touchM: 30, last: false, kickAway: false })).toBeNull();
+    expect(playWhen(long, { from: 'ptb', tackle: 3, toLine: 50, touchM: 30, last: false, kickAway: false })).toBe('not from here');
     expect(playWhen(PLAYS_BY_ID['kick-pass'], { from: 'ptb', tackle: 5, toLine: 20, touchM: 30, last: true, kickAway: false })).toBeNull();
     // The kick-pass goes on tackle 5 only, inside 20 m (#1816).
     expect(playWhen(PLAYS_BY_ID['kick-pass'], { from: 'ptb', tackle: 5, toLine: 21, touchM: 30, last: false, kickAway: false })).toBe('not from here');

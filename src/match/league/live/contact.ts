@@ -781,7 +781,7 @@ export abstract class LiveContact extends LivePenalties {
     // runs at the line, not at the two men standing over the mark.
     const dplan = this.defPlan();
     const held = this.markersHeld(h, dplan.markerHold);
-    const free = defenders.filter((d) => !this.locked(d) && this.retreatLine(d) === null && this.tick >= d.cooldownUntil && !(held && this.markers.includes(this.indexOf(d))));
+    const free = defenders.filter((d) => !this.locked(d) && this.retreatLine(d) === null && this.tick >= d.cooldownUntil && !(held && this.markers.includes(this.indexOf(d))) && !this.playHolds(d));
     // A defender already behind the carrier can only chase; the ones in front
     // of him are the tackle, so they rank first.
     const behind = (d: Player): boolean => (d.body.pos.x - h.body.pos.x) * this.dir < 0;

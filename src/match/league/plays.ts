@@ -85,6 +85,13 @@ export const PLAYS = {
   callReachM: 30,
   /** 1 = with a play coming, a runner out of reach closes up during the ruck; 0 = he holds his line. */
   closeUp: 1,
+  /** The next four are for a play from the play-the-ball or a tap; a play off a scrum runs as it always has. As a play's last pass is thrown, the defender nearest the man who `holds` stays with him this long (ticks), if he is within `holdReachM`; 0 = nobody is held. */
+  holdTicks: 40,
+  holdReachM: 6,
+  /** In a play that holds a defender, the last man runs onto the ball this far behind the man before him (metres); in any other play 2.5 m. */
+  runOnM: 1,
+  /** On a play's throw this long or longer (metres) the man running onto it times his run: early, he checks at the catch point instead of running past the ball. 999 = never. */
+  timeRunM: 16,
   /** The half's own calls from the three: not the same play again for this many sets, and at most this many a half. */
   auto: {
     cooldownSets: 2,
