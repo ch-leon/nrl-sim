@@ -19,7 +19,7 @@ export abstract class LiveScrums extends LiveContact {
     this.goalLineSetPending = false;
     // Line him up waits for the feeding side below: until then `attacking` is still the side that lost the ball.
     this.expirePlays(true, false, false);
-    this.scripted = null;
+    this.dropPlay();
     this.playKick = null;
     this.tucked = -1;
     this.pendingKick = this.pendingGoal = null;
