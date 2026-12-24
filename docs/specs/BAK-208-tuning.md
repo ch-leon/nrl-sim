@@ -1217,8 +1217,10 @@ after he swings. The costs are repeated as plain numbers in `opponent()` and in 
 | Number | File | Value | Effect |
 |---|---|---|---|
 | `createFight()` `nextAI` | `fight.ts` | 0.48 s | Before his first move. Higher gives a calmer start. |
-| `opponent()` tell | `fight.ts` | 0.19 s, 0.29 s for a heavy | Added to his wind-up so it can be seen; a counter always gets 0.19 s. Not scaled by speed. Lower makes him harder to read. |
-| `opponent()` gap | `fight.ts` | 0.12 s + up to 0.38 s, 0.3 s after a counter | Wait after his move ends. Lower is more pressure. |
+| `rivalSkill()` | `fixture.ts` | 0 at overall 38, 0.5 at 55, 1 at 72 | How little he gives away, from his overall (#1803). Raise both ends to make every rival easier. The launch demo (`demo`), and a sheet with only team ratings, use 0.5. |
+| `reads.quick` | `fight.ts` | 0.30 / 0.19 / 0.16 s at skill 0 / 0.5 / 1 | Added to his jab, tug and counter wind-ups so the call can be seen. Not scaled by speed. Lower makes him harder to read. |
+| `reads.heavy` | `fight.ts` | 0.42 / 0.29 / 0.18 s | The same for a heavy that isn't a counter. |
+| `reads.gap` | `fight.ts` | 0.30 / 0.12 / 0.05 s, + up to 0.38 s; always 0.3 s after a counter | Wait after his move ends. Lower is more pressure. |
 | `opponent()` heavy chance | `fight.ts` | 0.72 with power over 1.1, 0.28 with speed over 1.1, otherwise 0.5 | Share of his punches that are heavies when he has the 31 stamina. |
 | `opponent()` tug chance | `fight.ts` | 0.8 | When you're blocking, his tug is ready and he has 20 stamina. Higher makes holding block riskier. |
 | `opponent()` guard chance | `fight.ts` | 0.23, or always under 18 stamina | He covers up instead of swinging. The roll only happens when you aren't blocking. Higher is more passive. |
@@ -1227,6 +1229,21 @@ after he swings. The costs are repeated as plain numbers in `opponent()` and in 
 | `resolve()` read stamina | `fight.ts` | over 16 | What he needs left to make that read. Higher makes a tired rival easier to mash. |
 | `opponent()` second heavy | `fight.ts` | 0.42 s, 10 stamina | He leans back from a heavy he was already expecting. |
 | `resolve()` counter delay | `fight.ts` | 0.055 s | From earning an opening to starting his counter, a heavy if he has 31 stamina. Higher gives you time to cover. |
+
+**How often each way of playing wins** (#1803). `npx vite-node scripts/biff-styles.ts`, 1,800
+fights a cell, evenly across builds. The coaches are scripted (`scripts/lib/biffStyles.ts`)
+at human-like speed, and were rebuilt for #1803, so they don't match that issue's own
+figures exactly. Real coaches will differ. Before #1803 every rival was the 55 column.
+
+| Rival's overall | 38 or less (2★) | 46 (2½★) | 55 (3★) | 64 (4★) | 72 or more (4½★) |
+|---|---|---|---|---|---|
+| Mash jab | 10% | 8% | 5% | 4% | 3% |
+| Mash jab and tug | 63% | 54% | 45% | 40% | 36% |
+| Tug, then heavy | 90% | 85% | 73% | 62% | 51% |
+| Read the call, missing 20% | 97% | 96% | 88% | 81% | 74% |
+| First-timer: slow, missing 50% | 75% | 65% | 48% | 41% | 31% |
+| Jab call stays up | 0.42-0.46 s | 0.37-0.41 s | 0.32-0.35 s | 0.30-0.33 s | 0.29-0.32 s |
+| Heavy call stays up | 0.70-0.77 s | 0.63-0.71 s | 0.57-0.64 s | 0.51-0.58 s | 0.46-0.53 s |
 
 **Feel** (screen and controls; these don't change a hit's damage)
 
@@ -1242,7 +1259,7 @@ after he swings. The costs are repeated as plain numbers in `opponent()` and in 
 | `attack()` `charged` | `fight.ts` | 0.2 s | A heavy held longer than this swings from the loaded pose. Looks only. |
 | `drag()` | `dialog.ts` | full lean at 0.33 of the pad's width, tug at 0.81 of that | Drag distances. Lower the second for easier tugs and more accidental ones. |
 
-Tests: `tests/match/biff/fight.test.ts`, `tests/match/biff/dialog.test.ts`.
+Tests: `tests/match/biff/fight.test.ts`, `tests/match/biff/fixture.test.ts`, `tests/match/biff/styles.test.ts`, `tests/match/biff/dialog.test.ts`.
 
 ### Grand Final Week only (#1326)
 
