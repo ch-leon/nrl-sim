@@ -218,7 +218,8 @@ Metres a launch at IQ 60, against the other side's ordinary plays from the same 
 | Inside ball | 8.4 against 7.4 | 8.8 against 6.9 |
 | Short-side raid | 9.6 against 7.6 | 9.6 against 7.1 |
 
-- All-out at IQ 60 is 0.3 under the band, well inside the ±1.1.
+- **Razzle is only a small lift.** All-out at IQ 60 took 51.7% here and 50.2% ±1.7 in the reviewer's 800 matches on fresh seeds, about 51.3% together, so it is not shown to be worth buying until IQ 70. The Rambo still gains less than an ordinary run (7.1 m against 7.7 m here).
+- The same review had Tight's direct plays at 51.2% ±1.7 at IQ 70, which was not run here.
 - The three direct plays together do no worse than block play or the inside ball alone, within luck.
 - Timing the run on short passes as well lifted All-out but cost Expansive (54.0% to 51.4% at IQ 70), so only throws of 16 m or more are timed.
 - The long ball off a scrum still has the overrun. Fixing it would change every match, so it is left alone.
