@@ -2059,16 +2059,14 @@ body.nrl-match-active .nrl-update-toast { display: none; }
     overflow: hidden; clip-path: inset(50%);
   }
 }
-/* 640×360 and 720×360 (#1832): the fixture's two lines under PLAY WEEK need the room at Larger,
+/* 640×360, 720×360 and 800×360 (#1832): the fixture's two lines under PLAY WEEK need the room at Larger,
    so the rail closes up as it does at 340 and under, and Club keeps its 44px. */
-@media ${RAIL_QUERY} and (min-width: 621px) and (max-width: 740px) and (max-height: 370px) {
+@media ${RAIL_QUERY} and (min-width: 621px) and (max-height: 370px) {
   html:root .nrl-dock { padding: 2px 4px; gap: 1px; }
   html:root .nrl-dock-tabs { gap: 0; }
   html:root .nrl-dock-statusbox { padding-block: 1px 2px; }
 }
-/* Under 350 (an SE with Safari's bars) even that has no room for two lines: the fixture stays
-   on its one line in the button. */
-@media ${RAIL_QUERY} and (min-width: 621px) and (max-width: 740px) and (min-height: 350px) {
+@media ${RAIL_QUERY} and (min-width: 621px) {
   /* Give the fixture the full rail below the two 44px targets, rather than
      splitting the opponent's name in the narrow half beside the arrow. */
   html:root .nrl-dock-play-group:has([data-rail-fixture]:not([hidden], :empty)) {
@@ -2087,6 +2085,17 @@ body.nrl-match-active .nrl-update-toast { display: none; }
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     pointer-events: none;
+  }
+}
+/* Under 350 (an SE with Safari's bars) even the closed-up rail has no room for two lines: one, cut at the end. */
+@media ${RAIL_QUERY} and (min-width: 621px) and (max-height: 349.98px) {
+  html:root .nrl-dock-play-group:has([data-rail-fixture]:not([hidden], :empty)) { padding-bottom: calc(0.975rem + 1px); }
+  html:root .nrl-dock-play-group .nrl-dock-advance > .nrl-dock-advance-sub[data-rail-fixture]:not([hidden], :empty) {
+    bottom: 1px;
+    max-height: 1.3em;
+    display: block;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 }
 
