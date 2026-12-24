@@ -154,15 +154,54 @@ describe.each([['Kit & colours', viaKit], ['a names file', viaNamesFile]] as con
     expect(playsOn()).toBe(true);
   });
 
-  it('writes nothing with the commercial flag off, or inside the finals trial', () => {
+  it('keeps the full game when the club is renamed while the commercial flag is off (#1847)', () => {
+    recordFirstRun([{ slot: 1, status: 'ok', clubName: 'Old Mates' }]);
+    // A visit with the flag off: main.ts sets the slot and nothing else.
+    __setCommercial(false);
+    reload();
+    rename('Older Mates');
+    rename('Oldest Mates');
+    expect(getState().clubName).toBe('Oldest Mates');
+    __setCommercial(true);
+    reload();
+    expect(playsOn()).toBe(true);
+    // An older export counts too, and no other slot or name gains anything.
+    expect(record().slots.map((s) => s.clubName)).toEqual(['Old Mates', 'Older Mates', 'Oldest Mates']);
+    expect(record().slots.every((s) => s.slot === 1)).toBe(true);
+  });
+
+  it('with the flag off, leaves the name alone when the record can’t be written', () => {
+    recordFirstRun([{ slot: 1, status: 'ok', clubName: 'Old Mates' }]);
+    __setCommercial(false);
+    reload();
+    vi.mocked(storage.setItem).mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    expect(rename('Older Mates')).toBe(RENAME_UNSAVED_TEXT);
+    expect(getState().clubName).toBe('Old Mates');
+  });
+
+  it('with the flag off, a rename writes nothing for a career that isn’t on the record', () => {
+    __setCommercial(false);
+    for (const raw of [undefined, '{}', 'not json', JSON.stringify({ at: 1, slots: [{ slot: 2, clubName: 'Old Mates' }] })]) {
+      if (raw === undefined) storage.map.delete(FIRST_RUN_KEY);
+      else storage.map.set(FIRST_RUN_KEY, raw);
+      reload();
+      setState({ clubName: 'Old Mates' });
+      rename('Free Name');
+      expect(getState().clubName).toBe('Free Name');
+      expect(storage.map.get(FIRST_RUN_KEY)).toBe(raw);
+    }
+  });
+
+  it('writes nothing inside the finals trial, flag on or off', () => {
     recordFirstRun([{ slot: 1, status: 'ok', clubName: 'Old Mates' }]);
     const before = storage.map.get(FIRST_RUN_KEY);
     setCareerNamespace('nrl-sim-finals:');
-    rename('Trial Name');
-    setCareerNamespace(null);
-    __setCommercial(false);
-    rename('Free Name');
-    expect(getState().clubName).toBe('Free Name');
+    for (const on of [true, false]) {
+      __setCommercial(on);
+      setState({ clubName: 'Old Mates' });
+      rename('Trial Name');
+      expect(getState().clubName).toBe('Trial Name');
+    }
     expect(storage.map.get(FIRST_RUN_KEY)).toBe(before);
   });
 });
