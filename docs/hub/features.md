@@ -72,6 +72,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Play Week no longer gets stuck on a prop offer.** If a rival trained a player past the gains you were promised while **Make me a prop** was waiting for your answer, the week stopped with an error. The prop offer now lapses and the week finishes. You can still sign him the ordinary way. [#1360](https://github.com/ch-leon/nrl-sim/issues/1360)
 - **You choose whether to share play stats.** The title asks once, with two equal answers, and nothing is sent before a yes. **Share play stats** in Settings changes it any time; off stops it straight away. Browsers set to Do Not Track are never asked. [#455](https://github.com/ch-leon/nrl-sim/issues/455)
 - **See what you won, and what you missed.** Win an Open Cup tie, finish a mission or complete a mini mission and a gold card shows each prize and why you got it. Get knocked out of the Cup or the finals and it says you're out, why, and what went with it. Cup ties now say they're a knockout before kick-off, with the prize on the line. [Win and miss cards](../specs/reward-moments.md)
 - **Settings you can read on a small phone.** On screens like 568×320 and 640×360, and on wider phones at Large or Larger text, Settings has two columns that scroll. The text sizes are no longer cut off, and labels don't run into each other. [#1830](https://github.com/ch-leon/nrl-sim/issues/1830), [#1846](https://github.com/ch-leon/nrl-sim/issues/1846)
