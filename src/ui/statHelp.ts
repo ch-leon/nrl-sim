@@ -29,12 +29,12 @@ const BY_GROUP: Readonly<Record<PositionGroup, StatLines>> = {
   },
   hooker: {
     handling: 'Holds passes, and helps him step a defender when he runs it himself.',
-    footyIQ: `Defends the middle. With Strength, it drives ${compressed} and helps ${rush}. It helps a little in the wrestle too.`,
+    footyIQ: `Defends the middle. With Strength, it drives ${compressed} and helps ${rush}. It helps a little in the wrestle and the scrum.`,
     stamina: `Keeps his legs under him late in the half, and gives him longer sprints. Helps ${rush} and ${allOut}.`,
     strength: `Makes tackles in the middle, wins the wrestle and shoves in the scrum. Drives ${grind} and ${compressed}.`,
   },
   forwards: {
-    strength: `Bends the line, wins the wrestle and shoves in the scrum. Drives ${grind} and ${compressed}.`,
+    strength: `Bends the line, makes his tackles, wins the wrestle and shoves in the scrum. Drives ${grind} and ${compressed}.`,
     stamina: `Keeps his legs under him late in the half, and more fight in the tackle. Helps ${rush} and ${allOut}.`,
     speed: `Hits the line faster, so he’s harder to stop. Helps ${grind} a little.`,
     footyIQ: `Holds up in contact. With Strength, it drives ${compressed} and helps ${rush}. If it’s low, he gets caught ball-watching.`,
