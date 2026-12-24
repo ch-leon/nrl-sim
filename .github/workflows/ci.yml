@@ -75,10 +75,13 @@ jobs:
         run: npx vitest run ${{ matrix.args }}
 
   # The verdict on the checks: green only when the build and every unit part passed.
+  # Not always(): when a newer push replaces a run, these verdicts would still wait for a runner,
+  # and the new run can't queue its own jobs until they finish (up to 35 minutes, Dec 2026). A shard
+  # that fails or times out isn't a cancelled run, so it still gets a red verdict.
   check:
     name: check
     needs: [check-build, check-unit]
-    if: ${{ always() }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -180,7 +183,7 @@ jobs:
   webkit:
     name: webkit
     needs: webkit-shard
-    if: ${{ always() }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
