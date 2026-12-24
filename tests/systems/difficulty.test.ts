@@ -14,7 +14,7 @@ import { injuryChance } from '../../src/match/league/weather';
 
 describe('difficulty multipliers', () => {
   it('normal is the identity', () => {
-    expect(DIFFICULTY.normal).toEqual({ wages: 1, injuryRate: 1, rivalEdge: 0, startRating: 0, overhead: 1, prize: 1 });
+    expect(DIFFICULTY.normal).toEqual({ wages: 1, injuryRate: 1, rivalEdge: 0, startRating: 0, prize: 1 });
   });
 
   it('startRating moves the starting squad: Easy starts stronger than Normal, Hard weaker (#140)', () => {

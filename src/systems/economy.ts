@@ -48,9 +48,9 @@ export function weeklyUpkeep(state: GameState): number {
   }, 0);
 }
 
-/** Legacy running-cost estimate for Finance and QA, including staff wages. */
+/** Legacy running-cost estimate for Finance and QA, including staff wages. Nothing pays it. */
 export function weeklyOverhead(state: GameState): number {
-  return Math.round(ECON.OVERHEAD_WEEKLY * difficultyMultipliers(state.settings.difficulty).overhead) + staffWages(state);
+  return ECON.OVERHEAD_WEEKLY + staffWages(state);
 }
 
 /** Sponsor Board return per eligible played match. Reputation never changes this quote. */

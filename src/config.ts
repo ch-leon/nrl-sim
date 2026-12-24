@@ -174,8 +174,6 @@ export interface DifficultyMultipliers {
   rivalEdge: number;
   /** Rating points added to the starting squad's targets (new games only). */
   startRating: number;
-  /** × ECON.OVERHEAD_WEEKLY in the legacy running-cost estimate. */
-  overhead: number;
   /**
    * × Classic finals payouts and board grant quotes (board.ts).
    */
@@ -183,9 +181,9 @@ export interface DifficultyMultipliers {
 }
 
 export const DIFFICULTY: Record<Difficulty, DifficultyMultipliers> = {
-  easy: { wages: 0.9, injuryRate: 0.7, rivalEdge: -2, startRating: 4, overhead: 0.8, prize: 0.85 },
-  normal: { wages: 1, injuryRate: 1, rivalEdge: 0, startRating: 0, overhead: 1, prize: 1 },
-  hard: { wages: 1.15, injuryRate: 1.4, rivalEdge: 0.5, startRating: -4, overhead: 1.2, prize: 1.2 },
+  easy: { wages: 0.9, injuryRate: 0.7, rivalEdge: -2, startRating: 4, prize: 0.85 },
+  normal: { wages: 1, injuryRate: 1, rivalEdge: 0, startRating: 0, prize: 1 },
+  hard: { wages: 1.15, injuryRate: 1.4, rivalEdge: 0.5, startRating: -4, prize: 1.2 },
 };
 
 /** Whole dollars after a difficulty factor. ×1 leaves an integer amount unchanged. */
