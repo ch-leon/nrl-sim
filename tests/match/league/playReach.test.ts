@@ -86,3 +86,37 @@ describe('a wide play starts only when it can finish', () => {
     expect(targets(1, 21).out).toEqual(targets(0, 21).out);
   });
 });
+
+describe('a direct play holds a defender (#1817)', () => {
+  /** Run a block play until its last pass is thrown. */
+  const thrown = (ticks: number) => {
+    onTestFinished(applyTuning({ 'plays.holdTicks': ticks }));
+    for (let seed = 1; seed <= 20; seed++) {
+      const sim = new HoldSim(seed);
+      while (!sim.finished && !sim.lastPassOut) sim.step();
+      if (sim.lastPassOut && (ticks === 0 || sim.script!.held)) return sim;
+    }
+    throw new Error('no block play got its last pass away');
+  };
+
+  it('the man nearest the lead runner goes with him and makes no tackle on the ball', () => {
+    const sim = thrown(40);
+    const { defender, runner, until } = sim.script!.held!;
+    expect(runner % 9).toBe(7);
+    expect(until - sim.tick).toBeGreaterThan(30);
+    expect(sim.tacklers()).not.toContain(defender);
+  });
+
+  it('holds nobody at 0', () => {
+    expect(thrown(0).script!.held).toBeUndefined();
+  });
+});
+
+class HoldSim extends LiveSim {
+  constructor(seed: number) {
+    super({ ...sideSheet('H', { rating: 60 }), plays: ['block-play'] }, sideSheet('A', { rating: 60 }), seed);
+  }
+  get script() { return this.scripted; }
+  get lastPassOut() { return this.scripted?.side === 'home' && this.scripted.outcome === 'ok' && this.scripted.step === 2; }
+  tacklers(): number[] { return this.committed(this.players[this.scripted!.men[1]!]!, this.side('away')).map((d) => this.indexOf(d)); }
+}
