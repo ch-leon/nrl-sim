@@ -69,7 +69,7 @@ export function readLabs(raw: unknown): LabsState {
     // The newer fields are read on their own: a bad one is dropped, never the rest.
     if (flagMap(s.overrides) && Object.keys(s.overrides).length) out.overrides = { ...s.overrides };
     if (isFieldLength(s.fieldLength) && s.fieldLength !== DEFAULT_FIELD_LENGTH) out.fieldLength = s.fieldLength;
-    if (s.commentary === 'stock' || s.commentary === 'phone') out.commentary = s.commentary;
+    if (s.commentary === 'stock' || s.commentary === 'phone' || s.commentary === 'caller-c') out.commentary = s.commentary;
     const marker = readMarker(s.testCareer);
     if (marker) out.testCareer = marker;
     return out;
@@ -207,8 +207,12 @@ export function experimentOn(id: string): boolean {
   return (s.visible || devSettingsBuildOn()) && s.on[id] === true;
 }
 export function setExperiment(id: string, on: boolean): void { if (releaseBuild()) return; state().on[id] = on; persist(); }
+export function callerCEnabled(): boolean {
+  return import.meta.env.VITE_CALLER_C === '1' && devSettingsBuildOn();
+}
 export function commentaryMode(): CommentaryMode {
-  return devSettingsApply() ? applied().commentary ?? 'off' : 'off';
+  const mode = devSettingsApply() ? applied().commentary ?? 'off' : 'off';
+  return mode === 'caller-c' && !callerCEnabled() ? 'off' : mode;
 }
 export function setCommentaryMode(mode: CommentaryMode): void {
   if (releaseBuild()) return;

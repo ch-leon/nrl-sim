@@ -1,0 +1,70 @@
+{
+  "source": "OpenAI Sound, Caller C listening trial. Private local use only. See docs/audio-credits.md.",
+  "channels": 1,
+  "sampleRate": 32000,
+  "lines": [
+    {
+      "key": "barrow",
+      "text": "Barrow!",
+      "seconds": 0.88,
+      "bytes": 7576,
+      "sha256": "99bc007bbe20217c0614099cbd1ae739d128e5c1366385530299f26077cb8de0"
+    },
+    {
+      "key": "marlow",
+      "text": "Marlow!",
+      "seconds": 1.211,
+      "bytes": 9955,
+      "sha256": "f3ae6c6a92175ba233cf93415b7628d6c2e7a99e87a3cc133886b43d334ac0d7"
+    },
+    {
+      "key": "sampson",
+      "text": "Sampson!",
+      "seconds": 0.912,
+      "bytes": 7820,
+      "sha256": "116a9dcea47f75eea489b8cb4fa3bdabf630d62b1a8a5c9388e230e3e198c073"
+    },
+    {
+      "key": "first",
+      "text": "His first career try!",
+      "seconds": 1.66,
+      "bytes": 13129,
+      "sha256": "5951e8c1a506b120b6b08be2a7c25029afaec9eb4212128ee55f95392a8da42b"
+    },
+    {
+      "key": "hundred",
+      "text": "A try in his hundredth game!",
+      "seconds": 1.994,
+      "bytes": 15502,
+      "sha256": "7b3a5980f5482d3ebb604b0f96347ee389404f58276649b2fb2dbd5245a6f6a5"
+    },
+    {
+      "key": "hat",
+      "text": "That’s his hat-trick!",
+      "seconds": 1.428,
+      "bytes": 11399,
+      "sha256": "1a8b261a0a83498439e1bc4990c17cdf00872396a3ef0e52fa449d337313b8f7"
+    },
+    {
+      "key": "try",
+      "text": "He’s in!",
+      "seconds": 1.14,
+      "bytes": 9514,
+      "sha256": "71e4f2c279da7a209ebad4aec91123b7489ae757dad6763320cc52e3cc2bf1ef"
+    },
+    {
+      "key": "break",
+      "text": "Straight through!",
+      "seconds": 1.32,
+      "bytes": 10714,
+      "sha256": "53cfe0ff2f5a07e18cf13e78b90d3e043b778fed52b14387a5f9cdafbbd995f5"
+    },
+    {
+      "key": "payoff",
+      "text": "The coach drew that up. We’ll never hear the end of it.",
+      "seconds": 3.42,
+      "bytes": 25669,
+      "sha256": "1638a7e66db63282ed902d2072b70b67da9ddbc714ae64871e6195779cba981e"
+    }
+  ]
+}

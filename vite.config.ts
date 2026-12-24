@@ -1,8 +1,11 @@
 /// <reference types="vitest" />
-import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { execFileSync, execSync } from 'node:child_process';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import { releaseFrom, devSettingsFrom } from './src/labs/flags';
+import callerManifest from './scripts/caller-c-lines.json';
 import { VitePWA } from 'vite-plugin-pwa';
 import { formatBuildLabel } from './src/ui/buildInfo';
 import { claudeDirIgnored } from './src/utils/devWatch';
@@ -85,6 +88,34 @@ const sharedWorkers = new Set([
 
 const PHASER_SLIM = fileURLToPath(new URL('./src/vendor/phaser-slim.js', import.meta.url));
 
+// Private listening build only. Do not mount the source folder or put it under public/.
+function callerCAssets(): Plugin {
+  const assets = new Map<string, Buffer>();
+  return {
+    name: 'caller-c-assets',
+    configResolved({ env }) {
+      if (env.VITE_CALLER_C !== '1' || releaseFrom(env) || !devSettingsFrom(env)) return;
+      execFileSync(process.execPath, ['scripts/check-caller-c.mjs'], { stdio: 'inherit' });
+      for (const { key } of callerManifest.lines) {
+        assets.set('audio/caller-c/' + key + '.m4a', readFileSync(resolve(process.env.CALLER_C_DIR!, key + '.m4a')));
+      }
+    },
+    generateBundle() {
+      for (const [fileName, source] of assets) this.emitFile({ type: 'asset', fileName, source });
+    },
+    configureServer(server) {
+      if (!assets.size) return;
+      server.middlewares.use((req, res, next) => {
+        const path = req.url ?? '';
+        const data = path.startsWith(server.config.base) && assets.get(path.slice(server.config.base.length));
+        if (!data) return next();
+        res.setHeader('Content-Type', 'audio/mp4');
+        res.end(data);
+      });
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
   base,
   resolve: command === 'build' ? { alias: [{ find: /^phaser$/, replacement: PHASER_SLIM }] } : {},
@@ -113,6 +144,7 @@ export default defineConfig(({ command }) => ({
     __NRL_MATCH_PREVIEW__: JSON.stringify(matchPreview),
   },
   plugins: [
+    callerCAssets(),
     // Emit these module workers in the page's graph. Rollup then shares the
     // simulation and painters instead of bundling a copy for each worker.
     // Dev and the obfuscated native build keep Vite's standard worker URLs.

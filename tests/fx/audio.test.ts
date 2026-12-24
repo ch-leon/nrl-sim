@@ -422,6 +422,20 @@ describe('AudioEngine (fake context)', () => {
     expect(frequency.setValueAtTime).toHaveBeenLastCalledWith(crowdCutoff(CROWD_BASE), fake.currentTime);
   });
 
+  it('starts both parts on the same audio clock and cancels the scheduled phrase too', async () => {
+    await wake();
+    fake.currentTime = 3;
+    const ended = vi.fn();
+    const stop = engine.playCommentaryClip({ duration: 1.66 } as AudioBuffer, ended, { duration: 1.21 } as AudioBuffer, .13);
+    const [name, phrase] = fake.sources.slice(-2);
+    expect(name!.start).toHaveBeenCalledWith(3);
+    expect(phrase!.start.mock.calls[0]![0]).toBeCloseTo(4.34);
+    stop!();
+    expect(name!.stop).toHaveBeenCalledOnce();
+    expect(phrase!.stop).toHaveBeenCalledOnce();
+    expect(ended).not.toHaveBeenCalled();
+  });
+
   it('keeps commentary behind the master mute and ducks the crowd on a separate gain', async () => {
     const buffer = {} as AudioBuffer;
     const ended = vi.fn();

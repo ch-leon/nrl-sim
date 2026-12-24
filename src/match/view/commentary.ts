@@ -647,6 +647,11 @@ export class Commentator {
     this.words = { home: shortName(names.home), away: shortName(names.away) };
   }
 
+  /** Read the scorer's count after said(), including any silently restored tries. */
+  triesFor(side: Side, playerId: string): number {
+    return this.memo.tries[side].get(`id:${playerId}`) ?? 0;
+  }
+
   /** The line for an event ('' for nothing to say), given the score after it. */
   line(e: SimEvent, score?: Readonly<Record<Side, number>>, minute?: number, ballY?: number): string {
     return this.said(e, score, minute, ballY)[0]?.text ?? '';

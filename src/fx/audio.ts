@@ -627,18 +627,41 @@ export class AudioEngine {
     }
   }
 
-  playCommentaryClip(buffer: AudioBuffer, onEnd: () => void): (() => void) | null {
-    if (!this.ctx || !this.master || !this.running || !this.commentaryVolume) return null;
-    const source = this.ctx.createBufferSource();
-    source.buffer = buffer;
-    source.connect(this.master);
-    source.onended = onEnd;
-    source.start();
-    return () => {
-      source.onended = null;
-      source.stop();
-      source.disconnect();
+  get commentarySampleRate(): number {
+    return this.ctx?.sampleRate ?? 0;
+  }
+
+  /** Schedule both parts on the audio clock. A frame or a timer between them would change the pause. */
+  playCommentaryClip(buffer: AudioBuffer, onEnd: () => void, name?: AudioBuffer, gap = 0): (() => void) | null {
+    const ctx = this.ctx, master = this.master;
+    if (!ctx || !master || !this.running || !this.commentaryVolume) return null;
+    const sources: AudioBufferSourceNode[] = [];
+    const stop = () => {
+      for (const source of sources) {
+        source.onended = null;
+        try { source.stop(); } catch { /* A partial start can leave a node unscheduled. */ }
+        source.disconnect();
+      }
     };
+    const prepare = (part: AudioBuffer) => {
+      const source = ctx.createBufferSource();
+      sources.push(source);
+      source.buffer = part;
+      source.connect(master);
+      return source;
+    };
+    try {
+      const prefix = name && prepare(name);
+      const phrase = prepare(buffer);
+      phrase.onended = onEnd;
+      const now = ctx.currentTime;
+      prefix?.start(now);
+      phrase.start(name ? now + name.duration + gap : now);
+      return stop;
+    } catch {
+      stop();
+      return null;
+    }
   }
 
   /** Leave the match's crowd swells and fades running underneath the gain change. */

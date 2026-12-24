@@ -44,6 +44,7 @@ import { impactTier, playImpact, reducedMotion, saveKind } from './impact';
 import { GroundMarks, SprintLayer } from './sprintLayer';
 import { WrestleBar } from './wrestleBar';
 import { ZoneLayer, bonusTryEnd } from './zoneLayer';
+import type { CallerContext } from '../../fx/callerC';
 import type { VoiceCommentary } from '../../fx/voiceCommentary';
 import { Commentator, lessonCommentary, lineKey, type PlayHit } from './commentary';
 import { HighlightCalls, finishCall, type ReplayCall } from './highlights';
@@ -297,6 +298,7 @@ export interface LivePlaybackOptions {
   speed?: PlaybackSpeed;
   /** Spoken commentary for this watched match. */
   voice?: VoiceCommentary;
+  caller?: CallerContext;
   /** Slow down for big moments (#366), read as the match plays so the setting can change mid-match. Absent: off. */
   keyMoments?: () => boolean;
   /** A call was judged, paid or not (#366): every side's, as it happens on screen. */
@@ -1341,8 +1343,11 @@ export class LivePlayback {
       if (!this.skipping) {
         const first = said[0];
         const line = duel && duel.wins > 1 && !first?.important && !first?.counter ? duel.text : first?.text;
-        // The spoken set only uses event and score keys.
-        if (line && this.opts.voice) this.opts.voice.offer(lineKey(e, false, cur.score), line);
+        if (line && this.opts.voice) {
+          const key = lineKey(e, false, cur.score);
+          if (this.opts.caller) this.opts.voice.offer(key, line, this.opts.caller.cue(e, this.commentator, said));
+          else this.opts.voice.offer(key, line);
+        }
         if (e.side === this.opts.coachSide) for (const cue of said) {
           if (cue.playHit) this.playPayoff(cue.playHit);
           if (cue.playMiss) this.playMissed();

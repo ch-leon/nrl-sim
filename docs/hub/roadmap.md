@@ -258,8 +258,8 @@ direction does not mean its implementation has shipped.
 
 **[Caller C remembers your players](../specs/caller-c-commentary.md) · 24 December 2026.**
 Leon chose the Straight Cooked caller and a player's first career try, once across all divisions.
-The proposed trial adds a try in game 100 and a hat-trick. Compare complete lines with joined
-names, then check the [15-clip pilot](../superpowers/plans/2026-12-24-caller-c.md) on phones.
+He chose reusable names after the listening comparison. The private [nine-clip pilot](../superpowers/plans/2026-12-24-caller-c.md)
+also covers a try in game 100 and a hat-trick. Next, compare the same matches on physical phones.
 Coverage, download options and public rollout depend on listening and performance results.
 
 **Career opportunities (approved 16 Nov 2026; foundation execution started earlier).**

@@ -6,7 +6,7 @@
 
 Leon preferred C (Straight Cooked) in a level-matched comparison of three callers on the same scripted 20-second play. A, B and C used the same effects from [PR #1772](https://github.com/ch-leon/nrl-sim/pull/1772), with speech matched to −19 LUFS. C was the performance with a chuckle after the try and “We’ll never hear the end of it.” The reference is the final C mix from the owner's local casting session, SHA-256 `672d4a4e1f5988d8d25980ec894c296fa11be8abcc2cc1171b72a1fbea7718d8`. Preserve the original dry recording and voice reference privately. No casting media is included in this change.
 
-The comparison UI ran in desktop Chromium and WebKit. The audition did not include a player's name. No in-game Caller C build, commercial clearance, real phone performance, name pronunciations or listening verdict for joined words has been demonstrated.
+The comparison UI ran in desktop Chromium and WebKit. The audition did not include a player's name. The [private pilot](#private-playback-pilot) below follows the separate surname comparison. Physical phone performance and distribution clearance remain open.
 
 ## Measurement method
 
@@ -47,7 +47,7 @@ Decimal MB. Add 22,751 bytes per three-second take and 11,963.25 per short take 
 
 ## Stage 1 player names
 
-**Ready for Leon’s listening test.** Built against the plan at `164cc905e`. The approved C mix matched the checksum above. The original OpenAI Sound casting voice recorded three whole calls, three isolated surnames and three separate milestone phrases in a dry session. Each test pair has identical words and crowd timing, with speech matched to −19 LUFS. Joined samples use a natural pause of 130–220 ms after the separate name recording. These are edited samples, not the game scheduling separate clips.
+**Listening decision recorded on 24 December 2026.** Built against the plan at `164cc905e`. The approved C mix matched the checksum above. The original OpenAI Sound casting voice recorded three whole calls, three isolated surnames and three separate milestone phrases in a dry session. Each test pair has identical words and crowd timing, with speech matched to −19 LUFS. Joined samples use a natural pause of 130–220 ms after the separate name recording. These are edited samples, not the game scheduling separate clips.
 
 | Reel start | Spoken text, A then B | Whole M4A | Name M4A | Phrase M4A |
 | --- | --- | ---: | ---: | ---: |
@@ -62,4 +62,34 @@ The comparison player and 30-second reel are private local listening assets in t
 
 - Checked the six edited calls by ear with and without the crowd. A/B order is fixed for each pair across the reel and player. The browser version can switch the crowd off and records picks locally.
 - Desktop Chromium and WebKit at 375 × 812 passed playback controls, individual takes, pair selection, source reveal, preference and note retention after reload, and horizontal fit. Desktop WebKit decoded all nine mono AAC files at 48 kHz, totalling 3,269,184 bytes of audio samples. The MP3 decoded to 30 seconds.
-- Pending Leon’s ratings for each pairing on headphones and a phone speaker, pronunciation checks, and any objectionable gap, pitch or energy change. Keep whole takes as the pilot baseline until the comparison is judged. Distribution clearance, runtime scheduling, physical device performance and the 15-clip inventory remain unverified.
+- Leon said all the comparisons sounded fine and chose the reusable option for the space saving. He did not specify the listening devices. The original full takes stay available for reference. No further casting required for these three names.
+
+## Private playback pilot
+
+24 December 2026 · Local build on macOS 27.2, based on `b939d24f7`. [Manifest](../../scripts/caller-c-lines.json) SHA-256 `935b6b897a6b5adaa1842237ddf5b9dc0364c1980d372f52d9d1d6a6ee8aa245`. The [test commands](../superpowers/plans/2026-12-24-caller-c.md#acceptance-and-performance) need Node 22. The private build also needs ffprobe and the nine local files in `CALLER_C_DIR`. Start with a regular AU League Career and select Caller C in Developer settings before watching the first league round. Trials stay silent. The default remains off.
+
+| Check | Observation |
+| --- | --- |
+| Encoded inventory | Three names and three milestone phrases use 65,381 bytes. The three general calls add 45,897 bytes. All nine checked at 111,278 bytes total against a 500,000 byte ceiling. An empty directory failed on the missing Barrow take. |
+| Ordinary build | Comparing an archive of `b939d24f7` with the edited tree using the same local Vite toolchain, 116 files in each. Total bytes rose from 9,861,778 to 9,867,018, a 5,240 byte increase. The repository bundle checker measured 1,398,654 → 1,400,602 bytes across compressed JS and CSS, up 1,948 bytes. The initial load increased by 1,915 bytes. Both builds already exceed the 590 KB warning line. Installed size remains unmeasured. |
+| Private and release builds | The opt-in build contained 125 files and 9,978,522 bytes. No Caller C recordings in the normal build, a release build with the pilot flag set, a closed native test build with that flag set, or the pilot service worker precache. A private build missing its source directory failed before packaging. |
+| Desktop audio | With all three names, Chrome and WebKit scheduled all nine pairs at 48 kHz with the chosen gaps. Peak simultaneous loads were two. Decoded mono samples totalled 2,680,804 bytes in Chrome and 2,681,280 in WebKit. These figures exclude other game sounds, driver buffers and decoder overhead. |
+| Listening player | The local Name-Test folder includes Caller-C.html. All nine buttons and Stop worked offline in Chrome and WebKit at 375 × 812. This player isolates dry speech. |
+| Watched match | [WebKit scenario](../../scripts/e2e-webkit/match/callerC.mjs), 844 × 390, career seed 552345057, first regular round away, match seed 766614070. All four runs reached the same award at tick 2449 and score 4–4. Zero requests when off or in preseason. Each enabled match loaded six shared recordings and one surname. The off and first-try runs also matched after Skip and return to Club on the settled result, week, cash, squad season and career tallies and RNG seed. |
+| Controlled histories | The same scoring player was set to Marlow with six games and no tries, Barrow starting on 99 games with five tries, or Sampson with two tries primed in the commentator. Confirmed playback starts for the intended pair in each run. The first version of the test omitted the score when priming Sampson, so he got the first-try call. Supplying the score and asserting two prior tries fixed the test. |
+
+**Other checks.** TypeScript, the normal game build, 9,937 tests across 789 files and the four private WebKit scenarios passed locally. The developer switch was reachable in desktop WebKit at 568 × 320 and the selected value persisted in browser storage. The ordinary web and obfuscated native bundles both passed the required Chromium performance budgets with the pilot off. In the preseason benchmark the match hand-off took 432 ms and 386 ms respectively. Neither run had a frame over 100 ms in the sampled windows. The instrumented web build reported a 1,371 KB bundle warning. This benchmark does not measure active commentary.
+
+### Short desktop comparison with speech active
+
+Three fresh browser pairs in desktop WebKit on the same machine used the first-try scenario above, at ×1 with audio already decoded. Each window began 20 ticks before the award and continued for 30 seconds after the award check. The simulation advanced from tick 2429 to 3139 in all six runs. The named call started once per enabled run. Timing used real animation frames and `performance.now()`. An earlier attempt using the scenario’s mocked browser clock produced artificial 16 ms intervals and was discarded.
+
+| Run order | Off p95 / peak | On p95 / peak | Frames over 100 ms, off / on |
+| --- | ---: | ---: | ---: |
+| Off then on | 16 / 62 ms | 22 / 123 ms | 0 / 1 |
+| On then off | 15 / 25 ms | 15 / 49 ms | 0 / 0 |
+| Off then on | 16 / 23 ms | 15 / 27 ms | 0 / 0 |
+
+Median paired p95 difference was 0 ms. The 123 ms frame did not repeat. The full test suite was active in the background and its load varied. Treat these figures as a desktop spot check. Repeat under controlled conditions before deciding whether any clips need trimming.
+
+**Still open.** A primed count does not exercise a real mid-match save. Compare the full event log, stats, progression, save and RNG through resume, and collect paired frame times, memory, thermal behaviour and listening feedback on physical phones. General performance checks run with the pilot off. No expansion, public rollout or production tags.
