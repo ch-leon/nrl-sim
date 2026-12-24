@@ -8,6 +8,7 @@ import { TRAITS } from '../../data/traits';
 import { effectiveRating, LINEUP_SLOTS, playerFit, spotOf, type Spot } from '../lineup';
 import { regularMiniMissionGames } from './facts';
 import { miniMissionRoster } from './participants';
+import { miniMissionClosedWeek, miniMissionSeasonStart } from './progress';
 import { miniMissionBenchSwap, miniMissionSelectionView, type MiniMissionSelection } from './selection';
 import type { MiniMissionDate } from './settle';
 import { xpText } from '../training';
@@ -168,7 +169,7 @@ export function miniMissionView(s: GameState, run: MiniMissionProgress,
   const {people, subject, comparison, occupantId} = selections(s, participants, plan, selection);
   const status = run.phase === 'complete' ? 'Complete' : run.phase === 'ended' ? 'Ended' : selection?.blocked ? 'Paused'
     : selection?.final ? 'Final chance' : selection && selection.projected > earned ? 'Ready' : 'Needs a change';
-  const start = (t.season === s.season ? s.competitions?.leagueCareer?.accepted : s.history.find(h => h.season === t.season)?.league)?.startInterval ?? 0;
+  const start = miniMissionSeasonStart(s,t.season) ?? 0;
   const fixtures = log.length && unit === 'league' && t.season === s.season ? regularMiniMissionGames(s) : [];
   const entries = log.map(row => {
     const week = row.slot - start;
@@ -186,7 +187,7 @@ export function miniMissionView(s: GameState, run: MiniMissionProgress,
     projected:selection?.projected ?? earned, blocked:selection?.blocked ?? null, absent:!!selection?.absent, irreversible:!!selection?.irreversible,
     spendsSpare:!!selection?.spendsSpare, next:selection?.blocked ?? plan.next, instruction:plan.next, checks:plan.checks,
     action:plan.action, spot, cover:plan.cover, log:entries, last:entries[entries.length - 1], outcome:run.phase === 'active' ? undefined : run.reason,
-    closedWeek:run.phase === 'active' ? undefined : run.closedAt - start,
+    closedWeek:run.phase === 'active' ? undefined : miniMissionClosedWeek(run,start),
   };
 }
 
