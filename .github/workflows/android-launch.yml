@@ -18,12 +18,23 @@ concurrency:
 
 jobs:
   launch:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: main-default, ref: eb009978842c298f92b17610d0049f749a6353bb, gpu: swiftshader_indirect }
+          - { name: main-swangle, ref: eb009978842c298f92b17610d0049f749a6353bb, gpu: swangle_indirect }
+          - { name: before-title-art, ref: 17d4cb4fcefde314cb1bb592086cc90239920590, gpu: swiftshader_indirect }
+          - { name: title-art, ref: f88d5ef5792c1c83c51bce8b0fa60dfb7e706a98, gpu: swiftshader_indirect }
+          - { name: before-grounds, ref: 4c7b82d432c35b10a54bfa17cfeeb134e8823d78, gpu: swiftshader_indirect }
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ matrix.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -42,8 +53,18 @@ jobs:
           npm run build:android
           npx cap sync android
           ./android/gradlew -p android testDebugUnitTest assembleDebug assembleDebugAndroidTest
-      - name: Allow this hosted runner to use hardware acceleration
-        run: sudo chown "$(id -u)" /dev/kvm
+      - name: Write the diagnostic script
+        run: |
+          sudo chown "$(id -u)" /dev/kvm
+          sudo sysctl -w kernel.core_pattern=/tmp/core.%e.%p
+          cat > /tmp/diag.sh <<'EOF'
+          adb logcat -G 16M
+          adb logcat -v time > /tmp/logcat.txt 2>&1 &
+          (while sleep 1; do echo "$(date +%T) $(free -m | awk '/Mem:/{print "used",$3,"avail",$7}') $(ps -C qemu-system-x86_64,qemu-system-x86_64-headless -o rss=,nlwp= | tr '\n' ' ')"; done) > /tmp/mem.txt &
+          (i=0; while sleep 3; do i=$((i+1)); timeout 8 adb exec-out screencap -p > /tmp/shot-$(printf %02d $i).png; done) 2>/dev/null &
+          ./android/gradlew -p android connectedDebugAndroidTest
+          echo "exit $?" > /tmp/exit.txt
+          EOF
       - name: Launch, background and reopen the same club on Android 16
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -51,7 +72,19 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          script: ./android/gradlew -p android connectedDebugAndroidTest
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
+          script: ulimit -c unlimited; bash /tmp/diag.sh
+      - name: Report
+        if: always()
+        run: |
+          cat /tmp/exit.txt || true
+          echo "--- memory"; awk 'NR%3==0' /tmp/mem.txt | tail -60 || true
+          echo "--- kernel"; sudo dmesg | grep -iE "segfault|oom|killed|trap|qemu|fault" | tail -20 || true
+          echo "--- app"; grep -iE "chromium|Capacitor|FATAL|crash|Fatal signal|RenderProcess|lowmemorykiller|cr_|straightcooked|gles|gralloc|emuglGL" /tmp/logcat.txt | cut -c1-260 | tail -250 || true
+          echo "--- last lines"; tail -80 /tmp/logcat.txt | cut -c1-260 || true
+          ls -la /tmp/core* /tmp/android-runner /tmp/shot* || true
+          C=$(sudo ls /tmp/core* 2>/dev/null | head -1)
+          if [ -n "$C" ]; then sudo apt-get install -y gdb >/dev/null; sudo gdb -batch -ex "bt 40" -ex "info sharedlibrary" "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64-headless" "$C" 2>&1 | grep -v "^\[New LWP" | tail -120; fi
       - name: Verify the launch test actually ran
         shell: python
         run: |
