@@ -2086,6 +2086,9 @@ as a new draw). Phase 5 adds the per-play table and the balance runs.
 | `plays.launchSlackM` | 4 | From the play-the-ball or a tap, a play launches only if each man after the caller is within his pass's reach plus this many metres of the man before him (#1814). Out of reach, the half picks another play and a coach's call waits for the next play-the-ball in the set. Scrum plays and the specials are not checked |
 | `plays.callReachM` | 30 | A play the coach called goes with each man up to this far from the man before him (his pass's reach plus `launchSlackM` when that is further); past it, the call waits (#1814). At `launchSlackM` alone, a called Block shift ran in only about 1 set in 5 |
 | `plays.closeUp` | 1 | With a play coming, a runner the ball could not reach closes on the man before him during the ruck (#1814); 0 = he holds his line |
+| `plays.holdTicks` / `.holdReachM` | 40 / 6 | As the last pass of a direct play goes (or as the half takes the Rambo off a tap), the defender nearest the play's lead man, within this many metres and in front of him, stays with him this long and makes no tackle on the ball (#1817). 0 ticks = nobody is held. Which man holds is catalogue data (`holds`). Not off a scrum |
+| `plays.runOnM` | 1 | In a play that holds a defender, the last man takes the ball this far behind the man before him; 2.5 m in every other play (#1817) |
+| `plays.timeRunM` | 16 | On a play's throw this long or longer, a man who is early checks at the catch point instead of running past the ball (#1817). 999 = never. Not off a scrum |
 | `plays.auto.cooldownSets` | 2 | The half does not call the same play again for this many sets |
 | `plays.auto.perHalf` | 4 | Plays a side runs a half at most, on its half's or its AI coach's call |
 | `plays.auto.suits` | 1 | The half (and the Hard AI coach) picks, from the plays that can be run, the one run least recently in the match, then the one least likely to break down, then the highest in the list (#1815); 0 = the first in the list, as before |
@@ -2095,7 +2098,9 @@ as a new draw). Phase 5 adds the per-play table and the balance runs.
 
 When a play can go is catalogue data too. The kick-pass goes from the
 play-the-ball on tackle 5, inside 20 m, to the open side (#1816; tackles 4–5
-inside 25 m before).
+inside 25 m before), the long ball on tackles 1–2 (#1817; tackle 1 before). The
+bust bonus (`mods.broken`) is 0.16 on the block play, 0.14 on the inside ball and
+0.12 on the short-side raid (#1817; 0.10, 0.08 and 0.06 before).
 
 A botched play is mostly a wasted tackle: its caller tucks it (no step, no
 offload, no kick) and takes the tackle. The intercept band (fail × intercept)

@@ -29,8 +29,8 @@ import { LiveScrums } from './scrums';
 import { SHAPES, chooseShape, shapeEdge, shapeTarget, packetSlots, backDoorTarget, openSideLine, openSideOf, type AttackingShape, type ShapeKind } from '../attackingShapes';
 
 /** Each scripted receiver trails the preceding runner and takes the play's lateral offset. */
-function receiverLine(from: Vec, dir: 1 | -1, ySign: 1 | -1, lateral: number): Vec {
-  return clampToGround({ x: from.x - dir * 2.5, y: from.y + ySign * lateral }, 1);
+function receiverLine(from: Vec, dir: 1 | -1, ySign: 1 | -1, lateral: number, deep = 2.5): Vec {
+  return clampToGround({ x: from.x - dir * deep, y: from.y + ySign * lateral }, 1);
 }
 
 export abstract class LivePositioning extends LiveScrums {
@@ -636,7 +636,9 @@ export abstract class LivePositioning extends LiveScrums {
         } else {
           // A pass thrown in front of him is run onto, through the catch point;
           // one at or behind him (or a kick) he checks and gets under.
-          const onto = flight!.via === 'pass' && (flight!.to.x - p.body.pos.x) * this.dir > 0.5;
+          const early = this.scripted?.side === p.side && !this.scripted.fromScrum && flight!.via === 'pass' && dist(flight!.from, flight!.to) >= PLAYS.timeRunM
+            && dist(p.body.pos, flight!.to) < speedOf(p.body) * (flight!.t0 + flight!.ticks - this.tick) * TICK_S;
+          const onto = !early && flight!.via === 'pass' && (flight!.to.x - p.body.pos.x) * this.dir > 0.5;
           p.target = onto ? clampToGround(add(flight!.to, { x: this.dir * LIVE.runOnM, y: 0 }), 1) : { ...flight!.to };
           p.through = onto;
           p.wantsSprint = flight!.via === 'kick';
@@ -775,6 +777,9 @@ export abstract class LivePositioning extends LiveScrums {
         // Follow the runner for a beat. He can still tackle if the carrier is within reach.
         p.target = dummy.target;
         p.wantsSprint = false;
+      } else if (this.playHolds(p) && !this.locked(p)) {
+        p.target = { ...this.playHolds(p)!.body.pos };
+        p.wantsSprint = false;
       } else if ((p === corner || committed.includes(p)) && target && !(watching && p === watching.defender)) {
         // Cut the angle: meet him where he's going, not where he is (in a wrestle, straight in to help).
         p.target = clampToGround(intercept(p.body.pos, p.body.maxSpeed, target.body.pos, target.body.vel), 0.5);
@@ -896,7 +901,8 @@ export abstract class LivePositioning extends LiveScrums {
     let from = anchor;
     for (let k = s.step; k < s.men.length; k++) {
       const p = this.players[s.men[k]!]!;
-      const to = receiverLine(from, this.dir, s.ySign, play.script[k]!.latM);
+      const onto = play.holds !== undefined && !s.fromScrum && k === s.men.length - 1;
+      const to = receiverLine(from, this.dir, s.ySign, play.script[k]!.latM, onto ? PLAYS.runOnM : undefined);
       if (free(p)) {
         p.target = to;
         p.through = true;
