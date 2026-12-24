@@ -23,7 +23,7 @@ beforeEach(async () => {
   events.length = 0;
   await startAnalytics({
     env: { MODE: 'production', VITE_POSTHOG_KEY: 'phc_fake0000000000000000' },
-    page: { hash: '', search: '', labs: false, automated: false, doNotTrack: false }, defer: run => run(),
+    page: { hash: '', search: '', labs: false, automated: false, doNotTrack: false, consent: true }, defer: run => run(),
     load: async () => ({ createClient: () => ({ capture: (name, props) => { events.push({ name, props }); } }) }),
   });
 });
