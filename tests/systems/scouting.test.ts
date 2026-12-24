@@ -42,6 +42,22 @@ describe('scout fog on potential (#544)', () => {
     }
   });
 
+  it('from 31 the range is half a star at most, inside the one he had at 30, and only level 3 changes it', () => {
+    for (const id of ids.slice(0, 60)) {
+      const old = other(id, 48, 54, { age: 31 });
+      for (const l of [0, 1, 2] as const) {
+        const v = potentialView(at(l), old);
+        const before = potentialView(at(l), { ...old, age: 30 });
+        expect(v.high - v.low).toBe(0.5);
+        expect(v.low).toBeGreaterThanOrEqual(before.low);
+        expect(v.high).toBeLessThanOrEqual(before.high);
+        expect(v.low <= potentialStars(old) && v.high >= potentialStars(old)).toBe(true);
+      }
+      expect(potentialViewText(at(0), old)).toMatch(/ · a level 3 Scout Office shows it exactly$/);
+      expect(potentialView(at(3), old).exact).toBe(true);
+    }
+  });
+
   it('favours no place in the range when it is free to slide', () => {
     for (const [level, places] of [[0, 4], [1, 3], [2, 2]] as const) {
       const seen = new Map<number, number>();

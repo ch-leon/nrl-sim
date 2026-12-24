@@ -12,6 +12,8 @@ Status: built with starting widths. The widths are assumed until play-tested.
 | Level 2 | half a star wide |
 | Level 3 | exact |
 
+Players aged 31 and over have little left to grow, so their range is never wider than half a star. Only level 3 changes it. Assumed (needs Leon).
+
 The widths are `POTENTIAL_FOG_HALF_STARS` in `src/data/facility.ts`.
 
 Always exact, with or without a Scout Office:
@@ -22,8 +24,8 @@ Always exact, with or without a Scout Office:
 
 ## The range gives nothing extra away
 
-- It is worked out from the player and the Scout Office level alone. Opening the screen again, reloading or playing another week shows the same range. If he improves past its bottom, the whole range moves up with him.
-- The draw favours no place in the range, so its middle is not a better guess in itself. Age is still a fair clue: young players tend to land in the upper half, and most players of 31 and over are at or near the bottom, because they have little left to grow and the range can't start below their current stars. Whether the range should also narrow with age is open.
+- It is worked out from the player, his age and the Scout Office level alone. Opening the screen again, reloading or playing another week shows the same range. If he improves past its bottom, the whole range moves up with him.
+- The draw favours no place in the range, so its middle is not a better guess in itself. Age is still a fair clue: young players tend to land in the upper half, and older ones near the bottom, because they have less left to grow and the range can't start below their current stars. That is why veterans get a tighter one.
 - A better Scout Office's range is always inside the last one.
 - It never starts below the stars he has now or passes five. It slides along instead of shrinking. A player close to five stars has less room, so his range is shorter.
 - The faint ceiling bars on his stat tiles are hidden while his potential is a range, because the four ceilings average to it.

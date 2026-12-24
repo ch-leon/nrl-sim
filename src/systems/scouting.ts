@@ -2,7 +2,7 @@
 // it never changes a ceiling, a rival's choices, a price or a dice roll, and saves nothing.
 import type { GameState, Player } from '../core/state';
 import { playerStars } from '../data/player';
-import { POTENTIAL_FOG_HALF_STARS } from '../data/facility';
+import { POTENTIAL_FOG_HALF_STARS, POTENTIAL_FOG_VETERAN_AGE, POTENTIAL_FOG_VETERAN_HALF_STARS } from '../data/facility';
 import { potentialStars, starRow } from './potential';
 import { scoutOfficeLevel } from './recruitRefresh';
 
@@ -40,15 +40,21 @@ function halfStarsUnder(id: string, width: number): number {
   return under;
 }
 
+/** The width of his range in half stars: by Scout Office level, and tighter for a veteran. */
+function fogWidth(level: number, age: number): number {
+  const width = POTENTIAL_FOG_HALF_STARS[level as 0 | 1 | 2 | 3];
+  return age >= POTENTIAL_FOG_VETERAN_AGE ? Math.min(width, POTENTIAL_FOG_VETERAN_HALF_STARS) : width;
+}
+
 /**
  * The range the Scout Office's level allows (POTENTIAL_FOG_HALF_STARS). It never starts
  * below the stars he already has or passes five; it slides along instead, so its width gives
- * nothing away. It depends only on him and the level: opening a screen again, a reload or
+ * nothing away. It depends only on him, his age and the level: opening a screen again, a reload or
  * another week shows the same range. Once he gets better than its bottom end it moves up with him.
  */
 export function potentialView(state: FogState, p: Player): PotentialView {
   const real = potentialStars(p) * 2;
-  const width = potentialKnown(state, p) ? 0 : POTENTIAL_FOG_HALF_STARS[scoutOfficeLevel(state) as 0 | 1 | 2 | 3];
+  const width = potentialKnown(state, p) ? 0 : fogWidth(scoutOfficeLevel(state), p.age);
   if (width === 0) return { low: real / 2, high: real / 2, exact: true };
   const now = Math.min(real, playerStars(p) * 2);
   const low = Math.max(now, Math.min(real - halfStarsUnder(p.id, width), 10 - width));
@@ -59,6 +65,8 @@ export function potentialView(state: FogState, p: Player): PotentialView {
 export function potentialViewText(state: FogState, p: Player): string {
   const { low, high, exact } = potentialView(state, p);
   if (exact || low === high) return `Potential: ${starRow(low)}`;
-  const hint = scoutOfficeLevel(state) === 0 ? 'a Scout Office narrows it' : 'a better Scout Office narrows it';
+  const level = scoutOfficeLevel(state);
+  const hint = fogWidth(level, p.age) === fogWidth(Math.min(3, level + 1), p.age) ? 'a level 3 Scout Office shows it exactly'
+    : level === 0 ? 'a Scout Office narrows it' : 'a better Scout Office narrows it';
   return `Potential: ${starRow(low)} to ${starRow(high)} · ${hint}`;
 }
