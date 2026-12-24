@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   BASE, enableCardWeek, IPHONE_UA, OUT_ROOT, advanceToMatch, confirmStartingLeague,
-  leaveFullTimeForClub, log, openNav, setupStep, skipFromPill,
+  leaveFullTimeForClub, log, openNav, setupStep, skipFromPill, holdDate,
 } from '../common.mjs';
 
 const IMPACT = '[data-last-match-impact]';
@@ -65,7 +65,7 @@ export async function runLastMatchImpact(browser) {
   await context.addInitScript(enableCardWeek);
   const page = await context.newPage();
   try {
-    await page.clock.setFixedTime(new Date(573 * 4294967296 + 7));
+    await holdDate(page, 573 * 4294967296 + 7);
     await page.goto(BASE);
     await setupStep(page);
     await page.locator('[data-nrl-card-week]').check();

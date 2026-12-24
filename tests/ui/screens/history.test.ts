@@ -219,3 +219,27 @@ it('shows the saved champion and whole registered title squad under Trophies wit
     vi.unstubAllGlobals();
   }
 });
+
+it('keeps filmed fan picks under Records, newest first, and says when no involvement was recorded', () => {
+  stubDocument();
+  try {
+    const state = buildNewGameState('Documentary FC', 11);
+    const film = { runKey: 'run', season: 1, competitionId: 'cup', opponent: 'Dubbo Diggers', slot: 0 };
+    state.miniMissions.episodes = [
+      { ...film, week: 9, fixtureId: 'a', player: { id: 'beau', name: 'Beau Edmunds' }, score: { us: 6, them: 30 },
+        involvement: { kind: 'conversion-missed', tick: 1800, minute: 1, second: 5 } },
+      { ...film, week: 11, fixtureId: 'b', player: { id: 'zane', name: 'Zane Paewai' }, slot: 2, score: { us: 12, them: 12 } },
+    ];
+    loadState(state);
+    const history = openHistoryScreen() as unknown as StubNode;
+    history.querySelector('[data-seg="records"]')?.click();
+    const words = history.querySelectorAll('[data-mini-episode]').map(e => e.words());
+    expect(words).toEqual([
+      expect.stringMatching(/Zane Paewai · Started at wing 2.*Week 11 v Dubbo Diggers · Drew 12–12.*Nothing that stood was recorded/),
+      expect.stringMatching(/Beau Edmunds · Started at fullback.*Lost 6–30.*1:05 · a missed conversion/),
+    ]);
+  } finally {
+    closeScreen();
+    vi.unstubAllGlobals();
+  }
+});

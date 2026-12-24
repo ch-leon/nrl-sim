@@ -75,10 +75,13 @@ jobs:
         run: npx vitest run ${{ matrix.args }}
 
   # The verdict on the checks: green only when the build and every unit part passed.
+  # Not always(): when a newer push replaces a run, these verdicts would still wait for a runner,
+  # and the new run can't queue its own jobs until they finish (up to 35 minutes, Dec 2026). A shard
+  # that fails or times out isn't a cancelled run, so it still gets a red verdict.
   check:
     name: check
     needs: [check-build, check-unit]
-    if: ${{ always() }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -106,10 +109,9 @@ jobs:
     # to start a second full set of these (about 75 runner-minutes) inside the free plan's
     # 20-job allowance that open PRs queue behind. The nightly QA run still covers main.
     if: ${{ github.event_name != 'push' }}
-    # Playwright 1.56.1 supports WebKit on 24.04; ubuntu-latest can select 26.04.
     # Pinned: ubuntu-latest became Ubuntu 26.04 on 13 Nov 2026 and playwright-core 1.56.1
-    # has no WebKit for it ("Playwright does not support webkit on ubuntu26.04-x64").
-    # Go back to ubuntu-latest once playwright-core is on a version that does.
+    # had no WebKit for it. playwright-core-webkit's 1.66.1 does, so ubuntu-latest can come
+    # back in its own change: #1800 moved only the browser.
     runs-on: ubuntu-24.04
     # Cold WebKit dependency installs have taken 13–24 minutes (the Ubuntu mirror at ~110 kB/s)
     # before layout/playthrough checks begin; the saved packages below take that out, and 45
@@ -129,8 +131,8 @@ jobs:
       - name: Playwright version
         id: pw
         run: |
-          echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
-      # The WebKit build is keyed on playwright-core's version.
+          echo "version=$(node -p "require('playwright-core-webkit/package.json').version")" >> "$GITHUB_OUTPUT"
+      # The WebKit build is keyed on playwright-core-webkit's version (scripts/e2e-webkit.mjs says why it has its own).
       - name: Cache WebKit
         uses: actions/cache@v4
         with:
@@ -138,7 +140,7 @@ jobs:
           key: ms-playwright-webkit-${{ runner.os }}-${{ steps.pw.outputs.version }}
       # The system packages WebKit needs, saved daily on main by webkit-packages.yml (keep its
       # version line in step with the one above). They install with no download. Without a set
-      # for this playwright-core version, or if the set doesn't fit this runner, the Ubuntu
+      # for this playwright-core-webkit version, or if the set doesn't fit this runner, the Ubuntu
       # mirror is used as before, and an older set still saves most of the download.
       - name: Restore WebKit's system packages
         id: webkit-debs
@@ -156,15 +158,15 @@ jobs:
         run: |
           debs="$HOME/.cache/webkit-debs"
           if [[ "$SET" == "$WANT"* ]] && scripts/webkit-packages.sh install "$debs"; then
-            npx playwright-core install webkit
+            node node_modules/playwright-core-webkit/cli.js install webkit
           else
             echo "::warning::No saved WebKit packages fit this runner (${SET:-none found}); using the Ubuntu mirror. See webkit-packages.yml."
             if compgen -G "$debs/*.deb" > /dev/null; then sudo cp "$debs"/*.deb /var/cache/apt/archives/; fi
-            npx playwright-core install --with-deps webkit
+            node node_modules/playwright-core-webkit/cli.js install --with-deps webkit
           fi
       - name: Install the recording encoder
         if: matrix.group == 'screens'
-        run: npx playwright-core install ffmpeg
+        run: node node_modules/playwright-core-webkit/cli.js install ffmpeg
       - name: WebKit layout and portrait boot (${{ matrix.group }})
         run: npm run e2e:webkit -- --group ${{ matrix.group }}
       - name: Keep the browser evidence
@@ -180,7 +182,7 @@ jobs:
   webkit:
     name: webkit
     needs: webkit-shard
-    if: ${{ always() }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

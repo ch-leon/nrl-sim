@@ -10,12 +10,13 @@ mode=${1:-} dir=${2:-}
 
 case "$mode" in
   fetch)
-    # Playwright's own list for this system, out of the command it would run.
-    plan=$(npx playwright-core install-deps --dry-run webkit)
-    packages=$(grep -o 'apt-get install -y --no-install-recommends [^"]*' <<<"$plan" | sed 's/.*--no-install-recommends //')
+    sudo apt-get update
+    # Playwright's own list of what this system lacks, dependencies included. It asks apt, so it needs the
+    # update above, and it exits 1 whenever it lists something.
+    plan=$(node node_modules/playwright-core-webkit/cli.js install-deps --dry-run webkit 2>&1) || true
+    packages=$(sed -n '/^Missing system dependencies/,$ s/^  \([^ ]*\)$/\1/p' <<<"$plan")
     [ -n "$packages" ] || { echo "no package list in: $plan" >&2; exit 1; }
     mkdir -p "$dir/partial"
-    sudo apt-get update
     # shellcheck disable=SC2086 # one argument per package
     sudo apt-get install -y --no-install-recommends --download-only -o Dir::Cache::archives="$(realpath "$dir")" $packages
     sudo rm -rf "$dir/partial" "$dir/lock"

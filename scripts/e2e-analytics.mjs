@@ -28,7 +28,8 @@
 import { spawn } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
-import { chromium, webkit } from 'playwright-core';
+import { chromium } from 'playwright-core';
+import { webkit } from 'playwright-core-webkit';
 import { skipFromPill, toGrounds } from './e2e-webkit/common.mjs';
 import { setupStep } from './e2e-webkit/newClub.mjs';
 import { HOST, requireFreePort, startPreview } from './lib/previewServer.mjs';
