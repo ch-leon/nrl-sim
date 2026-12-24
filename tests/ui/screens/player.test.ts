@@ -323,7 +323,8 @@ describe('lineupSlotText', () => {
 
 
 describe('plain Potential line (#538)', () => {
-  it('uses ceiling stars for squad, free agents and rivals, independent of facilities', () => {
+  // Everyone else's is behind scout fog: tests/systems/scouting.test.ts (#544).
+  it('is exact for your own player wherever his page opens, independent of facilities', () => {
     const s = createNewGame('Potential', 538);
     initLeague(s);
     const club = getState().league.clubs.find(c => c.squad)!;

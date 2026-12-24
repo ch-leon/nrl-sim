@@ -36,7 +36,7 @@ import { initMatchArtAhead, warmMatchArt } from './scenes/matchArtAhead';
 import { installBack, reloadApp } from './ui/back';
 import { registerSaveAndQuit } from './ui/saveAndQuit';
 import { createNav, TAB_HOLDS } from './ui/nav';
-import { button, closeModal, closeScreen, dialogOpen } from './ui/dom';
+import { activeScreen, button, closeModal, closeScreen, dialogOpen } from './ui/dom';
 import { showAssignmentRecovery } from './ui/assignmentRecovery';
 import { initToasts } from './ui/toasts';
 import { noticeSettled } from './systems/noticeSubjects';
@@ -377,7 +377,7 @@ async function boot(): Promise<void> {
   stopGroundsWarmup?.();
   const g = new Phaser.Game(config);
   game = g;
-  const holdFirstClubBackdrop = firstClubBackdrop(g, matchSimulationPending);
+  const holdFirstClubBackdrop = firstClubBackdrop(g, matchSimulationPending, () => activeScreen() !== null);
   bindIndividualChallengeGame(g);
   // The iPhone app's lock-screen match ticker (docs/specs/ios.md §3). The build folds the
   // test to false for the web and Android, so their bundles carry none of it.

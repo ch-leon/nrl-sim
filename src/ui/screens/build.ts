@@ -66,7 +66,7 @@ const SPECIAL_COPY: Record<FacilityDefId, string> = {
   sponsorBoard: '', // depends on the level and the club's reputation: sponsorCopy
   grandstand: `Seats ${ECON.CAPACITY.slice(1).map((n) => n.toLocaleString('en-US')).join(' / ')} by level; the hill holds ${ECON.CAPACITY[0].toLocaleString('en-US')}. One only`,
   academy: `Better free-agent pool (+${poolLift(SPECIAL_MAGNITUDE.recruitQuality)} overall per level)`,
-  scoutOffice: `Better free-agent pool (+${poolLift(SCOUT_BIAS_PER_LEVEL)} overall per level); signing fees ${Math.round(SCOUT_FEE_DISCOUNT_PER_LEVEL * 100)}% cheaper per level`,
+  scoutOffice: `Better free-agent pool (+${poolLift(SCOUT_BIAS_PER_LEVEL)} overall per level); signing fees ${Math.round(SCOUT_FEE_DISCOUNT_PER_LEVEL * 100)}% cheaper per level. Narrows the potential shown for rivals and free agents; exact at level 3`,
   physioCentre: 'Injured players recover 1 week faster',
   medicalBay: 'Injured players recover 1 week faster per level',
   canteen: `+${SPECIAL_MAGNITUDE.morale} squad morale/week per level`,

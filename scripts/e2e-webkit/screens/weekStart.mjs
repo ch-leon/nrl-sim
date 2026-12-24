@@ -343,7 +343,8 @@ export async function runWeekStart(browser) {
       console.log(`ok week start 844×390 (${reducedMotion})`);
     } catch (error) {
       failures++;
-      console.error(`FAIL week start 844×390 (${reducedMotion}):`, error);
+      const dialogs = await page.locator('.nrl-modal').evaluateAll(nodes => nodes.map(n => n.textContent.trim().slice(0, 160))).catch(() => []);
+      console.error(`FAIL week start 844×390 (${reducedMotion}):`, error, 'open dialogs:', dialogs);
       await page.screenshot({ path: join(out, `failure-${reducedMotion}.png`) }).catch(() => {});
     } finally {
       await context.close();

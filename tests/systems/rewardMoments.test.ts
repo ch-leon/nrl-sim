@@ -6,6 +6,7 @@ import { getState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { advanceWeek } from '../../src/core/time';
 import { MISSIONS } from '../../src/data/missions';
+import { gearDef } from '../../src/data/gear';
 import { firstGradeIds } from '../../src/systems/missions';
 import { leagueSeasonView } from '../../src/systems/leagueSeasonView';
 import { cupMoment, cupRoundName, cupStakes, missedTitlePrizes, settledMoments } from '../../src/systems/rewardMoments';
@@ -135,5 +136,18 @@ describe('settled away from a match', () => {
       : { ...i, fixtures: i.fixtures.map(f => f.id === tie()!.id ? { ...f, result: { ...f.result!, decider: 'forfeit' as const } } : f) }) } };
     expect(settledMoments(before, forfeited)).toEqual([expect.objectContaining({ outcome: 'missed', title: 'Out of the Open Cup',
       why: 'The tie went down as a forfeit. It’s a knockout, so that’s your cup run done.' })]);
+  });
+
+  it('shows a milestone with its Snags, and gear with why it came', async () => {
+    await leagueCareer(7);
+    const s = getState(), loop = s.clubLoop;
+    const owned = [...loop.gear.owned, { gearId: 'moonBoot' as const, season: 1, elapsedIntervals: 0, source: 'longInjury' as const }];
+    const after = { ...s, clubLoop: { ...loop, supporters: { ...loop.supporters, reached: ['regulars' as const] }, gear: { ...loop.gear, owned } } };
+    expect(settledMoments(s, after)).toEqual([
+      expect.objectContaining({ outcome: 'won', title: 'New gear!', why: expect.stringContaining('out for three weeks'), prizes: [expect.objectContaining({ value: gearDef('moonBoot').name })] }),
+      expect.objectContaining({ outcome: 'won', title: 'The Hill Has Regulars', prizes: [{ art: { kind: 'currency', currency: 'snags' }, value: '+20', label: 'Snags' }] }),
+    ]);
+    const laces = [...loop.gear.owned, { gearId: 'goldLaces' as const, season: 1, elapsedIntervals: 0, source: 'minorPremiership' as const }];
+    expect(settledMoments(s, { ...s, clubLoop: { ...loop, gear: { ...loop.gear, owned: laces } } })).toEqual([]);
   });
 });

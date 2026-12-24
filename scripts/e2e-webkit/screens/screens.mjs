@@ -770,7 +770,7 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     await tap('[data-player-tab="record"]'); // Potential is on the Record tab (Leon, 18 Nov)
     return page.evaluate(() => {
       const line = document.querySelector('[data-potential]');
-      if (!line || !/^Potential: ★*(?:½)?$/.test(line.textContent)) return ['missing plain Potential star line'];
+      if (!line || !/^Potential: ★*½?(?: to ★*½? · .+)?$/.test(line.textContent)) return ['missing plain Potential star line'];
       line.scrollIntoView({ block: 'nearest' });
       const r = line.getBoundingClientRect();
       const col = document.querySelector('.nrl-player-panel').getBoundingClientRect();
