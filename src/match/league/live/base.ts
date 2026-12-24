@@ -983,14 +983,15 @@ export abstract class LiveBase {
   }
 
   /**
-   * A play that came off or fell apart, over its man on the ball (else the last to have it).
+   * A play that came off or fell apart, over the man on the ball (else the play's last to have it).
    * The others already show: a breakdown, an intercept and a tackle are events of their own.
    * A special has its own verdict. Every club runs plays off a scrum, so those speak only when
    * the coach called them or took them into the match, and a match without a playbook stays as it was.
    */
   private sayEnding(s: ScriptedPlay, how: 'cameOff' | 'fellApart'): void {
     if (s.by === 'star' || (s.fromScrum && s.by !== 'coach' && !this.sheetPlays[s.side].some((id) => id === s.id))) return;
-    const held = this.ball.kind === 'held' && s.men.includes(this.ball.by) ? this.ball.by : s.men[Math.max(0, Math.min(s.step, s.men.length) - 1)]!;
+    const by = this.ball.kind === 'held' ? this.ball.by : -1;
+    const held = by >= 0 && this.players[by]!.side === s.side ? by : s.men[Math.max(0, Math.min(s.step, s.men.length) - 1)]!;
     const title = playTitle(livePlay(s.id));
     const said = `${title.charAt(0).toUpperCase()}${title.slice(1)}`;
     const p = this.players[held]!;

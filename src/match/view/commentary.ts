@@ -245,7 +245,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'set-play': ['{player} calls {play}.', '{team} go to {play}.', 'Here comes {play}.'],
   'play-breaks-down': ['It breaks down: {player} tucks it.', 'Nobody there: {play} breaks down.', '{play} goes wrong for {team}.'],
   // A botched kick play (#1818): he kicks it, straight to one of theirs.
-  'play-breaks-down:kick': ['{player} kicks it straight to them.', 'Straight to them! {play} goes wrong.', '{play} finds the wrong man.'],
+  'play-breaks-down:kick': ['{player} kicks it straight to them.', 'Straight to them: {play} goes wrong.', '{play} finds the wrong man.'],
   // How the other plays end (#1819): it comes off, it falls apart, the defence reads it, or gets there first.
   'play-comes-off': ['{player} is away off {play}.', 'It comes off: {play}.', '{team} pull off {play}.'],
   'play-falls-apart': ['{play} falls apart.', 'No room: {play} falls apart.', '{team} run out of room on {play}.'],
