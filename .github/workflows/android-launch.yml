@@ -59,13 +59,15 @@ jobs:
           sudo sysctl -w kernel.core_pattern=/tmp/core.%e.%p
           cat > /tmp/diag.sh <<'EOF'
           adb logcat -G 16M
-          adb logcat -v time > /tmp/logcat.txt 2>&1 &
-          (while sleep 1; do echo "$(date +%T) $(free -m | awk '/Mem:/{print "used",$3,"avail",$7}') $(ps -C qemu-system-x86_64,qemu-system-x86_64-headless -o rss=,nlwp= | tr '\n' ' ')"; done) > /tmp/mem.txt &
-          (i=0; while sleep 3; do i=$((i+1)); timeout 8 adb exec-out screencap -p > /tmp/shot-$(printf %02d $i).png; done) 2>/dev/null &
-          ./android/gradlew -p android connectedDebugAndroidTest
+          setsid adb logcat -v time > /tmp/logcat.txt 2>&1 < /dev/null & A=$!
+          setsid bash -c 'while sleep 1; do echo "$(date +%T) $(free -m | grep Mem:) $(ps -C qemu-system-x86_64,qemu-system-x86_64-headless -o rss=,nlwp= | xargs)"; done' > /tmp/mem.txt 2>&1 < /dev/null & B=$!
+          setsid bash -c 'i=0; while sleep 3; do i=$((i+1)); timeout 8 adb exec-out screencap -p > /tmp/shot-$(printf %02d $i).png; done' > /dev/null 2>&1 < /dev/null & C=$!
+          timeout 420 ./android/gradlew -p android connectedDebugAndroidTest
           echo "exit $?" > /tmp/exit.txt
+          kill -- -$A -$B -$C
           EOF
       - name: Launch, background and reopen the same club on Android 16
+        timeout-minutes: 11
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 36
