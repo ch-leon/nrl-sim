@@ -51,13 +51,20 @@ rename. Nothing a player sees changes.
 
 Safari's engine, which every iPhone browser and the iOS app use, holds about 5.2M bytes
 of localStorage. It stores a string at one byte a character only when all of it is
-Latin-1, so one curly apostrophe or emoji in a name doubled the whole save. An
+Latin-1, so one curly apostrophe or emoji doubled the whole save. Ordinary careers are
+affected too: contest opponents such as Gaz “The Gate” have curly quotes in their own
+names, so starting that contest was enough. An
 11-season career of 1.31M characters then fitted once instead of three times (WebKit
 build 2215 on Linux). `saveJson` (`src/core/storage/saveJson.ts`) writes such a save as
 ASCII with JSON's own `\uXXXX` escapes. `JSON.parse` reads the same career back, older
 saves load as they are and shrink on their next save, and a save with no such character
 keeps the bytes it always had. The save format and version are unchanged. Slots, the
 live match, recovery copies and retired saves all go through it. Exported files don't.
+
+Code that checks a stored save against the state in memory must compare it with
+`saveJson(state)`, never `JSON.stringify(state)`. The contest confirmation in the iOS app
+does this. `nrl-sim-save-corrupt` still holds an unreadable save's text exactly as it was
+found, so an older two-byte save kept there stays at two bytes a character.
 
 ### Verified replacement rollback (#1243)
 

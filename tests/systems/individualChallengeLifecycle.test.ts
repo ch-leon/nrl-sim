@@ -1,3 +1,4 @@
+import { saveJson } from '../../src/core/storage/saveJson';
 import { startMickTestCareer } from '../data/mickDerbyFixture';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -197,7 +198,7 @@ it.each(['state','install','slot','namespace','write'] as const)('refuses a stal
   try {
     expect(await confirmChallengeAction(selection)).toMatchObject({ok:false,reason:fault==='write'?'storage':'stale'});
     expect(record().contest!.clashes).toHaveLength(0);
-    expect(bytes.get(slotKey(1))).toBe(JSON.stringify(original));
+    expect(bytes.get(slotKey(1))).toBe(saveJson(original));
   } finally { setCareerNamespace(null); setActiveSlot(1); }
 });
 it('preserves legal edits, rejects duplicate commits and defers the away player’s development',async()=>{
@@ -292,7 +293,7 @@ it('keeps the completed atomic candidate and exact original after a final write 
   expect(challengeQualified(settled)).toBe(award.cash>0);
   store.setItem.mockImplementation((key,value)=>{bytes.set(key,value);});
   expect(retryPendingLeagueSave()).toBeNull();
-  expect(bytes.get(slotKey(1))).toBe(JSON.stringify(settled));
+  expect(bytes.get(slotKey(1))).toBe(saveJson(settled));
   expect(settleIndividualChallenge(settled)).toBe(settled);
   expect(saveIfChanged(settled,true)).toBe(true);
 });
