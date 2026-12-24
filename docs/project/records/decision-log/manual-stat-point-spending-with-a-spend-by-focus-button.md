@@ -12,3 +12,4 @@
 - **Context.** Level-ups bank points the coach spends on a shown stat up to its ceiling. The button spends by training focus, so the training focus stays. Until the spending screen ships, points auto-spend by focus. Rivals and free agents always auto-spend. GitHub #540.
 - **Decision.** Manual stat-point spending, with a 'spend by focus' button
 - **Date.** 2026-11-10
+- **Built.** 24 December 2026, as Auto-spend rest on the [Spend points screen](../../../specs/week-start.md#changes).
