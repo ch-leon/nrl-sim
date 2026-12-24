@@ -136,7 +136,7 @@ function clearOffers(state: GameState): GameState {
 /** The cards name the career's own next fixture, which a run never plays. */
 function plainMatch(state: GameState): (text: string) => string {
   const label = boosterMatch(state)?.label;
-  return text => label ? text.split(label).join('your next match') : text;
+  return text => !label ? text : (text.startsWith(label) ? `Your next match${text.slice(label.length)}` : text).split(label).join('your next match');
 }
 
 export function runOffer(state: GameState): CardFaceView[] {
