@@ -1135,7 +1135,7 @@ export function initAudioUi(): () => void {
       () => getState().settings.haptics !== false, (on) => { setSetting({ haptics: on }); if (on) haptic('press'); }, 'nrl-haptics-toggle')
     : null;
   // Standard League banks points by default. The setting overrides the career default.
-  const spendPoints = toggle('Spend points myself', 'Spend stat points on the player’s Stats tab. Off, your training focus spends them.',
+  const spendPoints = toggle('Spend points myself', 'Spend stat points in Squad ▸ Stat points. Off, your training focus spends them.',
     () => spendsPointsMyself(getState()), (on) => { setSpendPointsMyself(on); save(getState()); }, 'nrl-points-toggle');
   // #371: Normal, Large, Larger: main.ts puts the save's size on <html> when it changes.
   const textSize = segmented(TEXT_SIZES.map((t) => ({ id: t.id, label: t.label })), textSizeOf(settings.textSize), (id) => {
