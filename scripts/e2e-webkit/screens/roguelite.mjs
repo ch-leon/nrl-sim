@@ -1,11 +1,12 @@
 import { showOpeningLibrary, skipOpeningReveal } from './rogueliteOpening.mjs';
 import { checkRogueliteStart } from './rogueliteStart.mjs';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, openLeaguePanel, setupStep, toGrounds } from '../common.mjs';
 
 const PACK = '[data-opening-pack-card]';
@@ -129,10 +130,9 @@ export async function runRoguelite(browser) {
       const source = join(folder, 'before.json');
       const destination = join(folder, 'finals.json');
       writeFileSync(source, beforeFinal);
-      const scenario = spawnSync(process.execPath,
-        [fileURLToPath(import.meta.resolve('vite-node/cli')), '--script', 'scripts/e2e-webkit/fixtures/academy.ts', source, destination],
-        { encoding: 'utf8' });
-      assert.equal(scenario.status, 0, scenario.stderr);
+      // Awaited, so the section in the other lane keeps going meanwhile.
+      await promisify(execFile)(process.execPath,
+        [fileURLToPath(import.meta.resolve('vite-node/cli')), '--script', 'scripts/e2e-webkit/fixtures/academy.ts', source, destination]);
       staged = readFileSync(destination, 'utf8');
     } finally {
       rmSync(folder, { recursive: true, force: true });

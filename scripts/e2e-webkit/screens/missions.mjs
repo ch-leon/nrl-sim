@@ -17,7 +17,7 @@
 // that (a Card Week career is a different start). Screenshots go to e2e-output/webkit/missions/.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, setupStep, resizeScreen } from '../common.mjs';
 import { textSize } from '../text/textSize.mjs';
 
 const SCREEN = '[data-missions-screen]';
@@ -392,7 +392,7 @@ export async function runMissions(browser) {
   /** Run `fn` at each phone size and text size. */
   const everySize = async (fn) => {
     for (const [width, height] of SIZES) {
-      await page.setViewportSize({ width, height });
+      await resizeScreen(page, { width, height });
       at = `${width}x${height}`;
       for (const size of ['normal', 'large']) {
         await textSize(page, size);

@@ -2,6 +2,8 @@
 // slowly moving backdrop once the first real turf frame has painted. The clock
 // itself keeps running and existing owners keep their pause/sleep/visibility
 // state. This changes no sim/save input and never calls pause/resume/sleep/wake.
+// An open club screen covers nearly all of the grounds, so it gets the same slow
+// backdrop: drawing them at full rate behind a menu only cost battery and heat.
 import type Phaser from 'phaser';
 
 const BACKDROP_INTERVAL_MS = 500;
@@ -28,7 +30,8 @@ export function onFirstGroundsFrame(game: Phaser.Game, ready: () => void): void 
   game.events.once('destroy', stop);
 }
 
-export function firstClubBackdrop(game: Phaser.Game, pending?: () => boolean): () => () => void {
+/** `pending`: a week's result is on its way. `covered`: a club screen is up over the grounds. */
+export function firstClubBackdrop(game: Phaser.Game, pending?: () => boolean, covered?: () => boolean): () => () => void {
   let holds = 0;
   let disposed = false;
   let restore: (() => void) | undefined;
@@ -37,7 +40,7 @@ export function firstClubBackdrop(game: Phaser.Game, pending?: () => boolean): (
     restore?.();
     restore = undefined;
   };
-  const waiting = (): boolean => !!pending?.() && game.scene.isActive('Grounds')
+  const waiting = (): boolean => (!!pending?.() || !!covered?.()) && game.scene.isActive('Grounds')
     && !game.scene.isActive('Match') && !game.scene.isActive('IndividualChallenge')
     && !game.input.pointers.some(pointer => pointer.isDown);
   const attached = (): void => {
@@ -46,7 +49,7 @@ export function firstClubBackdrop(game: Phaser.Game, pending?: () => boolean): (
     game.events.off('postrender', attached);
     const clock = game.loop;
     const original = clock.callback;
-    const interval = (): number => holds ? BACKDROP_INTERVAL_MS : SIMULATION_INTERVAL_MS;
+    const interval = (): number => holds || covered?.() ? BACKDROP_INTERVAL_MS : SIMULATION_INTERVAL_MS;
     let due = performance.now() + interval();
     const invalidate = (): void => { due = -Infinity; };
     // The public TimeStep callback normally invokes Game.step. Keep its order,
@@ -82,10 +85,10 @@ export function firstClubBackdrop(game: Phaser.Game, pending?: () => boolean): (
       game.canvas.removeEventListener('wheel', invalidate);
     };
   };
-  // Reuse the same clock owner for both cases. A job can finish or fail
+  // Reuse the same clock owner for every case. A job can finish or fail
   // without another state event, so the callback also checks before skipping.
   const checkWork = (): void => { if (!restore && !holds) attached(); };
-  if (pending) game.events.on('postrender', checkWork);
+  if (pending || covered) game.events.on('postrender', checkWork);
   game.events.once('destroy', () => {
     disposed = true;
     holds = 0;

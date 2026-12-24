@@ -64,6 +64,7 @@ import { CALL_RESULT_MS, COACH_CALLS, callIsBench, callMoment, callIsKickoff, ca
 import { runMatch } from '../match/league/match';
 import { canUseWorker, playMatchesInWorker } from '../systems/matchJobs';
 
+import { inFinalsTrial } from '../prologue/finalsTrial';
 import { showBiff, type BiffHandle } from '../match/biff/dialog';
 import { initAudio } from '../fx/audio';
 import { VoiceCommentary } from '../fx/voiceCommentary';
@@ -1917,7 +1918,7 @@ export class MatchScene extends Phaser.Scene {
     this.toggleTray(false);
     this.scuffleCard = showBiff({
       prompt, home:this.home, away:this.away, side:this.live?.coachSide ?? this.live?.planSide ?? 'home',
-      save:winner => pb.recordScuffle(winner),
+      demo:inFinalsTrial(), save:winner => pb.recordScuffle(winner),
       club:getState(), sound:kind => initAudio().playSfx(kind),
       resume:() => { this.scuffleCard = null; pb.release(); },
     });
