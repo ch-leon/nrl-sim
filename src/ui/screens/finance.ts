@@ -814,7 +814,8 @@ button.nrl-finance-contracts.nrl-finance-contracts-due { box-shadow: inset 0 0 0
    "REALLY" over "SELL?"), two short lines inside the 44px button, so the three fit the sheet. */
 @container (max-width: 27rem) {
   .nrl-contract-actions { gap: 3px; }
-  .nrl-contract-actions .nrl-btn { padding: 0 5px; white-space: normal; line-height: 1.05; }
+  /* As wide as its longest word, and never less: sharing the squeeze by length cut RENEW, the one-word label. */
+  .nrl-contract-actions .nrl-btn { flex: 0 0 auto; width: min-content; padding: 0 5px; white-space: normal; line-height: 1.05; }
 }
 /* The header (#350): ◂ FINANCE keeps its width at a larger text, and the summary line gives way. */
 .nrl-contracts .nrl-screen-titles > .nrl-back { flex: 0 0 auto; }
