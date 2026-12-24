@@ -72,6 +72,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **More room for long careers on iPhone.** A curly apostrophe or an emoji in a name used to double the space a save took on an iPhone, so long careers could run out of storage and stop saving. They now take the same room as any other. Careers you already have shrink the next time they save, and nothing in them changes. [Saves](../specs/commercial-saves.md#one-byte-a-character-24-december-2026)
 - **See what you won, and what you missed.** Win an Open Cup tie, finish a mission or complete a mini mission and a gold card shows each prize and why you got it. Get knocked out of the Cup or the finals and it says you're out, why, and what went with it. Cup ties now say they're a knockout before kick-off, with the prize on the line. [Win and miss cards](../specs/reward-moments.md)
 - **Settings you can read on a small phone.** On screens like 568×320 and 640×360, and on wider phones at Large or Larger text, Settings has two columns that scroll. The text sizes are no longer cut off, and labels don't run into each other. [#1830](https://github.com/ch-leon/nrl-sim/issues/1830), [#1846](https://github.com/ch-leon/nrl-sim/issues/1846)
 - **Play Week stays off Club on short phones.** On screens like 640×360, 720×360 and an iPhone SE in Safari, Play Week could sit on the bottom of the Club tab. The side menu now closes up so every tab keeps its full height, at every text size. When it's shorter still, the next opponent goes on one line. [#1832](https://github.com/ch-leon/nrl-sim/issues/1832)
