@@ -22,7 +22,8 @@ param does nothing in a production build. Tests force it with `__setCommercial`.
 With the flag off, nothing below runs in a way a player can notice: the demo gate
 returns before it reads anything, the entitlement service is never built, and no
 localStorage key is written (`tests/commercial/demo.test.ts` checks this with a
-storage spy over a whole soak season).
+storage spy over a whole soak season). The one exception is renaming a career already on the
+first-run record (see Grandfathering).
 
 `.env` and `.env.*` are git-ignored. Values needed later (RevenueCat's public key,
 Supabase's URL) come in as `import.meta.env.VITE_*` placeholders, never committed.
@@ -153,7 +154,14 @@ club from Grand Final Week never does, and that is every new club until the play
 the record can't be written, the club isn't renamed. The record is read again before each write and
 before a career is refused, so a rename in another tab counts.
 
-## Keys this adds (flag on only)
+This also happens with the flag off (#1847), so a career on the record isn't locked by a rename made
+between two commercial runs, such as a release rolled back and restored. It is the only commercial
+write with the flag off, and a device with no record is left alone: its first commercial run records
+the name the career has then. Careers renamed with the flag off before this fix can't be told from
+new ones, so they aren't repaired. A career started with the flag off, in a recorded slot and under
+a name on the record, falls under the same limit as above, and a rename keeps that too.
+
+## Keys this adds (flag on only, except that a rename may update an existing first-run record)
 
 | Key | What |
 |---|---|
