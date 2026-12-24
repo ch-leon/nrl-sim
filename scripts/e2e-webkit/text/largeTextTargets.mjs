@@ -15,6 +15,7 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
  *     the potential line can be scrolled into view, ◂ back and the
  *     deals are tappable; after a renewal the greyed Renew carries no price;
  *   - #1809: at Larger text, a non-starter's whole contract reads by scrolling, and his deals take a tap;
+ *   - #1859: at Normal text too, with as much room for it on an iPhone Air or Pro Max as at 844×390;
  *   - #422: every pitch and bench tile on Lineup is tapped over a 44px band (a tap 21px
  *     above, below and either side of its middle still lands on it), with no page scroll;
  *   - #418: the decisions chip's Review is tapped over the chip's 44px height, and the
@@ -356,36 +357,38 @@ export async function runLargeTextTargets(browser) {
       // #1809: the Deal tab of a man outside the nine, his renewal open and shut. Every line of his contract is read
       // by scrolling, and Release asks its second question where the first tap was. The iPhone Air and Pro Max
       // sizes are here too: just over 400px tall, where the header used to squeeze the contract out.
-      if (size === 'larger' && (W === 844 || W === 667)) await step('deal-non-starter', async (rec) => {
+      // #1859: at Normal text only the tab scrolls, so those two must give it the room 844×390 does, a long name or not.
+      if (W === 844 ? size !== 'large' : W === 667 && size === 'larger') await step('deal-non-starter', async (rec) => {
         await home();
-        const id = await page.evaluate(() => {
+        const { id, name: own } = await page.evaluate(() => {
           const s = window.__nrlState();
           s.money = 100_000;
-          return s.squad.find((p) => !s.lineup.starters.includes(p.id)).id;
+          const { id, name } = s.squad.find((p) => !s.lineup.starters.includes(p.id));
+          return { id, name };
         });
+        const names = size === 'normal' ? [own, 'Bartholomew Featherstone'] : [own];
+        const roomAt = {}; // Normal text: the room at 844×390, the first size, by name and renewal.
         const at = (w, h, insets) => page.evaluate((s) => {
           for (const [k, v] of Object.entries(s)) document.documentElement.style.setProperty(`--nrl-safe-${k}`, `${v}px`);
         }, insets).then(() => page.setViewportSize({ width: w, height: h }));
         const out = [];
         const sizes = [[W, H, safe], ...(W === 844 ? [[912, 420, { l: 68, t: 0, r: 68, b: 20 }], [956, 440, { l: 62, t: 0, r: 62, b: 20 }]] : [])];
         try {
-          for (const [w, h, insets] of sizes) for (const renewal of ['open', 'shut']) {
+          for (const [w, h, insets] of sizes) for (const name of names) for (const renewal of ['open', 'shut']) {
             await at(w, h, insets);
-            await page.evaluate(([id, seasons]) => {
+            await page.evaluate(([id, name, seasons]) => {
               const s = window.__nrlState();
-              s.squad.find((p) => p.id === id).deal = { salary: 13_300, startSeason: s.season, endSeason: s.season + seasons };
-            }, [id, renewal === 'shut' ? 2 : 0]);
+              Object.assign(s.squad.find((p) => p.id === id), { name, deal: { salary: 13_300, startSeason: s.season, endSeason: s.season + seasons } });
+            }, [id, name, renewal === 'shut' ? 2 : 0]);
             await openNav(page, 'squad');
             await page.locator(`[data-player-open="${id}"] .nrl-row-name`).tap();
             await page.locator('[data-player-tab="deal"]').tap();
             await page.waitForTimeout(150);
-            const what = `${w}x${h}, renewal ${renewal}`;
-            const lines = await page.evaluate(() => {
+            const what = `${w}x${h}, ${name === own ? '' : 'long name, '}renewal ${renewal}`;
+            const { cut: lines, room } = await page.evaluate(() => {
               const sheet = document.querySelector('.nrl-player'), panel = sheet.querySelector('.nrl-player-panel');
               const cut = [];
-              // A scroller under two lines tall is no way to read it, even when each line can be reached.
               const room = Math.min(sheet.clientHeight, getComputedStyle(sheet).overflowY === 'auto' ? Infinity : panel.clientHeight);
-              if (room < 100) cut.push(`only ${room}px to read the contract in`);
               for (const line of sheet.querySelectorAll('.nrl-player-contract-ends, .nrl-player-deal, .nrl-player-why > div')) {
                 line.scrollIntoView({ block: 'center' });
                 const r = line.getBoundingClientRect(), p = panel.getBoundingClientRect(), s = sheet.getBoundingClientRect();
@@ -394,13 +397,16 @@ export async function runLargeTextTargets(browser) {
                 const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
                 if (r.top < top - 1 || r.bottom > bottom + 1 || !line.contains(hit)) cut.push(`"${line.textContent.slice(0, 30)}" cannot be read whole`);
               }
-              return cut;
+              return { cut, room };
             });
             out.push(...lines.map((p) => `${what}: ${p}`));
+            // A scroller under two lines tall is no way to read it, even when each line can be reached.
+            const want = size === 'normal' ? (roomAt[`${name} ${renewal}`] ??= room) : 100;
+            if (room < want) out.push(`${what}: only ${room}px to read the contract in, want ${want}`);
             out.push(...(await targetProblems(page, '[data-player-action]', insets, false)).map((p) => `${what}: ${p}`));
             const renew = await page.locator('[data-player-action="renew"]').isEnabled();
             if (renew !== (renewal === 'open')) out.push(`${what}: Renew is ${renew ? 'open' : 'shut'}`);
-            await page.screenshot({ path: join(OUT, `deal-non-starter-${w}x${h}-${renewal}.png`) });
+            await page.screenshot({ path: join(OUT, `${size}-deal-non-starter-${w}x${h}-${name === own ? '' : 'long-'}${renewal}.png`) });
             const release = page.locator('[data-player-action="release"]');
             await release.tap();
             const asked = await release.evaluate((b) => {
@@ -413,6 +419,7 @@ export async function runLargeTextTargets(browser) {
           }
         } finally {
           await at(W, H, safe);
+          await page.evaluate(([id, name]) => { window.__nrlState().squad.find((p) => p.id === id).name = name; }, [id, own]);
         }
         rec.notes.push(sizes.map(([w, h]) => `${w}x${h}`).join(', '));
         return out;
