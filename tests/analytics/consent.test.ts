@@ -65,6 +65,31 @@ describe('sharing play stats (#455)', () => {
     expect(__analyticsStatus().status).toBe('off');
   });
 
+  it('a no that cannot be written leaves no yes behind', () => {
+    setShareStats(true);
+    const full = vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('full'); });
+    setShareStats(false);
+    expect(shareChoice()).toBe('no');
+    expect(localStorage.getItem(SHARE_STATS_KEY)).toBeNull();
+    full.mockRestore();
+  });
+
+  it('a no in another tab stops this one', async () => {
+    await startAnalytics({ env: PROD, page: YES, load, defer: now });
+    localStorage.setItem(SHARE_STATS_KEY, 'no');
+    track('season_finished', {});
+    expect(sent).toEqual([]);
+    expect(__analyticsStatus().status).toBe('off');
+  });
+
+  it('off then on again on the title starts it again', async () => {
+    await startErrorReporting({ env: PROD, page: YES, load, defer: now });
+    setShareStats(false);
+    expect(__analyticsStatus().status).toBe('idle');
+    await startErrorReporting({ env: PROD, page: YES, load, defer: now });
+    expect(__analyticsStatus().status).toBe('ready');
+  });
+
   it('tells Settings when the browser has already said no, and when there is nothing to switch', () => {
     expect(shareStatsState({ env: PROD, page: YES })).toBe('on');
     expect(shareStatsState({ env: PROD, page: PAGE })).toBe('off');

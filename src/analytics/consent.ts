@@ -27,7 +27,9 @@ export function keepShareChoice(choice: ShareChoice): void {
   try {
     const storage = browserStorage();
     if (!storage) return;
+    // The old answer goes first: a no that cannot be written (storage full) must not leave a yes behind.
+    storage.removeItem(SHARE_STATS_KEY);
     storage.setItem(SHARE_STATS_KEY, choice);
     unsaved = null;
-  } catch { /* storage full or blocked: the answer holds until the page goes */ }
+  } catch { /* storage full or blocked: the answer holds until the page goes, then they are asked again */ }
 }

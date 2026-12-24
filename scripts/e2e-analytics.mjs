@@ -339,6 +339,12 @@ async function main() {
       await page.evaluate(() => { void Promise.reject(new TypeError('analytics-548-probe off')); });
       await wait(4000);
       if (seen.events.length !== 1) fail('still sending after the switch went off'); else ok('switching it off stops at once');
+      await toggle.check();
+      await wait(5000); // the idle wait again
+      await page.evaluate(() => { void Promise.reject(new RangeError('analytics-548-probe again')); });
+      for (let i = 0; i < 20 && seen.events.length < 2; i++) await wait(500);
+      if (seen.events.length !== 2) fail(`off then on: expected 2 errors in all, saw ${seen.events.length}`); else ok('off then on in one visit sends again');
+      await toggle.uncheck();
       toggle = await reopen();
       if (await toggle.isChecked()) fail('the switch did not stay off'); else ok('the switch stays off');
       if (seen.errors.length) fail(seen.errors.join('; '));

@@ -83,6 +83,8 @@ function context(): EventContext {
 
 function send(name: EventName, props: Record<string, string | boolean>): void {
   if (status === 'off') return;
+  // Another tab may have switched sharing off since this page started (#455).
+  if (admitted && shareChoice() === 'no') { stop(); return; }
   if (status === 'ready' && client && admitted) {
     try {
       client.capture(name, props);
@@ -380,8 +382,11 @@ export function canAskToShare(opts: Pick<StartOptions, 'env' | 'page'> = {}): bo
 export function setShareStats(on: boolean): void {
   keepShareChoice(on ? 'yes' : 'no');
   if (on) void startErrorReporting();
-  else if (status !== 'idle') stop();
-  else queue = [];
+  else {
+    stop();
+    // Still on the title: a yes on the same visit may start it again.
+    if (!admitted) status = 'idle';
+  }
 }
 
 /** Test hook: back to a fresh page. */
