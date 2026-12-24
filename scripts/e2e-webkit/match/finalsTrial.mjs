@@ -48,6 +48,15 @@ export async function playFinalsTrial(browser, url) {
       await nrl('prologue-start').tap();
       await guide.waitFor();
       await snap('02-grounds');
+      // A club message sits above the prompt, never over it: the prompt is the way on.
+      await page.evaluate(() => window.__nrlNotify({ text: 'The Wandering Dim Sim will take a sit-down now, coach. Club ▸ Sponsors, and bring a tray of snags.', kind: 'info' }));
+      const toast = page.locator('.nrl-toast').first();
+      await toast.waitFor();
+      await page.waitForTimeout(500);
+      const [message, prompt] = [await toast.boundingBox(), await guide.boundingBox()];
+      assert.ok(message.y + message.height <= prompt.y, 'a message covers the prompt');
+      await toast.tap();
+      await toast.waitFor({ state: 'detached' });
       for (const [screen, heading] of [['squad', 'Squad'], ['lineup', 'Matchday']]) {
         const open = guide.locator('button');
         assert.match(await open.innerText(), new RegExp(heading, 'i'));
