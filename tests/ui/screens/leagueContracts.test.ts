@@ -139,6 +139,14 @@ describe('Who stays? (end of the season)', () => {
     expect(q(`[data-contract="${id}"]`).words()).toContain('LEAVING');
   });
 
+  it('will not sell a player it has just kept, and says when it can', () => {
+    const id = open();
+    q(`[data-contract-renew="${id}"]`).click(); q('[data-renewal-confirm]').click();
+    const review = saleConfirmation(id, { onCancel: vi.fn(), onSold: vi.fn() }) as unknown as StubNode;
+    expect(review.querySelector('[data-sale-refusal]')!.textContent).toBe('He only just signed to stay. You can sell him from week 13.');
+    expect(review.querySelector('[data-sale-confirm]')).toBeNull();
+  });
+
   it('closes off the lengths the bank cannot cover, and going back changes nothing', () => {
     const id = open(); const before = getState();
     const p = before.squad.find(x => x.id === id)!;
@@ -156,7 +164,7 @@ describe('League sale review terms', () => {
   it('reviews the effective target-year agreement and explicit cap years before committing the same sale', () => {
     const s=fixture(true);const p=s.squad[0]!;
     p.stats={speed:85,strength:85,stamina:85,handling:85,kicking:85,footyIQ:85};
-    p.deal={salary:1000,startSeason:1,endSeason:1,renewal:{salary:2000,startSeason:2,endSeason:2}};
+    p.deal={salary:2000,startSeason:1,endSeason:2}; // a player just kept is held, so his deal is already running
     s.league.clubs.forEach(c=>{if(c.squad)c.cash=1_000_000;});
     install(s);const sold=vi.fn();
     const review=saleConfirmation(p.id,{onCancel:vi.fn(),onSold:sold}) as unknown as StubNode;
@@ -166,7 +174,7 @@ describe('League sale review terms', () => {
     review.querySelector('[data-sale-confirm]')!.click();
     expect(sold).toHaveBeenCalledOnce();
     const moved=getState().league.clubs.flatMap(c=>c.squad??[]).find(x=>x.id===p.id)!;
-    expect(moved.deal).toEqual({salary:2000,startSeason:2,endSeason:2});
+    expect(moved.deal).toEqual({salary:2000,startSeason:1,endSeason:2});
     expect(moved.clubHistory!.spells.slice(-1)[0]!.start).toEqual({season:2,week:1});
     expect(getState()).toMatchObject({season:1,week:25});
   });
