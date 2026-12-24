@@ -19,6 +19,7 @@ import { openDrillsScreen } from '../../src/ui/screens/drills';
 import { openLineupScreen } from '../../src/ui/screens/lineup';
 import { openMiniMissionDetail } from '../../src/ui/screens/miniMission';
 import { openPlayerPage } from '../../src/ui/screens/player';
+import { openSpendPointsScreen } from '../../src/ui/screens/spendPoints';
 import { playSlot } from '../helpers/clubLoopCareer';
 import { accept, active, draw, event, focusStrength, game, hunter, hunterId, mickId, nextGame, opening, reload, start } from '../helpers/miniMissionConversion';
 import { installCupTestHooks } from '../helpers/openCupCareer';
@@ -144,6 +145,26 @@ it('warns before a point or a drill reduces a gain, then shows the revised amoun
   expect(hunter(done).stats.strength).toBe(hunter(done).ceilings.strength);
   expect(hunter(done).stats.stamina).toBe(hunter(done).ceilings.stamina);
   expect(done.miniMissions.results[0].reason).toMatch(/\+3 Strength.*\+3\.\d+ Stamina/);
+});
+
+it('asks on the Spend points screen before a tap or Auto-spend rest reduces a gain', async () => {
+  await draw();
+  const s = accept();
+  setState({training:{...s.training,focus:'strength'},squad:s.squad.map(p => p.id === hunterId() ? {...p,unspentPoints:1,
+    stats:{...p.stats,strength:p.ceilings.strength!-4}} : p)});
+  openSpendPointsScreen();
+  for (const spend of [`[data-spend-to="${hunterId()}:strength"]`,'[data-spend-rest]']) {
+    q(spend)!.click();
+    expect(q('[data-mini-spend-warning]')?.words()).toMatch(/Strength.*\+4 → \+3/);
+    expect(hunter().unspentPoints).toBe(1);
+    q('[data-mini-spend-cancel]')!.click();
+    expect(q('[data-mini-spend-warning]')).toBeFalsy();
+    expect(hunter().unspentPoints).toBe(1);
+  }
+  q('[data-spend-rest]')!.click();
+  q('[data-mini-spend-confirm]')!.click();
+  expect(hunter().unspentPoints).toBe(0);
+  expect(active().reward).toContain('+3 Strength');
 });
 
 it('records the first start against his previous club in the mission and player history', async () => {

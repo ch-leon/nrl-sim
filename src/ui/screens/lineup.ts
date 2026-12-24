@@ -411,7 +411,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
   swapping = null;
   choosing = false;
 
-  const points = squadPointsButton('pitch');
+  const points = squadPointsButton({ label: 'Lineup', open: openLineupScreen });
   const summary = el('span', { class: 'nrl-squad-summary-copy' });
   const sub = el('div', { class: 'nrl-screen-sub nrl-squad-summary' }, points, summary);
   const field = el('div', { class: 'nrl-lineup-field' });

@@ -82,7 +82,20 @@ The week summary modal is a wall of text that players dismiss. This change shows
 - Treat `settings.spendPointsMyself` unset as `true`. Auto-assign by training focus stays available as a setting.
 - No save migration. Existing saves can pick up the new default.
 - The orange badge fits inside the Squad dock tab and counts players who can spend a point now. The red dot flags expiring contracts.
-- Pitch, Cards and List mark players with points to spend. **Stat points** shows those players together, including reserves. When a player spends their last point, the roster and dock update immediately.
+- Pitch, Cards and List mark players with points to spend. **Stat points** opens Spend points, below. When a player spends their last point, the roster and dock update immediately.
+
+**7. Spend points: the whole squad on one screen**
+
+Decided on 24 December 2026, after play-testing: spending a point took four taps a player (pick him, Spend, +, back). Of three options (this screen, a next-player button, auto-spend only), this one was chosen. For nine points across eight players it takes 11 taps instead of 35.
+
+- **Stat points** in Squad and Lineup, and the points link on the week-start receipt, open Spend points. ◂ goes back to Lineup when it was opened there, otherwise to Squad.
+- Every player who can spend a point has a row with his four shown stats. One tap puts one point into that stat. A stat at its ceiling reads **Max** and is shut.
+- A row holds its place once its points are spent, until the screen closes, so the next tap can't land on a different player.
+- **Undo** takes back spends made on this screen, newest first. It refuses if anything else has changed that player since. Leaving the screen clears it.
+- **Auto-spend rest** spends every point left by the training focus. One Undo takes it all back. This is the [spend by focus button](../project/records/decision-log/manual-stat-point-spending-with-a-spend-by-focus-button.md) agreed on 10 November.
+- A spend that would cut a mini mission's promised bonus asks first, as it does on the player page.
+- Tapping a player's name opens his page. Spending there still works.
+- Code: `src/ui/screens/spendPoints.ts`; `spendSquadByFocus` and `undoSquadSpend` in `src/systems/training.ts`. No save change.
 
 ### Out of scope
 - The spend-a-point animation on the player page.
@@ -98,7 +111,7 @@ The week summary modal is a wall of text that players dismiss. This change shows
 - [ ] Protein, Electrolytes and Snags appear everywhere with the new names and icons. No "Smarts" is left in UI copy, and old saves load with the same balances.
 - [ ] Advancing a week in a standard career plays the week-start sequence as in the reference file, and no week summary modal opens.
 - [ ] A Card Week career still gets its week summary, unchanged.
-- [ ] A player who levels up banks their point. From Squad, find the player with **Stat points** and spend the point on their Stats tab. The filter and dock badge reflect the change.
+- [ ] A player who levels up banks their point. From Squad, open **Stat points** and tap one of the player's stats. The row and dock badge reflect the change.
 - [ ] Reduced motion shows the end state with fades only.
 - [ ] The repo's checks pass as `AGENTS.md` describes, and the PR includes a short screen recording of a week advancing at 844×390.
 
