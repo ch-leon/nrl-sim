@@ -97,7 +97,7 @@ describe('try origins', () => {
   });
   it('a try the coach\'s set play ran is a set-play try until the play has had its time', () => {
     expect(origin((w) => { w.tick([ev(10, 'set-play', 'home', 'inside-ball')], view()); tryAt(w, 40, 'home', E); })).toEqual({ setPlay: 1 });
-    expect(origin((w) => { w.tick([ev(10, 'set-play', 'home', 'inside-ball')], view()); tryAt(w, 71, 'home', E); })).toEqual({ other: 1 });
+    expect(origin((w) => { w.tick([ev(10, 'set-play', 'home', 'inside-ball')], view()); tryAt(w, 131, 'home', E); })).toEqual({ other: 1 });
     expect(origin((w) => { w.tick([ev(10, 'set-play', 'home', 'inside-ball')], view()); w.tick([ev(20, 'play-breaks-down', 'home')], view()); tryAt(w, 30, 'home', E); })).toEqual({ other: 1 });
     expect(origin((w) => { w.tick([ev(10, 'set-play', 'home', 'inside-ball')], view()); w.tick([ev(20, 'tackle', 'away')], view({ xs: E - 30 })); tryAt(w, 40, 'home', E); })).toEqual({ other: 1 });
   });

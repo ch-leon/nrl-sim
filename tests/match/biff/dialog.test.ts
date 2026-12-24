@@ -104,3 +104,8 @@ test('impacts buzz the phone, never while the fight is paused or with Vibration 
   off.run(12);
   expect(off.buzzes).toEqual([]);
 });
+
+test('the lean arrows ask for text, so an iPhone never swaps in its emoji tiles', () => {
+  const html = (openBiff().ring as unknown as { innerHTML: string }).innerHTML;
+  expect(html.match(/[◀▶]\uFE0E?/g)).toEqual(['◀\uFE0E', '▶\uFE0E']);
+});
