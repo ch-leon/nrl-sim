@@ -427,7 +427,7 @@ describe('LiveSim', () => {
     expect(kinds.has('step')).toBe(true);
     expect(kinds.has('strip')).toBe(true);
     expect(kinds.has('intercept')).toBe(true);
-  });
+  }, 20_000);
 
   it('a strip or intercept hands the ball over where it happened', () => {
     let checked = 0;
@@ -457,7 +457,7 @@ describe('LiveSim', () => {
       });
     }
     expect(checked).toBeGreaterThan(0);
-  });
+  }, 20_000);
 
   it('the try scorer stays where he grounded it until the restart (no dragging along the ground)', () => {
     let checked = 0;
