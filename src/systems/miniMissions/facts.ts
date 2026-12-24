@@ -2,7 +2,7 @@ import type { Fixture, GameState } from '../../core/state';
 import { elapsedInterval } from '../../core/season';
 import type { CompetitionFixture } from '../../data/competition';
 import {
-  MINI_MISSIONS, miniMissionFixtureKey, miniMissionTickKey, type MiniMissionProof, type MiniMissionRun, type MiniMissionSheet,
+  MINI_MISSIONS, miniMissionFixtureKey, miniMissionTickKey, type MiniMissionEpisode, type MiniMissionProof, type MiniMissionRun, type MiniMissionSheet,
 } from '../../data/miniMissions';
 import { POSITION_GROUPS } from '../../data/player';
 import type { TeamSheet } from '../../sim/events';
@@ -20,6 +20,8 @@ export function commitmentMatches(record: Commitment | undefined, runKey: string
 
 export interface MiniMissionMatch {
   replacement?: NonNullable<MiniMissionRun['curfew']>['replacement'];
+  /** What the cameras caught of the fans' pick, resolved by ID in the match. */
+  involvement?: NonNullable<MiniMissionEpisode['involvement']>;
   season: number; clubId: string; home: boolean; sheet: MiniMissionSheet; unavailable: string[];
   leave?: Commitment; crew?: Commitment; standDown?: Commitment; film?: Commitment;
 }
@@ -99,6 +101,9 @@ export function miniMissionTickFact(run: MiniMissionRun, slot: number, unit: 'tr
   return { unit, slot, key: miniMissionTickKey(run.terms.runKey, run.terms.season, slot), proof, reason };
 }
 
+/** The two wings are different spots, so say which. */
+export const slotName = (slot: number) => LINEUP_SLOTS[slot] === 'winger' ? `wing ${slot - LINEUP_SLOTS.indexOf('winger') + 1}` : LINEUP_SLOTS[slot];
+
 export function miniMissionFixtureFact(run: MiniMissionRun, match: MiniMissionMatch): MiniMissionFact | undefined {
   const t = run.terms;
   const { unit, goals } = MINI_MISSIONS[t.kind];
@@ -150,7 +155,12 @@ export function miniMissionFixtureFact(run: MiniMissionRun, match: MiniMissionMa
     case 'pair':
       return t.kind === 'preseasonCamp' && t.slots.every((index, i) => starters[index] === t.people[i].id)
         ? fact(goal, `${name} and ${partner!.name} started together.`) : missed();
-    case 'vote': return vote && starters[vote.slot] === id ? fact(goal, `${name} started at ${position} as voted.`) : missed();
+    case 'vote': {
+      const slot = vote!.slot;
+      if (starters[slot] === id) return fact(goal, `${name} started at ${slotName(slot)} as voted.`);
+      const where = position ? `${name} started at ${slotName(starters.indexOf(id))}.` : missed().reason;
+      return fact('miss', `${where} The fans wanted him at ${slotName(slot)}.`);
+    }
     case 'leave': return authorised && absent ? fact(goal, `${name} was on approved leave.`) : missed();
     case 'homeStart': return position ? fact(goal, `${name} returned to start at home.`) : missed();
     case 'crew': return signed(match.crew) && absent ? fact(goal, `${name} missed the game for the working bee.`) : missed();

@@ -4,10 +4,11 @@ import { beforeSend } from '../../src/analytics/clientConfig';
 import { __resetAnalytics, installExceptionTracking, startAnalytics, type AnalyticsClient, type ClientLoader } from '../../src/analytics';
 import { EXCEPTION_BURST_MAX, EXCEPTION_MAX_FRAMES, EXCEPTION_MESSAGE, EXCEPTION_WINDOW_MS, sanitizeException } from '../../src/analytics/exceptions';
 import { __setLabs } from '../../src/labs/flags';
+import { keepShareChoice } from '../../src/analytics/consent';
 import type { AnalyticsEnv, AnalyticsPage } from '../../src/analytics/config';
 
 const PROD: AnalyticsEnv = { DEV: false, MODE: 'production', VITE_POSTHOG_KEY: 'phc_TESTtoken0123456789abcdef' };
-const PAGE: AnalyticsPage = { hash: '', search: '', labs: false, automated: false };
+const PAGE: AnalyticsPage = { hash: '', search: '', labs: false, automated: false, consent: true };
 const CONTEXT = { app_build: '2026-11-10 abc1234', platform: 'android', app_env: 'android-play' };
 const error = (line = 10): Error => {
   const e = new TypeError('Coach Leon, Cavehole Crushers, player Deakin, me@example.com, phc_private');
@@ -26,6 +27,7 @@ describe('JavaScript error tracking (#548)', () => {
   let capture: Mock<NonNullable<AnalyticsClient['captureException']>>;
   let load: Mock<ClientLoader>;
   beforeEach(() => {
+    keepShareChoice('yes'); // #455: so a page read for real is refused for the reason under test
     __resetAnalytics();
     target = new EventTarget();
     capture = vi.fn();
@@ -64,6 +66,7 @@ describe('JavaScript error tracking (#548)', () => {
     ['e2e', PROD, { ...PAGE, search: '?e2e' }],
     ['automated', PROD, { ...PAGE, automated: true }],
     ['DNT', PROD, { ...PAGE, doNotTrack: true }],
+    ['not asked, or no', PROD, { ...PAGE, consent: false }],
   ])('installs no listeners and sends nothing when off: %s', async (_, env, page) => {
     const listen = vi.spyOn(target, 'addEventListener');
     installExceptionTracking({ env, page }, target);

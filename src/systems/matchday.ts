@@ -22,7 +22,8 @@ import type { RivalPlanContext } from '../match/league/ai';
 import { bus, type LiveMatchData } from '../core/events';
 import { getState, setState, type Fixture, type GameState, type RivalClub } from '../core/state';
 import { miniMissionKickoff, type MiniMissionMatch } from './miniMissions/facts';
-import { firstLessonUses, lessonFixture } from './miniMissions/evidence';
+import { firstInvolvement, firstLessonUses, lessonFixture } from './miniMissions/evidence';
+import { featuredStarter } from './miniMissions/television';
 import { recordLeagueLessonUses, recordLeagueMatchGear, recordLeagueMiniMissionMatch, registerTickHook, weekHeld, TICK_ORDER, type WeekRelease } from '../core/time';
 import { belongsToFixture, liveMatchSameRules, openLiveMatchWriter, readLiveMatch, type LiveMatchRecord } from './liveMatchRecord';
 import { matchEngineIdentity } from './matchEngineIdentity';
@@ -273,6 +274,8 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
       const {tries,tackles,lineBreaks} = foldEvents(sim.events, ownSheet).get(id) ?? emptyTally();
       missionMatch = {...missionMatch,replacement:{id,name:cover.name,tries,tackles,lineBreaks}};
     }
+    const involvement = firstInvolvement(ownSheet,sim.featuredPlay);
+    if (involvement) missionMatch = {...missionMatch,involvement};
     recordLeagueMiniMissionMatch(applied, missionMatch);
   }
   if (ownSheet.mission) recordLeagueLessonUses(applied, firstLessonUses(applied, fixture, ownSheet, ownSheet === home ? away : home, sim.missionEvidence));
@@ -445,7 +448,7 @@ export function registerPlayerMatchSystem(): void {
     const run = matchState.miniMissions.active;
     const coverId = run?.curfew && run.won === 1 && freshMatch?.sheet.bench.includes(run.terms.people[0]!.id)
       ? freshMatch.sheet.starters[run.curfew.slot] : undefined;
-    const mission = lessonFixture(matchState,fixture,player,coverId);
+    const mission = lessonFixture(matchState,fixture,player,coverId,featuredStarter(run,freshMatch));
     if (mission) player.mission = mission;
     const recordedSheets = state.cardWeek ? sameFixture?.sheets : undefined;
     const savedMatch = recordedSheets && miniMissionKickoff(matchState, fixture,

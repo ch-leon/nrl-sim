@@ -14,10 +14,11 @@ import { findMiniMission, miniMissionView, type MiniMissionAction, type MiniMiss
 import { fmtMoney } from '../../utils/money';
 import { activeScreen, button, closeScreen, dialogOpen, el, openScreen } from '../dom';
 import { curfewOmissionButton, lessonProgress, miniMissionCount, miniMissionForecast, miniMissionOwner, miniMissionPending, miniMissionTime, type MiniMissionOrigin } from '../miniMission';
+import { episodeCards } from '../miniMissionEpisodes';
 import { confirmDialog } from '../parts';
 import { openDrillsScreen } from './drills';
 import { openLineupScreen } from './lineup';
-import { benchXp, curfewComparison, miniDates, miniHeader, miniPerson } from './miniMissionParts';
+import { benchXp, curfewComparison, miniDates, miniHeader, miniPerson, miniVotes } from './miniMissionParts';
 import { openPlayerPage } from './player';
 import './miniMission.css';
 
@@ -97,6 +98,7 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
       ? `${v.people[0].name} stays signed. The ${fmtMoney(v.cost)} fee stays spent. He loses the prop reward.`
       : v.run.terms.kind === 'specialistCoach' ? `The ${fmtMoney(v.cost)} stays spent. He keeps the paid Workhorse level and ordinary XP. No further upgrade or Stamina bonus.`
       : v.run.terms.kind === 'missedCurfew' ? 'The ruling stands. Any voluntary omission ends and he keeps his trait.'
+      : v.votes ? 'No payment and no new supporters. Any episode already filmed stays in History.'
       : v.run.terms.kind === 'unhappyTalk' ? 'You lose the ability and potential boost. Ordinary XP stays.' : v.cost ? `The ${fmtMoney(v.cost)} paid stays spent.` : 'Your ordinary gains stay with the club.';
     confirmDialog({ returnFocus, title:`End ${v.title}?`, line:`This stops the mission at ${miniMissionCount(v)}. ${cost}`,
       cancel:'Keep going', confirm:'End mission', destructive:true, onConfirm:() => {
@@ -127,7 +129,7 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
     const v = miniMissionView(s,run);
     const active = run.phase === 'active';
     const destination = v.action && destinations[v.action];
-    const go = destination ? button(destination.label, () => {
+    const go = destination ? button(v.votes ? 'Review vote' : destination.label, () => {
       if (current()) destination.open(key,from);
     }, {class:'nrl-btn-primary'}) : undefined;
     if (go) go.setAttribute(`data-mini-${v.action}`,'');
@@ -196,7 +198,12 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
     }
     const first = formerClubStart(s,run);
     if (first) status.append(el('p',{text:first,attrs:{'data-mini-old-club':''}}));
-    const people = el('div',{class:'nrl-mini-people'}, ...v.people.map(p => {
+    const inspectVote = (id: string) => {
+      const player = getState().squad.find(p => p.id === id);
+      if (current() && player) openPlayerPage(player,{kind:'squad'});
+    };
+    const people = v.votes ? el('div',{class:'nrl-mini-stack'},...miniVotes(s,v.votes,inspectVote))
+      : el('div',{class:'nrl-mini-people'}, ...v.people.map(p => {
       const inspect = p.player ? () => {
         const player = getState().squad.find(player => player.id === p.id);
         if (current() && player) openPlayerPage(player, {kind:'squad'});
@@ -204,12 +211,12 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
       return miniPerson(s,p,p.player,p.player ? active ? p.position : 'View player' : 'Left the club',inspect);
     }));
     const talent = s.miniMissions.discoveries?.find(d => d.runKey === key);
-    const plan = el('div',{class:'nrl-mini-stack'}, status, ...(talent ? [discoveryBars(s,talent)] : []), people,
+    const plan = el('div',{class:'nrl-mini-stack'}, status, ...(talent ? [discoveryBars(s,talent)] : []), ...episodeCards(v.episodes), people,
       el('section',{class:'nrl-mini-panel'}, el('p',{text:v.goal}),
         el('p',{text:v.cost ? `${fmtMoney(v.cost)} paid` : 'No cash paid', attrs:{'data-mini-cost':''}}),
         el('div',{class:'nrl-mini-steps'}, ...v.steps.map((label,i) =>
           el('span',{ text:`${i < v.earned ? '✓' : '○'} ${label}`, attrs:{'data-mini-step':i < v.earned ? 'done' : 'open'} })))));
-    const record = el('div',{class:'nrl-mini-stack'}, ...(v.dates.length ? [miniDates(s,v.dates,v.unit)] : []), missionLog(v));
+    const record = el('div',{class:'nrl-mini-stack'}, ...(v.dates.length && !v.votes ? [miniDates(s,v.dates,v.unit)] : []), missionLog(v));
     if (active) {
       const end = button('End mission', () => askEnd(v, end), {class:'nrl-btn-outline'});
       end.setAttribute('data-mini-end','');

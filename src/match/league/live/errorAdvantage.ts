@@ -8,6 +8,7 @@ import { other, type Player } from './types';
 
 interface HandlingAdvantage {
   side: Side;
+  since: number;
   mark: Vec;
   cause: ScrumCause;
   looseUntil: number;
@@ -20,7 +21,7 @@ export abstract class LiveErrorAdvantage extends LiveClock {
   protected beginErrorAdvantage(offender: Player, mark: Vec, cause: ScrumCause): void {
     const side = other(offender.side);
     const landing = this.ball.kind === 'flight' ? this.ball.t0 + this.ball.ticks : this.tick;
-    this.errorAdvantage = { side, mark: { ...mark }, cause, looseUntil: landing + ERROR_ADVANTAGE.looseTicks, collected: null };
+    this.errorAdvantage = { side, since: this.tick, mark: { ...mark }, cause, looseUntil: landing + ERROR_ADVANTAGE.looseTicks, collected: null };
     this.looseFor = null;
     this.events.push({ tick: this.tick, kind: 'advantage', side, detail: cause, text: `Advantage to ${this.names[side]} after the ${cause}` });
   }
@@ -29,7 +30,9 @@ export abstract class LiveErrorAdvantage extends LiveClock {
     const a = this.errorAdvantage;
     if (!a) return false;
     this.errorAdvantage = null;
+    const first = this.events.length;
     this.startScrum(a.side, a.mark, a.cause);
+    this.markCalledBack(a.since, first);
     return true;
   }
 

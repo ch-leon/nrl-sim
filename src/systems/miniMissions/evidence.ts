@@ -3,19 +3,19 @@
 import type { Fixture, GameState } from '../../core/state';
 import { competitionFixtureId, competitionInstanceId } from '../../data/competition';
 import { divisionTrialDefinitionId } from '../../data/divisions';
-import type { CurfewExchange, MiniMissionLesson } from '../../data/miniMissions';
+import type { CurfewExchange, MiniMissionEpisode, MiniMissionLesson } from '../../data/miniMissions';
 import { TRAITS, hasTrait, traitLabel } from '../../data/traits';
 import { MAX_MATCH_TICKS, TICK_S } from '../../match/core/engine';
 import { LIVE } from '../../match/league/live/knobs';
 import { NINES } from '../../match/league/rules';
 import { clubsAt } from './participants';
-import type { MissionEvidence, MissionFixture, TeamSheet } from '../../sim/events';
+import { FEATURED_KINDS, type FeaturedPlay, type MissionEvidence, type MissionFixture, type TeamSheet } from '../../sim/events';
 
 export type UsedLesson = MiniMissionLesson & { firstUse: NonNullable<MiniMissionLesson['firstUse']> };
 type UsedWall = CurfewExchange & {firstUse:NonNullable<CurfewExchange['firstUse']>};
 export type MissionUse = UsedLesson | UsedWall;
 
-export function lessonFixture(s: GameState, fixture: Fixture, sheet: TeamSheet, coverId?: string | null): MissionFixture | undefined {
+export function lessonFixture(s: GameState, fixture: Fixture, sheet: TeamSheet, coverId?: string | null, featuredId?: string): MissionFixture | undefined {
   if (!s.miniMissions || s.cardWeek || !fixture.id || !fixture.competitionId
     || fixture.slot !== s.week || sheet.clubId !== s.clubId || s.competitions?.leagueCareer?.phase !== 'active') return;
   const players = [...(sheet.roster ?? []), ...(sheet.bench ?? [])];
@@ -31,9 +31,9 @@ export function lessonFixture(s: GameState, fixture: Fixture, sheet: TeamSheet, 
     return actor && hasTrait(actor.traits,x.to)
       ? [{actorId:x.player.id,name:actor.name,label:traitLabel({id:x.to,level:x.level})}] : [];
   });
-  if (!lessons.length && !coverId && !walls.length) return;
+  if (!lessons.length && !coverId && !featuredId && !walls.length) return;
   return {teamId:s.clubId,competitionId:fixture.competitionId,fixtureId:fixture.id,season:s.season,week:s.week,lessons,
-    ...(coverId ? {coverId} : {}),...(walls.length ? {walls} : {})};
+    ...(coverId ? {coverId} : {}),...(featuredId ? {featuredId} : {}),...(walls.length ? {walls} : {})};
 }
 
 const id = (value: unknown) => typeof value === 'string' && value.trim().length > 0;
@@ -111,6 +111,37 @@ export function validLessonPlay(s: GameState, lesson: MiniMissionLesson | Curfew
     }
     case 'bigBoot': return play.kind === 'kick';
   }
+}
+
+type Involvement = NonNullable<MiniMissionEpisode['involvement']>;
+/** Shared by match acceptance and loading. All of these are regular League
+ * games, so golden point can run on after full time. */
+export function validInvolvement(play: Involvement, playerId: string): boolean {
+  if (!play || typeof play !== 'object' || Array.isArray(play)) return false;
+  const keys = ['kind','tick','minute','second',...('receiver' in play ? ['receiver'] : [])];
+  if (Object.keys(play).length !== keys.length || !keys.every(key => Object.prototype.hasOwnProperty.call(play,key))
+    || !FEATURED_KINDS.includes(play.kind) || !integer(play.tick) || !integer(play.minute,0) || !integer(play.second,0) || play.second >= 60
+    || play.tick <= LIVE.restartTicks + LIVE.kickContactTicks || play.tick > MAX_MATCH_TICKS) return false;
+  if ('receiver' in play) {
+    const to = play.receiver;
+    if (play.kind !== 'offload' || !to || typeof to !== 'object' || Object.keys(to).length !== 2 || !id(to.id) || !id(to.name) || to.id === playerId) return false;
+  }
+  const elapsed = play.minute * 60 + play.second;
+  return elapsed <= play.tick * TICK_S && elapsed <= (2 * NINES.halfMinutes + NINES.goldenPointMinutes) * 60;
+}
+
+/** The match must name the same man, fixture and date we sent the cameras to.
+ * Anything else loses the highlight and keeps the verified start. */
+export function firstInvolvement(own: TeamSheet, play?: FeaturedPlay): Involvement | undefined {
+  const context = own.mission;
+  if (!context?.featuredId || !play || typeof play !== 'object' || play.actorId !== context.featuredId || play.teamId !== context.teamId
+    || play.fixtureId !== context.fixtureId || play.competitionId !== context.competitionId
+    || play.season !== context.season || play.week !== context.week) return;
+  const {kind,tick,minute,second,receiverId} = play;
+  const receiver = receiverId === undefined ? undefined : [...(own.roster ?? []),...(own.bench ?? [])].find(p => p.id === receiverId);
+  if (receiverId !== undefined && !receiver) return;
+  const seen: Involvement = {kind,tick,minute,second,...(receiver ? {receiver:{id:receiver.id!,name:receiver.name}} : {})};
+  return validInvolvement(seen,play.actorId) ? seen : undefined;
 }
 
 /** Matchday calls this only after accepting the original fixture. A worker

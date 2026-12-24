@@ -53,17 +53,17 @@ A successful start consumes the decision, applies its immediate effects and save
 
 An invitation counts as one Decision. **View mini mission** opens the people, alternatives, goal, dates and terms inside that decision. Back returns to the original replies and Later. Starting requires the priced confirmation. If the quote changes, the coach must check the new terms and confirm again. An active mission adds no Decision.
 
-The first line of Events opens the current task in one tap. **View all** keeps the ordinary event deadlines and jobs available. On a small landscape phone the regular Career path goal folds into a shortcut beside Decisions. A long decision title shortens to keep the deadline visible. Finals and live Champions Series prompts keep their details. Squad → … → Missions puts the task above the away jobs. Card Week uses the same detail and log without those jobs. On short phones its card tray gives the mission sheet more room and returns on the grounds. The usual bottom tabs stay in place.
+The current task heads SEASON ▸ Events and opens in one tap, above the ordinary event deadlines. SEASON’s dot shows while a mission is running or a result waits to be read. Nothing sits on the grounds: that card moved here with the [five-tab dock](club-dock.md) in [#1378](https://github.com/ch-leon/nrl-sim/issues/1378). SEASON’s Missions also puts the task above the away jobs. Card Week uses the same detail and log without those jobs. On short phones its card tray gives the mission sheet more room and returns on the grounds. The usual bottom tabs stay in place.
 
 The [shared view](../../src/systems/miniMissions/view.ts) reads saved progress, the current selection, relevant players and remaining dates. Invitations and active instructions follow player renames by ID. Signed terms, earlier log entries and closed results retain the original names. Flags identify the players in Squad and Swap. A comparison on those screens and the player page updates after an edit. Opening Swap from the task selects the relevant spot and puts the requested player first. The League projection applies weekly training, automatic point spending and injury recovery in kickoff order before it fills vacant spots. It leaves the real squad and XP bank untouched. The projected total uses the same proof and progress rules as settlement. Only saved steps get a tick. Play Week indicates when a miss would use the last spare opportunity or end the mission.
 
 A known walkover or forfeit pauses League progress. Offers, the tracker and away jobs all skip that fixture when counting available dates. The club needs one fit player after recovery. The rival must meet the competition minimum before its own recovery. Future rounds keep their places in the draw. Training and clinic weeks still use their own rules.
 
-If a player already starts in the wrong role, the grounds name the positions that count. Swap can show **Fit by kickoff** for the mission player in the requested spot when this week's recovery will clear the injury before the scheduled League fixture. Picking him saves the lineup and leaves the injury untouched until recovery. A suspension, absence or longer injury still blocks the pick. Back from the player comparison restores the original Squad view, even if the player has since left the club.
+If a player already starts in the wrong role, the tracker names the positions that count. Swap can show **Fit by kickoff** for the mission player in the requested spot when this week's recovery will clear the injury before the scheduled League fixture. Picking him saves the lineup and leaves the injury untouched until recovery. A suspension, absence or longer injury still blocks the pick. Back from the player comparison restores the original Squad view, even if the player has since left the club.
 
 At full time, a recorded sheet, lesson or recovery tick can show **Pending save**. The report links to the matching saved log entry after settlement, including after a failed write and successful retry. A loss still counts. From Card Week’s Last match → Report, Back returns to Last match with the same pick waiting, even after ending the mission. League’s week-start receipt and the Card Week summary combine advances into one latest total and next action. Turning summaries off leaves the task and its history available.
 
-The detail shows the cost already paid, dated evidence and reason for the outcome. The first look at a completed run shows the change in its earned count. A successful review save clears the reminder. A failed write leaves it on the grounds. Missions and History keep the log available after review and reload. Ending early asks for confirmation and keeps the original charge.
+The detail shows the cost already paid, dated evidence and reason for the outcome. The first look at a completed run shows the change in its earned count. A successful review save clears the reminder. A failed write leaves it in SEASON ▸ Events. Missions and History keep the log available after review and reload. Ending early asks for confirmation and keeps the original charge.
 
 ## Give me three games
 
@@ -141,7 +141,7 @@ Rival training follows the draw. Check the same player and price after that trai
 1. **Learn beside the teacher · 0/1.** Start the recruit in the second row and the chosen forward at prop. Putting the recruit at prop early spends a game. The teacher stays tied to his original ID through lineup changes. After the shared start he can take another job or leave the club.
 2. **Start the recruit at prop · 0/2.** Two more settled starts earn the position. A bench place, omission or wrong starting role uses a game. The second miss ends the run. A forced absence for someone still needed pauses the count. A loss or Skip counts when the starting roles are right.
 
-The grounds, detail, player links and weekly return show the current step. **Open Swap** takes the coach to the spot that needs changing. The first settled regular League start against the selling club appears in the mission history and, for a successful recruit, on **Record**. That note follows the original signing spell while the result is on file. The current and previous draws verify the fixture and opponent. After the draw rolls off, the fixture number must still belong to the right division, regular round and week.
+SEASON ▸ Events, the detail, player links and weekly return show the current step. **Open Swap** takes the coach to the spot that needs changing. The first settled regular League start against the selling club appears in the mission history and, for a successful recruit, on **Record**. That note follows the original signing spell while the result is on file. The current and previous draws verify the fixture and opponent. After the draw rolls off, the fixture number must still belong to the right division, regular round and week.
 
 ### Earned fit
 
@@ -191,6 +191,20 @@ The second bench game grants at least Workhorse II and up to six Stamina. A high
 
 The result separates the Stamina bar from the fit training calculation. The first later training award at the club that season records the actual XP, including Young Gun and any injury penalty before recovery. Record keeps both figures after a sale or after the result leaves the twelve-entry history.
 
+## The fans pick
+
+[Issue #1363](https://github.com/ch-leon/nrl-sim/issues/1363) adds a third reply to **Cameras in the sheds** in standard League on 23 December 2026. The two ordinary answers stay. **Let the crew in** still runs its one-game result effect and **Keep the doors shut** is still the default. Following the votes replaces that effect rather than adding to it.
+
+**Three votes, published up front.** Each one names a fit reserve who started neither of the last two League games, the spot, the man he displaces, both ratings there and the game it was printed for. The displaced player held that spot in the latest sheet, started the game before and is the better player there, so every honoured vote costs the side something. The youngest reserves come first and no reserve appears twice. Two votes share a displaced starter only when nobody else fits. There is no dice roll, so a reload shows the same three. With fewer than three such reserves or three League games left, the card stays ordinary.
+
+**Honour two of three.** Only the voted man in the voted spot at kick-off counts. The two wings are different spots. A veto is an ordinary missed vote with no extra confirmation. Play Week warns only before the veto that would end the programme. A loss or a Skip counts. If the pick can’t play, his vote waits for the next League game he can and the card shows the week it moved from. Selling a pick whose vote is still to come ends the programme.
+
+**The second honoured vote** pays $5,000 and 180 supporters once. The money goes to the season’s Events line. Supporters stop at the usual limit and the offer shows the smaller figure near it. Both land before the week’s milestones, so a club on 1,620 supporters reaches 1,800 and opens talks with Studs & Duds Sports in the same save. A second veto or ending early pays nothing.
+
+**Episodes.** Every honoured vote saves the player, spot, opponent, score and the first thing the match recorded him doing. The [match recorder](../../src/match/league/match.ts) resolves that by player ID as the event happens. A play called back after advantage doesn’t count, so the next thing he does takes its place. The match stats still count it. It can be a tackle, a try or a knock-on. It is the same whether the game is watched, skipped, resumed or played in a worker. With nothing recorded, or evidence that names another man, fixture or an impossible clock, the episode keeps the verified start and score and says so. Episodes stay in History ▸ Records and on the player’s Record tab, including after a sale, an unfinished programme or the twelve-entry log moving on.
+
+The [season test](../../tests/systems/miniMissionTelevision.test.ts) starts 18-year-old Beau Edmunds, rated 30, ahead of Reece Rewiti.
+
 ## Next steps
 
-[The fans pick](https://github.com/ch-leon/nrl-sim/issues/1363) follows **Cameras in the sheds**.
+[Give a youngster leave and a reason to stay](https://github.com/ch-leon/nrl-sim/issues/1364) follows **A long way from home**.

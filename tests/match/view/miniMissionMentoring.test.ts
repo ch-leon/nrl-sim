@@ -6,9 +6,11 @@ import { createNewGame } from '../../../src/core/state';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { TICK_S } from '../../../src/match/core/engine';
 import { LiveSim } from '../../../src/match/league/live';
+import type { SimEvent } from '../../../src/match/core/snapshot';
 import { MatchRecorder, runMatch } from '../../../src/match/league/match';
 import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
-import type { MatchResult, TeamSheet } from '../../../src/sim/events';
+import { PENALTY } from '../../../src/match/league/penalties';
+import { FEATURED_KINDS, type MatchResult, type TeamSheet } from '../../../src/sim/events';
 import { playMatchJob, type MatchJob } from '../../../src/systems/matchJobs';
 import type Phaser from 'phaser';
 /** Anything a Phaser layer asks of the scene: a callable that returns itself. */
@@ -54,7 +56,7 @@ function sheet(id: string, observe = false) {
     p.name = 'Same Name';
     p.traits = skills.map(skill => ({id:skill,level:1}));
   });
-  if (observe) team.mission = {season:1,week:8,competitionId:'cup',fixtureId:'game',teamId:id,
+  if (observe) team.mission = {season:1,week:8,competitionId:'cup',fixtureId:'game',teamId:id,featuredId:id+'8',
     lessons:players.flatMap(p => skills.map(skill => ({actorId:p.id!,pupil:p.name,teacher:'Sully Muddock',skill})))};
   return team;
 }
@@ -87,7 +89,10 @@ it('records only decisive skills with real identities, without changing scores, 
   // The kick-off chase (engine revision 51) moved seed 2's decisive Big Boot; the test is about the evidence.
   onTestFinished(applyTuning({ 'live.restartChaseOn': 0 }));
   const opts = {seed:2}; // Seed 1 has no decisive Big Boot since dummy-half cover (engine revision 48).
-  const {missionEvidence,...ordinary} = runMatch(home,away,opts);
+  const {missionEvidence,featuredPlay,...ordinary} = runMatch(home,away,opts);
+  // Everybody shares a name here. The fans' pick is still the right man.
+  expect(featuredPlay).toMatchObject({actorId:'H8',teamId:'H',competitionId:'cup',fixtureId:'game',week:8,season:1});
+  expect(featuredPlay!.tick).toBeGreaterThan(0);
   expect(ordinary).toEqual(runMatch(sheet('H'),away,opts));
   expect(missionEvidence?.length).toBeGreaterThan(0);
   expect(new Set(missionEvidence!.map(e => e.skill))).toEqual(new Set(skills));
@@ -101,7 +106,9 @@ it('records only decisive skills with real identities, without changing scores, 
     if (e.skill === 'bigBoot') expect(e.kind).toBe('kick');
   }
   for (const p of [...home.roster!,...home.bench!]) delete p.id;
-  expect(runMatch(home,away,opts).missionEvidence).toBeUndefined();
+  const nameless = runMatch(home,away,opts);
+  expect(nameless.missionEvidence).toBeUndefined();
+  expect(nameless.featuredPlay).toBeUndefined();
 }, 30_000);
 
 it('rebuilds the same proof through watching, a worker, Skip and silent replay from a mid-match checkpoint', async () => {
@@ -110,6 +117,7 @@ it('rebuilds the same proof through watching, a worker, Skip and silent replay f
   const seed = 1;
   const headless = playMatchJob(structuredClone({home,away,opts:{seed,weather:'clear' as const}}));
   expect(headless.missionEvidence?.length).toBeGreaterThan(0);
+  expect(headless.featuredPlay?.actorId).toBe('H8');
   const first = headless.missionEvidence![0];
   const skipElsewhere = await workerRunner();
   expect(await skipElsewhere({home,away,opts:{seed,weather:'clear'}})).toEqual(headless);
@@ -136,3 +144,94 @@ it('rebuilds the same proof through watching, a worker, Skip and silent replay f
     } finally { off(); pb.destroy(); }
   }
 },15000);
+
+it('films the first act that stood, and names a missed kick or forward pass for what it was', () => {
+  const home = sheet('H',true);
+  const act = (kind: SimEvent['kind'], more: Partial<SimEvent> = {}): SimEvent =>
+    ({kind,side:'home',tick:1200,text:'Same Name',playerId:'H8',...more});
+  const film = (...events: SimEvent[]) => {
+    const recorder = new MatchRecorder({home:'H',away:'A'},home.mission);
+    const sim = new LiveSim(home,sheet('A'),3);
+    recorder.add(events,sim.snapshot(),75);
+    return recorder.result(sim).featuredPlay;
+  };
+  const {playerId,...unnamed} = act('try');
+  expect(film(unnamed,act('try',{playerId:'H7'}),act('try',{side:'away'}),act('penalty',{recalled:true}))).toBeUndefined();
+  expect(film(act('tackle'),act('try'))).toMatchObject({kind:'tackle',minute:1,second:15});
+  expect(film(act('conversion',{detail:'missed'}))).toMatchObject({kind:'conversion-missed'});
+  expect(film(act('conversion',{detail:'good'}))).toMatchObject({kind:'conversion'});
+  expect(film(act('error',{detail:'forward-pass'}))).toMatchObject({kind:'forward-pass'});
+  expect(film(act('error'))).toMatchObject({kind:'error'});
+  const whistle: SimEvent = {kind:'scrum',side:'home',tick:1260,text:'',calledBackFrom:1200};
+  expect(film(act('line-break',{tick:1230}),whistle)).toBeUndefined();
+  expect(film(act('line-break',{tick:1230}),whistle,act('try',{tick:1500}))).toMatchObject({kind:'try',tick:1500});
+  // His own knock-on is what the scrum was for.
+  expect(film(act('error',{tick:1200}),whistle)).toMatchObject({kind:'error',tick:1200});
+  expect(film(act('offload',{receiverId:'H3'}))).toMatchObject({kind:'offload',receiverId:'H3'});
+});
+
+it('never films a passage the referee called back in a real match', () => {
+  // The kick-off chase (engine revision 51) moved seed 24's called-back first act past seed 100; the test is about the filming.
+  onTestFinished(applyTuning({ 'live.restartChaseOn': 0 }));
+  // Find real first acts that came back for a scrum or penalty, then play those matches with the cameras on him.
+  let wiped = 0;
+  for (let seed = 1; seed <= 100 && !wiped; seed++) {
+    const sim = new LiveSim(sheet('H',true),sheet('A'),seed);
+    const first = new Map<string,SimEvent>();
+    const gone: SimEvent[] = [];
+    while (!sim.finished) {
+      sim.step();
+      for (const e of sim.tickEvents) {
+        if (e.calledBackFrom !== undefined) for (const act of first.values()) {
+          if (act.tick > e.calledBackFrom && !gone.includes(act)) gone.push(act);
+        }
+        if (e.side === 'home' && e.playerId && FEATURED_KINDS.some(k => k === e.kind) && !first.has(e.playerId)) first.set(e.playerId,e);
+      }
+    }
+    for (const act of gone.filter(e => first.get(e.playerId!) === e)) {
+      const home = sheet('H',true);
+      home.mission!.featuredId = act.playerId!;
+      const filmed = runMatch(home,sheet('A'),{seed}).featuredPlay;
+      expect(filmed?.tick ?? Infinity,`seed ${seed}`).toBeGreaterThan(act.tick);
+      wiped++;
+    }
+  }
+  expect(wiped).toBeGreaterThan(0);
+},60_000);
+
+/** Counts recalls by the whistle itself, not by the marker under test. */
+class RecallSim extends LiveSim {
+  expected: number[] = [];
+  marked: (number | undefined)[] = [];
+  constructor(seed: number, private readonly force?: 'siren' | 'offside') { super(sheet('H',true),sheet('A'),seed); }
+  private check(from: number, recall: () => boolean): boolean {
+    const n = this.events.length;
+    if (!recall()) return false;
+    this.expected.push(from);
+    this.marked.push(this.events.slice(n).find(e => e.calledBackFrom !== undefined)?.calledBackFrom);
+    return true;
+  }
+  protected override recallErrorAdvantage(): boolean {
+    const a = this.errorAdvantage;
+    if (!a) return super.recallErrorAdvantage();
+    if (this.force === 'siren') this.siren = true;
+    if (this.force === 'offside') {
+      // The other side strayed after the knock-on, so play goes back to that penalty instead.
+      this.advantage = {side:a.side,mark:{...a.mark},why:'offside',offender:{side:a.side === 'home' ? 'away' : 'home',slot:9,name:'Same Name'},
+        until:this.tick - 1 + PENALTY.advantageTicks};
+      return this.check(this.tick - 1,() => super.recallErrorAdvantage());
+    }
+    return this.check(a.since,() => super.recallErrorAdvantage());
+  }
+}
+
+it.each([undefined,'siren','offside'] as const)('marks where the wiped passage began on every handling recall (%s)', force => {
+  const expected: number[] = [], marked: (number | undefined)[] = [];
+  for (let seed = 1; seed <= 4; seed++) {
+    const sim = new RecallSim(seed,force);
+    while (!sim.finished) sim.step();
+    expected.push(...sim.expected); marked.push(...sim.marked);
+  }
+  expect(expected.length).toBeGreaterThan(0);
+  expect(marked).toEqual(expected);
+},60_000);
