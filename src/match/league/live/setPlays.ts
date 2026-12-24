@@ -220,15 +220,14 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   }
 
   /**
-   * The AI coach's play (Hard, plan §3.2): at a play-the-ball, the first of his
-   * three the half's own rule would pick (zone, tackle, side, cooldown, the
-   * cap a half). Rules only. True when he called one.
+   * The AI coach's play (Hard, plan §3.2): at a play-the-ball, the one of his
+   * three the half's own rule would pick (pickAutoPlay). Rules only. True when he called one.
    */
   protected aiCallPlay(side: Side): boolean {
     const list = this.sheetPlays[side];
     if (list.length === 0 || this.attacking !== side || this.playUsed[side] || this.phase.kind !== 'ruck') return false;
     this.refreshAutoHalf(side);
-    const id = pickAutoPlay(list, this.playFacts(side, 'ptb', 0), this.autoUsed[side], this.sets[side]);
+    const id = pickAutoPlay(list, this.playFacts(side, 'ptb', 0), this.autoUsed[side], this.sets[side], this.playRisk(this.dummyHalf(side)));
     if (!id || this.setPlayRefusal(side, id) !== null) return false;
     this.call(side, 'set-play', id);
     return true;
@@ -282,8 +281,9 @@ export abstract class LiveSetPlays extends LivePairingRecords {
       const usage = used.half === this.half ? used : { ...used, launched: 0 };
       const set = this.sets[side];
       // With a set platform, look for a shift before calling a solo scrum move.
-      if (scrum) id = pickAutoPlay(list.filter(id => PLAYS_BY_ID[id].script.length > 1), facts, usage, set);
-      id ??= pickAutoPlay(list.filter(reaches), facts, usage, set);
+      const risk = this.playRisk(launcher, scrum);
+      if (scrum) id = pickAutoPlay(list.filter(id => PLAYS_BY_ID[id].script.length > 1), facts, usage, set, risk);
+      id ??= pickAutoPlay(list.filter(reaches), facts, usage, set, risk);
     }
     if (!id) return null;
     const play = PLAYS_BY_ID[id];
@@ -297,6 +297,17 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     if (men.some((p) => !this.onField(p) || (p !== launcher && this.locked(p)))) return null;
     const decoys = play.decoys.map(d => ({ idx: this.indexOf(runner(d.to)), latM: d.latM }));
     return { id, play, pending, b, edge, ySign, men, slots, decoys };
+  }
+
+  /** How likely each play is to break down if `launcher` sends it now: the odds the launch would roll against. A read, no roll. */
+  private playRisk(launcher: Player, scrum: Scrum | null = null): (id: PlayId) => number {
+    const side = launcher.side;
+    return (id) => {
+      const play = PLAYS_BY_ID[id];
+      const edge: Edge = this.playWay(play, (scrum?.spot ?? this.ballPos()).y, launcher) < 0 ? 'left' : 'right';
+      const fit = this.fitFor(side, play, edge, (scrum && this.scrumSlots(scrum, play)) ?? undefined);
+      return playOdds(play, fit.shortfall, this.tactics[side].attack, this.defencePreset(other(side))).fail;
+    };
   }
 
   /** Which way a play runs from a ball at `y`: the short (near) side, the open side, or the overlap. */

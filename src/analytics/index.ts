@@ -9,7 +9,8 @@
 //  - startAnalytics(), once the title is done (main.ts): checks the guard again (Labs
 //    may have been switched on at the title) and only then sends the curated events.
 // Until then, events wait in a short queue; when analytics is off (no token, dev,
-// tests, the lab, an active Labs session, an automated run, DNT/GPC) or the SDK fails
+// tests, the lab, an active Labs session, an automated run, DNT/GPC, no yes from the
+// player (#455, consent.ts)) or the SDK fails
 // to load or start, every call is a no-op and the queue is dropped. No call here
 // throws into the game, and nothing here reads or writes a save.
 //
@@ -36,6 +37,7 @@ import { appEnvFrom } from './appEnv';
 import { HANDLED_MAX, handledValue, isHandledFailure, type HandledFailure, type HandledOperation } from './handledFailures';
 import { observeSaveFailures } from '../core/saveFailures';
 import { careerNamespace } from '../core/storage/local';
+import { keepShareChoice, shareChoice } from './consent';
 
 /** The post-title guard has admitted this page. No local milestone writes on excluded boots. */
 export function gameAnalyticsEnabled(): boolean {
@@ -81,6 +83,8 @@ function context(): EventContext {
 
 function send(name: EventName, props: Record<string, string | boolean>): void {
   if (status === 'off') return;
+  // Another tab may have switched sharing off since this page started (#455).
+  if (admitted && shareChoice() === 'no') { stop(); return; }
   if (status === 'ready' && client && admitted) {
     try {
       client.capture(name, props);
@@ -169,6 +173,7 @@ function readPage(): AnalyticsPage {
     search: typeof location === 'undefined' ? '' : location.search,
     labs,
     automated: typeof navigator !== 'undefined' && navigator.webdriver === true,
+    consent: shareChoice() === 'yes',
   };
 }
 
@@ -349,6 +354,38 @@ export function startAnalytics(opts: StartOptions = {}): Promise<void> {
   } catch {
     stop();
     return Promise.resolve();
+  }
+}
+
+/** What the player's switch says: 'none' on a build or page that never sends, whatever they answer. */
+export type ShareStatsState = 'on' | 'off' | 'browser-off' | 'none';
+
+export function shareStatsState(opts: Pick<StartOptions, 'env' | 'page'> = {}): ShareStatsState {
+  try {
+    if (__NRL_CLOSED_TEST__) return 'none';
+    const setup = analyticsSetup(opts.env ?? (import.meta.env as AnalyticsEnv), opts.page ?? readPage());
+    if (!('off' in setup)) return 'on';
+    return setup.off === 'no-consent' ? 'off' : setup.off === 'dnt' ? 'browser-off' : 'none';
+  } catch { return 'none'; }
+}
+
+/** Whether to ask (#455): stats could go from this page, and they have never answered. */
+export function canAskToShare(opts: Pick<StartOptions, 'env' | 'page'> = {}): boolean {
+  return shareStatsState(opts) === 'off' && shareChoice() === null;
+}
+
+/**
+ * Keep the player's answer. A no stops this page at once, waiting events and all. A yes on
+ * the title starts now; one given in a career counts from the next time the game opens,
+ * because startAnalytics() has already settled this page as off.
+ */
+export function setShareStats(on: boolean): void {
+  keepShareChoice(on ? 'yes' : 'no');
+  if (on) void startErrorReporting();
+  else {
+    stop();
+    // Still on the title: a yes on the same visit may start it again.
+    if (!admitted) status = 'idle';
   }
 }
 

@@ -1952,6 +1952,13 @@ body:has(.nrl-release-notes) .nrl-store-update { display: none; }
 .nrl-release-notes li { margin-bottom: 4px; }
 .nrl-release-notes .nrl-btn, .nrl-btn.nrl-all-changes { min-height: 44px; min-width: 44px; }
 .nrl-whats-new .nrl-btn-primary { float: right; }
+/* Share your play stats? (#455): two answers of the same size and weight, neither pushed. */
+.nrl-modal.nrl-share-ask { width: min(calc(100vw - 24px), 460px); max-height: calc(100dvh - 16px); overflow-y: auto; line-height: 1.35; }
+.nrl-share-ask h2 { margin: 0 0 6px; }
+.nrl-share-ask p { margin: 6px 0; }
+.nrl-share-more a { display: inline-block; padding: 10px 0; color: var(--nrl-text-2); text-decoration: underline; }
+.nrl-share-answers { display: flex; gap: 8px; }
+.nrl-share-answers > .nrl-btn { flex: 1 1 0; min-height: 44px; }
 body:has(.nrl-release-notes) .nrl-update-toast,
 body.nrl-match-active .nrl-modal-backdrop:has(.nrl-whats-new),
 body.nrl-match-active .nrl-update-toast { display: none; }
