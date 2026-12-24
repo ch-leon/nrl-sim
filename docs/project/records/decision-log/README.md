@@ -51,7 +51,7 @@ Status and edit dates below are the values returned at import.
 | [Club loop Stage 1: approved rules for drills, production and the XP bonus](club-loop-stage-1-approved-rules-for-drills-production-and-the-xp-bonus.md) | Active | 2026-12-02 |
 | [Club loop: currencies buy drills, not stats, and match XP stays](club-loop-currencies-buy-drills-not-stats-and-match-xp-stays.md) | Active | 2026-12-01 |
 | [Club loop: three currencies, made by buildings and spent between matches](club-loop-three-currencies-made-by-buildings-and-spent-between-matches.md) | Active | 2026-12-01 |
-| [Every reward and miss says what and why](every-reward-and-miss-says-what-and-why.md) | Proposed | 2026-12-24 |
+| [Every reward and miss says what and why](every-reward-and-miss-says-what-and-why.md) | Active | 2026-12-24 |
 | [Gear (boots, headgear) is unparked as Stage 4 of the club loop](gear-boots-headgear-is-unparked-as-stage-4-of-the-club-loop.md) | Active | 2026-12-01 |
 | [Launch hosting and tester delivery use Firebase](launch-hosting-and-tester-delivery-use-firebase.md) | Active | 2026-11-07 |
 | [Manual stat-point spending, with a 'spend by focus' button](manual-stat-point-spending-with-a-spend-by-focus-button.md) | Active | 2026-11-10 |

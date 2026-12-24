@@ -1,3 +1,4 @@
+import { settledMoments } from '../../src/systems/rewardMoments';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { newCardWeek, type GameState } from '../../src/core/state';
@@ -72,6 +73,13 @@ it('keeps ownership through departure, completes once and cancels a fresh trial 
     award: { mode: 'auto' }
   });
   expect(completeCamp(returned)).toBe(returned);
+  // The reward card reads the same receipt, and only when the camp has just ended.
+  const { effectiveXp, newPoints } = currentSkillsCamp(returned)!.award!;
+  expect(settledMoments(start, returned)).toEqual([expect.objectContaining({ outcome: 'won', title: 'Back from camp!' })]);
+  expect(settledMoments(start, returned)[0]!.prizes.map(p => p.value)).toEqual([`+${effectiveXp} XP`, ...(newPoints ? [`+${newPoints}`] : [])]);
+  expect(settledMoments(returned, returned)).toEqual([]);
+  expect(settledMoments(start, { ...away, competitions: { ...away.competitions!, assignments: away.competitions!.assignments!.map(r => ({ ...r, status: 'cancelled' as const, reason: 'Crook.' })) } }))
+    .toEqual([expect.objectContaining({ outcome: 'missed', title: 'Skills Camp is off', why: 'Crook.' })]);
   expect(awayPlayerIds(returned).size).toBe(0);
   const injured = {
     ...start,

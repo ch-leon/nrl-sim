@@ -688,14 +688,15 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState, paus
         }, current);
       }
       if (white.notice && current()) bus.emitSettled('ui:notify', { text: white.notice, kind: 'success' }, current);
-      for (const notice of gearRewardNotices(interval.source, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
+      // News keeps gear and milestones; the reward card shows them, so neither toasts (docs/specs/reward-moments.md).
+      for (const notice of gearRewardNotices(interval.source, next)) if (current()) bus.emitSettled('ui:notify', { ...notice, quiet: true }, current);
       const back = returns.returned;
       if (back?.reward?.kind === 'cash' && current()) bus.emit('money:changed', {delta: back.reward.amount, reason: missionIncomeReason(back.missionId),
         balance: getState().money, booked: true, stamp: {season: back.season, week}});
       for (const notice of missionReturnNotices(back, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
       for (const notice of missionOfferNotices(next, offers)) if (current()) bus.emitSettled('ui:notify', notice, current);
-      // A milestone the slot (or the season close) reached: a News line and a toast (#987).
-      for (const notice of milestoneNotices(settled, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
+      // A milestone the slot (or the season close) reached: a News line (#987).
+      for (const notice of milestoneNotices(settled, next)) if (current()) bus.emitSettled('ui:notify', { ...notice, quiet: true }, current);
       // A sponsor the slot unlocked: its milestone marked, or the Physio Centre seen (#1023).
       for (const notice of sponsorUnlockNotices(settled, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
       if (final && current()) {

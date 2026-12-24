@@ -1,3 +1,4 @@
+import { settledMoments } from '../../src/systems/rewardMoments';
 import { startMickTestCareer } from '../data/mickDerbyFixture';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -572,6 +573,15 @@ it('pays repeat annual titles once and accepts a different Invitational entrant 
     expect(receipts).toEqual([owned ?? { gearId, source, season: before.season,
       elapsedIntervals: before.competitions!.calendar!.elapsedIntervals + 1 }]);
     expect(notices).toHaveLength(owned ? 0 : 1);
+    const card = settledMoments(before,getState()).find(m => m.id === completed.id)!;
+    expect(card).toMatchObject({outcome:'won',title:`${completed.contest!.edition.honour}!`});
+    expect(card.prizes.map(p => p.label)).toEqual(['club purse',...(owned ? [] : ['in the kit bag']),`for ${completed.participantName}`]);
+    const lost = structuredClone(getState());
+    const beaten = currentIndividualChallenge(lost,edition)!;
+    Object.assign(beaten.contest!.progress,{result:'lost'});
+    lost.clubLoop.gear = before.clubLoop.gear;
+    expect(settledMoments(before,lost).find(m => m.id === completed.id)).toMatchObject({outcome:'missed',title:'The crew takes the title',
+      prizes:[{value:completed.award!.cash === 8000 ? '$8,000' : '$16,000'},...(owned ? [] : [{label:'gear'}]),{label:'title'}],next:expect.stringContaining('He still brought home')});
     expect(loadSlot()).toMatchObject({ status: 'ok', state: { clubLoop: getState().clubLoop } });
     expect(settleIndividualChallenge(getState())).toBe(getState());
     return completed;

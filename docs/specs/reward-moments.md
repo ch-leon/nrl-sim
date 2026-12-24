@@ -1,6 +1,6 @@
 # Win and miss cards
 
-Status: built, waiting on play-test. Raised by a coach on 24 December 2026: they lost
+Status: built. The look was approved on 24 December 2026. Raised by a coach on 24 December 2026: they lost
 their first Open Cup tie, had forgotten it was a knockout, and nothing but the match
 report said they were out or what the prize was.
 
@@ -17,6 +17,14 @@ in full colour for a beat, then goes grey and struck through.
 | Forfeited cup tie | Card on the grounds | Through, with no prize (a walkover pays none) | Out, and why |
 | Mission back | Card on the grounds | What the player brought back, and his line | A player called home gets the toast he always had |
 | Mini mission finished | Card on the grounds | The skill or reward | Why it ended, and what was on offer |
+| Mick's contests, once the player is home | Card on the grounds | The purse, any gear and his XP | The score, and the purse, gear and title he missed. His camp XP is named as kept |
+| Skills Camp | Card on the grounds | XP and stat points | Why he couldn't go, and the XP |
+| Supporter milestone | Card on the grounds | The Snags, and the head count that earned them | |
+| New gear from a long injury or a League title, or from a sponsor signed over a Long Lunch | Card on the grounds | The item, where it came from and what it does | |
+| Sponsor signed at a sit-down | The signing receipt | The same gold card, over the pay and perk lines | |
+
+Gear that comes with a cup tie, a mission, a contest or the minor premiership shows on that
+card, not twice. News still records everything.
 
 ## Before the match
 
@@ -43,7 +51,7 @@ the first line of the cup's entry terms. The prize quoted is the one the tie pay
 prizes) and has no DOM. `src/ui/rewardMoment.ts` draws it. To add a moment, return it from
 `settledMoments`, or put `rewardMomentEl` on a card that's already open.
 
-## Not covered yet
+## Left as toasts
 
-These still use a toast or their own result screen: gear from other sources, sponsor
-signings, supporter milestones, the Skills Camp and Mick's contests.
+- Boot deal and White Boots money, which can land most weeks.
+- A sponsor becoming available, which is a chance and not yet a reward.

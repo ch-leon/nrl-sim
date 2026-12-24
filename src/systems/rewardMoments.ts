@@ -5,19 +5,24 @@ import type { Fixture, GameState, MissionReceipt } from '../core/state';
 import { competitionRewardPromiseId, type CompetitionRewardRecord } from '../data/competitionRewards';
 import type { CompetitionFixture, CompetitionInstance } from '../data/competition';
 import type { ClubCurrency } from '../data/facility';
-import { gearDef, type GearId } from '../data/gear';
+import { gearDef, type GearId, type GearSource } from '../data/gear';
 import { leagueTitlePrize } from '../data/leagueCareer';
 import { MINI_MISSIONS, type MiniMissionResult } from '../data/miniMissions';
 import { MISSIONS } from '../data/missions';
+import { CAMP_RULES } from '../data/playerAssignmentRules';
 import { SPONSORS } from '../data/sponsors';
 import { traitLabel } from '../data/traits';
 import { fmtMoney } from '../utils/money';
+import { clubLoopOn, milestonesNewlyReached } from './clubLoop';
+import { CHALLENGE_GEAR } from './individualChallenges';
 import { fixtureMatchBase } from './matchIncome';
 import { curfewLabels } from './miniMissions/curfew';
 import { missionGearBrought, missionReturnText } from './missions';
 import { isOpenCupInstance } from './openCup';
+import { currentSkillsCamp } from './playerAssignments';
 import { sponsorSigned } from './sponsors';
 import { fmtSupporters, supporterDelta } from './supporters';
+import { xpText } from './training';
 
 export type RewardArt = { kind: 'cash' | 'supporters' | 'trophy' | 'sponsor' | 'player' | 'skill' }
   | { kind: 'currency'; currency: ClubCurrency } | { kind: 'gear'; id: GearId };
@@ -192,6 +197,73 @@ function miniMoment(after: GameState, run: MiniMissionResult): RewardMoment {
     prizes: !complete || miniGranted(after, run) ? miniPrize(run.terms) : [] };
 }
 
+/** Gear whose own card already shows it: a cup tie's, a mission's, a contest's or the minor premiership's. */
+const GEAR_SHOWN_ELSEWHERE: readonly GearSource[] = ['openCupTie', 'openCupTitle', 'showAndTell', 'kevSession', 'breakTheLine', 'micksInvitational', 'minorPremiership'];
+
+function gearWhy(source: GearSource): string {
+  switch (source) {
+    case 'longInjury': return 'One of your players is out for three weeks or more, so Mick dug this out of the shed.';
+    case 'leagueTitle': return 'You won the League title. Mick reckons you’ve earned it.';
+    case 'sportsStoreSponsor': return `${SPONSORS.studsAndDuds.name} signed, and this came with them.`;
+    case 'physioClinicSponsor': return `${SPONSORS.crackinBacks.name} signed, and this came with them.`;
+    default: return 'Mick put it in the kit bag.';
+  }
+}
+
+function gearMoments(before: GameState, after: GameState): RewardMoment[] {
+  const had = before.clubLoop.gear.owned;
+  return after.clubLoop.gear.owned.filter(o => !had.some(old => old.gearId === o.gearId) && !GEAR_SHOWN_ELSEWHERE.includes(o.source))
+    .map(({ gearId, source }) => ({ id: `gear:${gearId}`, outcome: 'won', kicker: 'Kit bag', title: 'New gear!', why: gearWhy(source),
+      prizes: [gearPrize(gearId)], next: gearDef(gearId).effect, go: { label: 'Open Kit bag', screen: 'kitbag' } }));
+}
+
+function milestoneMoments(before: GameState, after: GameState): RewardMoment[] {
+  return milestonesNewlyReached(before, after).map(m => ({ id: `milestone:${m.id}`, outcome: 'won', kicker: `${fmtSupporters(m.supporters)} supporters`,
+    title: m.name, why: `The club reached ${fmtSupporters(m.supporters)} supporters, so the supporters’ club passed the hat.`,
+    prizes: [{ art: { kind: 'currency', currency: 'snags' }, value: `+${m.giftSnags}`, label: 'Snags' }] }));
+}
+
+const xpPrize = (xp: number, name: string): RewardPrize => ({ art: { kind: 'skill' }, value: `+${xpText(xp)} XP`, label: `for ${name}` });
+
+/** The Skills Camp came back, or never left because the player couldn't go. */
+function campMoments(before: GameState, after: GameState): RewardMoment[] {
+  const was = currentSkillsCamp(before), now = currentSkillsCamp(after);
+  const name = now?.booking?.participantName ?? was?.booking?.participantName;
+  if (!now || !name || !was || was.status === now.status) return [];
+  const base = { id: now.id, kicker: CAMP_RULES.title };
+  if (now.status === 'completed' && now.award) {
+    const { effectiveXp, newPoints } = now.award;
+    return [{ ...base, outcome: 'won', title: 'Back from camp!', why: `${name} finished the camp.`, prizes: [xpPrize(effectiveXp, name),
+      ...(newPoints ? [{ art: { kind: 'skill' as const }, value: `+${newPoints}`, label: newPoints === 1 ? 'stat point' : 'stat points' }] : [])] }];
+  }
+  if (now.status === 'cancelled') return [{ ...base, outcome: 'missed', title: 'Skills Camp is off', why: now.reason ?? `${name} couldn’t go.`,
+    prizes: [xpPrize(CAMP_RULES.baseXp, name)] }];
+  return [];
+}
+
+/** Mick's contests pay when the player gets home. A beaten player still brings his camp XP. */
+function contestMoments(before: GameState, after: GameState): RewardMoment[] {
+  const old = before.competitions?.individualChallenges ?? [];
+  return (after.competitions?.individualChallenges ?? []).filter(r => r.status === 'completed' && r.award && r.contest
+    && r.clubId === after.clubId && old.some(o => o.id === r.id && o.status !== 'completed')).map(r => {
+    const { edition, progress } = r.contest!;
+    const xp = r.award!.xp.effectiveXp;
+    const name = r.participantName;
+    const base = { id: r.id, kicker: edition.name };
+    const gear = CHALLENGE_GEAR[r.editionId];
+    const trophy: RewardPrize = { art: { kind: 'trophy' }, value: edition.honour, label: 'title' };
+    if (progress.result === 'won') {
+      const newGear = after.clubLoop.gear.owned.some(o => o.gearId === gear) && !before.clubLoop.gear.owned.some(o => o.gearId === gear);
+      return { ...base, outcome: 'won' as const, title: `${edition.honour}!`, why: `${name} won it ${progress.playerScore}–${progress.crewScore}.`,
+        prizes: [cashPrize(r.award!.cash, 'club purse'), ...(newGear ? [gearPrize(gear)] : []), xpPrize(xp, name)] };
+    }
+    const missedGear = clubLoopOn(after) && !after.clubLoop.gear.owned.some(o => o.gearId === gear);
+    return { ...base, outcome: 'missed' as const, title: 'The crew takes the title', why: `${name} went down ${progress.playerScore}–${progress.crewScore}.`,
+      prizes: [cashPrize(edition.winnerCash, 'club purse'), ...(missedGear ? [{ ...gearPrize(gear), label: 'gear' }] : []), trophy],
+      next: `He still brought home ${xpText(xp)} XP.` };
+  });
+}
+
 /** Everything a settled week won or lost away from the full-time card, which has the played ties. */
 export function settledMoments(before: GameState, after: GameState): RewardMoment[] {
   const count = before.competitions?.calendar?.elapsedIntervals ?? 0;
@@ -202,5 +274,6 @@ export function settledMoments(before: GameState, after: GameState): RewardMomen
   const missions = after.clubLoop.missions.log.filter(r => r.backAt > count).flatMap(r => missionMoment(after, r) ?? []);
   const minis = after.miniMissions.results.filter(r => r.closedAt > count
     && !before.miniMissions.results.some(old => old.terms.runKey === r.terms.runKey)).map(r => miniMoment(after, r));
-  return [...forfeits, ...missions, ...minis];
+  return [...forfeits, ...contestMoments(before, after), ...missions, ...minis, ...campMoments(before, after),
+    ...gearMoments(before, after), ...milestoneMoments(before, after)];
 }
