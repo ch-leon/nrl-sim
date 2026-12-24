@@ -22,7 +22,7 @@ import type { DifficultyEdge } from '../spread';
 import type { CallInput } from '../calls';
 import type { WeatherKind } from '../../../sim/events';
 import type { PlayMods } from '../../../data/plays';
-import type { Edge, LivePlayId } from '../plays';
+import type { Edge, LivePlayId, PlayEnding } from '../plays';
 import type { AttackingShape } from '../attackingShapes';
 
 interface Stats extends ContestStats { kicking: number }
@@ -203,6 +203,8 @@ export interface ScriptedPlay {
   fromScrum?: boolean;
   signatureCredited?: boolean;
   until: number;
+  /** How it ended, once that is known: a play that came off stays scripted while its last man runs. */
+  ended?: PlayEnding;
   /** A special (specials.md): which, whether the coach called it (else the player himself), and whether its verdict is in. */
   special?: { id: import('../../../data/specials').SpecialId; byCoach: boolean; settled: boolean };
 }
