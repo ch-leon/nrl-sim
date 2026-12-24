@@ -152,7 +152,7 @@ never a decision: in test careers no club ever lost a top-13 player at season's 
   the games he was fit for and did not start; injuries, bans and trips do not count.
   Saves from before this start counting from their next match.
 - A deal signed this week can be changed or taken back for its full fee until the
-  week moves on.
+  week moves on or the game is reloaded (the receipt is not saved).
 - A player the club kept cannot be sold in the first half of his new deal's first
   season (from week 13 of 25; `saleHeldUntil`, [playerTransfers.ts](../../src/systems/playerTransfers.ts)).
   A sale pays 60% of a year's pay and keeping him costs about 10%, so without this a
