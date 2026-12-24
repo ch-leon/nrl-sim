@@ -247,7 +247,8 @@ plus normal purchased/earned allowances. Display protected excess separately.
 
 **Superseded 4 Dec 2026:** the player's club has no registration minimum and gets
 no emergency scholarships (a short club plays a man down; see
-`docs/hub/features.md`). Rivals are still topped up to 13 so they stay playable.
+`docs/hub/features.md`). Rivals are still topped up so they stay playable: to 13
+until 25 Dec 2026, now to 15 (`RIVAL_COVER`, [the Big Three's chase](career-competitions.md#the-big-threes-chase)).
 The text below is kept as the history of the old rule.
 
 Maintain the current 13-player registration minimum and pack squad cap (currently

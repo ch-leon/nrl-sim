@@ -11,7 +11,7 @@ import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { activeSalary, publishedCap } from '../../src/systems/cap';
 import { SQUAD_MIN } from '../../src/config';
 import { shownStats } from '../../src/data/player';
-import { chasePreseason, developDivisionRivals, developRivalsWeek, rolloverRivalPopulationChecked } from '../../src/systems/rivals';
+import { RIVAL_COVER, chasePreseason, developDivisionRivals, developRivalsWeek, rolloverRivalPopulationChecked } from '../../src/systems/rivals';
 import { AU_PACK } from '../../src/content/au';
 import { buildDivisionSchedule, type LeagueFields } from '../../src/data/divisions';
 import { buildSavedLeagueSchedule } from '../../src/data/leagueSchedule';
@@ -83,6 +83,8 @@ describe('Big Three (#840)', () => {
       const next = rolloverRivalPopulationChecked({ ...s, season: season + 1, week: 1 }, makeRng(season * 31));
       expect(next.ok).toBe(true);
       s = next.state;
+      // Under a full side fit is a forfeit, so nobody starts a season an injury away from one.
+      for (const c of s.league.clubs.filter(c => c.id !== s.clubId)) expect(c.squad!.length, `${c.id} season ${season + 1}`).toBeGreaterThanOrEqual(SQUAD_MIN + RIVAL_COVER);
     }
   });
 

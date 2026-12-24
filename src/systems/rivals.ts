@@ -37,8 +37,11 @@ import { hasStructuralCalendar } from './competitionCalendar';
 
 /** Players in a freshly generated rival squad: two per position plus two spare. */
 export const RIVAL_SQUAD_SIZE = 20;
-/** Preferred depth filled with funded recruits; emergency births only reach SQUAD_MIN (a full match-day side), so a rival always stays playable. The player's own club has no such floor. */
+/** Preferred depth filled with funded recruits; emergency births only reach SQUAD_MIN + RIVAL_COVER, so a rival always stays playable. The player's own club has no such floor. */
 export const RIVAL_SQUAD_MIN = 18;
+/** Men a rival starts the season with on top of a full match-day side (SQUAD_MIN), made up with emergency
+ * scholarships: a rival with fewer than SQUAD_MIN fit forfeits, so at exactly SQUAD_MIN one injury cost it the match. */
+export const RIVAL_COVER = 2;
 /** A rival at this size releases its weakest player to make room for a signing. */
 export const RIVAL_SQUAD_MAX = 24;
 /** Chance per rival per week to look for an upgrade when it needs nobody. ~27 weeks × 0.1 ≈ 2.7 looks a season. */
@@ -630,8 +633,8 @@ function fillOpenSeats(state: GameState, bigThree: ReadonlyMap<string, number>):
  * then recruit real unsigned people. Clubs take turns, one signing each, so the
  * market never runs out on a club for where it sits in the list: the Big Three
  * go first until their squads are full, then whoever is shortest of players.
- * Only unavoidable minimum-roster vacancies may receive a restricted,
- * low-potential emergency scholarship. */
+ * Only vacancies below a full side and its cover (RIVAL_COVER) may receive a
+ * restricted, low-potential emergency scholarship. */
 export function rolloverRivals(clubs: readonly RivalClub[], rng: Rng, playerId = 'player', season = 1, freeAgents: readonly Player[] = [],
   bigThree: ReadonlyMap<string, number> = new Map()): RolloverResult {
   const retiredPlayers: Player[] = [];
@@ -688,7 +691,7 @@ export function rolloverRivals(clubs: readonly RivalClub[], rng: Rng, playerId =
   for (const [id, entry] of prepared) {
     let club = entry.club;
     const squad = [...club.squad!];
-    const count = Math.min(Math.max(0, SQUAD_MIN - squad.length), entry.vacancies.length);
+    const count = Math.min(Math.max(0, SQUAD_MIN + RIVAL_COVER - squad.length), entry.vacancies.length);
     const emergencyIds: string[] = [];
     for (let i = 0; i < count; i++) {
       const p = rivalPlayer(rng, id, weakestPosition(squad), 34, rng.int(17, 19));
