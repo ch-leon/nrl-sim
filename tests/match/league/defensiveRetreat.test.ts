@@ -2,9 +2,11 @@ import { SET_TACKLES } from '../../../src/config';
 import { describe, expect, it, vi } from 'vitest';
 import { sideSheet } from '../../../src/match/balance/measure';
 import type { Side } from '../../../src/match/core/snapshot';
+import { passFlight } from '../../../src/match/core/ball';
 import { dist } from '../../../src/match/core/vec';
 import { FIELD_LENGTH } from '../../../src/match/core/field';
 import { LiveSim } from '../../../src/match/league/live';
+import { applyTuning } from '../../../src/match/league/tuning';
 import { LIVE } from '../../../src/match/league/live/knobs';
 import { GOALS } from '../../../src/match/league/goals';
 import { TOUCH } from '../../../src/match/league/touch';
@@ -60,6 +62,18 @@ class RetreatSim extends LiveSim {
   moveRetreat() { this.assignTargets(); this.move(); this.tick++; }
   x(index = 14) { return this.players[index]!.body.pos.x; }
   onside(index = 14) { return (this.x(index) - this.spot) * this.direction >= Math.min(LIVE.onsideM, this.direction > 0 ? FIELD_LENGTH - this.spot : this.spot); }
+  /** A pass in the air to the home prop, ten metres across from the ruck and level with it. */
+  passInAir() {
+    this.release();
+    const to = this.players[1]!;
+    to.body.pos = { x: this.spot, y: 24 };
+    this.ball = passFlight({ x: this.spot, y: 34 }, { x: this.spot, y: 24 }, this.tick, 1);
+    this.position(4, 10); this.position(5, 14);
+    this.players[10]!.body.pos.y = 26; this.players[14]!.body.pos.y = 50;
+    this.retreat = null;
+    this.assignTargets();
+    return this.players.map((p, i) => ({ i, p })).filter(({ p }) => p.side === 'away' && dist(p.target, to.body.pos) < 1.5).map(({ i }) => i);
+  }
   changePossession() { this.turnover(); this.turnover(); }
   restart() { this.setForKickoff('home'); this.phase = { kind: 'play' }; this.ball = { kind: 'held', by: 5 }; }
   setPiece() { this.startSetPiece('home', { x: this.spot, y: 34 }, 'tap'); }
@@ -190,6 +204,14 @@ describe('defensive retreat', () => {
       sim.heel();
       expect((sim.target(10) - goal) * dir).toBeLessThan(0);
       expect((sim.target(14) - goal) * dir).toBeGreaterThan(0); // still owes the retreat
+    });
+    it(`sends one defender to meet a pass near the line in direction ${dir}`, () => {
+      const goal = dir > 0 ? FIELD_LENGTH : 0;
+      const near = () => new RetreatSim(dir, goal - dir * 6);
+      expect(near().passInAir()).toEqual([10]);
+      expect(new RetreatSim(dir, goal - dir * 14).passInAir()).toEqual([]);
+      const undo = applyTuning({ 'live.meetPassM': 0 });
+      try { expect(near().passInAir()).toEqual([]); } finally { undo(); }
     });
     it(`uses the goal line when ten metres would enter in-goal in direction ${dir}`, () => {
       const sim = new RetreatSim(dir, dir > 0 ? FIELD_LENGTH - 5 : 5);
