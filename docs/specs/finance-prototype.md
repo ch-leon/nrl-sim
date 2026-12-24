@@ -38,7 +38,7 @@ remains #562; optional competition prizes remain with #576/#577.
 | Decision | Initial testing rule |
 | --- | --- |
 | D1 — Cash/cap and entry | Cash is spendable money; annual player salaries consume registration capacity and never cash. Fresh careers only; no legacy conversion or parallel old-finance career support. |
-| D2 — Contracts | One-, two- or three-season fixed-salary deals; no renewal fee; new agreements start after existing promises end. Sign/release prices below are cash, not salary deductions. |
+| D2 — Contracts | One-, two- or three-season fixed-salary deals; keeping a player costs a signing-on fee for each season signed ([§2 Keeping a player](#keeping-a-player), replaced "no renewal fee" on 24 Dec 2026); new agreements start after existing promises end. Sign/release prices below are cash, not salary deductions. |
 | D3 — Income | Ordinary income belongs to an actually played fixture. Losses receive a guaranteed base, homes add income, performance adds a small bonus. |
 | D4 — Investment | Recruitment, facilities, staff and plays cost cash upfront. Retire weekly cash deductions, finance-driven forced sales/bankruptcy and new board borrowing. |
 | D5 — Cap growth | Ordinary club cash buys three permanent +5% levels; earned bonuses add against the same tier base. No payment currency/provider is introduced. |
@@ -113,14 +113,67 @@ Do not call this opening function on promotion, transfer, rollover or import.
 - A season deal expires at an explicit season end, after every actual final or
   series. An in-season one-season deal covers the rest of that season; show
   that expiry before signing. Two/three-season deals add one/two full seasons.
-- A renewal is queued during the final contract season, costs no cash and starts
-  at expiry. It is a new promise and must fit that season's published cap.
+- A renewal is signed during the final contract season or while the club chooses
+  its next season, costs a signing-on fee and starts at expiry. It is a new
+  promise and must fit the published cap in every season it covers
+  ([Keeping a player](#keeping-a-player)).
   Display next-season commitments. Review expiring deals before the
   next season starts; do not automatically replace cheap deals mid-season or
   finance an unaffordable ask with a loan. Unrenewed players become unsigned.
   The signing screen offers one season, the rest of this season. Choosing two
   or three seasons when signing is not in #558; that choice stays with the
   finance presentation ([#561](https://github.com/ch-leon/nrl-sim/issues/561)).
+
+### Keeping a player
+
+Decided 24 December 2026. It replaces D2's free, one-season renewal, which was
+never a decision: in test careers no club ever lost a top-13 player at season's end.
+
+- The coach picks one, two or three seasons. His pay follows his ability on the
+  day (`renewalAsk`) and is locked for the whole deal.
+- The signing-on fee is `RENEWAL_FEE_RATE` (10%) of his yearly pay for each
+  season signed, all of it upfront. The bank must hold it; the board does not lend.
+- His own reasons move the fee, never his pay or the cap. Each one is shown
+  beside the price ([renewalReasons.ts](../../src/systems/renewalReasons.ts); numbers in
+  `RENEWAL_REASONS`, [config.ts](../../src/config.ts)). Together they stop at 30% off
+  and 40% on top.
+
+| Reason | Fee |
+| --- | --- |
+| Morale, 30 points from neutral or more (less moves it less; under 3% is not mentioned) | 15% off or on |
+| Started 60% or more of the games he was fit for this season | 10% off |
+| One of the best 13, picked (bench included) for under 40% of them | 15% on |
+| *Give me three games* kept / broken | 10% off / 15% on |
+| Third season at the club, or later | 5% off |
+| A premiership since he joined | 5% off |
+| Attitude: Loyal / Money first (one player in five each, fixed by his id and shown on his Deal tab, free agents included) | 10% off / on |
+
+- Game time needs five games to judge. `seasonStats.benched` and `leftOut` count
+  the games he was fit for and did not start; injuries, bans and trips do not count.
+  Saves from before this start counting from their next match.
+- A deal signed this week can be changed or taken back for its full fee until the
+  week moves on or the game is reloaded (the receipt is not saved).
+- Rival clubs still renew their players without a fee.
+- New signings still run to the end of the season only. The same one-to-three
+  season choice for them is planned and not built.
+
+**Test careers** (AU Normal, five seasons, eight careers each, a coach who renews
+the best first when each season ends):
+
+| Coach and fee | Best-13 players lost each off-season | Kept, of those up | Cash before and after |
+| --- | --- | --- | --- |
+| Balanced, free | 0 | 12.2 of 13.0 | $63k, $63k |
+| Balanced, flat 10% | 2.2 | 8.0 of 12.6 | $55k, $18k |
+| Balanced, flat 15% | 3.0 | 7.3 of 13.1 | $65k, $10k |
+| Balanced, flat 25% | 5.8 | 4.0 of 12.9 | $52k, $1k |
+| **Balanced, 10% with reasons** | **1.1** | **9.3 of 12.5** | **$59k, $23k** |
+| Saver, flat 10% | 0 | 11.0 of 11.5 | $150k, $104k |
+| Saver, flat 25% | 0.3 | 9.6 of 10.8 | $146k, $40k |
+| **Saver, 10% with reasons** | **0.1** | **9.8 of 10.5** | **$141k, $104k** |
+
+A coach who spends on the club has to choose who stays; one who saves for it
+keeps nearly everyone. These test coaches win often and pick their best side,
+so most players asked for less than the usual fee.
 
 ## 3. Cash settlement
 
@@ -234,7 +287,8 @@ no hidden facility income. Real funded inter-club moves remain #572.
 
 Before confirming a new League season, the coach sees the players whose deals
 will lapse and the count who would remain under contract. **Review contracts**
-opens the existing renewal screen while the completed season is still intact.
+opens **Who stays?** while the completed season is still intact: best players first,
+each kept for a signing-on fee or let go.
 The coach can instead confirm the rollover and let those deals lapse.
 
 ### Relegation and minimum squads
@@ -307,8 +361,8 @@ unchanged. Receipt-backed payouts can recover independently from sporting stats.
 | [player generation](../../src/data/player.ts), weekly `wage`, interval `contractWeeks` | #557/#558 add explicit annual signed commitments and season expiry. Do not reinterpret an old persisted object. |
 | [economy](../../src/systems/economy.ts), wages/upkeep/overhead at tick 30 | Retire deductions and staff cash drain; retain interval ownership. No advance can lower cash just for time passing. |
 | Economy weekly sponsor, reputation grants, pre-match gate | #559 replaces with receipt-backed played-fixture base/facility/venue income. No old source remains as a second credit. |
-| Economy auto-renewal, board-loan fallback, forced sales | Retire; #558 uses queued fee-free renewals and explicit choices. No financial auto-departure mid-match. |
-| [contracts](../../src/systems/contracts.ts), early fee and destructive sell | #558 removes renewal fee; #572 replaces sell with funded real-club movement. Disable destructive sale until that path exists. |
+| Economy auto-renewal, board-loan fallback, forced sales | Retire; #558 uses explicit renewals, with a signing-on fee since 24 Dec 2026. No financial auto-departure mid-match. |
+| [contracts](../../src/systems/contracts.ts), early fee and destructive sell | #558 removed the old renewal fee; [Keeping a player](#keeping-a-player) adds a new one; #572 replaces sell with funded real-club movement. Disable destructive sale until that path exists. |
 | [free agency](../../src/systems/freeagency.ts), fee-only sign, cash-negative release | #558 requires both cash/cap and atomic release affordability. #572 owns persistent unsigned population; refresh is a shortlist, not replacement generation. |
 | [staff](../../src/systems/staff.ts), free hire/weekly wage, 10% ask cut | Upfront prices; 3% new-deal ask benefit; no wage drain. Keep football unlocks/morale effects. |
 | [facilities](../../src/data/facility.ts), [placement](../../src/world/placement.ts) | #559 retains levels/effects, replaces specified prices/returns, retires upkeep and records actual spend for refunds. |

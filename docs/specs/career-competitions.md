@@ -441,7 +441,9 @@ In standard careers, the last step is the Champions Series. Season Review sends 
 
 History's "Former players" view lists former players still in the game, latest departure first, with each one's present club or free agency, how he left and any fee (`src/systems/formerPlayers.ts`). A row opens his player page. Retired players follow. The next-match preview names old players at that opponent.
 
-Still open under [#578](https://github.com/ch-leon/nrl-sim/issues/578): news stories about former players, and the winning squad for league titles, which saves do not record.
+News follows them too (`src/systems/formerPlayerNews.ts`). Each line reads something the career recorded: a try against the club, a title won at another club, a new club or a retirement. There is at most one line a match and one for a settled week or new season, straight to the inbox with no toast. Nothing rolls dice or is saved.
+
+History's Trophies view lists every League title, newest first, with the squad that won it. The season close records that squad from save v66 as `[id, name]` pairs in `history[].league.titleSquad`, about 45 bytes a player. The title is decided in the calendar's last week, so the squad at the close is the squad on the day. A title won before v66 says that no squad is on record; loading never guesses one.
 
 ## 7. Integrated rollover
 

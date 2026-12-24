@@ -92,7 +92,7 @@ describe('the Money page stays true to the economy', () => {
   it('quotes the cash that leaves the bank, not a weekly wage bill', () => {
     expect(text).toContain('A signing fee');
     expect(text).toContain('Releasing a player');
-    expect(text).toContain('A renewal costs no cash');
+    expect(text).toContain('Keeping a player costs a signing-on fee: 10%');
     expect(text).not.toContain('Wages every week');
     expect(text).not.toContain('Running costs');
     expect(text).not.toContain('turns amber');

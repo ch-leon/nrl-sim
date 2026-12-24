@@ -9,7 +9,7 @@ import { leagueEntryReceiptId } from '../../../src/data/leagueCareer';
 import { getState, setState, type GameState } from '../../../src/core/state';
 import { validateInput } from '../../../src/core/saveValidation';
 import { bus } from '../../../src/core/events';
-import { contractsEndingSoon } from '../../../src/systems/contracts';
+import { contractsEndingSoon, renewalQuote } from '../../../src/systems/contracts';
 import { openSquadScreen } from '../../../src/ui/screens/squad';
 import { openPlayerPage } from '../../../src/ui/screens/player';
 import { closeModal } from '../../../src/ui/dom';
@@ -92,7 +92,7 @@ describe('League Squad contracts and dock alert', () => {
 });
 
 describe('League Contracts annual cap cells', () => {
-  it('shows zero for expired source salary and the signed target salary for a consumed renewal', () => {
+  it('shows what a player whose deal is over wants, and the signed target salary for a consumed renewal', () => {
     const s = fixture(true); const expired = s.squad[0]!; const queued = s.squad[1]!;
     expired.deal!.endSeason = 1;
     queued.deal = { salary: 1000, startSeason: 1, endSeason: 1, renewal: { salary: 2000, startSeason: 2, endSeason: 2 } };
@@ -100,10 +100,55 @@ describe('League Contracts annual cap cells', () => {
     const expiredRow = body().querySelector(`[data-contract="${expired.id}"]`)!;
     const queuedRow = body().querySelector(`[data-contract="${queued.id}"]`)!;
     expect(expiredRow.children[3]!.textContent).toBe('0 wks');
-    expect(expiredRow.children[4]!.textContent).toBe('$0');
+    expect(expiredRow.children[4]!.textContent).toBe(`$${renewalQuote(getState(), getState().squad.find(p => p.id === expired.id)!).salary.toLocaleString('en-US')}`);
     // A queued renewal's row says when that deal ends (SuperCOOKED §6 "Ends season n"); weeks show only near the end.
     expect(queuedRow.children[3]!.textContent).toBe('S2');
     expect(queuedRow.children[4]!.textContent).toBe('$2,000');
+  });
+});
+
+describe('Who stays? (end of the season)', () => {
+  const q = (sel: string): StubNode => body().querySelector(sel)!;
+  function open(money = 500_000): string {
+    const s = fixture(true); const p = s.squad[0]!;
+    p.deal!.endSeason = 1; s.money = money;
+    install(s); openContractsScreen({ label: 'League', run: () => {} });
+    return p.id;
+  }
+  const deal = (id: string) => getState().squad.find(p => p.id === id)!.deal!;
+
+  it('keeps a player for the seasons picked, charges the shown fee, and changes it without paying twice', () => {
+    const id = open(); const before = getState();
+    const fee = (n: 1 | 2 | 3) => renewalQuote(before, before.squad.find(p => p.id === id)!, n).fee;
+    expect(body().words()).toContain('Who stays?');
+    q(`[data-contract-renew="${id}"]`).click();
+    q('[data-renewal-length="3"]').click();
+    expect(getState().money).toBe(500_000); // picking is not paying
+    q('[data-renewal-confirm]').click();
+    expect(getState().money).toBe(500_000 - fee(3));
+    expect(deal(id)).toMatchObject({ startSeason: 2, endSeason: 4 });
+    q(`[data-contract-change="${id}"]`).click();
+    q('[data-renewal-length="1"]').click();
+    q('[data-renewal-confirm]').click();
+    expect(getState().money).toBe(500_000 - fee(1));
+    expect(deal(id)).toMatchObject({ startSeason: 2, endSeason: 2 });
+    q(`[data-contract-change="${id}"]`).click();
+    q('[data-renewal-leave]').click(); // let him go after all
+    expect(getState().money).toBe(500_000);
+    expect(deal(id).endSeason).toBe(1);
+    expect(q(`[data-contract="${id}"]`).words()).toContain('LEAVING');
+  });
+
+  it('closes off the lengths the bank cannot cover, and going back changes nothing', () => {
+    const id = open(); const before = getState();
+    const p = before.squad.find(x => x.id === id)!;
+    setState({ money: renewalQuote(before, p, 2).fee });
+    const held = getState();
+    q(`[data-contract-renew="${id}"]`).click();
+    expect((q('[data-renewal-length="2"]') as unknown as HTMLButtonElement).disabled).toBe(false);
+    expect((q('[data-renewal-length="3"]') as unknown as HTMLButtonElement).disabled).toBe(true);
+    q('[data-renewal-cancel]').click();
+    expect(getState()).toEqual(held);
   });
 });
 

@@ -532,7 +532,15 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   const tally = career.potmTally;
   const counts = { ...tally?.counts };
   for (const { name, count } of Object.values(tally?.byPlayer ?? {})) counts[name] = (counts[name] ?? 0) + count;
-  const legacyCareer = { ...career, settings: legacySettings,
+  // Being benched or left out is remembered since paid renewals; it changes no match.
+  const squad = career.squad.map((p) => {
+    if (!p.seasonStats) return p;
+    const { benched: _benched, leftOut: _leftOut, ...seasonStats } = p.seasonStats;
+    if (seasonStats.games || seasonStats.tackles || seasonStats.tries || seasonStats.lineBreaks || seasonStats.sinBins) return { ...p, seasonStats };
+    const { seasonStats: _onlyLeftOut, ...unused } = p;
+    return unused;
+  });
+  const legacyCareer = { ...career, squad, settings: legacySettings,
     ...(tally ? { potmTally: { season: tally.season, counts } } : {}),
   };
   const events = result.events.map(({ playerId: _actorId, ...event }) => event);

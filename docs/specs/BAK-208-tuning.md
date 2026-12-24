@@ -828,6 +828,7 @@ even sides home then won only a third of matches (80 matches with away receiving
 | Knob | File | Value | Effect |
 |---|---|---|---|
 | `rating.spread` | `src/match/league/spread.ts` | 0.2 | Share of the gap between the sides' average stats that is kept (1: as written). |
+| `SHORT_RUN.ratingSpread` | `src/labs/shortRun/rules.ts` | 0.4 | The same share, for a match in the [short Roguelite run](short-roguelite-run.md) only (`LiveOptions.ratingSpread`). A trial in Developer settings. Every other match leaves it out and uses `rating.spread`. |
 
 Measured (run `20261019-135855-spread-confirm`, 80 whole matches a row; before: `20261019-134245-gaps`):
 

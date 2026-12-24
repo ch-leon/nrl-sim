@@ -704,6 +704,7 @@ export class MatchScene extends Phaser.Scene {
         weather: live.weather,
         ...(live.injuryRate !== undefined ? { injuryRate: live.injuryRate } : {}),
         ...(live.difficultyEdge ? { difficultyEdge: live.difficultyEdge } : {}),
+        ...(live.ratingSpread !== undefined ? { ratingSpread: live.ratingSpread } : {}),
         calls: live.calls ?? [],
         controls: live.controls ?? [],
         ...(live.scuffles ? { scuffles:live.scuffles } : {}),
@@ -1818,10 +1819,11 @@ export class MatchScene extends Phaser.Scene {
   }
 
   /**
-   * A called play came off (#825): pull in on the carrier for a beat. A try already
+   * A called play came off (#825): a buzz, and pull in on the carrier for a beat. A try already
    * zooms on its own event. Reduced motion leaves the camera where it is.
    */
   private zoomForCalledPlay(how: 'bust' | 'break' | 'try'): void {
+    haptic('success');
     if (how === 'try' || reducedMotion()) return;
     this.beatZoom = ZOOM_DEFAULT + 1;
     this.zoomTarget = this.viewZoom(this.beatZoom);

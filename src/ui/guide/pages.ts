@@ -23,6 +23,7 @@ import { inlineIqStat } from '../../content/pack';
 import { ATTACK_COACHES, ATTACK_SPECIALITIES, STAFF } from '../../systems/staff';
 import { playsOfFamily } from '../../data/plays';
 import { PLAYS } from '../../match/league/plays';
+import { RENEWAL_FEE_RATE } from '../../data/financeRules';
 import { sponsorReturn } from '../../systems/economy';
 import { matchIncomeTier } from '../../systems/matchIncome';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
@@ -150,7 +151,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Career path',
-        text: 'Season ▸ Fixtures shows your career path beside the ladder: your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional. Once the regular season ends, your finals sit at the top of the fixtures. Your fixtures also show rest weeks, cup dates, finals you can still reach and when events take entries. Find anyone you sold or let go in History ▸ Former players. After a Series win, the path links to your first win in History.',
+        text: 'Season ▸ Fixtures shows your career path beside the ladder: your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional. Once the regular season ends, your finals sit at the top of the fixtures. Your fixtures also show rest weeks, cup dates, finals you can still reach and when events take entries. Find anyone you sold or let go in History ▸ Former players, and the squad behind each league title in History ▸ Trophies. After a Series win, the path links to your first win in History.',
         link: 'ladder',
       },
       {
@@ -207,7 +208,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
           'A signing fee: one year’s wage up front, or a quarter of that for an Academy prospect. A Scout Office takes 10% off the fee per level. The salary then sits on the cap, not the bank, and difficulty does not scale either number.',
           'Releasing a player: a quarter of the salary still to run, and never more than one year’s salary. It is refused when the cash is short. The signing fee is not refunded.',
           `Building and upgrading take cash. ${facilityFees}`,
-          'A renewal costs no cash. The new salary starts when the current deal ends.',
+          `Keeping a player costs a signing-on fee: ${Math.round(RENEWAL_FEE_RATE * 100)}% of the yearly pay he wants, for each season of the new deal. His new salary starts when the current deal ends.`,
         ],
       },
       {
@@ -243,7 +244,9 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Contracts',
         bullets: [
-          'A new signing covers the rest of this season and needs both the cash for the fee and room under the salary cap. You are warned at 8, 4 and 1 weeks, unless a renewal is already queued. When the deal ends he is unsigned unless you have renewed. Renewing queues one new season after this deal, and a second renewal in the same season does nothing. The board does not lend.',
+          'A new signing covers the rest of this season and needs both the cash for the fee and room under the salary cap. You are warned at 8, 4 and 1 weeks, unless a renewal is already queued. When the deal ends he leaves unless you keep him. You can sign him again in the last season of his deal, or on Who stays? once the season is over. The board does not lend.',
+          'Keeping him means picking 1, 2 or 3 seasons and paying the signing-on fee for all of them now. It also needs cap room in every season he signs for. A longer deal costs more today and locks his pay, whether he gets better or fades. You can change or take back a deal in the week you sign it, until you close the game.',
+          'The fee goes up or down with what he thinks of you, and the reasons sit beside the price: his morale, how often you picked him when he was fit, promises kept or broken, long service, titles won together and his attitude. Loyal players take less and money-first players want more. Together the reasons stop at 30% off or 40% on top.',
           'The renewal ask follows his ability now, with a small change for age and potential. It does not move because he is unhappy, and the club’s supporter count does not inflate it. A signed salary stays fixed until that deal ends.',
           'Sell previews a real buying club, its fee and the existing contract before you confirm. The buyer must have cash, squad space and salary-cap room. With no eligible buyer, nothing moves. Release costs the payout shown and is refused when cash is short. Neither action is blocked by squad size.',
         ],

@@ -59,6 +59,7 @@ Status and edit dates below are the values returned at import.
 | [Club loop: three currencies, made by buildings and spent between matches](club-loop-three-currencies-made-by-buildings-and-spent-between-matches.md) | Active | 2026-12-01 |
 | [Every reward and miss says what and why](every-reward-and-miss-says-what-and-why.md) | Active | 2026-12-24 |
 | [Gear (boots, headgear) is unparked as Stage 4 of the club loop](gear-boots-headgear-is-unparked-as-stage-4-of-the-club-loop.md) | Active | 2026-12-01 |
+| [Keeping a player costs a signing-on fee he can argue about](keeping-a-player-costs-a-signing-on-fee-he-can-argue-about.md) | Active | 2026-12-24 |
 | [Launch hosting and tester delivery use Firebase](launch-hosting-and-tester-delivery-use-firebase.md) | Active | 2026-11-07 |
 | [Manual stat-point spending, with a 'spend by focus' button](manual-stat-point-spending-with-a-spend-by-focus-button.md) | Active | 2026-11-10 |
 | [Offloads lean on Strength; Offload King is the specialist trait](offloads-lean-on-strength-offload-king-is-the-specialist-trait.md) | Active | 2026-11-11 |

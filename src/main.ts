@@ -201,6 +201,7 @@ async function boot(): Promise<void> {
   // Developer settings' playtest career (#519): its keys under their own prefix
   // before any save is read, and straight into it, past the title.
   const playtest = bootCareerNamespace();
+  const shortRun = playtest?.preset === 'short-run';
   // Until autosave takes over, discard pending title actions when navigating
   // away and re-read the career list if the browser restores the old page.
   const leaveTitle = (event: PageTransitionEvent) => { if (event.isTrusted) releaseAllSlotWriterLeases(); };
@@ -237,8 +238,10 @@ async function boot(): Promise<void> {
   void startErrorReporting();
   let choice: TitleChoice = firstTitle
     ? await firstTitle
-    : (playtest?.fresh ? { mode: 'new', careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw) } : { mode: 'continue' });
-  const playtestOpening = playtest?.fresh ? choice : undefined;
+    : (playtest?.fresh ? { mode: 'new', careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw),
+      ...(shortRun ? { clubName: 'Short Run XIII', coachName: 'Coach', seed: Date.now() >>> 0, roguelite: true } : {}) } : { mode: 'continue' });
+  // The rough short run starts from an ordinary Roguelite club, not the pinned playtest one.
+  const playtestOpening = playtest?.fresh && !shortRun ? choice : undefined;
   // Rejection is not an empty career: stay at recovery instead of installing defaults.
   let freshGame = false;
   let loading: ReturnType<typeof showLeagueLoading>;
@@ -322,12 +325,12 @@ async function boot(): Promise<void> {
   if (getState().league.clubs.length === 0) initLeague(getState(), choice.colors);
   if (playtest?.fresh) {
     // The preset through the game's own routes; a reload from here resumes it, not a new one.
-    const problems = applyPlaytestPreset();
+    const problems = shortRun ? [] : applyPlaytestPreset();
     if (problems.length) console.warn('nrl-sim: playtest preset', problems);
     save(getState());
     markPlaytestBuilt();
   }
-  if (playtest) announcePlaytest();
+  if (playtest && !shortRun) announcePlaytest();
   // #450: anonymous analytics, from here on (never before the title is done). Off without
   // a token and in dev, tests, the lab and Labs (the guard is read again here); the SDK
   // comes in its own chunk once the page is idle (usually already, from the title), and
@@ -652,6 +655,12 @@ async function boot(): Promise<void> {
   // Hand off immediately to an interactive dialog. An ordinary Continue
   // keeps the loader over the empty dock until the first grounds render.
   if (trialOver(getState())) { loading.remove(); openTrialOver(); return; }
+  if (shortRun) {
+    const { startShortRun } = await import('./labs/shortRun/screen');
+    await startShortRun();
+    loading.remove();
+    return;
+  }
   if (getState().sacked) { loading.remove(); return; }
   if (leagueChoiceRequired(getState())) {
     loading.remove();
