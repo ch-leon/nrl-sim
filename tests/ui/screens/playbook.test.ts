@@ -242,8 +242,8 @@ describe('the half-time card’s read-only line and the words', () => {
 
   it('fit lines name each man against the need; when lines read the catalogue', () => {
     const nine = Array.from({ length: 9 }, (_, i) => ({ name: `Man Number${i}`, footyIQ: 55 }));
-    expect(playFitLine(PLAYS_BY_ID['block-play'], nine)).toBe('Needs: Number5 55/58 ⚠ · Number7 55/50 ✓ · Number8 55/52 ✓');
-    expect(playFitShort(PLAYS_BY_ID['block-play'], nine)).toEqual({ ok: false, text: '⚠ Number5 55/58' });
+    expect(playFitLine(PLAYS_BY_ID['block-play'], nine)).toBe('Needs: Number5 55/50 ✓ · Number7 55/42 ✓ · Number8 55/44 ✓');
+    expect(playFitShort(PLAYS_BY_ID['second-man'], nine)).toEqual({ ok: false, text: '⚠ Number5 55/60' });
     expect(playFitShort(PLAYS_BY_ID['inside-ball'], nine)).toEqual({ ok: true, text: '✓ IQ' });
     expect(playWhenLine(PLAYS_BY_ID['block-play'])).toBe('Tackles 1–3 · your half to their half');
     expect(playWhenLine(PLAYS_BY_ID['short-side-raid'])).toBe('Tackles 1–3 · anywhere but your 20 · down the short side');

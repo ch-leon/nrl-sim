@@ -83,6 +83,10 @@ class PlaySim extends LiveSim {
   get attackDir(): 1 | -1 {
     return this.dir;
   }
+  /** Who a kick in the air is aimed at. */
+  kickedTo(): Player | null {
+    return this.ball.kind === 'flight' && this.ball.via === 'kick' && this.ball.receiver !== null ? this.players[this.ball.receiver]! : null;
+  }
   get kickPending(): boolean {
     return this.pendingKick !== null;
   }
@@ -255,7 +259,7 @@ describe('the launch and the script (plan §3.3)', () => {
 
   it('a caller ten short breaks down on a roll where one whose needs are met does not, and tucks it', () => {
     // The same forced roll at every launch: 0.2 is under the ten-short odds and over the met ones.
-    const shortSim = new PlaySim(flat(['block-play'], { positionStats: { halfback: { footyIQ: 48 } } }), A, 1);
+    const shortSim = new PlaySim(flat(['block-play'], { positionStats: { halfback: { footyIQ: 40 } } }), A, 1);
     shortSim.force = 0.2;
     const bd = until(shortSim, (e) => e.kind === 'play-breaks-down');
     expect(bd).not.toBeNull();
@@ -272,6 +276,30 @@ describe('the launch and the script (plan §3.3)', () => {
     expect(until(metSim, (e) => e.kind === 'play-breaks-down')).toBeNull();
     expect(metSim.plays('home', 'launched')).toBeGreaterThan(3);
     expect(metSim.plays('home', 'brokeDown')).toBe(0);
+  }, 60_000);
+
+  it('a rolled intercept is thrown to a defender, late if nobody can get there yet (#1818)', () => {
+    let rolled = 0, picked = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const sim = new PlaySim(flat(['block-play', 'second-man']), A, seed);
+      sim.force = 0; // Every launch rolls the intercept.
+      while (!sim.finished) sim.step();
+      rolled += sim.plays('home', 'launched');
+      picked += sim.plays('home', 'intercepted');
+    }
+    expect(rolled).toBeGreaterThan(20);
+    expect(picked / rolled).toBeGreaterThanOrEqual(0.8);
+  }, 60_000);
+
+  it('a badly botched kick play goes straight to one of theirs (#1818)', () => {
+    const sim = new PlaySim(flat(['chip-chase']), A, 1);
+    sim.force = 0;
+    const bd = until(sim, (e) => e.kind === 'play-breaks-down');
+    expect(bd?.text).toMatch(/kicks it straight to A /);
+    const struck = until(sim, (e) => e.kind === 'kick');
+    expect(struck?.side).toBe('home');
+    const to = sim.kickedTo();
+    expect(to?.side).toBe('away');
   }, 60_000);
 
   it('an intercept flies to the lane defender', () => {

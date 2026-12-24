@@ -352,12 +352,21 @@ export abstract class LivePlay extends LiveKicks {
     if (h.decided || (!scrumRelease && (nearD >= LIVE.engageM || this.tick - h.catchTick < LIVE.passCooldown))) return 'carry';
     h.decided = true;
     if (s.outcome !== 'ok') {
+      if (s.outcome === 'intercept' && play.kick) {
+        this.mishitKick(h, play.kick);
+        return 'done';
+      }
       const toward = this.playTarget(s);
-      if (s.outcome === 'intercept' && toward && this.interceptThrow(h, toward)) {
+      if (s.outcome === 'intercept' && toward && this.interceptThrow(h, toward, !s.fromScrum)) {
         this.recordWingRelease(h, toward);
         // A penalty or scrum called back before the throw stops the play instead.
         this.dropPlay(this.thrownToDefence(s) ? 'intercepted' : 'fellApart');
         return 'done';
+      }
+      // Nobody can get to it yet: he holds on and throws it late, into the line.
+      if (s.outcome === 'intercept' && toward && !s.fromScrum) {
+        h.decided = false;
+        return 'carry';
       }
       this.breakDown(h);
       return 'carry';
@@ -381,6 +390,22 @@ export abstract class LivePlay extends LiveKicks {
     // A cut-out the lane defender read: the script runs on to his catch, as it always has.
     if (this.thrownToDefence(s)) this.countEnding(s, 'intercepted');
     return 'done';
+  }
+
+  /** A kick play's bad botch: he strikes it, but straight to the defender nearest where it was going, with no chaser's edge. */
+  private mishitKick(h: Player, choice: 'chip' | 'cross-field'): void {
+    this.kickCall = choice;
+    const kick = this.planKick(h, choice);
+    const taker = this.side(other(h.side))
+      .filter((d) => this.onField(d) && !this.locked(d))
+      .sort((a, b) => dist(a.body.pos, kick.to) - dist(b.body.pos, kick.to))[0];
+    if (taker) {
+      kick.to = { ...taker.body.pos };
+      kick.receiver = this.indexOf(taker);
+    }
+    this.pendingKick = kick;
+    this.lock(h, 'kick', LIVE.kickLockTicks);
+    this.breakDown(h, taker);
   }
 
   /** The play's lead man takes the nearest free defender in front of him along as the last pass goes. */

@@ -158,19 +158,22 @@ export abstract class LiveContact extends LivePenalties {
 
   /**
    * A set play's botched pass picked off (#326): thrown toward `toward` and
-   * read, it flies to the defender in the lane. False, with nothing thrown,
-   * when nobody is in the lane (then it is a breakdown).
+   * read, it flies to the defender in the lane, or, with `reach`, to the
+   * nearest one who can get to it. False, with nothing thrown, when nobody
+   * can (then it is a breakdown).
    */
-  protected interceptThrow(from: Player, toward: Player): boolean {
+  protected interceptThrow(from: Player, toward: Player, reach = false): boolean {
     const lead = this.leadPoint(from, toward, dist(from.body.pos, toward.body.pos) / PASS_SPEED);
-    const thief = this.laneDefender(from.body.pos, lead, from.side);
-    if (!thief) return false;
+    const lane = this.laneDefender(from.body.pos, lead, from.side);
+    const read = lane ? { thief: lane, at: lane.body.pos } : reach ? this.reachDefender(from.body.pos, lead, from.side) : null;
+    if (!read) return false;
+    const { thief, at } = read;
     const forward = this.forwardAtRelease(from, toward);
     if (forward && (this.recallAdvantage() || this.recallErrorAdvantage())) return true;
     this.offloadReceiver = null;
     this.spillExtra = 0;
     this.interceptTrait = undefined;
-    this.ball = passFlight(from.body.pos, { ...thief.body.pos }, this.tick, this.indexOf(thief));
+    this.ball = passFlight(from.body.pos, at, this.tick, this.indexOf(thief));
     from.pose = 'pass';
     from.poseUntil = this.tick + LIVE.passPoseTicks;
     from.catchTick = this.tick;
@@ -218,6 +221,28 @@ export abstract class LiveContact extends LivePenalties {
       if (off < bd) {
         bd = off;
         best = d;
+      }
+    }
+    return best;
+  }
+
+  /** The nearest defender who can get to a pass thrown his way off its line, and where he meets it. */
+  private reachDefender(from: Vec, to: Vec, side: Side): { thief: Player; at: Vec } | null {
+    const seg = sub(to, from);
+    const len = Math.hypot(seg.x, seg.y);
+    if (len < 1) return null;
+    let best: { thief: Player; at: Vec } | null = null;
+    let bd = Infinity;
+    for (const d of this.side(other(side))) {
+      if (!this.onField(d) || this.locked(d) || this.retreatLine(d) !== null) continue;
+      const u = clamp(dot(sub(d.body.pos, from), seg) / (len * len), 0.15, 0.95);
+      const onLine = add(from, scale(seg, u));
+      const off = dist(d.body.pos, onLine);
+      const at = add(onLine, scale(sub(d.body.pos, onLine), Math.min(1, LIVE.laneM / off)));
+      const run = runOn(0, d.body.accel, d.body.maxSpeed, dist(from, at) / PASS_SPEED);
+      if (off - LIVE.laneM <= run + LIVE.catchReach && off < bd) {
+        bd = off;
+        best = { thief: d, at };
       }
     }
     return best;
