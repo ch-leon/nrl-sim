@@ -353,6 +353,30 @@ export async function openNav(page, id) {
   await page.locator(`.nrl-nav-sheet [data-screen="${id}"]`).tap();
 }
 
+/**
+ * Close whichever of the welcome card and the tutorial a League career opened with, once it has loaded or a league is
+ * confirmed. Each is up by then or not coming, so one that is up is waited on: a slow runner can need seconds to take
+ * the tap, and a welcome card left open covers the dock.
+ */
+export async function skipGuidance(page) {
+  await page.locator('[data-nrl-league-loading]').waitFor({ state: 'detached' });
+  for (const [card, close] of [['[data-expansion-intro]', '[data-expansion-work]'], ['.nrl-tutorial', '.nrl-tutorial-skip']]) {
+    if (!(await page.locator(card).count())) continue;
+    await page.locator(close).tap();
+    await page.locator(card).waitFor({ state: 'detached' });
+  }
+}
+
+/**
+ * Change the screen's size and wait for the game's canvas to follow. Behind a sheet on a busy runner it can keep the old
+ * size for seconds, and until then a smaller screen's page measures as wide as the old one.
+ */
+export async function resizeScreen(page, size) {
+  await page.setViewportSize(size);
+  await page.waitForFunction(({ width }) => innerWidth === width
+    && Math.abs(document.querySelector('#game-root canvas').getBoundingClientRect().width - width) <= 1, size);
+}
+
 /** Its dock tab, if it has one showing: true when tapped. */
 async function dockTab(page, id) {
   const direct = page.locator(`.nrl-nav > .nrl-btn[data-screen="${id}"]`);
