@@ -487,10 +487,12 @@ describe('measuring and reporting', () => {
     // Revision 43 changes plays-on-hard from 8-8:149:a01ba393ceb46d2e.
     // Revision 48 (dummy-half cover, #1762) re-pins both; were 10-6:166:77773a56cddbf2ae and 0-16:166:0516cec286eed127.
     // Revision 51 (kick-off and drop-out chase) re-pins both; were 20-7:167:3390390109b132a1 and 10-0:195:e0aaec0b44ded333.
-    { name: 'plays-on', aiCoach: false, expected: '0-16:153:ef1a5c4d0d9bc529', beforeLines: '6-0:158:83093ab3193ab134', beforeScrums: '0-0:148:6cb3adb47355ad51', shiftOff: '6-0:149:d9681f7bf5670fb2', beforeAdvantage: '0-0:141:fda5337fbb712425', clockOff: '0-6:138:45572dfeb7a225d1', impactOff: '0-6:133:bb5c0142e24364b4', standsOff: '0-6:133:bb5c0142e24364b4', beforeReturns: '4-10:155:79024e6ce6d03277' },
+    // Revision 52 (#1814: plays get time to finish, and launch in reach) re-pins both; were 0-16:153:ef1a5c4d0d9bc529
+    // and 7-0:182:599a959ba6767ac1. The historical replays put the old rules back.
+    { name: 'plays-on', aiCoach: false, expected: '0-14:130:7985e4e688ceb3d5', beforeLines: '6-0:158:83093ab3193ab134', beforeScrums: '0-0:148:6cb3adb47355ad51', shiftOff: '6-0:149:d9681f7bf5670fb2', beforeAdvantage: '0-0:141:fda5337fbb712425', clockOff: '0-6:138:45572dfeb7a225d1', impactOff: '0-6:133:bb5c0142e24364b4', standsOff: '0-6:133:bb5c0142e24364b4', beforeReturns: '4-10:155:79024e6ce6d03277' },
     // Revision 33 changes the late short kick-off's chase. The Hard match was 8-0:164:ef22df585d1de571.
     // Revision 45 keeps in-goal pickups live. Hard was 0-6:162:18817c5a46d08ebe.
-    { name: 'plays-on-hard', aiCoach: true, expected: '7-0:182:599a959ba6767ac1', beforeLines: '8-0:174:263d152ac3ccbd2f', beforeScrums: '10-12:159:9237577aa9e1009f', shiftOff: '0-1:127:4657084cf21aa913', beforeAdvantage: '0-1:127:4657084cf21aa913', clockOff: '0-10:160:c9c6855002de5af6', impactOff: '0-10:160:c9c6855002de5af6', standsOff: '0-10:148:ee54e8d79a90e3cf' },
+    { name: 'plays-on-hard', aiCoach: true, expected: '4-0:175:c201413bc30c062c', beforeLines: '8-0:174:263d152ac3ccbd2f', beforeScrums: '10-12:159:9237577aa9e1009f', shiftOff: '0-1:127:4657084cf21aa913', beforeAdvantage: '0-1:127:4657084cf21aa913', clockOff: '0-10:160:c9c6855002de5af6', impactOff: '0-10:160:c9c6855002de5af6', standsOff: '0-10:148:ee54e8d79a90e3cf' },
   ])('pins $name: an even Balanced / Slide match with set plays (seed 1)', async ({ aiCoach, expected, beforeLines, beforeScrums, shiftOff, beforeAdvantage, clockOff, impactOff, standsOff, beforeReturns }) => {
     const home = { ...sideSheet('H', { rating: 60 }), plays: ['block-play' as const, 'cut-out-winger' as const, 'kick-pass' as const] };
     const replay = () => liveFingerprint(new LiveSim(home, sideSheet('A', { rating: 60 }), 1, aiCoach ? { aiCoach: ['home'] } : {}));

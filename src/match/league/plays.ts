@@ -75,8 +75,14 @@ export const PLAYS = {
   reachM: 14,
   /** Decoys run at a line this many metres ahead of the caller. */
   decoyLeadM: 2,
-  /** A play left unfinished this long (ticks) is over. */
-  scriptTicks: 60,
+  /** A play launched from the play-the-ball or a tap and left unfinished this long (ticks) is over. */
+  scriptTicks: 120,
+  /** The same for a play off a scrum, Posts charge and the other specials, which finish in half the time. */
+  scrumScriptTicks: 60,
+  /** From the play-the-ball or a tap, each man may be this far (metres) past his pass's reach of the man before him at the launch: he makes it up while the ball gets there. */
+  launchSlackM: 4,
+  /** 1 = with a play coming, a runner out of reach closes up during the ruck; 0 = he holds his line. */
+  closeUp: 1,
   /** The half's own calls from the three: not the same play again for this many sets, and at most this many a half. */
   auto: { cooldownSets: 2, perHalf: 4 },
   /** The Razzle coach needs this much reputation (phase 2). */

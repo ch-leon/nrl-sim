@@ -260,8 +260,12 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     }
   }
 
-  /** Read the same play and available runners as launch does, without a roll or a change of state. */
-  protected playAtLaunch(from: PlayFrom, launcher: Player, ahead: 0 | 1 = 0) {
+  /**
+   * Read the same play and available runners as launch does, without a roll or a change of state.
+   * `inReach` false asks what the side is lining up for: the men who still have ground to make up
+   * for the ball to find them are no reason to say no.
+   */
+  protected playAtLaunch(from: PlayFrom, launcher: Player, ahead: 0 | 1 = 0, inReach = true) {
     const side = this.attacking;
     const scrum = from === 'scrum' && this.phase.kind === 'scrum' ? this.phase : null;
     if (from === 'scrum' && (!scrum || scrum.stage !== 'fed' || scrum.winner !== side
@@ -271,25 +275,20 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     const facts = this.playFacts(side, from, ahead);
     const pending = this.pendingPlay[side];
     let id: PlayId | null = null;
-    if (pending) id = list.includes(pending) && playWhen(PLAYS_BY_ID[pending], facts) === null ? pending : null;
+    const reaches = (id: PlayId) => scrum !== null || !inReach || this.playInReach(id, launcher);
+    if (pending) id = list.includes(pending) && playWhen(PLAYS_BY_ID[pending], facts) === null && reaches(pending) ? pending : null;
     else if (!this.playUsed[side]) {
       const used = this.autoUsed[side];
       const usage = used.half === this.half ? used : { ...used, launched: 0 };
       const set = this.sets[side];
       // With a set platform, look for a shift before calling a solo scrum move.
       if (scrum) id = pickAutoPlay(list.filter(id => PLAYS_BY_ID[id].script.length > 1), facts, usage, set);
-      id ??= pickAutoPlay(list, facts, usage, set);
+      id ??= pickAutoPlay(list.filter(reaches), facts, usage, set);
     }
     if (!id) return null;
     const play = PLAYS_BY_ID[id];
     const b = scrum?.spot ?? this.ballPos();
-    // Which edge: the short (near) side, the open side, or the overlap.
-    const near: 1 | -1 = b.y < MID_Y ? -1 : 1;
-    let ySign: 1 | -1 = play.when.side === 'short' || play.when.side === 'near' ? near : (-near as 1 | -1);
-    if (play.when.side === 'overlap') {
-      const o = this.overlapSide(launcher);
-      if (o !== 0) ySign = o;
-    }
+    const ySign = this.playWay(play, b.y, launcher);
     const edge: Edge = ySign < 0 ? 'left' : 'right';
     const slots = scrum ? this.scrumSlots(scrum, play)! : undefined;
     const runner = (who: RoleRef) => this.at(side, slots?.get(who) ?? roleSlot(who, edge));
@@ -298,6 +297,25 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     if (men.some((p) => !this.onField(p) || (p !== launcher && this.locked(p)))) return null;
     const decoys = play.decoys.map(d => ({ idx: this.indexOf(runner(d.to)), latM: d.latM }));
     return { id, play, pending, b, edge, ySign, men, slots, decoys };
+  }
+
+  /** Which way a play runs from a ball at `y`: the short (near) side, the open side, or the overlap. */
+  private playWay(play: Play, y: number, launcher: Player): 1 | -1 {
+    const near: 1 | -1 = y < MID_Y ? -1 : 1;
+    if (play.when.side === 'overlap') {
+      const o = this.overlapSide(launcher);
+      if (o !== 0) return o;
+    }
+    return play.when.side === 'short' || play.when.side === 'near' ? near : (-near as 1 | -1);
+  }
+
+  /** Every man after the caller is close enough to the man before him for the ball to get there (`launchSlackM`). */
+  private playInReach(id: PlayId, launcher: Player): boolean {
+    const play = PLAYS_BY_ID[id];
+    const edge: Edge = this.playWay(play, this.ballPos().y, launcher) < 0 ? 'left' : 'right';
+    const men = play.script.map(s => this.at(launcher.side, roleSlot(s.to, edge)));
+    const reach = (play.reachM ?? PLAYS.reachM) + PLAYS.launchSlackM;
+    return men.every((p, k) => k === 0 || dist(p.body.pos, men[k - 1]!.body.pos) <= reach);
   }
 
   /**
@@ -346,7 +364,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
       bonusFor: -1,
       bonusUsed: false,
       fromScrum: from === 'scrum',
-      until: this.tick + PLAYS.scriptTicks,
+      until: this.tick + (from === 'scrum' ? PLAYS.scrumScriptTicks : PLAYS.scriptTicks),
     };
     if (caller !== launcher) this.pass(launcher, caller, 0, 0);
     else {
@@ -1005,7 +1023,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
       bonus: playBonus(play, this.tactics[side].attack, this.planFit[side].attack),
       bonusFor: -1,
       bonusUsed: false,
-      until: this.tick + PLAYS.scriptTicks,
+      until: this.tick + PLAYS.scrumScriptTicks,
       ...(special ? { special: { id: special.id, byCoach: special.byCoach, settled: false } } : {}),
     };
     if (caller !== launcher) this.pass(launcher, caller, 0, by === 'star' ? undefined : 0);
