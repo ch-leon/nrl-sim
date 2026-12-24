@@ -17,6 +17,7 @@ import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { playersWithSpendablePoints } from '../../systems/training';
 import { ensurePlayerTableStyles, fitChips, posShort, tableRow, traitChips, whoCell } from '../playerTable';
 import { openRecruitScreen } from './recruit';
+import { openSpendPointsScreen, type SpendOrigin } from './spendPoints';
 import { fitnessPct, openPlayerPage, positionLabel, squadNumbers } from './player';
 import { capTotals, contractActionView } from '../../systems/cap';
 import { careerActionClock } from '../../core/season';
@@ -91,15 +92,16 @@ export function squadViewSeg(selected: SquadView): HTMLElement {
   return el('div', { class: 'nrl-camp-tools' }, campButton(), seg.el);
 }
 
-export function squadPointsButton(view: SquadView | 'pitch'): HTMLButtonElement {
-  return button('', () => openSquadRoster(view === 'pitch' ? 'cards' : view, true),
+/** Opens every player with points on one screen. ◂ there goes back to `from`, or to Squad. */
+export function squadPointsButton(from?: SpendOrigin): HTMLButtonElement {
+  return button('', () => openSpendPointsScreen(from),
     { class: 'nrl-btn-outline nrl-squad-points-filter' });
 }
 
 export function showSquadPoints(btn: HTMLButtonElement, players: number): void {
   btn.hidden = players === 0;
   btn.textContent = `Stat points (${players})`;
-  btn.setAttribute('aria-label', `Show ${players} player${players === 1 ? '' : 's'} with stat points to spend`);
+  btn.setAttribute('aria-label', `Spend stat points: ${players} player${players === 1 ? '' : 's'}`);
 }
 
 export function squadPointBadge(points: number): HTMLElement {
@@ -155,7 +157,7 @@ const SORTS: readonly PopItem<SortKey>[] = [
 ];
 
 /** Return a sorted copy of the squad by the given key. Stable within groups. */
-function sortSquad(squad: readonly Player[], key: SortKey): Player[] {
+export function sortSquad(squad: readonly Player[], key: SortKey): Player[] {
   const out = squad.slice();
   if (key === 'rating') out.sort((a, b) => overallRating(b) - overallRating(a));
   else if (key === 'fitness') out.sort((a, b) => fitnessPct(b) - fitnessPct(a) || overallRating(b) - overallRating(a));
@@ -187,7 +189,7 @@ const LIST_GROUPS: readonly { group: PositionGroup; label: string }[] = [
   { group: 'outside-backs', label: 'Outside backs' },
 ];
 /** A stat's column head (SuperCOOKED 31). */
-const STAT_HEAD: Readonly<Record<keyof PlayerStats, string>> = { speed: 'Spd', strength: 'Str', stamina: 'Sta', handling: 'Hnd', kicking: 'Kck', footyIQ: 'IQ' };
+export const STAT_HEAD: Readonly<Record<keyof PlayerStats, string>> = { speed: 'Spd', strength: 'Str', stamina: 'Sta', handling: 'Hnd', kicking: 'Kck', footyIQ: 'IQ' };
 
 /** Open the requested view or the coach's device preference. */
 export function openSquadScreen(view: SquadView = squadViewPref.read()): void {
@@ -239,18 +241,16 @@ function squadPlayerCard(
  * group by position, rating, fitness or age. A row opens the player's page, where the
  * deals live (#336). Re-renders on 'state:changed'.
  */
-function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
+function openSquadRoster(view: 'cards' | 'list'): void {
   const cards = view === 'cards';
-  const restoreSquad = () => openSquadRoster(view, pointsOnly);
+  const restoreSquad = () => openSquadRoster(view);
   ensurePlayerTableStyles();
   ensurePartsStyles();
   if (cards) ensureCardPartStyles();
 
   const list = el('div', { class: `nrl-grid-body ${cards ? 'nrl-squad-card-list' : 'nrl-squad-list'}` });
   if (!cards) hintScroll(list); // four whole rows of twenty looked like the squad (#610)
-  const points = pointsOnly
-    ? button('All players', () => openSquadRoster(view), { class: 'nrl-btn-outline nrl-squad-points-filter' })
-    : squadPointsButton(view);
+  const points = squadPointsButton();
   const summary = el('span', { class: 'nrl-squad-summary-copy' });
   const sub = el('div', { class: 'nrl-screen-sub nrl-squad-summary' }, points, summary);
 
@@ -272,25 +272,20 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
     if (mission) list.append(miniMissionComparison(mission, { label:'Squad', back:restoreSquad }));
     const eligible = playersWithSpendablePoints(s);
     const pointsByPlayer = new Map(eligible.map(p => [p.id, p.unspentPoints ?? 0]));
-    if (pointsOnly) {
-      summary.textContent = `${eligible.length} with stat points to spend`;
-      sub.title = summary.textContent;
-    } else {
-      showSquadPoints(points, eligible.length);
-      const fit = s.squad.filter((p) => p.injuredWeeks <= 0 && (p.suspendedWeeks ?? 0) <= 0).length;
-      const out = s.squad.length - fit;
-      // Wages sit on the salary cap, not the cash (as Finance says), so the line is the cap used (#1647).
-      const cap = capTotals(s.squad, s.capAccount, careerActionClock(s).season);
-      summary.replaceChildren(`${s.squad.length} players · `,
-        el('span', { class: 'nrl-pos', text: `${fit} fit` }),
-        ...(out ? [' · ', el('span', { class: 'nrl-squad-out', text: `${out} out` })] : []),
-        ` · ${squadCapText(cap.current, cap.cap)}`);
-      sub.title = `${s.squad.length} players: ${fit} fit, ${out} injured or banned · ${squadCapText(cap.current, cap.cap)}. Wages sit on the salary cap, not your cash.`;
-    }
+    showSquadPoints(points, eligible.length);
+    const fit = s.squad.filter((p) => p.injuredWeeks <= 0 && (p.suspendedWeeks ?? 0) <= 0).length;
+    const out = s.squad.length - fit;
+    // Wages sit on the salary cap, not the cash (as Finance says), so the line is the cap used (#1647).
+    const cap = capTotals(s.squad, s.capAccount, careerActionClock(s).season);
+    summary.replaceChildren(`${s.squad.length} players · `,
+      el('span', { class: 'nrl-pos', text: `${fit} fit` }),
+      ...(out ? [' · ', el('span', { class: 'nrl-squad-out', text: `${out} out` })] : []),
+      ` · ${squadCapText(cap.current, cap.cap)}`);
+    sub.title = `${s.squad.length} players: ${fit} fit, ${out} injured or banned · ${squadCapText(cap.current, cap.cap)}. Wages sit on the salary cap, not your cash.`;
 
-    const players = pointsOnly ? eligible : s.squad;
+    const players = s.squad;
     if (players.length === 0) {
-      list.appendChild(el('div', { class: 'nrl-screen-empty', text: pointsOnly ? 'No players have stat points to spend.' : 'Your squad is empty.' }));
+      list.appendChild(el('div', { class: 'nrl-screen-empty', text: 'Your squad is empty.' }));
       fitted = list.clientWidth;
       return;
     }

@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 What's in the game, with the PR that added each.
 
@@ -72,6 +72,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Spend stat points without the runaround.** **Stat points** in Squad and Lineup, and the link after a week's level-ups, now open one screen with every player who has a point and his four stats beside him. One tap spends a point, so eight players take 11 taps instead of 35. Undo takes back a mis-tap, and Auto-spend rest leaves what's left to your training focus. Tap a name for the player's page. [Week-start spec](../specs/week-start.md#changes)
 - **Feel the BIFF.** On Android phones a punch you land gives one buzz and one you cop gives two. Blocks are a light tick, heavies and counters hit hardest, and a man going down gets the longest of the lot. Misses stay quiet. Settings ▸ Vibration turns it off, and it stays off with reduced motion. The fight itself is unchanged. [#1804](https://github.com/ch-leon/nrl-sim/issues/1804)
 - **The kicking side chases kick-offs.** On every kick-off and goal-line drop-out, the kicking side no longer runs to its spots and waits for the catch. While the ball is in the air, everyone except the fullback runs up to the line 10 m short of where it comes down, closing in on the catch as it falls. They arrive as it lands but don't contest it, unless the kick was a Short, whose chasers still go all the way for the ball. The catcher's two nearest teammates come in behind him to support instead of waiting in shape. A match parked before this update restarts from its kick-off. [#1796](https://github.com/ch-leon/nrl-sim/pull/1796) · [Coach calls](../specs/coach-calls.md)
 - **Real sounds.** Every computer-generated beep and hiss is gone. The crowd is a real football ground that lifts as you near the line and erupts when you score, groans when you concede and lets you know when your kicker shanks one. The whistle is a whistle, the hooter is an arena horn, and tackles sound like bodies hitting the deck, with several takes so they don't repeat. All free (CC0) recordings: [audio credits](../audio-credits.md). A kick taken on the full thuds into the catcher's hands. It also fixes a blast of full-volume crowd at the start of every match, and a burst of crowd hiss each time a kick was caught. [#635](https://github.com/ch-leon/nrl-sim/issues/635)
@@ -389,7 +390,7 @@ What's in the game, with the PR that added each.
   squeezed up, 6m apart, and the 40/20 is back on (kick it from behind your 40, find touch
   inside their 20). A ball that goes dead restarts on the 20. Developer settings ›
   Experiments still offers 100m and 80m; a browser that picked 100m keeps it.
-- **Find players with stat points.** The numbered Squad badge fits inside the tab and counts players who can spend points. Pitch, Cards and List mark each of those players, and **Stat points** shows them together. [Week-start spec](../specs/week-start.md#changes)
+- **Find players with stat points.** The numbered Squad badge fits inside the tab and counts players who can spend points. Pitch, Cards and List mark each of those players, and **Stat points** lists them together. [Week-start spec](../specs/week-start.md#changes)
 - **Chasing late.** A side behind in the last 90 seconds now throws the kitchen sink at it:
   the halves chip and chase from anywhere, the forwards look for the offload, the ball goes
   wide, the kick-off goes short, and they tap and run rather than take a two that won't
