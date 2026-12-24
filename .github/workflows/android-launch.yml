@@ -23,11 +23,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: main-default, ref: eb009978842c298f92b17610d0049f749a6353bb, gpu: swiftshader_indirect }
           - { name: main-swangle, ref: eb009978842c298f92b17610d0049f749a6353bb, gpu: swangle_indirect }
-          - { name: before-title-art, ref: 17d4cb4fcefde314cb1bb592086cc90239920590, gpu: swiftshader_indirect }
-          - { name: title-art, ref: f88d5ef5792c1c83c51bce8b0fa60dfb7e706a98, gpu: swiftshader_indirect }
-          - { name: before-grounds, ref: 4c7b82d432c35b10a54bfa17cfeeb134e8823d78, gpu: swiftshader_indirect }
+          - { name: control-20dec, ref: 68bc6629abb6d2626290a07c4f915dfb46d5683a, gpu: swiftshader_indirect }
+          - { name: grounds-setup, ref: dbaee208db7c254d84d5515dfe571946664be95b, gpu: swiftshader_indirect }
+          - { name: dialogs, ref: 4ba4fe161cce123405836dac7c81690d1430b88d, gpu: swiftshader_indirect }
+          - { name: main-default, ref: eb009978842c298f92b17610d0049f749a6353bb, gpu: swiftshader_indirect }
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -55,6 +55,7 @@ jobs:
           ./android/gradlew -p android testDebugUnitTest assembleDebug assembleDebugAndroidTest
       - name: Write the diagnostic script
         run: |
+          which convert || (sudo apt-get update -qq; sudo apt-get install -y -qq imagemagick >/dev/null)
           sudo chown "$(id -u)" /dev/kvm
           sudo sysctl -w kernel.core_pattern=/tmp/core.%e.%p
           cat > /tmp/diag.sh <<'EOF'
@@ -80,13 +81,14 @@ jobs:
         if: always()
         run: |
           cat /tmp/exit.txt || true
-          echo "--- memory"; awk 'NR%3==0' /tmp/mem.txt | tail -60 || true
-          echo "--- kernel"; sudo dmesg | grep -iE "segfault|oom|killed|trap|qemu|fault" | tail -20 || true
-          echo "--- app"; grep -iE "chromium|Capacitor|FATAL|crash|Fatal signal|RenderProcess|lowmemorykiller|cr_|straightcooked|gles|gralloc|emuglGL" /tmp/logcat.txt | cut -c1-260 | tail -250 || true
-          echo "--- last lines"; tail -80 /tmp/logcat.txt | cut -c1-260 || true
-          ls -la /tmp/core* /tmp/android-runner /tmp/shot* || true
+          echo "--- kernel"; sudo dmesg | grep -E "segfault|oom|Killed" | tail -5 || true
+          echo "--- app"; P=$(grep -oE "Starting BridgeActivity|Capacitor\( *[0-9]+" /tmp/logcat.txt | grep -oE "[0-9]+" | head -1)
+          grep -E "\( *$P\)|sandboxed_process|onSurface|Displayed" /tmp/logcat.txt | grep -vE "cr_|Registering plugin" | cut -c1-300 | tail -160 || true
+          tail -1 /tmp/logcat.txt
+          echo "--- shots"; ls -la /tmp/shot* | tail -12
+          for s in $(find /tmp -maxdepth 1 -name 'shot-*' -size +8k | sort | tail -4); do convert "$s" -resize 320x320 -quality 55 /tmp/s.jpg 2>/dev/null || python3 -c "import sys" ; echo "SHOT $s"; base64 -w 4000 /tmp/s.jpg | sed 's/^/B64 /'; done || true
           C=$(sudo ls /tmp/core* 2>/dev/null | head -1)
-          if [ -n "$C" ]; then sudo apt-get install -y gdb >/dev/null; sudo gdb -batch -ex "bt 40" -ex "info sharedlibrary" "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64-headless" "$C" 2>&1 | grep -v "^\[New LWP" | tail -120; fi
+          if [ -n "$C" ]; then sudo apt-get install -y gdb >/dev/null 2>&1; sudo gdb -batch -ex "info registers" -ex "x/60i \$pc-120" -ex "x/80gx \$sp" -ex "thread apply all bt 12" "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64-headless" "$C" 2>&1 | grep -vE "New LWP|file-backed" | grep -aE -A0 "" | head -700; fi
       - name: Verify the launch test actually ran
         shell: python
         run: |
