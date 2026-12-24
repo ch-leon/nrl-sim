@@ -325,11 +325,11 @@ function buildTrophies(state: GameState): HTMLElement {
 }
 
 /** The club's old players still in the game, each opening his page at his club today (#578), then the retired. */
-function buildOldPlayers(state: GameState): HTMLElement {
+function buildOldPlayers(state: GameState, onPageClosed: (playerId: string) => void): HTMLElement {
   const left = { transfer: 'Sold', release: 'Released', expiry: 'Contract ended', retirement: 'Retired' } as const;
   const rows = formerPlayers(state).map(({ player: p, club, left: spell, fee }) => el('button', {
     class: 'nrl-history-old', attrs: { type: 'button', 'data-former-player': p.id },
-    onClick: () => openPlayerPage(p, club ? { kind: 'rival', club } : { kind: 'freeAgent' }, { backLabel: 'Old players' }),
+    onClick: () => openPlayerPage(p, club ? { kind: 'rival', club } : { kind: 'freeAgent' }, { backLabel: 'Old players', onClose: () => onPageClosed(p.id) }),
   },
   el('strong', { text: p.name }),
   el('span', { class: 'nrl-history-old-club', text: `${club?.name ?? 'Free agent'} ▸` }),
@@ -344,12 +344,19 @@ function buildOldPlayers(state: GameState): HTMLElement {
 /** Open the History sheet (3l): past seasons from GameState.history, and the club's records. */
 export function openHistoryScreen(seriesSeason?: number): HTMLElement {
   ensureHistoryStyles();
-  const state = getState();
+  let state = getState();
   if (seriesSeason !== undefined) historyView = 'trophies';
   const body = el('div', { class: 'nrl-history-body' });
-  const views = { seasons: buildSeasonsTable, records: buildRecords, players: buildOldPlayers, trophies: buildTrophies };
+  const views = { seasons: buildSeasonsTable, records: buildRecords, players: (s: GameState) => buildOldPlayers(s, pageClosed), trophies: buildTrophies };
   let tools: HTMLElement | null = null;
   const render = (): void => { body.replaceChildren(...(tools ? [tools] : []), views[historyView](state)); };
+  // A signing, release or rename on his page: draw the list from the career as it is now.
+  const pageClosed = (playerId: string): void => {
+    if (!body.isConnected || state === getState()) return;
+    state = getState();
+    render();
+    (body.querySelector<HTMLElement>(`[data-former-player="${playerId}"]`) ?? seg.buttons.get(historyView))?.focus({ preventScroll: true });
+  };
   const seg = segmented<HistoryView>(
     [{ id: 'seasons', label: 'Seasons' }, { id: 'records', label: 'Records' },
       { id: 'players', label: 'Old players' }, { id: 'trophies', label: 'Trophies' }],

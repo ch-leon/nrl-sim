@@ -132,6 +132,25 @@ describe('old players', () => {
     expect(formerPlayers({ ...released, freeAgents: s.freeAgents })).toEqual([]);
   });
 
+  it('drops a free agent from the open list once he is signed from his page', async () => {
+    await leagueCareer(42);
+    const s = getState();
+    const gone = closeClubSpell(s.squad[0]!, s, 'release');
+    delete gone.deal;
+    setState({ squad: s.squad.slice(1), freeAgents: [...s.freeAgents, gone], money: 10_000_000 });
+    stubDocument();
+    const screen = node(openHistoryScreen());
+    screen.querySelector('[data-seg="players"]')!.click();
+    screen.querySelector(`[data-former-player="${gone.id}"]`)!.click();
+    const page = node(document.body).querySelector(`[data-player-page="${gone.id}"]`)!;
+    page.querySelector('[data-player-tab="deal"]')!.click();
+    page.querySelector('[data-player-action="sign"]')!.click();
+    expect(getState().squad.some(p => p.id === gone.id)).toBe(true);
+    expect(node(document.body).querySelector(`[data-player-page="${gone.id}"]`)).toBeNull();
+    expect(screen.querySelector(`[data-former-player="${gone.id}"]`)).toBeNull();
+    expect(screen.words()).toContain('Still playing · 0');
+  });
+
   it('names an old player in the preview when he is at the next opponent', async () => {
     await leagueCareer(42);
     const { player, buyer } = sell();
