@@ -90,13 +90,15 @@ From the plays that fit the field position and tackle, and are off cooldown, he 
 2. then the one least likely to break down
 3. then the one highest in the coach's list
 
+`plays.auto.suits` 0 puts the old rule back (the first in the list). The Hard rival coach and scrums use the same rule; a scrum still looks for a shift before a solo move.
+
 No dice are rolled for this. The cap of four plays a half and the two-set cooldown stay. Lineup, the Playbook and the guide page say that the half picks the one that suits and that the order breaks ties.
 
 ### R4. Each family of plays is worth buying
 
 Every family lands in the 52–56% band when the side has the IQ for it.
 
-- **Kicking comes down.** The first thing to try is limiting the kick-pass to tackle 5, which gave 54.5% in a trial.
+- **Kicking comes down.** The kick-pass goes on tackle 5 only, inside 20 m of the line. It was tackles 4 and 5 inside 25 m.
 - **Direct plays go up.** Like for like, block play gains about a metre less than an ordinary run (6.7 m against 7.7 m) and the inside ball gains nothing (5.9 m against 6.2 m). Taking both means more such runs: 5.7 a match instead of about 3.6. In a trial that pair won only 44.0%.
 - **Razzle is checked** once the rules above are in.
 - **Ordinary attacking shapes stay switched off for a side that carries plays**, as now. Two trials that switched them back on lowered three of the four families tested.
@@ -158,6 +160,35 @@ Measured with the harness on flat 60-rated squads, home and away swapped. "Befor
 - **Card Week pair (160 matches a row):** with the cut-out called each set, the Playmaker and wing-finish pair makes 7.3 m an opportunity on the left and 7.7 m on the right. The unpaired side makes 6.3 m and 5.5 m, and the pair with the partner out makes 4.3 m and 5.2 m. The pair's lead is now in metres: the side without the partner gets a useful carry about as often or more often (41% and 47%, against 44% and 39%), because every winger now closes up.
 - **Plays the coach calls (100 matches a row, IQ 70, called at the first chance each set):** the launch check on its own cut a called Block shift from about 58% of calls run to 16%. With `plays.callReachM`, Block shift runs on 52 to 53% of calls (57 to 58% before) and the Cut-out on 57 to 61% (70 to 71% before). More of the calls come off: Block shift 24 to 25% (5 to 6% before), Cut-out 32 to 37% (13 to 15% before).
 - **Matches with no plays are unchanged:** 32 matches across four attack styles gave the same state at every one-second check as `main`. Match time is within 3% of `main`.
+
+### What shipped in step 3 ([#1815](https://github.com/ch-leon/nrl-sim/issues/1815))
+
+Flat 60-rated squads, home and away swapped. The old pick is the same code with `plays.auto.suits` 0. Expansive with its three wide plays, over 1,500 matches a cell:
+
+| Launches a match | IQ 60, old pick | New pick | IQ 70, old pick | New pick |
+|---|---|---|---|---|
+| Cut-out | 2.95 | 2.20 | 3.02 | 2.50 |
+| Second-man | 2.62 | 2.82 | 2.68 | 2.61 |
+| Block shift | 0.09 | 0.55 | 0.08 | 0.59 |
+
+- **Each wide play now runs at least once every two matches.** The block shift comes off 45 to 46% of the time and makes 7.5 to 7.6 m a launch, against 32 to 37% and about 3.5 m for the few the old pick ran.
+- **It costs a clever Expansive side some points.** Over 3,000 matches a cell (these runs pooled with the reviewer's on fresh seeds), the points share at IQ 70 goes from 56.3% to 52.9%, a drop of 3.4 ± 1.25, which is more than luck. At IQ 60 it goes from 54.3% to 53.0%, a drop of 1.3 ± 1.25, which could still be luck. The half now shares launches with plays that make fewer metres than the cut-out. Both stay above the 51% target.
+- **Direct plays (1,000 matches a row):** the short-side raid goes from 0.46 to 0.86 launches a match in Balanced and from 0.45 to 0.84 in Tight. Points share is 47.2% in Balanced (47.0% before) and 46.4% in Tight (48.0% before), ±1.5. That is still below what the plays should be worth, and steps 4 and 5 look at it.
+
+### What step 4 measured ([#1816](https://github.com/ch-leon/nrl-sim/issues/1816))
+
+Kick-chase against the same side without plays, flat 60-rated squads, home and away swapped, on top of step 3. Points share:
+
+| | Tackles 4–5, inside 25 m (before) | Tackle 5, inside 25 m | Tackle 5, inside 20 m (now) |
+|---|---|---|---|
+| Both kicking plays, IQ 60 | 55.1% ±1.1 | 53.0% ±1.1 | 53.0% ±0.8 |
+| Both kicking plays, IQ 70 | 56.6% ±1.1 | 54.3% ±1.1 | 54.0% ±1.1 |
+| Kick-pass alone, IQ 60 | 56.5% ±1.1 | 56.1% ±0.8 | 54.3% ±0.8 |
+| Chip and chase alone, IQ 60 | 50.0% ±1.1 | not affected | not affected |
+
+- ±1.1 is 2,000 matches and ±0.8 is 4,000.
+- Tackle 5 on its own left the kick-pass alone on the 56% limit, so it also has to be closer to the line. Taking away the winger's chance under the ball (`plays.kickPassChase` 0) made no difference: 56.0% against 56.1% on the same 2,000 matches.
+- The kick-pass goes 0.77 times a match beside the chip (1.69 before) and 0.97 times on its own (1.91 before).
 
 ### The trial before the build
 

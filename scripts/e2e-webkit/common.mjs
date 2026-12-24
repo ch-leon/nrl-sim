@@ -10,15 +10,22 @@ export function enableCardWeek() {
 }
 
 /**
- * Hold the page's date at `now`, from its next load on, so a new career draws the same deal every run.
+ * Hold the page's date at `now` (or every page's, given the context), from its next load on, so a new career draws the same deal every run.
  * Not page.clock (#1751): that fakes the timers and frames too, and replays the ones it missed in one go. On a slow
  * machine the page then has no time left to draw, and Playwright's wait for a still element runs out.
  */
 export function holdDate(page, now) {
-  return page.addInitScript((now) => {
-    const Real = Date;
-    window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } };
-  }, now);
+  return page.addInitScript(fixDate, now);
+}
+/** The same, starting on the page as it stands: for a walk that needs the date part-way through. */
+export async function holdDateFromHere(page, now) {
+  await holdDate(page, now);
+  await page.evaluate(fixDate, now);
+}
+/** Runs in the page, so it is self-contained. */
+function fixDate(now) {
+  const Real = Date;
+  window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } };
 }
 
 /**
@@ -112,7 +119,8 @@ export function watchPage(browser, page) {
   for (const event of ['crash', 'close']) page.on(event, () => gone.push(event));
   return async () => {
     await new Promise((r) => setTimeout(r, 250)); // The error can land before its event.
-    return `[page ${gone.join(' then ') || 'open'}, browser ${browser.isConnected() ? 'connected' : 'gone'}]`;
+    const dialogs = gone.length ? [] : await page.locator('.nrl-modal').evaluateAll((all) => all.map((n) => n.textContent.trim().slice(0, 120))).catch(() => []);
+    return `[page ${gone.join(' then ') || 'open'}, browser ${browser.isConnected() ? 'connected' : 'gone'}${dialogs.length ? `, showing ${JSON.stringify(dialogs)}` : ''}]`;
   };
 }
 
@@ -395,13 +403,40 @@ export async function setMatchSpeed(page, speed) {
   if (now !== String(speed)) throw new Error(`the speed button reads ×${now}, not ×${speed}`);
 }
 
+const closingRewards = new WeakSet();
+/**
+ * A week can win something by chance, such as gear for a long injury. Its card opens on the grounds
+ * and holds the payout and the dock until closed, so close each one as a player would, reloads included.
+ */
+async function closeRewardCards(page) {
+  if (closingRewards.has(page)) return;
+  closingRewards.add(page);
+  const close = () => new MutationObserver(() => document.querySelector('[data-reward-close]')?.click())
+    .observe(document, { childList: true, subtree: true });
+  await page.addInitScript(close);
+  await page.evaluate(close);
+}
+
 /**
  * One PLAY WEEK. A League career may ask about closing event entries, then a decision,
  * then either a match or a rest week that simply moves on.
  * Returns 'match' or 'week'.
  */
 export async function advanceOnce(page) {
+  await closeRewardCards(page);
   const before = await page.evaluate(() => {
+    // For the failure message below (#1829): did the tap arrive, and what did the game say to it? A toast is long gone by then.
+    window.__advanceWatch?.stop();
+    const at = performance.now(), clicks = [], said = [];
+    const click = (e) => clicks.push(`${Math.round(performance.now() - at)}ms ${e.target.closest?.('[data-hud="advance"]') ? 'Play Week' : e.target.className || e.target.tagName}`);
+    const seen = new MutationObserver((changes) => {
+      for (const n of changes.flatMap((c) => [...c.addedNodes])) {
+        if (n.nodeType === 1 && n.matches('.nrl-toast')) said.push(`${Math.round(performance.now() - at)}ms ${n.textContent.trim().slice(0, 120)}`);
+      }
+    });
+    document.addEventListener('click', click, true);
+    seen.observe(document.body, { childList: true, subtree: true });
+    window.__advanceWatch = { clicks, said, stop: () => { document.removeEventListener('click', click, true); seen.disconnect(); } };
     const s = window.__nrlState();
     return `${s.season}:${s.week}:${s.preseason}`;
   });
@@ -419,7 +454,8 @@ export async function advanceOnce(page) {
     const seen = await page.evaluate(() => {
       const s = window.__nrlState(), words = (sel) => [...document.querySelectorAll(sel)].map((n) => n.textContent.trim().slice(0, 120));
       return { week: `${s.season}:${s.week}:${s.preseason}`, button: words('.nrl-dock [data-hud="advance"]')[0], off: document.querySelector('.nrl-dock [data-hud="advance"]')?.disabled,
-        match: document.body.classList.contains('nrl-match-active'), dialogs: words('.nrl-modal, [role="dialog"]'), toasts: words('.nrl-toast') };
+        match: document.body.classList.contains('nrl-match-active'), dialogs: words('.nrl-modal, [role="dialog"]'), toasts: words('.nrl-toast'),
+        clicks: window.__advanceWatch?.clicks, said: window.__advanceWatch?.said };
     }).catch((e) => e.message);
     throw new Error(`Play Week from ${before} led nowhere in 30 s: ${JSON.stringify(seen)} (${err.message.split('\n')[0]})`);
   });
@@ -433,6 +469,7 @@ export async function advanceOnce(page) {
     const go = page.locator('.nrl-mo-plan .nrl-mo-plan-go');
     if (await go.count() && await go.first().isVisible()) await go.first().tap();
   }
+  await page.evaluate(() => window.__advanceWatch?.stop());
   if (next !== 'match' && next !== 'week') throw new Error(`advance stopped at ${next}`);
   return next;
 }

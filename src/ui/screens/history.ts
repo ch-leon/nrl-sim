@@ -10,7 +10,10 @@ import { gearDef } from '../../data/gear';
 import { honourIcon } from '../honoursArt';
 import { initCareerCelebration } from '../seasonCelebration';
 import { retiredPlayerRecords } from '../playerHistory';
+import { formerPlayers } from '../../systems/formerPlayers';
+import { openPlayerPage, positionLabel } from './player';
 import { miniMissionHistory } from '../miniMission';
+import { episodeCards } from '../miniMissionEpisodes';
 import { getState, type GameState, type SeasonRecord, type Player } from '../../core/state';
 import { RAIL_QUERY, el, button, openScreen, closeScreen, screenHead, segmented, backButton } from '../dom';
 import { seasonTabs } from '../dockTabs';
@@ -279,7 +282,10 @@ function buildRecords(state: GameState): HTMLElement {
     ['Career tackles', fmt(r.careerTackles)],
     ['Career line breaks', fmt(r.careerLineBreaks)],
   ];
+  const episodes = [...(state.miniMissions?.episodes ?? [])].reverse();
   return el('div', { class: 'nrl-history-records' },
+    ...(episodes.length ? [el('section', { class: 'nrl-history-episodes', attrs: { 'data-history-episodes': '' } },
+      el('h3', { text: 'The fans pick · Episodes' }), ...episodeCards(episodes))] : []),
     ...rows.map(([label, value]) => el('div', { class: 'nrl-history-record' }, el('span', { class: 'nrl-label', text: label }), el('span', { class: 'nrl-name-wrap', text: value }))));
 }
 
@@ -322,18 +328,42 @@ function buildTrophies(state: GameState): HTMLElement {
     )));
 }
 
+/** The club's old players still in the game, each opening his page at his club today (#578), then the retired. */
+function buildOldPlayers(state: GameState, onPageClosed: (playerId: string) => void): HTMLElement {
+  const left = { transfer: 'Sold', release: 'Released', expiry: 'Contract ended', retirement: 'Retired' } as const;
+  const rows = formerPlayers(state).map(({ player: p, club, left: spell, fee }) => el('button', {
+    class: 'nrl-history-old', attrs: { type: 'button', 'data-former-player': p.id },
+    onClick: () => openPlayerPage(p, club ? { kind: 'rival', club } : { kind: 'freeAgent' }, { backLabel: 'Former players', onClose: () => onPageClosed(p.id) }),
+  },
+  el('strong', { text: p.name }),
+  el('span', { class: 'nrl-history-old-club', text: `${club?.name ?? 'Free agent'} ▸` }),
+  el('small', { text: `${positionLabel(p.position)} · age ${p.age} · ${left[spell.departure ?? 'release']} Season ${spell.end.season}, Week ${spell.end.week}${fee ? ` · ${fmtMoney(fee)}` : ''}` })));
+  return el('div', { class: 'nrl-history-old-players' },
+    el('h2', { class: 'nrl-label', text: `Still playing · ${rows.length}` }),
+    ...(rows.length ? [el('div', { class: 'nrl-history-old-list' }, ...rows)] : [el('p', { text: 'Nobody you have let go is still playing.' })]),
+    el('h2', { class: 'nrl-label', text: `Retired · ${state.playerPopulation.retired.length}` }),
+    retiredPlayerRecords(state));
+}
+
 /** Open the History sheet (3l): past seasons from GameState.history, and the club's records. */
 export function openHistoryScreen(seriesSeason?: number): HTMLElement {
   ensureHistoryStyles();
-  const state = getState();
+  let state = getState();
   if (seriesSeason !== undefined) historyView = 'trophies';
   const body = el('div', { class: 'nrl-history-body' });
-  const views = { seasons: buildSeasonsTable, records: buildRecords, players: retiredPlayerRecords, trophies: buildTrophies };
+  const views = { seasons: buildSeasonsTable, records: buildRecords, players: (s: GameState) => buildOldPlayers(s, pageClosed), trophies: buildTrophies };
   let tools: HTMLElement | null = null;
   const render = (): void => { body.replaceChildren(...(tools ? [tools] : []), views[historyView](state)); };
+  // A signing, release or rename on his page: draw the list from the career as it is now.
+  const pageClosed = (playerId: string): void => {
+    if (!body.isConnected || state === getState()) return;
+    state = getState();
+    render();
+    (body.querySelector<HTMLElement>(`[data-former-player="${playerId}"]`) ?? seg.buttons.get(historyView))?.focus({ preventScroll: true });
+  };
   const seg = segmented<HistoryView>(
     [{ id: 'seasons', label: 'Seasons' }, { id: 'records', label: 'Records' },
-      { id: 'players', label: 'Retired players' }, { id: 'trophies', label: 'Trophies' }],
+      { id: 'players', label: 'Former players' }, { id: 'trophies', label: 'Trophies' }],
     historyView,
     (id) => { historyView = id; seg.set(id); render(); },
     { label: 'History view' },
@@ -506,12 +536,25 @@ export const HISTORY_CSS = `
 .nrl-history-record > .nrl-label { font-family: var(--nrl-f-body); font-size: 0.8125rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--nrl-text-2); line-height: 1.3; min-width: 0; }
 .nrl-history-record > span:last-child { text-align: right; font-family: var(--nrl-f-num); font-weight: 500; font-variant-numeric: tabular-nums; }
 /* Retired players: each a ringed card like a season's row, his lines under his name. */
+.nrl-history-episodes { grid-column: 1/-1; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); padding-bottom: 8px; }
+.nrl-history-episodes h3 { grid-column: 1/-1; margin: 0; font-family: var(--nrl-f-label); font-size: 0.8125rem; color: var(--nrl-accent); }
 .nrl-history-records[data-retired-records] { gap: 8px 12px; }
 .nrl-history-retired { padding: 8px 12px; background: var(--nrl-panel); border: 1px solid var(--nrl-line); border-radius: 12px; overflow-wrap: anywhere; font-size: 0.8125rem; color: var(--nrl-text-2); }
 .nrl-history-retired h3 { margin: 0 0 2px; font-family: var(--nrl-f-label); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.06em; color: var(--nrl-text); }
 .nrl-history-retired p { margin: 0; line-height: 1.4; }
 .nrl-history-retired section { margin-top: 4px; }
 .nrl-history-retired section h3 { font-family: var(--nrl-f-num); font-size: 0.625rem; font-weight: 500; letter-spacing: 0.12em; color: var(--nrl-muted); }
+
+/* Former players still in the game: a tap opens his page at his club today. */
+.nrl-history-old-players h2 { margin: 8px 0 4px; }
+.nrl-history-old-players p { margin: 0; font-size: 0.8125rem; color: var(--nrl-text-2); }
+.nrl-history-old-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 6px 12px; }
+.nrl-history-old { pointer-events: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; min-height: 44px; padding: 8px 12px; border: 1px solid var(--nrl-line); border-radius: 12px; background: var(--nrl-panel); color: var(--nrl-text); font: inherit; font-size: 0.8125rem; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.nrl-history-old strong { font-family: var(--nrl-f-label); font-size: 0.9375rem; }
+.nrl-history-old-club { color: var(--nrl-accent); }
+.nrl-history-old small { grid-column: 1 / -1; font-size: 0.75rem; color: var(--nrl-text-2); }
+.nrl-history-old:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
+.nrl-history-old:active { background: var(--nrl-raised-hover); }
 
 .nrl-history-trophies { display: grid; gap: 8px; padding: 4px 0; }
 .nrl-history-trophy { padding: 10px 14px; border-radius: 12px; background: var(--nrl-panel); border: 1px solid var(--nrl-line); overflow-wrap: anywhere; }

@@ -6,6 +6,11 @@ import { initRewardMoments, openRewardMoments, rewardMomentEl, rewardMomentsWait
 import { closeModal, dialogOpen } from '../../src/ui/dom';
 import { bus } from '../../src/core/events';
 import { getState, setState, type GameState } from '../../src/core/state';
+import { __setStorage, __unlockSaves, setActiveSlot } from '../../src/core/save';
+import { clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
+import { previewLeagueEntry } from '../../src/systems/leagueEntry';
+import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
+import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { createLegacyGame } from '../helpers/legacyGame';
 import { stubDocument } from './stubDom';
 
@@ -74,4 +79,56 @@ describe('the queue', () => {
     expect(document.querySelector('.nrl-reward-card')!.textContent).toContain('Mission complete!');
     off();
   });
+});
+
+describe('the season’s last week', () => {
+  beforeEach(() => {
+    const bytes = new Map<string, string>();
+    __setStorage({ getItem: k => bytes.get(k) ?? null, setItem: (k, v) => { bytes.set(k, v); }, removeItem: k => { bytes.delete(k); } });
+    __unlockSaves();
+    setActiveSlot(1);
+  });
+  afterEach(() => { clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); bus.clear(); __setStorage(null); });
+
+  /** Settle the last week with a supporter milestone due, and the season review over it. */
+  async function lastWeek(): Promise<() => void> {
+    await leagueCareer(42);
+    vi.useFakeTimers();
+    openRewardMoments([won]); // stands in for the season review
+    for (;;) {
+      // Milestones come due in every slot; only the closing slot's queue is kept.
+      const { clubLoop } = getState();
+      setState({ reputation: 60, clubLoop: { ...clubLoop, supporters: { ...clubLoop.supporters, reached: [] } } });
+      const off = initRewardMoments();
+      playSlot();
+      if (getState().competitions!.leagueCareer!.phase === 'next-season-choice') return off;
+      off();
+    }
+  }
+
+  it('keeps its card until the next season has started', async () => {
+    const off = await lastWeek();
+    vi.advanceTimersByTime(1000);
+    expect(rewardMomentsWaiting()).toBe(true);
+    const s = getState();
+    const quote = previewLeagueEntry(s, s.competitions!.leagueCareer!.access[0]!.leagueId);
+    if (!quote.ok) throw Error(quote.message);
+    expect(confirmLeagueEntry(quote.preview).ok).toBe(true);
+    expect(getState().season).toBe(s.season + 1);
+    expect(rewardMomentsWaiting()).toBe(true);
+    closeModal();
+    vi.advanceTimersByTime(1000);
+    expect(document.querySelector('.nrl-reward-card')!.textContent).toContain('supporters’ club passed the hat');
+    expect(rewardMomentsWaiting()).toBe(false);
+    off();
+  }, 60_000);
+
+  it('drops its card when another career opens', async () => {
+    const off = await lastWeek();
+    vi.useRealTimers();
+    expect(rewardMomentsWaiting()).toBe(true);
+    createLegacyGame('Someone else', 6);
+    expect(rewardMomentsWaiting()).toBe(false);
+    off();
+  }, 60_000);
 });

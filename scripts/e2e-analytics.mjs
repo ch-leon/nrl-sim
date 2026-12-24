@@ -13,6 +13,8 @@
 //      host, cookieless (no person, the cookieless flag), with only the agreed
 //      properties and the address without its query;
 //   3. still no PostHog cookie, localStorage or sessionStorage key after sending;
+//   C. consent (#455): nothing before an answer or after a no; the Settings switch starts and
+//      stops it; asked once;
 //   H. handled failures (#1663): a corrupt save on the title and a full store on
 //      saving each send one fixed-code $exception (handled, no stack, no message),
 //      deduped, and leave the saved bytes exactly as they were; ?analytics-probe=handled
@@ -28,7 +30,8 @@
 import { spawn } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
-import { chromium, webkit } from 'playwright-core';
+import { chromium } from 'playwright-core';
+import { webkit } from 'playwright-core-webkit';
 import { skipFromPill, toGrounds } from './e2e-webkit/common.mjs';
 import { setupStep } from './e2e-webkit/newClub.mjs';
 import { HOST, requireFreePort, startPreview } from './lib/previewServer.mjs';
@@ -117,6 +120,13 @@ const phStorage = (page) => page.evaluate(() => {
   return [document.cookie, ...keys(localStorage), ...keys(sessionStorage)].filter((k) => /ph_|posthog/i.test(k));
 });
 
+/** The one-time question over the title (#455). */
+const ASK = '[data-share-ask]';
+async function answerShare(page, answer) {
+  await page.locator(ASK).getByRole('button', { name: answer }).click();
+  await page.locator(ASK).waitFor({ state: 'detached' });
+}
+
 async function newCareer(page) {
   await setupStep(page, 1);
   await page.fill('[data-nrl-clubname]', 'Analytics Test FC');
@@ -157,6 +167,10 @@ async function main() {
       const { ctx, page, seen } = await open(browser);
       await page.goto(ROOT);
       await page.waitForSelector('[data-nrl-clubname]');
+      await page.waitForSelector(ASK);
+      await wait(5000); // longer than the idle wait: an unanswered question is not a yes
+      if (seen.chunk || seen.posthog.length) fail('something was fetched or sent before the player answered'); else ok('nothing fetched or sent before the player answers');
+      await answerShare(page, 'Share stats');
       // Genuine uncaught error and rejected promise on the title: queue only.
       await page.evaluate(() => {
         const url = document.querySelector('script[type=module]').src;
@@ -238,9 +252,10 @@ async function main() {
     console.log('H. handled failures');
     {
       // A corrupt save in slot 1, there before the page: the title reads it and reports save_load corrupt.
+      // This player said yes on an earlier visit: a failure met before an answer is never sent.
       const { ctx, page, seen } = await open(browser);
       const corrupt = '{"version": 1, "clubName": "Coach Leon me@example.com", broken';
-      await ctx.addInitScript(([key, raw]) => { if (!sessionStorage.getItem('h-seeded')) { localStorage.setItem(key, raw); sessionStorage.setItem('h-seeded', '1'); } }, [SLOT_1, corrupt]);
+      await ctx.addInitScript(([key, raw]) => { if (!sessionStorage.getItem('h-seeded')) { localStorage.setItem(key, raw); localStorage.setItem('nrlsim.shareStats', 'yes'); sessionStorage.setItem('h-seeded', '1'); } }, [SLOT_1, corrupt]);
       await page.goto(`${ROOT}?analytics-probe=handled`);
       await page.waitForSelector('[data-nrl-title]');
       const handled = () => seen.events.filter((e) => e.event === '$exception' && e.properties?.failure_operation);
@@ -261,6 +276,7 @@ async function main() {
       const { ctx, page, seen } = await open(browser);
       await page.goto(ROOT);
       await page.waitForSelector('[data-nrl-clubname]');
+      await answerShare(page, 'Share stats');
       await newCareer(page);
       await wait(1000);
       const before = await page.evaluate((key) => localStorage.getItem(key), SLOT_1);
@@ -295,12 +311,54 @@ async function main() {
       await ctx.close();
     }
 
+    console.log('C. the player says no, then changes their mind (#455)');
+    {
+      const { ctx, page, seen } = await open(browser);
+      await page.goto(ROOT);
+      await answerShare(page, 'No thanks');
+      await newCareer(page);
+      await page.evaluate(() => { void Promise.reject(new Error('analytics-548-probe no')); });
+      await page.click('.nrl-nav [data-screen="squad"]');
+      await wait(5000);
+      if (seen.chunk || seen.posthog.length) fail('No thanks still fetched or sent something'); else ok('No thanks: nothing fetched or sent, errors included');
+      if (await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('nrl-sim-coach-milestones-')))) fail('No thanks wrote a coach milestone');
+      const reopen = async () => {
+        await page.reload();
+        await page.waitForSelector('[data-nrl-title]');
+        await wait(1000);
+        if (await page.locator(ASK).count()) fail('asked again after an answer');
+        await page.click('[data-nrl-settings]');
+        return page.locator('.nrl-share-toggle input');
+      };
+      let toggle = await reopen();
+      if (await toggle.isChecked()) fail('the Settings switch is on after No thanks'); else ok('not asked again, and the Settings switch is off');
+      await toggle.check();
+      await page.evaluate(() => { void Promise.reject(new Error('analytics-548-probe yes')); });
+      for (let i = 0; i < 20 && !seen.events.length; i++) await wait(500);
+      if (seen.events.length !== 1) fail(`switched on: expected 1 error, saw ${seen.events.length}`); else ok('switching it on starts sending');
+      await toggle.uncheck();
+      await page.evaluate(() => { void Promise.reject(new TypeError('analytics-548-probe off')); });
+      await wait(4000);
+      if (seen.events.length !== 1) fail('still sending after the switch went off'); else ok('switching it off stops at once');
+      await toggle.check();
+      await wait(5000); // the idle wait again
+      await page.evaluate(() => { void Promise.reject(new RangeError('analytics-548-probe again')); });
+      for (let i = 0; i < 20 && seen.events.length < 2; i++) await wait(500);
+      if (seen.events.length !== 2) fail(`off then on: expected 2 errors in all, saw ${seen.events.length}`); else ok('off then on in one visit sends again');
+      await toggle.uncheck();
+      toggle = await reopen();
+      if (await toggle.isChecked()) fail('the switch did not stay off'); else ok('the switch stays off');
+      if (seen.errors.length) fail(seen.errors.join('; '));
+      await ctx.close();
+    }
+
     console.log('DNT. no events, including errors');
     {
       const { ctx, page, seen } = await open(browser);
       await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'doNotTrack', { get: () => '1' }));
       await page.goto(ROOT);
       await page.waitForSelector('[data-nrl-clubname]');
+      if (await page.locator(ASK).count()) fail('DNT: asked anyway'); else ok('DNT: not asked');
       await newCareer(page);
       await page.evaluate(() => { void Promise.reject(new Error('analytics-548-probe DNT')); });
       await wait(5000);
@@ -315,6 +373,7 @@ async function main() {
       const { ctx, page, seen } = await open(browser, opts);
       await page.goto(ROOT);
       await page.waitForSelector('[data-nrl-clubname]');
+      await answerShare(page, 'Share stats');
       await newCareer(page);
       await wait(5000);
       await page.click('.nrl-nav [data-screen="squad"]');

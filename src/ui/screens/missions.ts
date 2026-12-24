@@ -9,8 +9,6 @@
 // with captureCallHomePreview and confirmCallHome. Cancel at any step spends nothing.
 // Only in League careers with Card Week off (clubLoopOn).
 
-import { advanceInProgress } from '../../core/advance';
-import { leagueIntervalStart } from '../../core/time';
 import { bus } from '../../core/events';
 import { getState, stateInstallation, type GameState, type MissionOut, type MissionReceipt, type Player } from '../../core/state';
 import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../../data/individualChallengeRules';
@@ -38,6 +36,7 @@ import { cardFace, ensureCardPartStyles, priceBadge, type CardPrice } from '../c
 import { ensureClubOfferStyles } from '../cards/clubOffers';
 import { balanceRow, currencyAmount, ensureLoopStyles, gearIcon } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
+import { settledRender } from '../settledRender';
 import { miniMissionHistory, miniMissionPending, miniMissionRows, onMiniMissionSettled } from '../miniMission';
 import { ensurePartsStyles, starsEl, starsLabel } from '../parts';
 import { ensureDrillStyles } from './drills';
@@ -273,30 +272,11 @@ export interface MissionsEventsMode {
 }
 
 function watchMissionsScreen(screen: HTMLElement, render: () => void): () => void {
-  let frame: number | null = null;
-  const cancel = (): void => {
-    if (frame === null) return;
-    cancelAnimationFrame(frame);
-    frame = null;
-  };
-  const refresh = (): void => {
-    if (!screen.isConnected) return;
-    // Coalesce intermediate changes only. A normal Play Week publishes the settled
-    // fixtures before the interval closes. Paint that result (or a Stop) immediately.
-    if ((leagueIntervalStart() || advanceInProgress()) && typeof requestAnimationFrame === 'function') {
-      frame ??= requestAnimationFrame(() => {
-        frame = null;
-        if (screen.isConnected) render();
-      });
-      return;
-    }
-    cancel();
-    render();
-  };
-  const offs = [bus.on('state:changed', refresh), onMiniMissionSettled(refresh),
+  const { refresh, stop } = settledRender(screen, render);
+  const offs = [onMiniMissionSettled(refresh),
     // The interval (and therefore the hold on sending) clears after week:advanced.
     bus.on('week:advanced', () => queueMicrotask(refresh))];
-  return () => { cancel(); offs.forEach(off => off()); };
+  return () => { stop(); offs.forEach(off => off()); };
 }
 
 /** Card Week gets a mini mission list only when there's a task or history. */

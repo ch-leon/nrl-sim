@@ -1,7 +1,7 @@
 // Real trial and league simulation, production camp commands and durable reports.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, openLeaguePanel, skipFromPill, log, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, openLeaguePanel, skipFromPill, log, setupStep, holdDate } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const SIDECAR = 'nrl-live-match-1';
@@ -129,7 +129,7 @@ export async function runPlayerAssignments(browser) {
   };
 
   await record('new-league-week-1', [844, 390], async (page, report, shot) => {
-    await page.clock.setFixedTime(new Date(573 * 4294967296 + 7));
+    await holdDate(page, 573 * 4294967296 + 7);
     await page.goto(BASE);
     await setupStep(page);
     await page.locator('[data-nrl-start]').click();

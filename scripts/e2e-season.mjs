@@ -539,10 +539,16 @@ async function play() {
   // The weekly summary card (#368) shows after every advance. The week-summary step
   // checks it once; after that a flag (kept across the reload) closes each one as it
   // opens, so it never sits over the grounds or the update bar in the other steps.
+  // Win and miss cards open before it, and are closed the same way; the report lists them.
   await ctx.addInitScript(() => {
     new MutationObserver(() => {
       document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
       document.querySelector('.biff[data-mode=intro] [data-hb-skip], .biff[data-mode=result] [data-hb-continue]')?.click();
+      const reward = document.querySelector('.nrl-reward-card');
+      if (reward) {
+        sessionStorage.setItem('nrlE2eRewards', [sessionStorage.getItem('nrlE2eRewards'), reward.getAttribute('aria-label')].filter(Boolean).join('; '));
+        reward.querySelector('[data-reward-close]').click();
+      }
       if (sessionStorage.getItem('nrlE2eCloseSummary') !== '1') return;
       document.querySelector('[data-week-summary] [data-summary-close]')?.click();
     }).observe(document, { childList: true, subtree: true, attributeFilter: ['data-mode'] });
@@ -1447,6 +1453,7 @@ async function play() {
     if (s.season !== 2) throw new Error(`still in season ${s.season} week ${s.week}`);
     rec.notes.push(`season 2 week ${s.week}, ${s.history.length} season(s) in history, board patience ${s.boardPatience}`);
     rec.notes.push(rivalEntrySigningsNote(s));
+    rec.notes.push(`win and miss cards so far: ${await page.evaluate(() => sessionStorage.getItem('nrlE2eRewards')) ?? 'none'}`);
     await dumpSave('after-rollover', rec);
   });
   // N7 (#193): the season review opens at the rollover; close it, then reopen it from History.

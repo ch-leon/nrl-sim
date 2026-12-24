@@ -100,7 +100,7 @@ export function setPlaysBullets(): string[] {
   return [
     `Hire one attack coach at a time on Staff & Board: ${coaches}. The Razzle coach needs ${supportersText(PLAYS.razzleRep)} supporters. Each opens a family of plays to buy once on Matchday ▸ Plays ▸ Playbook; plays you buy stay if he goes.`,
     `${families}.`,
-    `Take up to ${PLAYS.takeMax} into a match with PLAYS on the Lineup screen. Your half calls them himself when one is on, in your order, from the play-the-ball or a tap restart, at most ${PLAYS.auto.perHalf} a half.`,
+    `Take up to ${PLAYS.takeMax} into a match with PLAYS on the Lineup screen. From the play-the-ball or a tap restart, your half picks the one that suits, at most ${PLAYS.auto.perHalf} a half: the one he has left longest, then the one least likely to break down. Your order breaks ties.`,
     `Each play needs ${IQ_INLINE} from the men who run it; the Playbook shows who falls short. Short of it, a play breaks down more often: mostly a wasted tackle, now and then an intercept.`,
     'A play of your own attack style breaks down less and pays off more when the squad fits the style; some defences read some plays (Slide reads the shifts).',
   ];
@@ -149,7 +149,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Career path',
-        text: 'Season ▸ Fixtures shows your career path beside the ladder: your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional. Once the regular season ends, your finals sit at the top of the fixtures. After a Series win, the path links to your first win in History.',
+        text: 'Season ▸ Fixtures shows your career path beside the ladder: your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional. Once the regular season ends, your finals sit at the top of the fixtures. Your fixtures also show rest weeks, cup dates, finals you can still reach and when events take entries. Find anyone you sold or let go in History ▸ Former players. After a Series win, the path links to your first win in History.',
         link: 'ladder',
       },
       {
@@ -260,6 +260,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         heading: 'Recruiting',
         bullets: [
           'Scouting discovers up to 12 unsigned players every 4 weeks; it does not replace the people already in the world. Earlier Academy prospects and your club’s released or expired players remain accessible. Rivals recruit from that same population and need cash and salary-cap room. A signing costs one year’s wage up front (a quarter for an Academy prospect’s first signing). A Scout Office takes 10% off the fee per level.',
+          'You see a rival’s or free agent’s potential as a range of stars, like ★★★ to ★★★★½. Each Scout Office level narrows it and level 3 shows it exactly. From age 31 the range is never wider than half a star. Your own players, anyone who has played for you and Academy prospects always show it exactly.',
           `The pool sits around the league: at a new club its players are about ${LEAGUE.MEAN - LEAGUE.POOL_BELOW} overall, with a star now and then. More supporters, a Scout Office and an Academy lift it.`,
           'Each pre-season the Academy brings 3 prospects aged 17–19 into the pool, 4 with an Academy built and 5 at level 3; from level 2 they arrive as Young Guns.',
           'There is no minimum squad. A new club starts small, and you sign as many players as you want to cover injuries and expiring contracts. If you are short, the match still goes ahead: a man down, or with an empty bench. Nobody is signed for you: injuries and bans do not create replacements.',

@@ -12,6 +12,7 @@
 
 import { CORRUPT_SAVE_KEY, DEVICE_ID_KEY, FINALS_PREFIX, LEGACY_SAVE_KEY, liveMatchKey, recoveryKey, saveMetaKey, slotKey } from '../storageKeys';
 import { factsFromSource, metaFor, newDeviceId, parseMeta } from './meta';
+import { saveJson } from './saveJson';
 import type { SaveMeta, SlotListing, SyncSaveStore } from './types';
 
 /** Only the subset of the Web Storage API we use; tests pass a Map-backed fake. */
@@ -345,7 +346,7 @@ export class LocalSaveStore implements SyncSaveStore {
   keepCorrupt(raw: string, slot = 1): void {
     const originals = this.recovery(slot);
     if (!originals.includes(raw)) {
-      const payload = JSON.stringify([...originals, raw]);
+      const payload = saveJson([...originals, raw]);
       this.storage.setItem(recoveryKey(slot), payload);
       if (this.storage.getItem(recoveryKey(slot)) !== payload) throw new Error('Recovery readback failed');
     }

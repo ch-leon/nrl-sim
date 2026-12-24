@@ -3,7 +3,7 @@ import type { ChibiLook } from '../../labs/art/chibi/identity';
 
 export type Move = 'tug' | 'jab' | 'heavy';
 export type Result = 'win' | 'draw' | 'loss';
-export interface Profile extends ChibiLook { name:string; speed:number; power:number }
+export interface Profile extends ChibiLook { name:string; speed:number; power:number; skill:number }
 export interface Action {
   kind:Move; age:number; wind:number; end:number; landed:boolean;
   counter:boolean; repeat:boolean; charged:boolean;
@@ -11,10 +11,11 @@ export interface Action {
 export interface Impact { effect:string; kind:Move; side:number; age:number }
 
 // Use the three playtested styles, with each player's own kit and appearance.
-export function profile(name:string, look:ChibiLook): Profile {
+// skill runs 0 to 1: how little a rival gives away (rivalSkill in fixture.ts). 0.5 is an average player.
+export function profile(name:string, look:ChibiLook, skill = .5): Profile {
   const style = look.build === 'lean' ? {speed:1.16, power:.89}
     : look.build === 'stocky' ? {speed:.91, power:1.17} : {speed:1, power:1.04};
-  return {...look, name, ...style};
+  return {...look, name, ...style, skill};
 }
 
 export const duration = 10;
@@ -155,9 +156,27 @@ function resolve(fight: Fight, actor: Player, target: Player) {
   }
 }
 
+// What a rival gives away at skill 0, 0.5 and 1, with a straight line between (#1803).
+const reads = {
+  heavy: [.42, .29, .18],
+  quick: [.3, .19, .16],
+  gap: [.3, .12, .05],
+} as const;
+
+function atSkill(values: readonly [number, number, number], skill: number) {
+  const [easy, middle, hard] = values;
+  return skill < .5 ? easy + (middle - easy) * skill * 2 : middle + (hard - middle) * (skill * 2 - 1);
+}
+
+/** Extra wind-up on a rival's move, so the call above his head can be read in time. */
+export function tellFor(cpu: Profile, kind: Move, counter = false) {
+  return atSkill(kind === 'heavy' && !counter ? reads.heavy : reads.quick, cpu.skill);
+}
+
 // Give the human time to read the rival's shoulder movement.
-function windUp(cpu:Player, kind:Move, tell:number) {
+function windUp(cpu:Player, kind:Move) {
   if (!attack(cpu, kind) || !cpu.action) return 0;
+  const tell = tellFor(cpu.profile, kind, cpu.action.counter);
   cpu.action.wind += tell;
   cpu.action.end += tell;
   return cpu.action.end;
@@ -183,7 +202,7 @@ function opponent(f: Fight, dt: number, random: () => number) {
   if (cpu.action || cpu.stun || f.defending) return;
   if (f.nextAI > 0 || you.counter > 0) return;
   if (cpu.counter) {
-    const end = windUp(cpu, cpu.stamina >= 31 ? 'heavy' : 'jab', .19);
+    const end = windUp(cpu, cpu.stamina >= 31 ? 'heavy' : 'jab');
     if (end) f.nextAI = end + .3;
     return;
   }
@@ -196,8 +215,8 @@ function opponent(f: Fight, dt: number, random: () => number) {
   const heavyChance = cpu.profile.power > 1.1 ? .72 : cpu.profile.speed > 1.1 ? .28 : .5;
   const kind = blocking(you) && !cpu.tugCooldown && cpu.stamina >= 20 && random() < .8 ? 'tug' :
     cpu.stamina >= 31 && random() < heavyChance ? 'heavy' : 'jab';
-  const end = windUp(cpu, kind, kind === 'heavy' ? .29 : .19);
-  if (end) f.nextAI = end + .12 + random() * .38;
+  const end = windUp(cpu, kind);
+  if (end) f.nextAI = end + atSkill(reads.gap, cpu.profile.skill) + random() * .38;
 }
 
 export function step(f: Fight, dt: number, random: () => number) {

@@ -37,7 +37,7 @@ function setText(node:Element, text:string) {
 
 export function showBiff(opts: Options): BiffHandle {
   const {prompt} = opts;
-  const {fight, kits, winner, result} = bout(opts);
+  const {fight, kits, winner, result, read} = bout(opts);
   const random = makeRng(prompt.tick ^ hashString(prompt.home.key + '/' + prompt.away.key)).next;
   const ring = document.createElement('dialog');
   ring.className = 'biff';
@@ -50,7 +50,7 @@ export function showBiff(opts: Options): BiffHandle {
       <button class="help" data-biff-help aria-label="How to fight">?</button>
       <p class="stakes"><b></b><span>Win it and your side lifts.</span> <span>Both get binned.</span></p>
       <article class="pick player"><span class="tag">You</span><canvas></canvas><b></b><small></small></article>
-      <article class="pick rival"><span class="tag">Rival</span><canvas></canvas><b></b><small></small></article>
+      <article class="pick rival"><span class="tag">Rival</span><canvas></canvas><b></b><small></small><small class="read"></small></article>
       <footer><button data-hb-skip>Skip</button><button class="primary" data-hb-start>Square up ▸</button></footer>
     </section>
     <section class="match">
@@ -72,7 +72,7 @@ export function showBiff(opts: Options): BiffHandle {
     </section>
     <section class="guide" aria-labelledby="biff-guide" hidden>
       <h2 id="biff-guide"></h2>
-      <p>Watch for the call above your rival’s head. That’s your cue.</p>
+      <p>Watch for the call above your rival’s head. Good players rush it.</p>
       <ul>
         <li><b>Block <kbd>K</kbd></b> Hold it just before it lands. On “Open!” punch back.</li>
         <li><b>Lean back <kbd>A</kbd></b> Drag left to dodge a swing. On “Open!” punch back.</li>
@@ -109,6 +109,7 @@ export function showBiff(opts: Options): BiffHandle {
     ctx.putImageData(data,0,0);
     return {balance:meter.querySelector('i')!, legs:meter.querySelector<HTMLElement>('.legs i')!};
   });
+  get('read').textContent = read;
   document.body.append(ring);
   ring.oncancel = e => {
     e.preventDefault();

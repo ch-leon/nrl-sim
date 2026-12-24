@@ -105,7 +105,7 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
       this.match.hold();
       if (moment === 'fight') {
         this.biff = showBiff({
-          prompt:sim.pendingScuffle!, home:w.home, away:w.away, side:'home',
+          prompt:sim.pendingScuffle!, home:w.home, away:w.away, side:'home', demo:true,
           sound:kind => audio?.playSfx(kind),
           save:winner => this.match.recordScuffle(winner),
           resume:() => { this.biff = undefined; this.match.release(); },
