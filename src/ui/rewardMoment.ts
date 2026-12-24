@@ -3,7 +3,9 @@
 // Anything settled away from a match opens it once on the grounds, before the week's payout.
 import { advanceInProgress } from '../core/advance';
 import { bus } from '../core/events';
+import { getActiveSlot } from '../core/save';
 import { getState, stateInstallation, type GameState } from '../core/state';
+import { careerNamespace } from '../core/storage/local';
 import { settledMoments, type RewardArt, type RewardMoment, type RewardPrize } from '../systems/rewardMoments';
 import { currencyIcon, gearIcon, pixelIcon } from './clubLoop';
 import { activeScreen, button, closeModal, dialogOpen, el, openModal } from './dom';
@@ -64,12 +66,19 @@ export function revealReward(node: HTMLElement): void {
 
 const LOOK_AGAIN_MS = 400;
 let waiting: RewardMoment[] = [];
-let installation: ReturnType<typeof stateInstallation> | undefined;
+let owner: string | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
+
+/** Whose cards are waiting. Choosing next season's league and other saved choices install
+ * a new state for the same career, so its cards must outlive the installation. */
+function careerOf(s: GameState): string {
+  const career = s.competitions?.leagueCareer;
+  return JSON.stringify([careerNamespace(), getActiveSlot(), career ? [career.scheduleSeed, career.clubId] : stateInstallation()]);
+}
 
 /** A card is about to open: the week's payout lets it go first. */
 export function rewardMomentsWaiting(): boolean {
-  return waiting.length > 0 && installation === stateInstallation();
+  return waiting.length > 0 && owner === careerOf(getState());
 }
 
 function look(): void {
@@ -102,8 +111,9 @@ export function openRewardMoments(moments: readonly RewardMoment[]): HTMLElement
 export function initRewardMoments(): () => void {
   if (typeof document === 'undefined') return () => {};
   const settled = (before: GameState): void => {
-    if (installation !== stateInstallation()) waiting = [];
-    installation = stateInstallation();
+    const career = careerOf(getState());
+    if (owner !== career) waiting = [];
+    owner = career;
     waiting.push(...settledMoments(before, getState()));
     if (waiting.length) timer ??= setTimeout(look, 0);
   };
