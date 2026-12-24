@@ -13,7 +13,8 @@ import { currencyIcon, LOOP_CURRENCIES, type Resource } from './clubLoop';
 import { el, mount, onScreenChange, trackChromeInset } from './dom';
 import { fmtMoney } from '../utils/money';
 import type { ResourceStrip } from './resourceStrip';
-import { openPlayerPage } from './screens/player';
+import { openSpendPointsScreen } from './screens/spendPoints';
+import { playersWithSpendablePoints } from '../systems/training';
 import { CARD_MOTION, WEEK_START_MOTION as timing } from './tokens';
 import type { WeekStart } from './weekSummary';
 import { miniMissionWeekLine } from './miniMissionReceipt';
@@ -128,8 +129,10 @@ export function createWeekStart(
       finish();
       const parts = LOOP_CURRENCIES.filter(key => resources[key] > 0).map(key => `${resources[key]} ${CURRENCY_LABEL[key]}`);
       const names = week.levelUps.map(p => surname(p.name));
-      const points = week.levelUps.reduce((n, p) => n + (p.unspentPoints), 0);
-      const first = week.levelUps.find(p => p.unspentPoints)?.id;
+      // Only the points he can spend now: not those of a player away or at every ceiling.
+      const able = new Set(playersWithSpendablePoints(getState()).map(p => p.id));
+      const ready = week.levelUps.filter(p => p.unspentPoints && able.has(p.id));
+      const points = ready.reduce((n, p) => n + (p.unspentPoints), 0);
       const gained = names.length > 2 ? `${names.length} players` : joined(names);
       const label = points ? `${gained} levelled up: ${points} point${points === 1 ? '' : 's'} to spend ▸` : `${gained} levelled up.`;
       const message = el('div', { attrs: { role: 'status' } },
@@ -137,13 +140,12 @@ export function createWeekStart(
         el('p', { class: 'nrl-week-net' },
           el('strong', { text: signed(week.net), attrs: { 'data-net': week.net < 0 ? 'loss' : week.net > 0 ? 'gain' : 'even' } }), ' net'),
         ...(parts.length ? [el('p', { text: `The club made ${joined(parts)}.` })] : []));
-      const action = first ? el('button', {
+      const action = ready.length ? el('button', {
         class: 'nrl-week-spend', text: label,
-        attrs: { type: 'button', 'data-week-spend': first },
+        attrs: { type: 'button', 'data-week-spend': '' },
         onClick: () => {
           close();
-          const player = getState().squad.find(p => p.id === first && p.unspentPoints);
-          if (player) openPlayerPage(player, { kind: 'squad' }, { spend: true });
+          openSpendPointsScreen();
         },
       }) : names.length ? el('p', { text: label }) : undefined;
       receipt = mount(el('div', { class: 'nrl-week-receipt',

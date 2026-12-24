@@ -13,7 +13,7 @@ import { button, el } from './dom';
 
 /** Where each training focus spends automatic stat points, or, spending by hand, that it spends none. */
 export function focusLine(f: TrainingFocus, byHand = false): string {
-  if (byHand) return 'You spend stat points yourself on each player’s Stats tab, so your focus spends none.';
+  if (byHand) return 'You spend stat points yourself in Squad ▸ Stat points. Your focus only guides Auto-spend rest.';
   return f === 'balanced'
     ? 'Auto-spends stat points where there’s the most room to grow.'
     : `Auto-spends stat points on ${focusLabel(f)} first when it can.`;
