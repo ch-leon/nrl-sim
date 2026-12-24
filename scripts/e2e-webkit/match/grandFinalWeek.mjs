@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   IPHONE_UA, OUT_ROOT, advanceOnce, closeWeekSummary, leaveFullTimeForClub,
-  log, openNav, openLeaguePanel, playSkippedWeek, skipFromPill, startServer, watchPage,
+  holdDateFromHere, log, openNav, openLeaguePanel, playSkippedWeek, skipFromPill, startServer, watchPage,
 } from '../common.mjs';
 import { playFinalsTrial } from './finalsTrial.mjs';
 
@@ -339,7 +339,7 @@ export async function runGrandFinalWeek(browser) {
       // As in openCupEntry.mjs. Both seeds draw the Reapers in Week 7,
       // at opposite venues. Date.now() >>> 0 is read when the form opens.
       evidence.clubSeed = result.won ? 50 : 24;
-      await page.clock.setFixedTime(new Date(573 * 4294967296 + evidence.clubSeed));
+      await holdDateFromHere(page, 573 * 4294967296 + evidence.clubSeed);
       await gf('licence');
       await visible('[data-nrl-clubname]');
       await page.fill('[data-nrl-clubname]', 'Toowoomba Bandits');
