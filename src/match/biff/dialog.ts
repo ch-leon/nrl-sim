@@ -42,6 +42,7 @@ export function showBiff(opts: Options): BiffHandle {
   const ring = document.createElement('dialog');
   ring.className = 'biff';
   ring.setAttribute('aria-label', 'BIFF! Match paused');
+  // \uFE0E keeps the lean arrows as text: iPhones draw a bare ◀ or ▶ as a blue emoji tile.
   ring.innerHTML = `
     <canvas class="ground" aria-hidden="true"></canvas>
     <section class="intro">
@@ -61,7 +62,7 @@ export function showBiff(opts: Options): BiffHandle {
           <div class="balance"><i></i></div><div class="legs"><i></i></div></div>
       </div>
       <div class="feedback" aria-live="polite"></div>
-      <div class="pad"><div class="stick" role="application" aria-label="Drag sideways to lean, swipe down to tug"><span>◀　▶</span><i></i></div><b>↓ Tug</b></div>
+      <div class="pad"><div class="stick" role="application" aria-label="Drag sideways to lean, swipe down to tug"><span>◀\uFE0E　▶\uFE0E</span><i></i></div><b>↓ Tug</b></div>
       <div class="actions"><button class="block" data-biff-block>Block</button><button class="punch" data-biff-punch>Punch<small>Hold heavy</small></button></div>
       <span class="hint"></span>
     </section>
