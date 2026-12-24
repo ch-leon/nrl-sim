@@ -216,6 +216,45 @@ export async function runWeekStart(browser) {
       assert.equal(await page.locator('[data-spend-row]').count(), 1, 'His row stays put once his point is spent');
       await page.locator('.nrl-spend [data-back]').tap();
       await page.locator('.nrl-screen-region [data-squad-view="cards"]').waitFor();
+      if (reducedMotion === 'reduce') {
+        // A spend that cuts a mini mission's bonus asks first, without moving the rows: the second
+        // half of a double tap must not spend the point of whoever is in the next row (#1837).
+        const asker = await page.evaluate(() => {
+          const s = window.__nrlState();
+          const prop = s.squad.find(p => p.position === 'prop');
+          const mate = s.squad.find(p => p !== prop);
+          for (const p of [prop, ...s.squad.filter(p => p !== prop).slice(0, 3)]) { p.unspentPoints = 1; for (const k in p.ceilings) p.ceilings[k] = p.stats[k] + 4; }
+          s.miniMissions.active = { terms: { ruleVersion: 1, season: s.season, clubId: s.clubId, eventId: 'walk', runKey: 'walk',
+            kind: 'rivalUnsettled', people: [prop, mate].map(({ id, name }) => ({ id, name })), rivalId: s.league.clubs.find(c => c.id !== s.clubId).id,
+            cost: 0, position: 'lock', deal: { salary: 1000, startSeason: s.season, endSeason: s.season } },
+            acceptedAt: 1, phase: 'active', won: 0, used: 0, log: [] };
+          return prop.id;
+        });
+        const banked = () => page.evaluate(() => window.__nrlState().squad.reduce((n, p) => n + (p.unspentPoints ?? 0), 0));
+        await openNav(page, 'club');
+        await openNav(page, 'squad');
+        await page.getByRole('button', { name: /^Spend stat points/ }).tap();
+        const strength = page.locator(`[data-spend-to="${asker}:strength"]`);
+        await strength.tap({ trial: true }); // Scrolled to, and the sheet settled.
+        const [was, points] = [await strength.boundingBox(), await banked()];
+        const middle = [was.x + was.width / 2, was.y + was.height / 2];
+        await page.touchscreen.tap(...middle);
+        await page.locator('[data-mini-spend-warning]').waitFor();
+        await page.touchscreen.tap(...middle);
+        await page.screenshot({ path: join(out, 'spend-points-warning-844x390.png'), animations: 'disabled' });
+        assert.equal((await strength.boundingBox()).y, was.y, 'The question leaves the rows where they were');
+        assert.equal(await page.locator('[data-mini-spend-warning]').isVisible(), true, 'A second tap leaves the question up');
+        assert.equal(await banked(), points, 'A second tap spends nothing');
+        await page.waitForTimeout(350); // Past ARMED_REPEAT_MS: an answer, not the same stab.
+        await page.locator('[data-mini-spend-cancel]').tap();
+        await page.locator('[data-mini-spend-warning]').waitFor({ state: 'detached' });
+        await page.evaluate(() => {
+          const s = window.__nrlState();
+          s.miniMissions.active = null;
+          for (const p of s.squad) p.unspentPoints = 0;
+        });
+        await page.locator('.nrl-spend [data-back]').tap();
+      }
       await openNav(page, 'club');
       await page.locator('[data-nav-inbox][data-inbox-pending]').waitFor(); // the parked card: the ✉ pill (#1378)
       await notices.getByText('Already waiting at Week Start', { exact: true }).waitFor();

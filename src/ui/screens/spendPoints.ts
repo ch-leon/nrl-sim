@@ -4,7 +4,7 @@
 // Rows hold their place as they are spent, so the next tap never lands on a different player.
 // DOM UI kit only; no Phaser.
 
-import { RAIL_QUERY, backButton, button, el, hintScroll, openScreen, screenHead } from '../dom';
+import { RAIL_QUERY, armedTap, backButton, button, el, hintScroll, openScreen, screenHead } from '../dom';
 import { bus } from '../../core/events';
 import { getState, stateInstallation, type GameState, type Player, type PlayerStats } from '../../core/state';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
@@ -20,6 +20,7 @@ import {
 import { activeMiniMission, markMiniMission } from '../miniMission';
 import { ensurePartsStyles, starsEl } from '../parts';
 import { ensurePlayerTableStyles, posShort } from '../playerTable';
+import { surname } from '../../world/readability';
 import { openPlayerPage } from './player';
 import { STAT_HEAD, openSquadScreen, sortSquad } from './squad';
 
@@ -39,7 +40,11 @@ export function openSpendPointsScreen(from: SpendOrigin = { label: 'Squad', open
   // Everyone listed since the screen opened: a player stays in his row once his points are gone.
   const listed = new Set<string>();
   const spends: PointSpend[][] = [];
-  let ask: { text: string; go: () => void } | null = null;
+  let ask: { text: string; yes: () => void; no: () => void } | null = null;
+  // When the question last opened or closed. A tap straight after is the same stab at the screen
+  // (#617), so it can't answer the question, or land on what the question was covering.
+  let askedAt = -Infinity;
+  const sameStab = (): boolean => !armedTap(performance.now() - askedAt);
 
   const list = el('div', { class: 'nrl-grid-body nrl-spend-list' });
   hintScroll(list);
@@ -47,21 +52,30 @@ export function openSpendPointsScreen(from: SpendOrigin = { label: 'Squad', open
   const warning = el('div', { class: 'nrl-spend-ask', attrs: { role: 'alert' } });
 
   /** Spend now, or ask first when it would cut a mini mission's bonus. */
-  const spend = (cost: string, run: () => PointSpend[]): void => {
+  const spend = (cost: string, run: () => PointSpend[], to?: string): void => {
     const go = (): void => {
-      ask = null;
       const made = run();
       if (made.length) spends.push(made);
       render();
     };
     if (!cost) { go(); return; }
-    ask = { text: cost, go };
+    /** Close the question, and go back to what asked it. */
+    const answer = (then: () => void): void => {
+      if (sameStab()) return;
+      ask = null;
+      askedAt = performance.now();
+      then();
+      const back = to ? list.querySelector<HTMLButtonElement>(`[data-spend-to="${to}"]`) : rest;
+      (back && !back.disabled ? back : undo).focus({ preventScroll: true });
+    };
+    ask = { text: cost, yes: () => answer(go), no: () => answer(render) };
+    askedAt = performance.now();
     render();
     warning.querySelector<HTMLButtonElement>('[data-mini-spend-cancel]')?.focus();
   };
 
   const undo = button('Undo', () => {
-    ask = null;
+    if (ask || sameStab()) return;
     const last = spends.pop();
     // Something else has changed that player since: what came before can't be taken back either.
     if (last && !undoSquadSpend(last)) spends.length = 0;
@@ -70,6 +84,7 @@ export function openSpendPointsScreen(from: SpendOrigin = { label: 'Squad', open
   undo.setAttribute('data-spend-undo', '');
   undo.title = 'Take back your last spend on this screen';
   const rest = button('Auto-spend rest', () => {
+    if (ask || sameStab()) return;
     const s = getState();
     const focus = s.training?.focus ?? 'balanced';
     const costs = playersWithSpendablePoints(s).map((p) => costOf(s, p, spendByFocus(p, focus)));
@@ -82,6 +97,7 @@ export function openSpendPointsScreen(from: SpendOrigin = { label: 'Squad', open
     const capped = p.stats[key] >= (p.ceilings[key] ?? p.stats[key]);
     const raised = spends.some((made) => made.some((m) => m.after.id === p.id && m.after.stats[key] > m.before.stats[key]));
     const btn = button('', () => {
+      if (ask || sameStab()) return;
       const s = getState();
       const live = s.squad.find((q) => q.id === p.id);
       if (!live || spendPointBlock(live, key)) return;
@@ -89,7 +105,7 @@ export function openSpendPointsScreen(from: SpendOrigin = { label: 'Squad', open
         const before = getState().squad.find((q) => q.id === p.id);
         if (!before || !spendSquadPoint(p.id, key)) return [];
         return [{ before, after: getState().squad.find((q) => q.id === p.id)! }];
-      });
+      }, `${p.id}:${key}`);
     }, { class: `nrl-spend-stat nrl-btn-outline${raised ? ' nrl-spend-raised' : ''}${focus === key ? ' nrl-spend-focus' : ''}` });
     btn.append(
       el('span', { class: 'nrl-spend-key', text: STAT_HEAD[key] }),
@@ -118,10 +134,14 @@ export function openSpendPointsScreen(from: SpendOrigin = { label: 'Squad', open
 
     warning.hidden = !ask;
     warning.replaceChildren();
+    for (const under of [head, list]) {
+      if (ask) under.setAttribute('inert', '');
+      else under.removeAttribute('inert');
+    }
     if (ask) {
-      const cancel = button('Cancel', () => { ask = null; render(); }, { class: 'nrl-btn-outline' });
+      const cancel = button('Cancel', ask.no, { class: 'nrl-btn-outline' });
       cancel.setAttribute('data-mini-spend-cancel', '');
-      const confirm = button('Spend', ask.go, { class: 'nrl-btn-primary' });
+      const confirm = button('Spend', ask.yes, { class: 'nrl-btn-primary' });
       confirm.setAttribute('data-mini-spend-confirm', '');
       warning.append(el('span', { text: ask.text, attrs: { 'data-mini-spend-warning': '' } }), cancel, confirm);
     }
@@ -137,11 +157,14 @@ export function openSpendPointsScreen(from: SpendOrigin = { label: 'Squad', open
       const who = el('button', {
         class: 'nrl-spend-who',
         attrs: { type: 'button', 'data-spend-player': p.id, 'aria-label': `${p.name}, ${plural(points)} to spend. Open player page` },
-        onClick: () => openPlayerPage(p, { kind: 'squad' }, { spend: true, restoreSquad: () => openSpendPointsScreen(from) }),
+        onClick: () => {
+          if (ask || sameStab()) return;
+          openPlayerPage(p, { kind: 'squad' }, { spend: true, restoreSquad: () => openSpendPointsScreen(from) });
+        },
       },
         el('img', { class: 'nrl-squad-face', attrs: { src: portraitDataUrl(p, kit), alt: '', width: '28', height: '32' } }),
         el('span', { class: 'nrl-spend-id' },
-          el('b', { text: p.name }),
+          el('b', {}, el('span', { class: 'nrl-spend-first', text: p.name.slice(0, -surname(p.name).length) }), surname(p.name)),
           el('span', { class: 'nrl-spend-meta' }, `${posShort(p.position)} · age ${p.age}`, starsEl(playerStars(p), { size: 11 }))));
       markMiniMission(who, p.id, mission);
       return el('div', { class: 'nrl-spend-row', attrs: { 'data-spend-row': p.id } },
@@ -157,7 +180,7 @@ export function openSpendPointsScreen(from: SpendOrigin = { label: 'Squad', open
 
   const head = screenHead('Spend points', { lead: [backButton(from.label, from.open)], sub: summary, controls: [undo, rest] });
   let off = (): void => {};
-  openScreen(el('div', { class: 'nrl-screen nrl-spend' }, head, warning, list), () => off(), 'squad');
+  openScreen(el('div', { class: 'nrl-screen nrl-spend' }, el('div', { class: 'nrl-spend-top' }, head, warning), list), () => off(), 'squad');
   render();
   off = bus.on('state:changed', render);
 }
@@ -177,7 +200,9 @@ function ensureSpendStyles(): void {
 
 export const SPEND_CSS = `
 .nrl-spend .nrl-screen-head :is(.nrl-screen-title, .nrl-screen-sub) { white-space: nowrap; }
-.nrl-spend-ask { display: flex; align-items: center; gap: 8px; padding: 4px; font-size: 0.8125rem; }
+/* The question covers the header, so it never moves the rows under a finger. */
+.nrl-spend-top { position: relative; flex: none; }
+.nrl-spend-ask { position: absolute; inset: 0 0 auto; z-index: 2; min-height: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 8px; background: var(--nrl-sheet); font-size: 0.8125rem; line-height: 1.25; }
 .nrl-spend-ask[hidden] { display: none; }
 .nrl-spend-ask > span { flex: 1 1 auto; min-width: 0; }
 .nrl-spend-ask > .nrl-btn { flex: none; min-height: 44px; }
@@ -210,6 +235,7 @@ html[data-text-size] .nrl-spend-meta > .nrl-stars { display: none; }
 }
 @media ${RAIL_QUERY} and (max-width: 740px) {
   html[data-text-size] .nrl-spend-row { grid-template-columns: minmax(4rem, 1fr) repeat(4, minmax(0, 4.25rem)) 2.25rem; }
-  html[data-text-size] .nrl-spend-who > .nrl-squad-face { display: none; }
+  html[data-text-size] .nrl-spend-who > .nrl-squad-face, html[data-text-size] .nrl-spend-first { display: none; }
+  html[data-text-size] .nrl-spend-who[data-mini-marker] { padding-inline-start: 22px; }
 }
 `;

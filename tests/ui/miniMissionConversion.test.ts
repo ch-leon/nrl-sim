@@ -152,17 +152,39 @@ it('asks on the Spend points screen before a tap or Auto-spend rest reduces a ga
   const s = accept();
   setState({training:{...s.training,focus:'strength'},squad:s.squad.map(p => p.id === hunterId() ? {...p,unspentPoints:1,
     stats:{...p.stats,strength:p.ceilings.strength!-4}} : p)});
+  let now = 1000;
+  vi.spyOn(performance,'now').mockImplementation(() => now);
+  const mate = getState().squad.find(p => p.id !== hunterId())!;
+  setState({squad:getState().squad.map(p => p.id === mate.id ? {...p,unspentPoints:1,
+    ceilings:{...p.ceilings,strength:p.stats.strength+5,speed:p.stats.speed+5,footyIQ:p.stats.footyIQ+5}} : p)});
   openSpendPointsScreen();
+  const other = `[data-spend-row="${mate.id}"]`;
+  const tapOther = () => q(other)!.querySelectorAll('[data-spend-to]').find(b => !b.disabled)!.click();
+  const banked = () => getState().squad.find(p => p.id === mate.id)!.unspentPoints;
   for (const spend of [`[data-spend-to="${hunterId()}:strength"]`,'[data-spend-rest]']) {
     q(spend)!.click();
     expect(q('[data-mini-spend-warning]')?.words()).toMatch(/Strength.*\+4 → \+3/);
-    expect(hunter().unspentPoints).toBe(1);
+    // The rest of a double tap neither answers the question nor spends anyone else's point.
+    q('[data-mini-spend-confirm]')!.click();
+    tapOther();
+    q('[data-spend-rest]')!.click();
+    now += 1000;
+    tapOther();
+    q('[data-spend-rest]')!.click();
+    expect(q('[data-mini-spend-warning]')).toBeTruthy();
+    expect([hunter().unspentPoints,banked()]).toEqual([1,1]);
     q('[data-mini-spend-cancel]')!.click();
     expect(q('[data-mini-spend-warning]')).toBeFalsy();
-    expect(hunter().unspentPoints).toBe(1);
+    q('[data-spend-rest]')!.click();
+    expect([hunter().unspentPoints,banked()]).toEqual([1,1]);
+    now += 1000;
   }
-  q('[data-spend-rest]')!.click();
+  q(`[data-spend-to="${hunterId()}:strength"]`)!.click();
+  now += 1000;
   q('[data-mini-spend-confirm]')!.click();
+  tapOther();
+  q('[data-spend-undo]')!.click();
+  expect(banked()).toBe(1);
   expect(hunter().unspentPoints).toBe(0);
   expect(active().reward).toContain('+3 Strength');
 });

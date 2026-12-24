@@ -93,7 +93,7 @@ Decided on 24 December 2026, after play-testing: spending a point took four taps
 - A row holds its place once its points are spent, until the screen closes, so the next tap can't land on a different player.
 - **Undo** takes back spends made on this screen, newest first. It refuses if anything else has changed that player since. Leaving the screen clears it.
 - **Auto-spend rest** spends every point left by the training focus. One Undo takes it all back. This is the [spend by focus button](../project/records/decision-log/manual-stat-point-spending-with-a-spend-by-focus-button.md) agreed on 10 November.
-- A spend that would cut a mini mission's promised bonus asks first, as it does on the player page.
+- A spend that would cut a mini mission's promised bonus asks first, as it does on the player page. The question covers the header, so the rows stay put, and a double tap can't answer it or spend another player's point.
 - Tapping a player's name opens his page. Spending there still works.
 - Code: `src/ui/screens/spendPoints.ts`; `spendSquadByFocus` and `undoSquadSpend` in `src/systems/training.ts`. No save change.
 
