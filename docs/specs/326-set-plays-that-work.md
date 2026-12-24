@@ -73,9 +73,9 @@ The comparison has to be like for like. A plain average misleads, because some p
 
 These apply to plays launched from the play-the-ball or a tap:
 
-- A play has **120 ticks** instead of 60.
-- It launches only if each man is within his pass's reach, plus **4 m**, of the man before him.
-- During the ruck, a runner who is out of reach closes the gap until the ball can reach him. Everyone else holds his normal line.
+- A play has **120 ticks** instead of 60 (`plays.scriptTicks`).
+- It launches only if each man after the caller is within his pass's reach, plus **4 m** (`plays.launchSlackM`), of the man before him. When the half's first choice can't reach, he runs the next play in the list that can.
+- During the ruck, a runner who is out of reach closes the gap until the ball can reach him. Everyone else holds his normal line (`plays.closeUp`).
 - If the coach has called a play and a man is out of reach, the call waits for the next play-the-ball in the set. If the set ends first, it lapses as it does now.
 
 **Not changed:** plays launched from a scrum, Posts charge and the other specials. They keep 60 ticks and get no reach check. Scrum plays already finish (the long ball came off 78% of the time), and the reach check broke their tests in the trial.
@@ -143,7 +143,24 @@ Easy rivals carry none, Normal rivals one and Hard rivals up to three, from the 
 
 ## Evidence
 
-All numbers come from flat 60-rated squads on both sides, Slide defence, home and away swapped. The fix was tried in a throwaway copy that is not in the repo. Step 1 ([#1813](https://github.com/ch-leon/nrl-sim/issues/1813)) reproduces the baseline with the harness: `balance/plans/plays.json`, with the runs on the `balance-log` branch. Read those before these figures.
+### What shipped in step 2 ([#1814](https://github.com/ch-leon/nrl-sim/issues/1814))
+
+Measured with the harness on flat 60-rated squads, home and away swapped. "Before" is the step 1 baseline ([report](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261224-021434-plays/report.md)). Each play is on its own, everyone at footy IQ 70, over 1,000 matches a row.
+
+| Play | Came off before | After | Metres a launch before | After | Launches a match before | After |
+|---|---|---|---|---|---|---|
+| Cut-out | 20.2% | 58.6% | 9.3 | 11.8 | 4.17 | 3.48 |
+| Second-man | 12.1% | 47.6% | 7.5 | 7.7 | 4.16 | 3.93 |
+| Block shift | 9.7% | 48.2% | 6.5 | 8.1 | 3.17 | 1.32 |
+
+- **Points share:** Expansive with its three wide plays, against the same side without them, takes 53.8% at IQ 60 and 56.6% at IQ 70 (2,000 matches each, ±1.1). Before, it was 53.1% and 49.3% (1,000 each, ±1.5).
+- **In the full Expansive list the block shift is rare,** 0.08 to 0.09 launches a match, because the half takes the first play that reaches. Step 3 (R3) looks at which play he picks.
+- **Card Week pair (160 matches a row):** with the cut-out called each set, the Playmaker and wing-finish pair makes 7.4 m an opportunity on the left and 9.3 m on the right. The unpaired side makes 5.6 m and 7.8 m, and the pair with the partner out makes 4.9 m and 5.5 m. The pair's lead is now in metres: the side without the partner gets a useful carry about as often or slightly more often (45% and 50%, against 44% and 45%), because every winger now closes up.
+- **Matches with no plays are unchanged:** 32 matches across four attack styles gave the same state at every one-second check as `main`. Match time is within 3% of `main`.
+
+### The trial before the build
+
+These numbers come from flat 60-rated squads on both sides, Slide defence, home and away swapped. The fix was tried in a throwaway copy that is not in the repo. Step 1 ([#1813](https://github.com/ch-leon/nrl-sim/issues/1813)) reproduces the baseline with the harness: `balance/plans/plays.json`, with the runs on the `balance-log` branch. Read those before these figures.
 
 **Share of points with plays against without (1,000 matches, ±1.5)**
 
