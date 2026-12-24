@@ -24,6 +24,8 @@ result. Keep it in step with the code: when a constant changes, change the row.
 > those values, shows them beside the styles line and keeps them across a restart. An
 > unknown name is reported and nothing is changed.
 
+Rival squads between seasons, including the Big Three's levels and chase, are career knobs, not match knobs. They are listed in [career competitions](career-competitions.md#the-big-threes-chase).
+
 ## 1. Clock and field
 
 | Knob | File | Value | Effect |

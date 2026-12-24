@@ -1,4 +1,6 @@
 import { squadStrength } from '../../src/systems/rivals';
+import { bigThreeNews, nextBigThree } from '../../src/systems/bigThreeChase';
+import { BIG_THREE_CHASE, raisedBigThree } from '../../src/content/career/bigThree';
 import { reconcileMatchIncome } from '../../src/systems/matchIncome';
 import { annualLeagueEntry } from '../../src/systems/leagueAnnualEntry';
 import { allocateLeagueFields } from '../../src/systems/leagueSelection';
@@ -12,7 +14,7 @@ import { validateCurrent } from '../../src/core/saveValidation';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX } from '../../src/core/storageKeys';
 import { advanceUntil } from '../../src/core/advance';
-import { publishedCap, freezeSignedTerms, capRoomFor } from '../../src/systems/cap';
+import { commitment, publishedCap, freezeSignedTerms, capRoomFor } from '../../src/systems/cap';
 import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidation';
 import { leagueCommitmentPreview } from '../../src/systems/leagueSelection';
 import { closeLeagueSeason } from '../../src/systems/leagueCareer';
@@ -278,6 +280,51 @@ describe('League entry quotes and atomic candidates', () => {
     expect(seriesFor(decider).winnerId).toBe(expected);
     expect(paid(decider)).toEqual([4500, 4500, 0]);
     expect(reconcileMatchIncome(decider)).toBe(decider);
+  });
+
+  it('lifts the Big Three after a Premier title, tells the coach before Week 1 and keeps it through a reload', async () => {
+    const opening = await initial();
+    const [, championship, premier] = opening.competitions!.world!.divisions.map(d => d.id) as [string, string, string];
+    const levels = (s: GameState) => s.competitions!.world!.bigThree!;
+    const report = (s: GameState) => s.competitions!.leagueCareer!.accepted!.annualChanges!.bigThree!;
+    const authored = { ...levels(opening) };
+    const s2 = accept(settleWithTitle(accept(opening), true), championship);
+    // A title in a lower league lifts nobody, and a club outside their league hears nothing.
+    expect(levels(s2)).toEqual(authored);
+    expect(report(s2).map(r => r.clubId).sort()).toEqual(Object.keys(authored).sort());
+    expect(bigThreeNews(s2)).toBeNull();
+    const s3 = accept(settleWithTitle(s2, true), premier);
+    expect(levels(s3)).toEqual(authored);
+    expect(bigThreeNews(s3)).toMatchObject({ chasing: false });
+    const closed = settleWithTitle(s3, true);
+    // The rise is quoted while the coach is still choosing a league, and applies wherever he goes.
+    expect(nextBigThree(closed).every(l => l.to === l.from + BIG_THREE_CHASE.STEP)).toBe(true);
+    for (const id of [premier, championship]) {
+      const s4 = accept(closed, id);
+      expect(levels(s4)).toEqual(raisedBigThree(authored));
+      const news = bigThreeNews(s4)!;
+      expect(news.chasing).toBe(true);
+      for (const r of news.reports) {
+        const club = s4.league.clubs.find(c => c.id === r.clubId)!;
+        expect(r.strength).toEqual({ from: closed.league.clubs.find(c => c.id === r.clubId)!.strength, to: club.strength });
+        expect(r.signed.every(p => club.squad!.some(q => q.id === p.playerId))).toBe(true);
+        expect(commitment(club.squad!, s4.season)).toBeLessThanOrEqual(publishedCap(club.capAccount!));
+      }
+      const loaded = validateCurrent(JSON.parse(JSON.stringify(s4)));
+      expect(loaded.ok).toBe(true);
+      if (loaded.ok) expect(bigThreeNews(loaded.state)).toEqual(news);
+      expect(bigThreeNews({ ...s4, week: 2 })).toBeNull();
+      const { bigThree: _none, ...before1871 } = s4.competitions!.leagueCareer!.accepted!.annualChanges!;
+      const older = structuredClone(s4);
+      older.competitions!.leagueCareer!.accepted!.annualChanges = before1871;
+      expect(validateCurrent(JSON.parse(JSON.stringify(older))).ok).toBe(true);
+      expect(bigThreeNews(older)).toBeNull();
+      const forged = structuredClone(s4);
+      forged.competitions!.leagueCareer!.accepted!.annualChanges!.bigThree![0]!.level.to++;
+      expect(validateCurrent(JSON.parse(JSON.stringify(forged))).ok).toBe(false);
+    }
+    // Losing the final leaves the levels alone.
+    expect(levels(accept(settleWithTitle(s3, false), premier))).toEqual(authored);
   });
 
   it('freezes a full first-season choice without allocating people, dice or a new draw', async () => {
