@@ -240,6 +240,8 @@ export function inkFor(hex: string): '#000' | '#fff' {
 
 /** How long a banner stays up (real ms): tries longest, a conversion extends it. */
 export const BANNER_MS = { try: 3200, kick: 2400 } as const;
+/** PLAY CALLED (#825) stays about as long as its slow-down and the few strides after it. */
+const PLAY_HIT_MS = 1700;
 
 /**
  * How long this headline stays up. A bonus try gets the try's window, so its
@@ -258,7 +260,7 @@ export interface BannerText {
   who: string;
   /** "LIVE TEST FC · +4", "STORM · PENALTY GOAL · +2". */
   sub: string;
-  tone: 'score' | 'miss' | 'bin' | 'stand';
+  tone: 'score' | 'miss' | 'bin' | 'stand' | 'play';
 }
 
 /** The banner for a scoring attempt: the headline as one big word, the kind and points on the team line. */
@@ -905,7 +907,18 @@ export function scrumChoiceTray(plays: readonly TrayPlay[], choose: (play: PlayI
 
 /** The banner names the restart the coach just called the play for. */
 export function calledBanner(label: string, from: 'ptb' | 'scrum' = 'ptb'): BannerText {
-  return { head: 'CALLED', who: label, sub: from === 'scrum' ? 'From the scrum' : 'Next play-the-ball', tone: 'score' };
+  return { head: 'CALLED', who: label, sub: from === 'scrum' ? 'From the scrum' : 'Next play-the-ball', tone: 'play' };
+}
+
+/** The called play came off (#825): the CALLED banner's other half, with who did it. A try's credit goes on the try's own banner. */
+export function playHitBanner(how: 'bust' | 'break', play: string, who: string): BannerText {
+  const did = how === 'bust' ? 'busts the tackle' : 'breaks the line';
+  return { head: 'PLAY CALLED', who: play, sub: who ? `${who} ${did}` : 'It’s on', tone: 'play' };
+}
+
+/** A try off the called play: the credit takes the team's place on the line, since the score bar shows whose it is. */
+export function withPlayCredit(t: BannerText, team: string, play: string): BannerText {
+  return { ...t, sub: t.sub.replace(team, `${play} called`) };
 }
 
 /** The tray's key for its Plays section: rebuilt only when a tile's text or state changes. */
@@ -1310,6 +1323,8 @@ export interface MatchOverlayHandle {
   slot?(name: 'coach' | 'plan' | 'speed'): HTMLElement;
   /** A set play was just tapped (#825): "CALLED" over the action. A try or sin-bin banner stays. */
   flashCalled?(label: string, from?: 'ptb' | 'scrum'): void;
+  /** The called play came off (#825): PLAY CALLED and its name, or the credit on the try banner that follows. */
+  flashPlayHit?(how: 'bust' | 'break' | 'try', play: string, who: string): void;
   /** The coach tray is open: the Replay chip and the call tag step out from over it. */
   setTrayOpen?(on: boolean): void;
   /** Possession so far [home, away] in percent (the half-time sheet's summary). */
@@ -1589,6 +1604,8 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   // ── Key moments ──
   let bannerTimer: ReturnType<typeof setTimeout> | null = null;
   let bannerWasTry = false;
+  /** The called play the next try came off (#825). */
+  let tryPlay: string | null = null;
   let goldenAnnounced = false;
   /** Built during a burst of events (Skip) and shown once the burst ends. */
   let queued: (() => void) | null = null;
@@ -1612,7 +1629,8 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     bannerWho.textContent = t.who;
     bannerSub.textContent = t.sub;
     banner.dataset.tone = t.tone;
-    banner.classList.toggle('nrl-mo-banner-try', t.head === 'TRY');
+    banner.classList.toggle('nrl-mo-banner-try', t.head === 'TRY' || t.head === 'PLAY CALLED');
+    banner.classList.toggle('nrl-mo-banner-hit', t.head === 'PLAY CALLED');
     banner.classList.toggle('nrl-mo-banner-long', t.head.length > 6);
     // Restart the slide-in.
     banner.classList.remove('nrl-mo-banner-in');
@@ -1630,8 +1648,10 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       bannerSub.querySelector('.nrl-mo-banner-extra')?.remove();
       bannerSub.append(el('span', { class: 'nrl-mo-banner-extra', text: ` · ${b.points > 0 ? `converted +${b.points}` : 'conversion missed'}` }));
     } else {
-      showMoment(bannerText(b));
-      bannerWasTry = b.headline === 'TRY!' || b.headline === 'BONUS TRY!'; // a bonus try's conversion folds in too (#77)
+      const isTry = b.headline === 'TRY!' || b.headline === 'BONUS TRY!'; // a bonus try's conversion folds in too (#77)
+      showMoment(isTry && tryPlay ? withPlayCredit(bannerText(b), b.team, tryPlay) : bannerText(b));
+      if (isTry) tryPlay = null;
+      bannerWasTry = isTry;
     }
     holdBanner(bannerLife(b.headline));
     if (b.points > 0) pulse(b.side === 0 ? homeCell.pts : awayCell.pts);
@@ -1846,6 +1866,12 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       if (!banner.hidden && (bannerWasTry || banner.dataset.tone === 'bin')) return;
       showMoment(calledBanner(label, from));
       holdBanner(1100);
+    },
+    flashPlayHit(how: 'bust' | 'break' | 'try', play: string, who: string): void {
+      if (how === 'try') { tryPlay = play; return; }
+      if (!banner.hidden && (bannerWasTry || banner.dataset.tone === 'bin')) return;
+      showMoment(playHitBanner(how, play, who));
+      holdBanner(PLAY_HIT_MS);
     },
     setTrayOpen(on: boolean): void {
       root.classList.toggle('nrl-mo-tray-open', on);
@@ -2282,6 +2308,8 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
   height: 52px; max-width: calc(100vw - 32px); display: flex; border-radius: 12px; overflow: hidden;
   background: var(--nrl-ink); color: var(--nrl-text); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); pointer-events: none;
 }
+/* A play's banner (#825) shows whole on the tap, over the tray for the moment before it shuts. */
+.nrl-mo-banner[data-tone="play"] { z-index: 22; }
 .nrl-mo-banner[hidden] { display: none; }
 .nrl-mo-lessons {
   position: fixed; top: calc(var(--nrl-mo-board, 60px) + 12px); left: 0; right: 0; margin: 0 auto;
@@ -2318,6 +2346,13 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
   .nrl-mo-banner[data-tone="stand"] .nrl-mo-banner-head { padding: 0 10px; font-size: min(0.9375rem, 17px); line-height: 1; background: none; color: var(--nrl-accent); }
   .nrl-mo-banner[data-tone="stand"] .nrl-mo-banner-text { padding: 0 10px; }
   .nrl-mo-banner[data-tone="stand"] .nrl-mo-banner-who { font-size: min(1rem, 18px); line-height: 1.2; }
+}
+/* PLAY CALLED (#825) on a narrow phone: the words over the play's name, so the name is never cut beside the score. */
+@media (orientation: landscape) and (min-width: 540px) and (max-width: 760px) {
+  .nrl-mo-banner-hit { flex-direction: column; min-width: 150px; height: auto; min-height: 52px; }
+  .nrl-mo-banner-hit .nrl-mo-banner-head { justify-content: center; padding: 2px 10px; font-size: min(1rem, 19px); line-height: 1.2; letter-spacing: 0; }
+  .nrl-mo-banner-hit .nrl-mo-banner-text { flex: 1; align-items: center; padding: 0 10px; }
+  .nrl-mo-banner-hit .nrl-mo-banner-sub { display: none; }
 }
 .nrl-mo-banner-in { animation: nrl-mo-in-left var(--nrl-dur-fast) var(--nrl-ease-out) both; }
 /* Points: the scoring side's box flashes. Colour only, nothing moves, so it plays under reduced motion too (#597). */

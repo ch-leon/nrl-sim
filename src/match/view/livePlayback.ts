@@ -39,7 +39,7 @@ import { heldUpCarrier } from './contactAnimation';
 import { BreakClock, breakKind, fullTimeBeat, whistleFrame, whistlePicture } from './walkOff';
 import { RUN_DONE, runOnMs, type RunOn } from './runOn';
 import { PopupLayer } from './popupLayer';
-import { callPaidPopup, popupFor } from './popups';
+import { callPaidPopup, playBreakPopup, popupFor, surnameOf } from './popups';
 import { impactTier, playImpact, reducedMotion, saveKind } from './impact';
 import { GroundMarks, SprintLayer } from './sprintLayer';
 import { WrestleBar } from './wrestleBar';
@@ -234,6 +234,9 @@ export interface SkipJob {
 
 /** A big moment's close-up lasts this long before easing back out. */
 const CLOSEUP_MS = 1500;
+/** A called play coming off (#825): the slow-down, real ms, and how long the camera stays in on the carrier before it backs out to show the grass ahead. */
+const PLAY_BEAT = { bust: { ms: 480, factor: 0.45, rampMs: 80 }, break: { ms: 700, factor: 0.4, rampMs: 120 } } as const;
+const PLAY_CLOSEUP_MS = 900;
 // Labs: match controls (Leon, 30 Oct). Presentation only.
 export const CONTROLS_ENGAGE_MS = 600;
 export const CONTROLS_ENGAGE_FACTOR = 0.35;
@@ -265,6 +268,8 @@ export interface LivePlaybackOptions {
   injuryRate?: number;
   /** The difficulty's edge to the rival, after the rating spread (N12.2); absent on Normal. */
   difficultyEdge?: DifficultyEdge;
+  /** Share of the rating gap this match keeps; absent: RATING.spread. */
+  ratingSpread?: number;
   calls: CallInput[];
   /** Plan changes at the breaks so far (N11); a resumed match brings its own. */
   plans?: PlanInput[];
@@ -420,7 +425,7 @@ export class LivePlayback {
     this.highlights = new HighlightCalls(opts.seed);
     this.commentator = new Commentator(opts.seed, { home: home.name, away: away.name }, { home, away }, { knockout: !!opts.knockout });
     // Exactly the sim runMatch would play: same sheets, seed, weather, injury rate, difficulty and calls.
-    const simOpts: LiveOptions = { touchJudges: true, ...(opts.scuffles ? { scuffles:opts.scuffles } : {}), weather: opts.weather, calls: opts.calls, plans: this.plans, controls: this.controls, ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}), ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}), ...(opts.aiCoach?.length ? { aiCoach: opts.aiCoach } : {}), ...(opts.aiRival ? { aiRival: opts.aiRival } : {}), ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}), ...(opts.goldenPoint ? { goldenPoint: true } : {}) };
+    const simOpts: LiveOptions = { touchJudges: true, ...(opts.scuffles ? { scuffles:opts.scuffles } : {}), weather: opts.weather, calls: opts.calls, plans: this.plans, controls: this.controls, ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}), ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}), ...(opts.ratingSpread !== undefined ? { ratingSpread: opts.ratingSpread } : {}), ...(opts.aiCoach?.length ? { aiCoach: opts.aiCoach } : {}), ...(opts.aiRival ? { aiRival: opts.aiRival } : {}), ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}), ...(opts.goldenPoint ? { goldenPoint: true } : {}) };
     this.simOpts = simOpts;
     // The coach's specials wait for his call in a match he is watching (specials.md, rule 7): a marker in the
     // call list, so a resume, a replay, Skip and a Flag code all play them the same. A resumed match brings its own.
@@ -982,7 +987,9 @@ export class LivePlayback {
       // The player's own call paying off: a pop-up over the man who made it count, and the rising tone (#639).
       if (v.paid && v.side === this.opts.coachSide) {
         const who = this.lastActor[v.side];
-        if (who !== undefined) this.popups.show(callPaidPopup(callResultText(v)), v.side, who);
+        // A called play that broke the line or scored has its banner and shout already (#825).
+        const shown = v.call === 'set-play' && this.playShown !== null && this.playShown !== 'bust' && (v.how === 'line-break' || v.how === 'try');
+        if (who !== undefined && !shown) this.popups.show(callPaidPopup(callResultText(v)), v.side, who);
         bus.emit('match:call-paid', { call: v.call, ...(this.opts.fixture ? { fixture: this.opts.fixture } : {}) });
       }
     }
@@ -991,9 +998,22 @@ export class LivePlayback {
   /** The slot each side's latest named event was about: who a call that pays off is shouted over (#639). */
   private readonly lastActor: Partial<Record<Side, number>> = {};
 
-  /** A bust, break or try off the play the coach called (#825): slow a bust, ask for the zoom, swell the crowd. */
-  private playPayoff(how: PlayHit): void {
-    if (how === 'bust' && !reducedMotion()) this.runner.slowMo(480, 0.45, 80);
+  /** The best the coach's play on now has done (#825), or null: what its verdict need not say again. */
+  private playShown: PlayHit | null = null;
+
+  /**
+   * A bust, break or try off the play the coach called (#825): slow it, name the play, ask for the zoom,
+   * swell the crowd. A try and a clean break have a longer beat of their own (impact.ts).
+   */
+  private playPayoff(how: PlayHit, play: string, player: string | undefined): void {
+    this.playShown = how;
+    if (how !== 'try') {
+      const beat = PLAY_BEAT[how];
+      if (!reducedMotion()) this.runner.slowMo(beat.ms, beat.factor, beat.rampMs);
+      // A half break has no close-up of its own to let go, so the pay-off's ends here.
+      this.closeupUntil = this.now + PLAY_CLOSEUP_MS;
+    }
+    this.opts.overlay?.flashPlayHit?.(how, play, surnameOf(player));
     this.opts.onPlayPayoff?.(how);
     const at = toFieldPt(this.runner.cur.ball);
     bus.emit('match:play-hit', { how, x: at.fx, y: at.fy });
@@ -1066,6 +1086,7 @@ export class LivePlayback {
       ...(this.plans.length ? { plans: this.plans.map((p) => ({ ...p, tactics: { ...p.tactics } })) } : {}),
       ...(o.injuryRate !== undefined ? { injuryRate: o.injuryRate } : {}),
       ...(o.difficultyEdge ? { difficultyEdge: o.difficultyEdge } : {}),
+      ...(o.ratingSpread !== undefined ? { ratingSpread: o.ratingSpread } : {}),
       ...(o.aiCoach?.length ? { aiCoach: o.aiCoach } : {}),
       ...(o.aiRival ? { aiRival: o.aiRival } : {}),
       ...(o.breakRuleSides?.length ? { breakRuleSides: o.breakRuleSides } : {}),
@@ -1336,6 +1357,8 @@ export class LivePlayback {
           this.opts.onSpecial?.({ side: e.side, slot: e.slot, name: e.player ?? '', ...(who ? { who } : {}), id: special.id, byCoach: special.byCoach, tick: e.tick });
         }
       }
+      if (e.kind === 'set-play' && e.side === this.opts.coachSide) this.playShown = null;
+      let payoff = false;
       // Rebuild the commentator's match memory through a resume or Skip.
       const said = this.commentator.said(e, cur.score, cur.clock?.minute, cur.ball.y);
       if (!this.skipping) {
@@ -1344,7 +1367,10 @@ export class LivePlayback {
         // The spoken set only uses event and score keys.
         if (line && this.opts.voice) this.opts.voice.offer(lineKey(e, false, cur.score), line);
         if (e.side === this.opts.coachSide) for (const cue of said) {
-          if (cue.playHit) this.playPayoff(cue.playHit);
+          if (cue.playHit) {
+            payoff = true;
+            this.playPayoff(cue.playHit, cue.play ?? '', e.player);
+          }
           if (cue.playMiss) this.playMissed();
         }
       }
@@ -1355,7 +1381,11 @@ export class LivePlayback {
         else this.offerHighlight(e.tick, call);
       }
       if (!restoring && (e.kind === 'coach-call' || e.kind === 'call-paid')) this.opts.overlay?.setCalls?.(this.sim.callsMade, this.sim.callsPaid);
-      const p = this.skipping || e.kind === 'goal-line-stand' ? null : popupFor(e, events);
+      // The coach's own play call has the CALLED banner (#825): no second shout over the ruck.
+      const bannered = e.kind === 'coach-call' && e.side === this.opts.coachSide && !!e.detail?.startsWith('set-play:');
+      const p = this.skipping || bannered || e.kind === 'goal-line-stand' ? null
+        : payoff && e.kind === 'line-break' && e.detail === HALF_BREAK ? playBreakPopup(e.player) : popupFor(e, events);
+      if (p && payoff) p.punch = true;
       // A bonus try: the zone it was grounded in lights up under the pop-up (#77).
       const end = this.skipping ? null : bonusTryEnd(e, cur);
       if (end) this.zone.flash(end);

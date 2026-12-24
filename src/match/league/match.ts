@@ -43,6 +43,8 @@ export interface RunMatchOptions {
   aiRival?: { side: 'home' | 'away'; difficulty: import('../../config').Difficulty };
   /** The difficulty's edge to the player's rival, after the spread (N12.2); absent on Normal. */
   difficultyEdge?: DifficultyEdge;
+  /** Share of the rating gap this match keeps; absent: RATING.spread. */
+  ratingSpread?: number;
   /** Live Skip asks for the final display clock alongside its recorded result. */
   includeFinalClock?: true;
   /**
@@ -159,6 +161,7 @@ export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions
     ...(opts.aiRival ? { aiRival: opts.aiRival } : {}),
     ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}),
     ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}),
+    ...(opts.ratingSpread !== undefined ? { ratingSpread: opts.ratingSpread } : {}),
   });
   const rec = new MatchRecorder({ home: home.clubId, away: away.clubId }, home.mission ?? away.mission, { home, away });
   while (!sim.finished) {

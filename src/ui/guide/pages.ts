@@ -149,7 +149,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Career path',
-        text: 'Season ▸ Fixtures shows your career path beside the ladder: your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional. Once the regular season ends, your finals sit at the top of the fixtures. Your fixtures also show rest weeks, cup dates, finals you can still reach and when events take entries. Find anyone you sold or let go in History ▸ Former players. After a Series win, the path links to your first win in History.',
+        text: 'Season ▸ Fixtures shows your career path beside the ladder: your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional. Once the regular season ends, your finals sit at the top of the fixtures. Your fixtures also show rest weeks, cup dates, finals you can still reach and when events take entries. Find anyone you sold or let go in History ▸ Former players, and the squad behind each league title in History ▸ Trophies. After a Series win, the path links to your first win in History.',
         link: 'ladder',
       },
       {
