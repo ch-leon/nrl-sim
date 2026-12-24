@@ -100,7 +100,7 @@ export function setPlaysBullets(): string[] {
   return [
     `Hire one attack coach at a time on Staff & Board: ${coaches}. The Razzle coach needs ${supportersText(PLAYS.razzleRep)} supporters. Each opens a family of plays to buy once on Matchday ▸ Plays ▸ Playbook; plays you buy stay if he goes.`,
     `${families}.`,
-    `Take up to ${PLAYS.takeMax} into a match with PLAYS on the Lineup screen. Your half calls them himself when one is on, in your order, from the play-the-ball or a tap restart, at most ${PLAYS.auto.perHalf} a half.`,
+    `Take up to ${PLAYS.takeMax} into a match with PLAYS on the Lineup screen. From the play-the-ball or a tap restart, your half picks the one that suits, at most ${PLAYS.auto.perHalf} a half: the one he has left longest, then the one least likely to break down. Your order breaks ties.`,
     `Each play needs ${IQ_INLINE} from the men who run it; the Playbook shows who falls short. Short of it, a play breaks down more often: mostly a wasted tackle, now and then an intercept.`,
     'A play of your own attack style breaks down less and pays off more when the squad fits the style; some defences read some plays (Slide reads the shifts).',
   ];
