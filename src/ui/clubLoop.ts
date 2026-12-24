@@ -53,7 +53,7 @@ const ICON_FILL: Readonly<Record<Resource, Readonly<Record<string, string>>>> = 
   snags: { o: '#0b1220', b: '#f1d9a8', h: '#fff4dc', s: '#b5532f', m: '#ffd23f' },
 };
 
-function pixelIcon(grid: readonly string[], fill: Readonly<Record<string, string>>): string {
+export function pixelIcon(grid: readonly string[], fill: Readonly<Record<string, string>>): string {
   return `<svg viewBox="0 0 ${grid[0]!.length} ${grid.length}" shape-rendering="crispEdges" aria-hidden="true">${grid.flatMap((row, y) => [...row].flatMap((cell, x) =>
     fill[cell] ? [`<rect x="${x}" y="${y}" width="1" height="1" fill="${fill[cell]}"/>`] : [])).join('')}</svg>`;
 }

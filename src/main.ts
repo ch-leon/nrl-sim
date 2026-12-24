@@ -73,6 +73,7 @@ import { openLeagueSelection } from './ui/screens/leagueSelection';
 import { openFixturesScreen, openLadderScreen } from './ui/screens/fixtures';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
 import { initMinorPremiershipCelebration } from './ui/seasonCelebration';
+import { initRewardMoments } from './ui/rewardMoment';
 import { financeSummary, initFinanceLedger, openFinanceScreen } from './ui/screens/finance';
 import { runwayWeeks } from './systems/runway';
 import { openContractsScreen } from './ui/screens/contracts';
@@ -190,6 +191,7 @@ async function boot(): Promise<void> {
   initUndo(); // a match starting ends the 5-second Undo (#370)
   initSeasonEndFeedback({onChooseLeague});
   initMinorPremiershipCelebration();
+  initRewardMoments();
   initFinanceLedger();
   initNewsInbox();
   setTitleArt(mountTitleScene);
