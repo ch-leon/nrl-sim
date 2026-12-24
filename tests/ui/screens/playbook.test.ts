@@ -247,7 +247,7 @@ describe('the half-time card’s read-only line and the words', () => {
     expect(playFitShort(PLAYS_BY_ID['inside-ball'], nine)).toEqual({ ok: true, text: '✓ IQ' });
     expect(playWhenLine(PLAYS_BY_ID['block-play'])).toBe('Tackles 1–3 · your half to their half');
     expect(playWhenLine(PLAYS_BY_ID['short-side-raid'])).toBe('Tackles 1–3 · anywhere but your 20 · down the short side');
-    expect(playWhenLine(PLAYS_BY_ID['kick-pass'])).toBe('Tackles 4–5 · inside 25 m of their line · to the open side');
+    expect(playWhenLine(PLAYS_BY_ID['kick-pass'])).toBe('Tackle 5 · inside 20 m of their line · to the open side');
     expect(playWhenLine(PLAYS_BY_ID['tap-rambo'])).toBe('Off a tap or scrum · their half to their 20');
     expect(playWhenLine(PLAYS_BY_ID['long-ball'])).toBe('Off a tap, scrum or play-the-ball · tackle 1 · anywhere but your 20 · to the open side');
     expect(playsButtonLabel([])).toBe('Plays: — · — · —');

@@ -14,6 +14,7 @@ import * as native from '../../src/core/storage/nativeCheckpoint';
 import { fileForKey, type NativeFiles } from '../../src/core/storage/nativeMirror';
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../../src/core/time';
+import { saveJson } from '../../src/core/storage/saveJson';
 import { addFacility, spendMoney } from '../../src/data/club';
 import { CHALLENGE_EDITIONS, CHALLENGE_RATINGS, LEGACY_CHALLENGE_RULE_VERSION, type ChallengeActor, type ChallengeEditionId } from '../../src/data/individualChallengeRules';
 import { advanceChallengeProgress, initialChallengeProgress, resolveSeededChallengeAction } from '../../src/systems/individualChallengeEngine';
@@ -197,7 +198,7 @@ it.each(['state','install','slot','namespace','write'] as const)('refuses a stal
   try {
     expect(await confirmChallengeAction(selection)).toMatchObject({ok:false,reason:fault==='write'?'storage':'stale'});
     expect(record().contest!.clashes).toHaveLength(0);
-    expect(bytes.get(slotKey(1))).toBe(JSON.stringify(original));
+    expect(bytes.get(slotKey(1))).toBe(saveJson(original));
   } finally { setCareerNamespace(null); setActiveSlot(1); }
 });
 it('preserves legal edits, rejects duplicate commits and defers the away player’s development',async()=>{
@@ -292,7 +293,7 @@ it('keeps the completed atomic candidate and exact original after a final write 
   expect(challengeQualified(settled)).toBe(award.cash>0);
   store.setItem.mockImplementation((key,value)=>{bytes.set(key,value);});
   expect(retryPendingLeagueSave()).toBeNull();
-  expect(bytes.get(slotKey(1))).toBe(JSON.stringify(settled));
+  expect(bytes.get(slotKey(1))).toBe(saveJson(settled));
   expect(settleIndividualChallenge(settled)).toBe(settled);
   expect(saveIfChanged(settled,true)).toBe(true);
 });

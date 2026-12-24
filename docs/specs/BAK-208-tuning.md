@@ -2077,6 +2077,10 @@ as a new draw). Phase 5 adds the per-play table and the balance runs.
 | `plays.takeMax` | 3 | Plays taken into a match |
 | `plays.aiPlays.easy` / `.normal` / `.hard` | 0 / 1 / 3 | Plays a rival carries by difficulty (phase 4) |
 
+When a play can go is catalogue data too. The kick-pass goes from the
+play-the-ball on tackle 5, inside 20 m, to the open side (#1816; tackles 4–5
+inside 25 m before).
+
 A botched play is mostly a wasted tackle: its caller tucks it (no step, no
 offload, no kick) and takes the tackle. The intercept band (fail × intercept)
 throws the pass to the lane defender; with nobody in the lane it is a breakdown.
