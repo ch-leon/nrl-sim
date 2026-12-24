@@ -374,6 +374,8 @@ Two of the three sackings came before any title, so they come from the fuller Bi
 
 The forfeits matter mostly with **Play out rival matches** on (off by default), where rival matches injure players. The estimate uses 66 injuries counted in 401 rival matches, drawn over the season-10 squads of four careers. With the setting off, a few careers lost under one match a season to forfeits before, and none after.
 
+**With paid renewals.** The table predates [signing-on fees for keeping a player](finance-prototype.md) (#1876). With both, 16 careers before and after the chase: titles in 39 of 93 top-league seasons (42%) before and 31 of 93 (33%) after, the median lead in seasons 6 to 10 9 points before and 4 after, and 3 coaches sacked before against 1 after. The two changes do not pile up on each other.
+
 ### Career completion and score
 
 Approved 12 December 2026 in [#823](https://github.com/ch-leon/nrl-sim/issues/823). The first official Series win completes the scored career. Save the opponent, Series result, season, week and score breakdown in the same verified write as the winning week's settlement. Show the result once after full time and stop a multi-week advance at that week. The earliest finish is Season 4, Week 3. A Series loss leaves the club free to qualify again.
