@@ -7,7 +7,8 @@
 // the week it would refuse. Blocked, it emits commercial:demoEnded, which the
 // game answers with the paywall (#364, src/ui/screens/paywall.ts).
 //
-// Everything here returns at once with the flag off: no state read, no key written.
+// With the flag off everything here returns at once, no state read and no key written, but for
+// one thing: renaming a career already on the first-run record still adds its new name (#1847).
 
 import { bus } from '../core/events';
 import { getState, type GameState } from '../core/state';
@@ -77,6 +78,11 @@ function readFirstRun(): FirstRun | null {
   return firstRun;
 }
 
+/** The careers on the record. A damaged one lists only what can be read: a rename reads it in the public build too. */
+function recorded(run: FirstRun | null): FirstRun['slots'] {
+  return Array.isArray(run?.slots) ? run.slots.filter((s) => !!s) : [];
+}
+
 /** The record as it is now: another tab may have renamed a club since this one read it. Unreadable, what this tab has. */
 function latestFirstRun(): FirstRun | null {
   const kept = readFirstRun();
@@ -102,7 +108,7 @@ export function recordFirstRun(slots: readonly SlotSummary[], now = Date.now()):
   }
 }
 
-/** The slot being played, set once its game is loaded or made (main.ts). */
+/** The slot being played, set once its game is loaded or made (main.ts), flag on or off: a rename needs it. */
 let activeSlot = 0;
 
 export function setDemoSlot(slot: number): void {
@@ -112,7 +118,7 @@ export function setDemoSlot(slot: number): void {
 /** Whether the career in `slot` was on the device before the commercial build: the same slot, the same club. */
 export function isGrandfathered(slot: number, state: Pick<GameState, 'clubName'>): boolean {
   if (!GRANDFATHER_EXISTING_SAVES) return false;
-  const listed = (run: FirstRun | null): boolean => run?.slots.some((s) => s.slot === slot && s.clubName === state.clubName) === true;
+  const listed = (run: FirstRun | null): boolean => recorded(run).some((s) => s.slot === slot && s.clubName === state.clubName);
   return listed(readFirstRun()) || listed(latestFirstRun());
 }
 
@@ -120,13 +126,16 @@ export function isGrandfathered(slot: number, state: Pick<GameState, 'clubName'>
  * Before the club being played is renamed: a grandfathered career stays one under `clubName`. The
  * old name stays on the record too, so the last save or an older export still counts. False when
  * the record can't be written, and then the club mustn't be renamed: its career would lock.
+ * The same with the flag off (#1847), or the career would lock when it came back on. A device
+ * that has never run the commercial build has no record, so nothing is written there.
  */
 export function keepGrandfathered(state: Pick<GameState, 'clubName' | 'prologue'>, clubName: string): boolean {
-  if (!commercialEnabled() || careerNamespace() || state.prologue) return true;
+  if (careerNamespace() || state.prologue) return true;
   if (!isGrandfathered(activeSlot, state)) return true;
   const run = latestFirstRun()!;
-  if (run.slots.some((s) => s.slot === activeSlot && s.clubName === clubName)) return true;
-  const next: FirstRun = { ...run, slots: [...run.slots, { slot: activeSlot, clubName }] };
+  const slots = recorded(run);
+  if (slots.some((s) => s.slot === activeSlot && s.clubName === clubName)) return true;
+  const next: FirstRun = { ...run, slots: [...slots, { slot: activeSlot, clubName }] };
   try {
     const storage = commercialStorage();
     const raw = JSON.stringify(next);

@@ -94,7 +94,7 @@ import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
 import { clearLiveMatch, readLiveMatch } from './systems/liveMatchRecord';
 import { isLabHash } from './match/lab/controller';
 import { COMMERCIAL_AVAILABLE, commercialEnabled } from './commercial/flags';
-import { demoBlocked, initCommercial, recordFirstRun } from './commercial/demo';
+import { demoBlocked, initCommercial, recordFirstRun, setDemoSlot } from './commercial/demo';
 import { followReunionNews } from './prologue/reunion';
 import { introduceReunion } from './ui/prologue/reunion';
 import { showFirstDay } from './ui/prologue/firstDay';
@@ -335,7 +335,9 @@ async function boot(): Promise<void> {
     loading.remove();
     await showExpansionIntro();
   }
-  // The demo gate's slot (#362), and the paywall at the demo's end (#364).
+  // The slot a rename keeps the full game for, flag on or off (#1847).
+  setDemoSlot(getActiveSlot());
+  // The demo gate (#362), and the paywall at the demo's end (#364).
   if (commercialEnabled()) initCommercial(getActiveSlot(), () => {
     // The Local overlay owns its offer and keeps it behind both saved choices.
     if (!getState().prologue) openPaywall({ reason: 'demo' });
