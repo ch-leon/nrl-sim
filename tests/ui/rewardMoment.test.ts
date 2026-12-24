@@ -38,6 +38,16 @@ describe('the card', () => {
   });
 });
 
+describe('closing', () => {
+  it('closes on Escape', () => {
+    const keydown: ((e: KeyboardEvent) => void)[] = [];
+    vi.spyOn(document, 'addEventListener').mockImplementation((name: string, fn: unknown) => { if (name === 'keydown') keydown.push(fn as (e: KeyboardEvent) => void); });
+    openRewardMoments([won]);
+    keydown.forEach(fn => fn({ key: 'Escape', preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} } as unknown as KeyboardEvent));
+    expect(dialogOpen()).toBe(false);
+  });
+});
+
 describe('the queue', () => {
   function settle(): void {
     const before = getState();

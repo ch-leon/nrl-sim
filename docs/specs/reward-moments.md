@@ -28,8 +28,11 @@ the first line of the cup's entry terms. The prize quoted is the one the tie pay
 
 - Cards on the grounds open once, after the week is saved and before the week's payout.
   Reloading never replays one.
-- Skipping several weeks isn't interrupted. Everything won or missed on the way opens
-  together on one card when the run stops.
+- Test builds can skip several weeks. The skip isn't interrupted, and missions, mini
+  missions and forfeited ties from it open together on one card when it stops. A cup tie
+  played during the skip isn't on that card. Player builds have no multi-week skip.
+- Escape, Android's Back or a tap outside closes the card.
+- A finished mini mission shows a prize only when the save records that it was given.
 - It waits for a match, another dialog, an open screen or the tutorial to finish.
 - With Reduce Motion the card is still, and says the same things.
 - Nothing about prizes, odds or the save changed. The card reads receipts already saved.

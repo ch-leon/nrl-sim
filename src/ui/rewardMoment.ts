@@ -75,7 +75,7 @@ export function rewardMomentsWaiting(): boolean {
 function look(): void {
   timer = undefined;
   if (!rewardMomentsWaiting() || getState().sacked) { waiting = []; return; }
-  // A fast-forward runs on; everything it won opens together on one card at the end.
+  // A test build's multi-week skip runs on; what settled off the field opens on one card at the end.
   if (advanceInProgress() || document.body.classList.contains(MATCH_ACTIVE_CLASS) || dialogOpen() || activeScreen() !== null || isTutorialActive()) {
     timer = setTimeout(look, LOOK_AGAIN_MS);
     return;
@@ -93,7 +93,7 @@ export function openRewardMoments(moments: readonly RewardMoment[]): HTMLElement
   const more = go && button(go.label, () => { closeModal(); bus.emit('ui:openScreen', { id: go.screen }); }, { class: 'nrl-btn-outline' });
   const modal = openModal(el('div', { class: 'nrl-reward-card', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': moments.map(m => m.title).join(', ') } },
     el('div', { class: 'nrl-reward-list' }, ...cards),
-    el('div', { class: 'nrl-reward-actions' }, ...(more ? [more] : []), back)), { class: 'nrl-reward-modal', initialFocus: back });
+    el('div', { class: 'nrl-reward-actions' }, ...(more ? [more] : []), back)), { class: 'nrl-reward-modal', initialFocus: back, closeOnEscape: true });
   cards.forEach(revealReward);
   return modal;
 }

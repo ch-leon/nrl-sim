@@ -10,9 +10,10 @@ import { leagueTitlePrize } from '../data/leagueCareer';
 import { MINI_MISSIONS, type MiniMissionResult } from '../data/miniMissions';
 import { MISSIONS } from '../data/missions';
 import { SPONSORS } from '../data/sponsors';
+import { traitLabel } from '../data/traits';
 import { fmtMoney } from '../utils/money';
 import { fixtureMatchBase } from './matchIncome';
-import { miniMissionVariant } from './miniMissions/variants';
+import { curfewLabels } from './miniMissions/curfew';
 import { missionGearBrought, missionReturnText } from './missions';
 import { isOpenCupInstance } from './openCup';
 import { sponsorSigned } from './sponsors';
@@ -162,13 +163,33 @@ function missionMoment(state: GameState, receipt: MissionReceipt): RewardMoment 
   }
 }
 
-function miniMoment(before: GameState, run: MiniMissionResult): RewardMoment {
+/** The prize a mini mission was for, in a tile's few words. The promise missions have none. */
+function miniPrize(terms: MiniMissionResult['terms']): RewardPrize[] {
+  const tile = (value: string, label: string): RewardPrize[] => [{ art: { kind: 'skill' }, value, label }];
+  switch (terms.kind) {
+    case 'veteranMentor': return tile(traitLabel({ id: terms.skill, level: 1 }), `for ${terms.people[1].name}`);
+    case 'specialistCoach': return tile('Workhorse and Stamina', `for ${terms.people[0].name}`);
+    case 'rivalUnsettled': return tile('Prop', `new position for ${terms.people[0].name}`);
+    case 'unhappyTalk': return tile('Ability and potential', `up for good for ${terms.people[0].name}`);
+    case 'missedCurfew': return tile(curfewLabels(terms).to, `if you swap ${curfewLabels(terms).from}`);
+    default: return [];
+  }
+}
+
+/** A finished run can still teach nothing, such as when the player has left. Only a saved grant counts. */
+function miniGranted(state: GameState, run: MiniMissionResult): boolean {
+  const { lessons, conditioning, discoveries } = state.miniMissions;
+  const mine = (record: { runKey: string } | undefined): boolean => record?.runKey === run.terms.runKey;
+  return !!lessons?.some(mine) || !!conditioning?.some(mine) || !!discoveries?.some(mine)
+    || state.squad.some(p => mine(p.learnedProp)) || run.curfew?.decision === 'pending';
+}
+
+function miniMoment(after: GameState, run: MiniMissionResult): RewardMoment {
   const { title } = MINI_MISSIONS[run.terms.kind];
   const complete = run.phase === 'complete';
-  const reward = miniMissionVariant(run.terms.kind)?.reward?.(before, run.terms);
   return { id: `mini:${run.terms.runKey}`, outcome: complete ? 'won' : 'missed', kicker: `Mini mission · ${title}`,
     title: complete ? 'Mini mission complete!' : 'Mini mission over', why: run.reason,
-    prizes: reward ? [{ art: { kind: 'skill' }, value: reward, label: '' }] : [] };
+    prizes: !complete || miniGranted(after, run) ? miniPrize(run.terms) : [] };
 }
 
 /** Everything a settled week won or lost away from the full-time card, which has the played ties. */
@@ -180,6 +201,6 @@ export function settledMoments(before: GameState, after: GameState): RewardMomen
     .flatMap(f => cupMoment(after, instance.id, f.id) ?? []));
   const missions = after.clubLoop.missions.log.filter(r => r.backAt > count).flatMap(r => missionMoment(after, r) ?? []);
   const minis = after.miniMissions.results.filter(r => r.closedAt > count
-    && !before.miniMissions.results.some(old => old.terms.runKey === r.terms.runKey)).map(r => miniMoment(before, r));
+    && !before.miniMissions.results.some(old => old.terms.runKey === r.terms.runKey)).map(r => miniMoment(after, r));
   return [...forfeits, ...missions, ...minis];
 }
