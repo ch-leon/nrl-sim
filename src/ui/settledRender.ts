@@ -17,7 +17,8 @@ export interface SettledRender {
  * holds up the kick-off (Recruit with every free agent in it took twice as long to get there).
  * Those are drawn once, on the next frame, and not at all if the match has closed the screen
  * by then. Every other change, and the settled week, is drawn straight away, so a signing or
- * a Stop shows at once.
+ * a Stop shows at once. Don't use it on a screen that animates a change as the week starts:
+ * Squad's fatigue bars do, and the match closes the screen before the next frame.
  */
 export function settledRender(screen: HTMLElement, render: () => void): SettledRender {
   let frame: number | null = null;

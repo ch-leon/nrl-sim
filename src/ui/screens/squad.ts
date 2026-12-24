@@ -6,8 +6,8 @@
 // age. A row opens the player's page, where the deals live (#336). DOM UI kit only; no Phaser.
 
 import { RAIL_QUERY, button, closeModal, el, hintScroll, openModal, openScreen, screenHead, segmented } from '../dom';
-import { settledRender } from '../settledRender';
 import { getState, type GameState, type Player, type PlayerStats, type Position } from '../../core/state';
+import { bus } from '../../core/events';
 import { CAMP_WEEK } from '../../data/economySinks';
 import { campMatchesLeft, captureCampPreview, confirmCamp } from '../../systems/campWeek';
 import { SQUAD_VIEW_KEY } from '../../core/storageKeys';
@@ -240,7 +240,7 @@ function squadPlayerCard(
  * stats (shownStats order), the training focus's stat in the accent, 80+ in green, his
  * lowest grey; stars, fitness, and where he is in the side this week. Sorted within each
  * group by position, rating, fitness or age. A row opens the player's page, where the
- * deals live (#336). Re-renders on 'state:changed' (settledRender).
+ * deals live (#336). Re-renders on 'state:changed'.
  */
 function openSquadRoster(view: 'cards' | 'list'): void {
   const cards = view === 'cards';
@@ -384,9 +384,9 @@ function openSquadRoster(view: 'cards' | 'list'): void {
     onSquadClosed();
   }, 'squad');
   render();
-  const { stop } = settledRender(screen, render);
+  const off = bus.on('state:changed', render);
   turned?.observe(list);
-  unsub = () => { stop(); turned?.disconnect(); };
+  unsub = () => { off(); turned?.disconnect(); };
 }
 
 /** Each position group's four shown stats, in shownStats order (data/player.ts). */

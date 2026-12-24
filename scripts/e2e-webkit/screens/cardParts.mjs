@@ -108,6 +108,9 @@ export async function runCardParts(browser) {
       assert.equal(layout.foil, 'none');
       assert.equal(layout.pulse, 'none');
       if (capture) await page.screenshot({ path: join(out, `${capture}.png`), fullPage: true, scale: 'css' });
+      // A new browser compiles its shaders for the first frames, about 3 s on a runner (#1836's
+      // browser). Let that finish first, so the tap's limit times the tap.
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
       const player = page.getByRole('button', { name: 'Player, Gold, Centre off the market, $24,500 and 8 Protein' }).first();
       await player.tap({ timeout: 3000 });
       assert.equal(await page.evaluate(() => window.cardSelections), 1);
