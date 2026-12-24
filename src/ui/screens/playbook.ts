@@ -190,7 +190,7 @@ export function openPlaybookScreen(back?: { label: string; open: () => void }): 
     const others = cards.filter((card) => card.other).map(face);
     const playbook = el('div', { class: 'nrl-pb-body', attrs: { 'data-playbook-body': '' } },
       coachCard(state),
-      el('p', { class: 'nrl-shop-detail', text: `${taken.length} of ${PLAYS.takeMax} taken into the match: your half calls them when they're on.` }),
+      el('p', { class: 'nrl-shop-detail', text: `${taken.length} of ${PLAYS.takeMax} taken into the match: your half picks the one that suits.` }),
       section('Your plays', 'data-playbook-owned', mine, coach ? 'None yet. Buy one of your coach’s plays.' : 'None yet. Hire an attack coach to buy plays.'));
     if (coach?.speciality) playbook.append(section('To buy', 'data-playbook-buy', toBuy, 'You have every play your coach teaches.'));
     if (others.length) {

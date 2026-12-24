@@ -396,6 +396,14 @@ Club shows the next career action and opens the existing League screen. League s
 
 In standard careers, the last step is the Champions Series. Season Review sends the coach to the existing annual chooser. Confirming Premier accepts the named invitation. Confirming a lower league passes up that preseason's Series and preserves Premier access. The live Series shows the opponent, series tally and next game. Game 3 needs a 1–1 split. A Series loss points to winning Premier again. The path links to the first Series banner in History, where #823 supplies the saved score. Recruitment, prizes, trial payments and fixture schedules use their existing rules. [#578](https://github.com/ch-leon/nrl-sim/issues/578)
 
+### The season calendar and old players
+
+"Your fixtures" lists every remaining week of a League season. Between the club's matches it adds rest weeks, Open Cup dates, finals the club can still reach, and entry weeks and booked trips for Skills Camp, Big Mick's contests and the Open Cup. A cup or final the club is out of reads as a free week. These lines read the saved calendar, offers and bookings (`src/systems/seasonCalendar.ts`). They book nothing. Entry stays in the existing dialogs.
+
+History's "Former players" view lists former players still in the game, latest departure first, with each one's present club or free agency, how he left and any fee (`src/systems/formerPlayers.ts`). A row opens his player page. Retired players follow. The next-match preview names old players at that opponent.
+
+Still open under [#578](https://github.com/ch-leon/nrl-sim/issues/578): news stories about former players, and the winning squad for league titles, which saves do not record.
+
 ## 7. Integrated rollover
 
 The audited legacy baseline order increments counters first, then review snapshot (1),
