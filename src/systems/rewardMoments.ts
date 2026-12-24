@@ -17,6 +17,7 @@ import { clubLoopOn, milestonesNewlyReached } from './clubLoop';
 import { CHALLENGE_GEAR } from './individualChallenges';
 import { fixtureMatchBase } from './matchIncome';
 import { curfewLabels } from './miniMissions/curfew';
+import { programmeReward } from './miniMissions/television';
 import { missionGearBrought, missionReturnText } from './missions';
 import { isOpenCupInstance } from './openCup';
 import { currentSkillsCamp } from './playerAssignments';
@@ -168,6 +169,14 @@ function missionMoment(state: GameState, receipt: MissionReceipt): RewardMoment 
   }
 }
 
+/** "$5,000 · +180 supporters" as tiles. The supporters drop off when the club is at the limit. */
+function programmePrizes(text: string): RewardPrize[] {
+  const [cash, supporters] = text.split(' · ');
+  const count = /^(\+[\d,]+) supporters$/.exec(supporters ?? '')?.[1];
+  return [{ art: { kind: 'cash' }, value: cash!, label: 'programme fee' },
+    ...(count ? [{ art: { kind: 'supporters' }, value: count, label: 'supporters' } as const] : [])];
+}
+
 /** The prize a mini mission was for, in a tile's few words. The promise missions have none. */
 function miniPrize(terms: MiniMissionResult['terms']): RewardPrize[] {
   const tile = (value: string, label: string): RewardPrize[] => [{ art: { kind: 'skill' }, value, label }];
@@ -192,9 +201,13 @@ function miniGranted(state: GameState, run: MiniMissionResult): boolean {
 function miniMoment(after: GameState, run: MiniMissionResult): RewardMoment {
   const { title } = MINI_MISSIONS[run.terms.kind];
   const complete = run.phase === 'complete';
+  // The documentary saves what it paid in its reason; a missed one names what was on offer.
+  const [aired, ...paid] = run.reason.split(' · ');
+  const programme = run.terms.kind === 'tvFeature'
+    ? programmePrizes(complete ? paid.join(' · ') : programmeReward(after.reputation).text) : undefined;
   return { id: `mini:${run.terms.runKey}`, outcome: complete ? 'won' : 'missed', kicker: `Mini mission · ${title}`,
-    title: complete ? 'Mini mission complete!' : 'Mini mission over', why: run.reason,
-    prizes: !complete || miniGranted(after, run) ? miniPrize(run.terms) : [] };
+    title: complete ? 'Mini mission complete!' : 'Mini mission over', why: programme && complete ? `${aired}.` : run.reason,
+    prizes: programme ?? (!complete || miniGranted(after, run) ? miniPrize(run.terms) : []) };
 }
 
 /** Gear whose own card already shows it: a cup tie's, a mission's, a contest's or the minor premiership's. */

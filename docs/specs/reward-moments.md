@@ -16,7 +16,7 @@ in full colour for a beat, then goes grey and struck through.
 | League final lost | Full-time card and match report | As before | That one loss ends the season, the title prize and the title |
 | Forfeited cup tie | Card on the grounds | Through, with no prize (a walkover pays none) | Out, and why |
 | Mission back | Card on the grounds | What the player brought back, and his line | A player called home gets the toast he always had |
-| Mini mission finished | Card on the grounds | The skill or reward | Why it ended, and what was on offer |
+| Mini mission finished | Card on the grounds | The skill or reward, such as the documentary's fee and supporters | Why it ended, and what was on offer |
 | Mick's contests, once the player is home | Card on the grounds | The purse, any gear and his XP | The score, and the purse, gear and title he missed. His camp XP is named as kept |
 | Skills Camp | Card on the grounds | XP and stat points | Why he couldn't go, and the XP |
 | Supporter milestone | Card on the grounds | The Snags, and the head count that earned them | |
