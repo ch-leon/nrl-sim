@@ -164,7 +164,9 @@ describe('player matchday injuries (GitHub #7)', () => {
       },
     });
     c.stop();
-    expect(getState().squad.find((p) => p.id === absent.id)).toEqual(squad[0]);
+    // The only mark the match leaves on him is that he was fit and not picked.
+    expect(getState().squad.find((p) => p.id === absent.id)).toEqual({ ...squad[0],
+      seasonStats: { games: 0, tries: 0, tackles: 0, lineBreaks: 0, season: 1, leftOut: 1 } });
     const played = getState().squad.find((p) => p.id === benchId)!;
     expect(played.injuredWeeks).toBe(2);
     expect(played.career).toMatchObject({ games: 0, tries: 1 });

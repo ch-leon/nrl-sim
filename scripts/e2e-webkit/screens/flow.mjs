@@ -17,7 +17,7 @@ import { OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openDecisionsFromIn
 //   - F1: Staff & Board from CLUB, objectives beside the staff;
 //   - F3: Keep is only open in the last season of a deal, and only when the cash
 //     and next season's cap can hold it. It opens his new deal; signing it marks
-//     that row ("✓ 1 season") and leaves the other rows where they were; a second
+//     that row ("✓ KEPT", "1 season") and leaves the other rows where they were; a second
 //     tap on the same spot signs nobody else. A Keep that is not due stays "KEEP".
 //     The table fits the sheet; Sell opens a review/refusal with a safe Cancel, and
 //     ◂ FINANCE stays clear of the title;
@@ -395,9 +395,9 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     // KEEP opens his new deal: one season is picked, and its button is on screen.
     await page.locator('[data-renewal-review]').waitFor();
     await shot('f3-new-deal');
-    out.push(...await flowReach(page, ['[data-renewal-cancel]', '[data-renewal-length="1"]', '[data-renewal-confirm]']));
+    out.push(...await flowReach(page, ['[data-renewal-cancel]', '[data-renewal-confirm]']));
     await page.locator('[data-renewal-confirm]').tap();
-    await renew.filter({ hasText: /^✓ 1 season/ }).waitFor();
+    await renew.filter({ hasText: /^✓ KEPT\s*1 season/ }).waitFor();
     const signedAfter = await signed();
     if (signedAfter !== signedBefore + 1) return [...out, `${signedAfter - signedBefore} rows read as signed after one deal`];
     if ((await labelled('KEEP')) < waitingBefore) out.push('a Keep that was not due changed');
@@ -407,7 +407,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     const moved = after.findIndex((r, i) => Math.abs(r.top - before[i].top) > 1);
     if (moved >= 0) out.push(`row ${moved + 1} moved from ${before[moved].top} to ${after[moved].top}`);
     // The same spot again (a double tap): nobody else is renewed.
-    const sameRow = await renew.evaluate((button, { x, y }) => button.contains(document.elementFromPoint(x, y)), point);
+    const sameRow = await renew.evaluate((button, { x, y }) => !!button.closest('tr').contains(document.elementFromPoint(x, y)), point);
     if (!sameRow) out.push('the same spot no longer hits the renewed row');
     await page.touchscreen.tap(point.x, point.y);
     await page.waitForTimeout(300);

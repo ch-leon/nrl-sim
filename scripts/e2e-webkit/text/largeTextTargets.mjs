@@ -331,7 +331,7 @@ export async function runLargeTextTargets(browser) {
           const selector = '[data-player-page] .nrl-player-why .nrl-attn';
           const reasons = await page.locator(selector).allTextContents();
           if (reasons.length !== 2 || !reasons.some((reason) => reason.startsWith('Roles: starters only')) ||
-              !reasons.some((reason) => reason.startsWith('Renew: A renewal can be queued in season '))) {
+              !reasons.some((reason) => reason.startsWith('Renew: He can sign a new deal in season '))) {
             out.push(`expected the reserve and renewal explanations, got ${JSON.stringify(reasons)}`);
           }
           out.push(...await targetProblems(page, selector, safe, false));
