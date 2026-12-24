@@ -112,8 +112,8 @@ jobs:
     # Go back to ubuntu-latest once playwright-core is on a version that does.
     runs-on: ubuntu-24.04
     # Cold WebKit dependency installs have taken 13–24 minutes (the Ubuntu mirror at ~110 kB/s)
-    # before layout/playthrough checks begin; the package cache below takes that out on a warm
-    # run, and 45 leaves a cold one room to finish. No per-check timeouts are relaxed.
+    # before layout/playthrough checks begin; the saved packages below take that out, and 45
+    # leaves a cold one room to finish. No per-check timeouts are relaxed.
     timeout-minutes: ${{ matrix.group == 'screens' && 60 || 45 }}
     strategy:
       fail-fast: false
@@ -130,48 +130,38 @@ jobs:
         id: pw
         run: |
           echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
-          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
-          echo "os=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
       # The WebKit build is keyed on playwright-core's version.
       - name: Cache WebKit
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-webkit-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      # The system libraries WebKit needs (--with-deps) are still installed every time, but
-      # their .deb files are cached: downloading them (~125 MB) was the slow part. Keyed on the
-      # runner image and playwright-core; a new image restores the last set and fetches only
-      # what changed. Saved straight after the install, so a shard that fails later still saves.
+      # The system packages WebKit needs, saved daily on main by webkit-packages.yml (keep its
+      # version line in step with the one above). They install with no download. Without a set
+      # for this playwright-core version, or if the set doesn't fit this runner, the Ubuntu
+      # mirror is used as before, and an older set still saves most of the download.
       - name: Restore WebKit's system packages
         id: webkit-debs
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/webkit-debs
-          key: webkit-debs-${{ steps.pw.outputs.image }}-${{ steps.pw.outputs.version }}
+          key: webkit-debs-ubuntu24-${{ steps.pw.outputs.version }}-newest
           restore-keys: |
-            webkit-debs-${{ steps.pw.outputs.os }}-
-      - name: Seed apt with the cached packages
-        run: |
-          echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99keep-debs
-          if compgen -G "$HOME/.cache/webkit-debs/*.deb" > /dev/null; then
-            sudo cp "$HOME"/.cache/webkit-debs/*.deb /var/cache/apt/archives/
-          fi
+            webkit-debs-ubuntu24-${{ steps.pw.outputs.version }}-
+            webkit-debs-ubuntu24-
       - name: Fetch WebKit
-        run: npx playwright-core install --with-deps webkit
-      - name: Keep WebKit's system packages
-        if: steps.webkit-debs.outputs.cache-hit != 'true'
+        env:
+          SET: ${{ steps.webkit-debs.outputs.cache-matched-key }}
+          WANT: webkit-debs-ubuntu24-${{ steps.pw.outputs.version }}-
         run: |
-          mkdir -p "$HOME/.cache/webkit-debs"
-          if compgen -G "/var/cache/apt/archives/*.deb" > /dev/null; then
-            cp /var/cache/apt/archives/*.deb "$HOME/.cache/webkit-debs/"
+          debs="$HOME/.cache/webkit-debs"
+          if [[ "$SET" == "$WANT"* ]] && scripts/webkit-packages.sh install "$debs"; then
+            npx playwright-core install webkit
+          else
+            echo "::warning::No saved WebKit packages fit this runner (${SET:-none found}); using the Ubuntu mirror. See webkit-packages.yml."
+            if compgen -G "$debs/*.deb" > /dev/null; then sudo cp "$debs"/*.deb /var/cache/apt/archives/; fi
+            npx playwright-core install --with-deps webkit
           fi
-          du -sh "$HOME/.cache/webkit-debs"
-      - name: Cache WebKit's system packages
-        if: steps.webkit-debs.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.cache/webkit-debs
-          key: webkit-debs-${{ steps.pw.outputs.image }}-${{ steps.pw.outputs.version }}
       - name: Install the recording encoder
         if: matrix.group == 'screens'
         run: npx playwright-core install ffmpeg

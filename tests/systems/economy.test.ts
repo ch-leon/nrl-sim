@@ -14,7 +14,7 @@ import {
   type Player, type PlacedFacility, type GameState, type Fixture,
 } from '../../src/core/state';
 import { bus } from '../../src/core/events';
-import { DIFFICULTY, ECON, SQUAD_MIN, WEEKS_PER_SEASON } from '../../src/config';
+import { DIFFICULTIES, ECON, SQUAD_MIN, WEEKS_PER_SEASON } from '../../src/config';
 import { clearTickHooks, advanceWeek, TICK_ORDER } from '../../src/core/time';
 
 // A player with fully controlled economic fields.
@@ -84,14 +84,13 @@ describe('weeklyUpkeep (N6, #164)', () => {
 });
 
 describe('weeklyOverhead: the club\'s running costs (N12.3)', () => {
-  it('is ECON.OVERHEAD_WEEKLY on Normal, ×0.8 on Easy and ×1.2 on Hard', () => {
+  it('is ECON.OVERHEAD_WEEKLY on every difficulty (#836)', () => {
     expect(ECON.OVERHEAD_WEEKLY).toBe(1500);
     expect(weeklyOverhead(getState())).toBe(ECON.OVERHEAD_WEEKLY);
-    expect([DIFFICULTY.easy.overhead, DIFFICULTY.normal.overhead, DIFFICULTY.hard.overhead]).toEqual([0.8, 1, 1.2]);
-    createNewGame('Easy Club', 1, { difficulty: 'easy' });
-    expect(weeklyOverhead(getState())).toBe(1200);
-    createNewGame('Hard Club', 1, { difficulty: 'hard' });
-    expect(weeklyOverhead(getState())).toBe(1800);
+    for (const difficulty of DIFFICULTIES) {
+      createNewGame('Club', 1, { difficulty });
+      expect(weeklyOverhead(getState()), difficulty).toBe(ECON.OVERHEAD_WEEKLY);
+    }
   });
   it('is the same whatever the club has built or signed', () => {
     setup({ squad: [], facilities: [] });
