@@ -54,6 +54,9 @@ it('names a plan only when the stat moves that plan in the match engine', () => 
     return { position: name, stats };
   }));
   const flat = nine();
+  // Every plan's current name turns up somewhere, so renaming one fails here (Balanced leans on no one stat).
+  const all = POSITIONS.flatMap(p => shownStats(p).map(k => statHelp(p, k)!)).join(' ');
+  for (const label of Object.values(PRESET_LABEL)) if (label !== PRESET_LABEL.balanced) expect(all).toContain(label);
   // Nobody starts at lock in the nine; he shares the forwards' lines.
   for (const position of POSITIONS.filter(p => p !== 'lock')) for (const key of shownStats(position)) {
     const fit = nine({ position, key });
