@@ -328,7 +328,7 @@ function buildTrophies(state: GameState): HTMLElement {
         title(lid ? 'lid' : season === pennantSeason ? 'pennant' : 'cup', lid ? LEAGUE_TITLE_REWARDS[2].name : `${leagueName(league?.leagueId)} premiers`,
           `Season ${season}${lid ? ' · Premier League champions' : ''}`),
         ...(squad ? squadList('The squad that won it', squad.map(([id, name]) => ({ id, name })))
-          : [el('p', { class: 'nrl-history-title-unrecorded', text: 'No squad on record. You won this before the game started keeping them.' })]));
+          : [el('p', { class: 'nrl-history-title-unrecorded', text: 'No squad on record for this one.' })]));
     }),
     ...[...minorSeasons].sort((a, b) => b - a).map(season =>
       el('article', { class: 'nrl-history-trophy', attrs: { 'data-minor-premiership-shield': String(season) } },

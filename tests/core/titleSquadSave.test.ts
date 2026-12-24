@@ -61,7 +61,7 @@ describe('older saves', () => {
     const titles = trophies(loaded.state).querySelectorAll('[data-league-title]');
     expect(titles).toHaveLength(2);
     for (const title of titles) {
-      expect(title.words()).toContain('No squad on record. You won this before the game started keeping them.');
+      expect(title.words()).toContain('No squad on record for this one.');
       expect(title.querySelector('[data-trophy-player-id]')).toBeNull();
     }
   });
