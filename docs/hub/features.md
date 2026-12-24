@@ -47,7 +47,7 @@ What's in the game, with the PR that added each.
 ## Events
 
 - Events deck ([PR](https://github.com/ch-leon/nrl-sim/pull/117)); wildcards, Bali trip ([PR](https://github.com/ch-leon/nrl-sim/pull/332))
-- The club decision deck has 27 cards. The current rules cover choice effects, deadlines and saved follow-ups. [Club decisions spec](../specs/club-decisions.md)
+- The club decision deck has 37 cards, ten of them the first [club stories](../specs/club-decisions.md#club-stories-first-batch) ([#942](https://github.com/ch-leon/nrl-sim/issues/942)). The current rules cover choice effects, deadlines and saved follow-ups. [Club decisions spec](../specs/club-decisions.md)
 
 ## UI and accessibility
 
@@ -72,7 +72,9 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Ten new club stories.** The twins who want a trial, the gear bag on the wrong bus, a veteran's homemade pies and seven more now turn up in Decisions. Some wait for the right moment: a three-game run, an away trip, a Grandstand or a Canteen. You still get about the same number of decisions a season. [Club stories](../specs/club-decisions.md#club-stories-first-batch), [#942](https://github.com/ch-leon/nrl-sim/issues/942)
 - **See what you won, and what you missed.** Win an Open Cup tie, finish a mission or complete a mini mission and a gold card shows each prize and why you got it. Get knocked out of the Cup or the finals and it says you're out, why, and what went with it. Cup ties now say they're a knockout before kick-off, with the prize on the line. [Win and miss cards](../specs/reward-moments.md)
+- **Play Week no longer gets stuck on a waiting prop offer.** If a rival trained his man past the gains promised in "Make me a prop" while the offer was still unanswered, the week could fail to finish. The mission now lapses, the ordinary offer to sign him stays, and the week plays on.
 - **Settings you can read on a small phone.** On screens like 568×320 and 640×360, and on wider phones at Large or Larger text, Settings has two columns that scroll. The text sizes are no longer cut off, and labels don't run into each other. [#1830](https://github.com/ch-leon/nrl-sim/issues/1830), [#1846](https://github.com/ch-leon/nrl-sim/issues/1846)
 - **Play Week stays off Club on short phones.** On screens like 640×360, 720×360 and an iPhone SE in Safari, Play Week could sit on the bottom of the Club tab. The side menu now closes up so every tab keeps its full height, at every text size. When it's shorter still, the next opponent goes on one line. [#1832](https://github.com/ch-leon/nrl-sim/issues/1832)
 - **Always see who's next.** In a week with no match, the line under Play Week was cut off before it named your next opponent. It now leads with the week and the club, like "Wk 6: v Broken Hill". A long name may still be shortened on small screens.

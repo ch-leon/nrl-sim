@@ -66,14 +66,26 @@ export const EVENT_COMMENTS: Readonly<Record<string, string>> = {
   dodgyTattoo: 'He\'ll be wearing it a fair bit longer than the boys will be laughing.',
   baliTrip: 'I\'ve seen the shirt order. Has anybody booked the way home?',
   baliHangover: 'They asked if the receipt was itemised. I reckon they\'ve seen the video twice.',
+  twinTrial: 'I\'ve given them different bibs. They\'ve swapped.',
+  bestMan: 'He\'s cut it down to nine pages. Two of them are thank-yous.',
+  cursedJersey: 'I put it through the wash twice. The machine\'s stopped working.',
+  luckyBoots: 'I\'d open a window before you open the bag.',
+  seatNumberOne: 'Bev\'s been here longer than the fence. She\'d know. She painted it.',
+  muralMixUp: 'He looks better up there than he ever did at training.',
+  pieTrial: 'Quality control\'s been done. Twice. I\'d do it again.',
+  fenceSigns: 'One of them just says “RUN”. Best coaching we\'ve had all year.',
+  borrowedBoots: 'The bag\'s seeing more of the country than we are.',
+  everybodysTipping: 'My sister\'s tipped us. She only ever tips against me.',
 };
 
 /** His face for a card (#1726). He says the rest of them with a straight one. */
 export const EVENT_MOODS: Readonly<Record<string, CoachMood>> = {
   billboardSponsor: 'pleased', fanDay: 'pleased', veteranMentor: 'pleased', merchDeal: 'pleased',
   councilClinics: 'pleased', shortsSponsor: 'pleased', foodTruck: 'pleased',
+  twinTrial: 'pleased', seatNumberOne: 'pleased', pieTrial: 'pleased', everybodysTipping: 'pleased',
   homesick: 'worried', radioGaffe: 'worried', stormDamage: 'worried', unhappyTalk: 'worried', pressSpray: 'worried',
   sponsorJitters: 'worried', captainFuming: 'worried', missedCurfew: 'worried', baliTrip: 'worried', baliHangover: 'worried',
+  cursedJersey: 'worried', borrowedBoots: 'worried',
 };
 
 /** Compact enough for a tutorial bar, with the role available to assistive tools. */
