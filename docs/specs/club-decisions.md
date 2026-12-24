@@ -32,7 +32,7 @@ Standard League careers use bookable outreach and named sponsor deals in place o
 | --- | --- | --- |
 | Car yard on the hill · `billboardSponsor` · **Card Week** | Take the $5k. +$5,000 and −30 supporters. | Keep the view. +90 supporters. |
 | The star wants a bonus · `starPayRise` | Hold firm. −7 player morale. | Pay the bonus. −$3,000 and +15 player morale. The existing deal continues. |
-| Cameras in the sheds · `tvFeature` | Keep the doors shut. | Let the crew in. At the next match a win adds 120 supporters, a loss costs 30 and a draw leaves the count unchanged. |
+| Cameras in the sheds · `tvFeature` | Keep the doors shut. | Let the crew in. At the next match a win adds 120 supporters, a loss costs 30 and a draw leaves the count unchanged. In standard League, [The fans pick](club-mini-missions.md#the-fans-pick) can offer a longer route instead. |
 | Put the snags on · `fanDay` · **Card Week** | Sign jumpers at the gate. +2 squad morale and +30 supporters. | Fire up the barbecue. −$5,000, +6 squad morale and +120 supporters. |
 | A night for the hospital · `charityGala` | Send a signed jumper. +4 squad morale and +30 supporters. | Send him along. +5 player morale and +90 supporters. |
 | A long way from home · `homesick` | Set up a regular call. +6 player morale. | Book the flights. −$2,000 and +15 player morale. |

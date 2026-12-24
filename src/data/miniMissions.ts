@@ -36,7 +36,9 @@ export const CURFEW_EXCHANGES = { hothead:'brickWall', gambler:'lastLine', razzl
 export type CurfewSource = keyof typeof CURFEW_EXCHANGES;
 export type CurfewTarget = typeof CURFEW_EXCHANGES[CurfewSource];
 type Pair = [MiniMissionPerson, MiniMissionPerson];
-export interface MiniMissionVote { reserveId: string; starterId: string; slot: number }
+/** One published fan pick. `week` is the League game it was printed for. An
+ * absence moves the vote to a later game, and the two dates show the move. */
+export interface MiniMissionVote { reserveId: string; starterId: string; slot: number; week: number }
 
 /** People are snapshots in story order, with the event subject first where applicable.
  *  Comparison, pairing and vote slots are zero-based LINEUP_SLOTS indices. */
@@ -130,7 +132,16 @@ export interface ConditioningRecord {
   stamina: number; ceiling: number; level: TraitLevel; youngGun: boolean;
   training?: {week:number; level:TraitLevel; youngGun:boolean; injured:boolean; xp:number};
 }
+export type TelevisionTerms = Extract<MiniMissionTerms, {kind:'tvFeature'}>;
+/** One filmed vote. The starting spot and score come from the settled game.
+ * `involvement` is left out when the match recorded nothing he did. */
+export interface MiniMissionEpisode {
+  runKey: string; season: number; week: number; competitionId: string; fixtureId: string;
+  player: MiniMissionPerson; slot: number; opponent: string; score: {us:number; them:number};
+  involvement?: Pick<import('../sim/events').FeaturedPlay,'kind'|'tick'|'minute'|'second'> & {receiver?: MiniMissionPerson};
+}
 export interface MiniMissionsState {
+  episodes?: MiniMissionEpisode[];
   conditioning?: ConditioningRecord[];
   exchanges?: CurfewExchange[];
   discoveries?: MiniMissionDiscovery[];

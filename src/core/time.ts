@@ -24,6 +24,7 @@ import { withLessonUses, type MissionUse } from '../systems/miniMissions/evidenc
 import { acceptedMiniMissionMatch, type MiniMissionMatch } from '../systems/miniMissions/facts';
 import type { MiniMissionFact } from '../systems/miniMissions/progress';
 import { projectedMiniMissionSheets, settleMiniMissions } from '../systems/miniMissions/settle';
+import { programmePaid, programmeReason } from '../systems/miniMissions/television';
 import { MINI_MISSIONS, miniMissionFixtureKey, miniMissionTickKey, type ConditioningRecord, type MiniMissionDraw, type MiniMissionSheet } from '../data/miniMissions';
 import { settleCareerCompletion } from '../systems/careerScore';
 import { settleMinorPremiership } from '../systems/minorPremiership';
@@ -690,6 +691,9 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState, paus
       if (white.notice && current()) bus.emitSettled('ui:notify', { text: white.notice, kind: 'success' }, current);
       // News keeps gear and milestones; the reward card shows them, so neither toasts (docs/specs/reward-moments.md).
       for (const notice of gearRewardNotices(interval.source, next)) if (current()) bus.emitSettled('ui:notify', { ...notice, quiet: true }, current);
+      const aired = programmePaid(interval.source, next);
+      if (aired && current()) bus.emit('money:changed', { reason: programmeReason(), delta: aired, balance: getState().money,
+        booked: true, stamp: { season: settled.season, week } });
       const back = returns.returned;
       if (back?.reward?.kind === 'cash' && current()) bus.emit('money:changed', {delta: back.reward.amount, reason: missionIncomeReason(back.missionId),
         balance: getState().money, booked: true, stamp: {season: back.season, week}});

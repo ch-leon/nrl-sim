@@ -54,6 +54,7 @@ import { conditioningStamina, conditioningTrainingText } from '../../systems/min
 import { promiseWords, startsPromise } from '../../systems/miniMissions/promises';
 import { missionSpendWarning } from '../../systems/miniMissions/headroom';
 import { firstUseText } from '../../systems/miniMissions/evidence';
+import { episodeText } from '../../systems/miniMissions/television';
 import { xpText, focusLabel, spendPoint, spendPointBlock, spendSquadPoint } from '../../systems/training';
 import { LINEUP_SLOTS, commitLineup, effectiveRating, resolveLineup, setCaptain, setKicker, learningProp, statsAt } from '../../systems/lineup';
 import { kickerAndCaptain } from '../../match/league/sheets';
@@ -992,6 +993,10 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         ...(first ? [el('div',{class:'nrl-player-line',text:first,attrs:{'data-player-old-club':''}})] : []),
         ...(block ? [line('Two weeks on the stairs',`S${block.season} · Week ${block.week} · ${conditioningStamina(block).text}`,
           {'data-conditioning-history':block.runKey}),line('Training',conditioningTrainingText(block),{'data-conditioning-training':''})] : []),
+        ...(state.miniMissions?.episodes ?? []).filter(e => e.player.id === p.id).map(e => {
+          const {game,play} = episodeText(e);
+          return line('The fans pick',`${game} · ${play}`,{'data-episode-history':e.runKey});
+        }),
         ...exchanges.map(e => {
           const {from,to} = curfewLabels(e);
           return line('Earn the jumper back',`S${e.season} · Week ${e.week} · ${from} → ${to}`

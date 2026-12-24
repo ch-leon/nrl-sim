@@ -10,7 +10,7 @@ export function enableCardWeek() {
 }
 
 /**
- * Hold the page's date at `now`, from its next load on, so a new career draws the same deal every run.
+ * Hold the page's date at `now` (or every page's, given the context), from its next load on, so a new career draws the same deal every run.
  * Not page.clock (#1751): that fakes the timers and frames too, and replays the ones it missed in one go. On a slow
  * machine the page then has no time left to draw, and Playwright's wait for a still element runs out.
  */
@@ -402,6 +402,18 @@ export async function setMatchSpeed(page, speed) {
  */
 export async function advanceOnce(page) {
   const before = await page.evaluate(() => {
+    // For the failure message below (#1829): did the tap arrive, and what did the game say to it? A toast is long gone by then.
+    window.__advanceWatch?.stop();
+    const at = performance.now(), clicks = [], said = [];
+    const click = (e) => clicks.push(`${Math.round(performance.now() - at)}ms ${e.target.closest?.('[data-hud="advance"]') ? 'Play Week' : e.target.className || e.target.tagName}`);
+    const seen = new MutationObserver((changes) => {
+      for (const n of changes.flatMap((c) => [...c.addedNodes])) {
+        if (n.nodeType === 1 && n.matches('.nrl-toast')) said.push(`${Math.round(performance.now() - at)}ms ${n.textContent.trim().slice(0, 120)}`);
+      }
+    });
+    document.addEventListener('click', click, true);
+    seen.observe(document.body, { childList: true, subtree: true });
+    window.__advanceWatch = { clicks, said, stop: () => { document.removeEventListener('click', click, true); seen.disconnect(); } };
     const s = window.__nrlState();
     return `${s.season}:${s.week}:${s.preseason}`;
   });
@@ -419,7 +431,8 @@ export async function advanceOnce(page) {
     const seen = await page.evaluate(() => {
       const s = window.__nrlState(), words = (sel) => [...document.querySelectorAll(sel)].map((n) => n.textContent.trim().slice(0, 120));
       return { week: `${s.season}:${s.week}:${s.preseason}`, button: words('.nrl-dock [data-hud="advance"]')[0], off: document.querySelector('.nrl-dock [data-hud="advance"]')?.disabled,
-        match: document.body.classList.contains('nrl-match-active'), dialogs: words('.nrl-modal, [role="dialog"]'), toasts: words('.nrl-toast') };
+        match: document.body.classList.contains('nrl-match-active'), dialogs: words('.nrl-modal, [role="dialog"]'), toasts: words('.nrl-toast'),
+        clicks: window.__advanceWatch?.clicks, said: window.__advanceWatch?.said };
     }).catch((e) => e.message);
     throw new Error(`Play Week from ${before} led nowhere in 30 s: ${JSON.stringify(seen)} (${err.message.split('\n')[0]})`);
   });
@@ -433,6 +446,7 @@ export async function advanceOnce(page) {
     const go = page.locator('.nrl-mo-plan .nrl-mo-plan-go');
     if (await go.count() && await go.first().isVisible()) await go.first().tap();
   }
+  await page.evaluate(() => window.__advanceWatch?.stop());
   if (next !== 'match' && next !== 'week') throw new Error(`advance stopped at ${next}`);
   return next;
 }

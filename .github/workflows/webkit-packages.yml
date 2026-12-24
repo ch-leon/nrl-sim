@@ -6,7 +6,7 @@ name: WebKit packages
 #
 # It has to run on main: a cache saved by a pull request can only be read by that same pull
 # request. The key ends in a hash of the package versions, so a day with nothing new saves
-# nothing, and ci.yml takes the newest set for its playwright-core version.
+# nothing, and ci.yml takes the newest set for its playwright-core-webkit version.
 on:
   schedule:
     - cron: '10 15 * * *' # 01:10 AEST, before the nightly QA run
@@ -14,7 +14,7 @@ on:
   push:
     branches: [main]
     paths:
-      - package-lock.json # a new playwright-core can need other packages
+      - package-lock.json # a new playwright-core-webkit can need other packages
       - scripts/webkit-packages.sh
       - .github/workflows/webkit-packages.yml
   # A pull request that changes this tries it, and its own CI can then read the result.
@@ -48,7 +48,7 @@ jobs:
       - name: Name the set
         id: set
         run: |
-          echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "version=$(node -p "require('playwright-core-webkit/package.json').version")" >> "$GITHUB_OUTPUT"
           echo "hash=$(cd "$HOME/.cache/webkit-debs" && printf '%s\n' *.deb | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
           du -sh "$HOME/.cache/webkit-debs"
       - name: Save them
@@ -57,7 +57,7 @@ jobs:
           path: ~/.cache/webkit-debs
           key: webkit-debs-ubuntu24-${{ steps.set.outputs.version }}-${{ steps.set.outputs.hash }}
       # The browser itself, for the same reason: ci.yml skips WebKit on main, so after a
-      # playwright-core update every new pull request would download it again.
+      # playwright-core-webkit update every new pull request would download it again.
       - name: Cache WebKit
         id: webkit
         uses: actions/cache@v4
@@ -66,4 +66,4 @@ jobs:
           key: ms-playwright-webkit-${{ runner.os }}-${{ steps.set.outputs.version }}
       - name: Fetch WebKit
         if: steps.webkit.outputs.cache-hit != 'true'
-        run: npx playwright-core install webkit
+        run: node node_modules/playwright-core-webkit/cli.js install webkit

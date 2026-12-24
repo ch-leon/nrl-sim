@@ -916,6 +916,16 @@ export abstract class LiveBase {
   protected abstract startDropOut(side: Side): void;
   protected abstract startScrum(side: Side, mark: Vec, cause: import('../scrum').ScrumCause): void;
   protected abstract penalize(spot: Vec, why: string, culprit: Player, kind: 'offside' | 'high' | 'kickoff', trait?: string): boolean;
+  /** Tell the cameras where the wiped passage began, on the whistle that ended it. */
+  protected markCalledBack(from: number, first: number): void {
+    if (!this.observing) return;
+    // After the siren there's no scrum: the recall ends the half.
+    const whistle = this.events.slice(first).find(e => e.kind === 'scrum' || e.kind === 'penalty' && e.recalled
+      || e.kind === 'half-time' || e.kind === 'golden-point' || e.kind === 'full-time');
+    // A scrum recall can turn into an offside one, which has already marked its own start.
+    if (whistle) whistle.calledBackFrom ??= from;
+  }
+
   protected abstract recallAdvantage(): boolean;
   protected abstract settleTackleAdvantage(carrier: Player): boolean;
   protected abstract takePenalty(award: Side, mark: Vec, choice: PenaltyChoice): void;

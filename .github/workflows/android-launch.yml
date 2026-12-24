@@ -51,7 +51,16 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          # The action's default driver (swiftshader_indirect) segfaults on the game's WebGL and
+          # takes the whole emulator down. This is SwiftShader behind ANGLE, still in software.
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           script: ./android/gradlew -p android connectedDebugAndroidTest
+      - name: Say if the emulator itself crashed
+        if: failure()
+        run: |
+          if sudo dmesg | grep -E "segfault|Out of memory|traps:"; then
+            echo "::error::A program on this machine crashed or ran out of memory (see above). If it is RenderThread, the emulator died, not the app."
+          fi
       - name: Verify the launch test actually ran
         shell: python
         run: |
