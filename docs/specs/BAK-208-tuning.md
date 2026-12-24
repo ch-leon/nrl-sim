@@ -2063,7 +2063,11 @@ as a new draw). Phase 5 adds the per-play table and the balance runs.
 | `plays.shortSideM` | 20 | The short side is within this many metres of touch |
 | `plays.reachM` | 14 | How far a scripted pass may go (the cut-out 22 m and the long ball 26 m say further) |
 | `plays.decoyLeadM` | 2 | Decoys run at a line this far ahead of the caller |
-| `plays.scriptTicks` | 60 | A play left unfinished this long is over |
+| `plays.scriptTicks` | 120 | A play launched from the play-the-ball or a tap and left unfinished this long is over (#1814; 60 before) |
+| `plays.scrumScriptTicks` | 60 | The same for a play off a scrum, Posts charge and the other specials |
+| `plays.launchSlackM` | 4 | From the play-the-ball or a tap, a play launches only if each man after the caller is within his pass's reach plus this many metres of the man before him (#1814). Out of reach, the half picks another play and a coach's call waits for the next play-the-ball in the set. Scrum plays and the specials are not checked |
+| `plays.callReachM` | 30 | A play the coach called goes with each man up to this far from the man before him (his pass's reach plus `launchSlackM` when that is further); past it, the call waits (#1814). At `launchSlackM` alone, a called Block shift ran in only about 1 set in 5 |
+| `plays.closeUp` | 1 | With a play coming, a runner the ball could not reach closes on the man before him during the ruck (#1814); 0 = he holds his line |
 | `plays.auto.cooldownSets` | 2 | The half does not call the same play again for this many sets |
 | `plays.auto.perHalf` | 4 | Plays a side runs a half at most, on its half's or its AI coach's call |
 | `plays.razzleRep` | 50 | Reputation the Razzle attack coach needs (phase 2) |
