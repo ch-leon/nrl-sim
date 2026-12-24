@@ -98,8 +98,8 @@ jobs:
   # filling the screen, mid-match and with a parked match. The runner has no
   # WebKit, so these jobs fetch Playwright's (the only jobs that download a browser).
   # Sharded four ways by section (scripts/e2e-webkit.mjs, GROUPS; the script fails if a
-  # section is in no group), so each shard runs in a few minutes; `webkit` below is
-  # their verdict.
+  # section is in no group), and each shard plays two sections at a time (--lanes 2: one keeps
+  # about two of the runner's four cores busy); `webkit` below is their verdict.
   webkit-shard:
     name: webkit (${{ matrix.group }})
     # Merges to main skip WebKit: the PR already ran it on the same code, and every merge used
@@ -166,7 +166,7 @@ jobs:
         if: matrix.group == 'screens'
         run: npx playwright-core install ffmpeg
       - name: WebKit layout and portrait boot (${{ matrix.group }})
-        run: npm run e2e:webkit -- --group ${{ matrix.group }}
+        run: npm run e2e:webkit -- --group ${{ matrix.group }} --lanes 2
       - name: Keep the browser evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
