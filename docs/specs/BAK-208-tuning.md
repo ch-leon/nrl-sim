@@ -2070,6 +2070,7 @@ as a new draw). Phase 5 adds the per-play table and the balance runs.
 | `plays.closeUp` | 1 | With a play coming, a runner the ball could not reach closes on the man before him during the ruck (#1814); 0 = he holds his line |
 | `plays.auto.cooldownSets` | 2 | The half does not call the same play again for this many sets |
 | `plays.auto.perHalf` | 4 | Plays a side runs a half at most, on its half's or its AI coach's call |
+| `plays.auto.suits` | 1 | The half (and the Hard AI coach) picks, from the plays that can be run, the one run least recently in the match, then the one least likely to break down, then the highest in the list (#1815); 0 = the first in the list, as before |
 | `plays.razzleRep` | 50 | Reputation the Razzle attack coach needs (phase 2) |
 | `plays.takeMax` | 3 | Plays taken into a match |
 | `plays.aiPlays.easy` / `.normal` / `.hard` | 0 / 1 / 3 | Plays a rival carries by difficulty (phase 4) |

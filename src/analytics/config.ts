@@ -12,7 +12,9 @@
 //    override, experiment, short field or playtest career actually on — the
 //    Settings entry being listed is not enough), not an automated run (`?e2e`,
 //    the test careers the playthroughs and the save corpus drive, or a browser
-//    under automation).
+//    under automation);
+//  - the player said yes to sharing play stats on this device (#455, consent.ts).
+//    Last, so 'no-consent' means theirs is the only answer missing.
 // The host is fixed to PostHog's EU cloud; no build variable can move the data.
 
 /** PostHog's EU ingestion host (#450: EU cloud only). */
@@ -38,6 +40,8 @@ export interface AnalyticsPage {
   automated: boolean;
   /** Browser DNT/GPC opt-out, enforced before SDK load as well as by respect_dnt. */
   doNotTrack?: boolean;
+  /** The player's own yes (consent.ts). Absent or false sends nothing. */
+  consent?: boolean;
 }
 
 export interface AnalyticsSetup {
@@ -46,7 +50,7 @@ export interface AnalyticsSetup {
 }
 
 /** Why analytics is off, for the tests and a dev's console. */
-export type AnalyticsOff = 'no-token' | 'not-public-token' | 'dev' | 'test' | 'lab' | 'labs' | 'e2e' | 'automated' | 'dnt';
+export type AnalyticsOff = 'no-token' | 'not-public-token' | 'dev' | 'test' | 'lab' | 'labs' | 'e2e' | 'automated' | 'dnt' | 'no-consent';
 
 /** A PostHog public project token: `phc_` and URL-safe characters only. */
 const PUBLIC_TOKEN = /^phc_[A-Za-z0-9_-]{16,}$/;
@@ -63,5 +67,6 @@ export function analyticsSetup(env: AnalyticsEnv, page: AnalyticsPage): Analytic
   if (new URLSearchParams(page.search).has('e2e')) return { off: 'e2e' };
   if (page.automated) return { off: 'automated' };
   if (page.doNotTrack) return { off: 'dnt' };
+  if (page.consent !== true) return { off: 'no-consent' };
   return { token, host: POSTHOG_EU_HOST };
 }
