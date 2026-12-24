@@ -301,9 +301,10 @@ const specialResult = (v: CallVerdict): string => {
   return 'held up';
 };
 
-/** A set play (#326): its ground, a break, a try, the ball lost; or it broke down. */
+/** A set play (#326): its ground, a break, a try, the ball lost; or it broke down or fell apart. */
 const setPlayResult = (v: CallVerdict): string => {
   if (v.how === 'breakdown') return 'broke down';
+  if (v.how === 'fell-apart') return 'fell apart';
   if (v.how === 'lapsed') return 'not run';
   return playResult(v);
 };
@@ -497,7 +498,7 @@ export class CallJudge {
   /** The end of a tick: its events, the ball's x (the tackle's spot when a play has ended), and whether a play (a tackle in the set) and the set have ended. */
   observe(events: readonly SimEvent[], x: number, playEnded: boolean, setEnded: boolean): CallVerdict[] {
     const out: CallVerdict[] = [];
-    for (const e of events) out.push(...this.settle((w) => this.onEvent(w, e), () => (e.kind === 'play-breaks-down' ? 'breakdown' : e.kind)));
+    for (const e of events) out.push(...this.settle((w) => this.onEvent(w, e), () => (e.kind === 'play-breaks-down' ? 'breakdown' : e.kind === 'play-falls-apart' ? 'fell-apart' : e.kind)));
     if (playEnded) {
       for (const w of this.open) {
         w.bestM = Math.max(w.bestM, (x - w.fromX) * w.dir);
@@ -540,8 +541,8 @@ export class CallJudge {
         if (e.kind === 'penalty' && theirs) return true;
         return (theirs && TURNOVER_BY_DEFENCE.has(e.kind)) || (!theirs && TURNOVER_BY_ATTACK.has(e.kind)) ? false : null;
       case 'set-play':
-        // A set play (#326) is paid off like a shift; its own breakdown is not.
-        if (e.kind === 'play-breaks-down' && !theirs) return false;
+        // A set play (#326) is paid off like a shift; its own breakdown is not, nor one that falls apart (#1819).
+        if ((e.kind === 'play-breaks-down' || e.kind === 'play-falls-apart') && !theirs) return false;
         if (e.kind === 'line-break' && !theirs) return true;
         return (theirs && TURNOVER_BY_DEFENCE.has(e.kind)) || (!theirs && TURNOVER_BY_ATTACK.has(e.kind)) ? false : null;
       case 'hit-up':

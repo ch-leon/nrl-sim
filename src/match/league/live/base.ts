@@ -28,7 +28,7 @@ import { DEFAULT_INJURY_RISK, weatherEffect, windDirection, type WeatherEffect, 
 import type { MatchInjury, WeatherKind } from '../../../sim/events';
 import { styleFit, type StyleFit } from '../fit';
 import { compressedCounter, fitEdge, rushCounter, slideCounter } from '../counters';
-import { NO_AUTO_USED, sheetPlays, type AutoUsed, type LivePlayId, type PlayEnding, type PlayTally } from '../plays';
+import { NO_AUTO_USED, livePlay, playTitle, sheetPlays, type AutoUsed, type LivePlayId, type PlayEnding, type PlayTally } from '../plays';
 import { GOAL_LINE_STAND, type StandOutcome } from '../goalLineStand';
 import { isScrumPlayId, type PlayId } from '../../../data/plays';
 import type { AttackingShape } from '../attackingShapes';
@@ -974,11 +974,29 @@ export abstract class LiveBase {
     tally.launched++;
   }
 
-  /** Count how a play ended. The first ending stands. */
+  /** Count how a play ended, and say so when nothing else does (#1819). The first ending stands. */
   protected countEnding(s: ScriptedPlay, how: PlayEnding): void {
     if (s.ended) return;
     s.ended = how;
     this.playsRun[s.side][s.id]![how]++;
+    if (how === 'cameOff' || how === 'fellApart') this.sayEnding(s, how);
+  }
+
+  /**
+   * A play that came off or fell apart, over its man on the ball (else the last to have it).
+   * The others already show: a breakdown, an intercept and a tackle are events of their own.
+   * A special has its own verdict. Every club runs plays off a scrum, so those speak only when
+   * the coach called them or took them into the match, and a match without a playbook stays as it was.
+   */
+  private sayEnding(s: ScriptedPlay, how: 'cameOff' | 'fellApart'): void {
+    if (s.by === 'star' || (s.fromScrum && s.by !== 'coach' && !this.sheetPlays[s.side].some((id) => id === s.id))) return;
+    const held = this.ball.kind === 'held' && s.men.includes(this.ball.by) ? this.ball.by : s.men[Math.max(0, Math.min(s.step, s.men.length) - 1)]!;
+    const title = playTitle(livePlay(s.id));
+    const said = `${title.charAt(0).toUpperCase()}${title.slice(1)}`;
+    const p = this.players[held]!;
+    if (how === 'cameOff') this.emit('play-comes-off', `${said} comes off for ${p.name}`, p);
+    else this.emit('play-falls-apart', `${said} falls apart around ${p.name}`, p);
+    this.events[this.events.length - 1]!.detail = s.id;
   }
 
   /** The play is over: with no ending yet, it fell apart. */

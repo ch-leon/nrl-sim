@@ -417,7 +417,7 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
             else await page.waitForFunction(() => !document.querySelector('.nrl-mo-call-result'), null, { timeout: 5000 }).catch(() => {});
           }
           if (!result) problems.push(`${called} was never run in four tries`);
-          else if (!new RegExp(`^${SHORT[called]}( \\+\\d+m|: (no gain|line break!|try!|try against|intercepted|broke down|ball stripped|lost the ball))$`).test(result)) problems.push(`the tag reads "${result}"`);
+          else if (!new RegExp(`^${SHORT[called]}( \\+\\d+m|: (no gain|line break!|try!|try against|intercepted|broke down|fell apart|ball stripped|lost the ball))$`).test(result)) problems.push(`the tag reads "${result}"`);
           else log(`    ${w}x${h}: ${called} called, tag "${result}"`);
         }
         await shutTray();
