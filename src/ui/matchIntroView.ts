@@ -8,6 +8,7 @@ import { introKeys } from '../match/view/introKeys';
 import type { RosterEntry, TeamSheet } from '../sim/events';
 import { matchStage, seasonFormGuide, type FormResult } from '../systems/league';
 import { leagueSeasonView } from '../systems/leagueSeasonView';
+import { cupStakes } from '../systems/rewardMoments';
 import { ordinal } from '../utils/ordinal';
 
 export interface IntroSide { name: string; clubId: string; colors: [string, string]; /** "3rd · 5 wins, 2 losses" */ place: string; form: FormResult[] }
@@ -114,15 +115,16 @@ export function matchIntroView(state: GameState, m: IntroMatch): IntroView {
   const where = dated?.fixture.neutral ? 'Neutral ground' : m.mine === 'home' ? 'Home' : 'Away';
   const sky = m.weather === 'rain' ? ['Rain'] : m.weather === 'wind' ? ['Windy'] : [];
   const full = bigGame(state, m);
+  const cup = cupStakes(state, m.fixture);
   const lines = m.knockout ? MICK_INTRO.final : opener(state, m.fixture) ? MICK_INTRO.opener : !metBefore(state, rival.clubId, m.fixture) ? MICK_INTRO.newClub : MICK_INTRO.usual;
   const plan = (s: TeamSheet) => ({ attack: s.tactics?.attack ?? 'balanced', defence: s.tactics?.defence ?? 'slide' } as const);
   return {
     full, final: m.knockout,
-    occasion: [stage, where, ...sky].join(' · '),
+    occasion: [stage, ...(cup ? ['Knockout'] : []), where, ...sky].join(' · '),
     home: sideOf(state, m.home, ladder), away: sideOf(state, m.away, ladder),
     keyMen: men.home && men.away ? { home: men.home, away: men.away } : null,
     keys: introKeys(plan(m[m.mine]), plan(rival), m.weather, (m.mine === 'home' ? men.away : men.home)?.surname ?? null),
-    mick: lines[(state.season + round) % lines.length]!,
+    mick: cup ? `Knockout footy. ${cup.line}` : lines[(state.season + round) % lines.length]!,
   };
 }
 

@@ -246,7 +246,7 @@ never as zero: the table is left out, or a dash shown for that row):
      of the ball by the kicking side in between. The other side regathering ends it;
      the kicker's own regather, scramble or the defender spilling it does not. A
      `long` kick is territory and is not an origin.
-  2. **set play**: a `set-play` event by the scoring side within 3 s (`plays.scriptTicks`)
+  2. **set play**: a `set-play` event by the scoring side within 6 s (`plays.scriptTicks`)
      before the try, with no tackle, `play-breaks-down` or stoppage since: the play
      the coach called was still running. Only sides with `plays` in their sheet have
      any.

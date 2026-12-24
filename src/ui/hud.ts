@@ -15,6 +15,7 @@ import type { AdvanceTarget } from '../core/advanceRules';
 import { leagueIntervalInProgress, weekHeld } from '../core/time';
 import { advanceInProgress, stopAdvance } from '../core/advance';
 import { playerMatchPending, resumePlayerMatch } from '../systems/matchday';
+import { isOpenCupInstance } from '../systems/openCup';
 import { leagueFinalsRound, leagueSeasonView, leagueChoiceRequired, nextSeasonFixture } from '../systems/leagueSeasonView';
 import { ECON, WEEKS_PER_SEASON } from '../config';
 import { fmtMoney, fmtMoneyShort } from '../utils/money';
@@ -183,11 +184,14 @@ function playWeekText(s: DockMatchState, next?: ReturnType<typeof nextDockMatch>
   const home = f.homeId === clubId;
   const opp = s.league.clubs.find((c) => c.id === (home ? f.awayId : f.homeId));
   const venue = dated?.fixture.neutral ? 'neutral' : home ? 'home' : 'away';
-  const final = dated && leagueFinalsRound(dated.instance, dated.fixture);
+  const cup = dated && isOpenCupInstance(dated.instance);
+  const final = dated && (cup ? { name: 'Cup knockout' } : leagueFinalsRound(dated.instance, dated.fixture));
   if (!opp) return '';
   const match = `v ${placeName(opp.name)}`;
   // No match this week: the dock cuts what doesn't fit, so the week and the opponent lead. The button's title says why.
   if (dated && dated.slot !== s.week) return `Wk ${dated.slot}: ${match} · ${final ? `${final.name} · ` : ''}${venue}`;
+  // The rail has one short line, and the coach must know a loss ends the cup run.
+  if (cup) return `Cup knockout · ${venue}`;
   return `${final ? `${final.name} · ` : ''}${match} · ${venue}`;
 }
 

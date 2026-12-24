@@ -305,8 +305,9 @@ and the action in `src/systems/missionCommit.ts`.
   same state change, and the same save, as the slot. A failed settlement or a failed
   save never returns the player without the reward or pays the reward twice.
 - **Offers** are posted and lapsed in the same step, after returns.
-- **Fast-forward** settles missions the same way. A return posts a News line and a
-  toast, and so does a new offer.
+- **Fast-forward** settles missions the same way. A return posts a News line, and
+  one [reward card](reward-moments.md) opens when the run stops. A new offer posts a
+  News line and a toast.
 - **Call home** is a confirm of its own, under the same holds.
 - **The Bush Bus recruit** is made when the mission returns, from a seed of the
   career's seed, the mission and the slot it left in. It never touches the shared
@@ -611,7 +612,9 @@ that open their existing booking screens.
   list shows open offers with the weeks left, and whoever is out.
 - **While he is away.** Lineup, Squad and the player page name the mission and the
   week he is back for, where they name a camp today.
-- **Coming back.** A News line and a toast, and the receipt on the Missions screen.
+- **Coming back.** A News line and the [reward card](reward-moments.md), which replaced
+  the toast, and the receipt on the Missions screen. A player called home still gets
+  the toast.
 - **Recruit.** SEND THE SCOUTS sits in the Recruit header beside Sort, with its
   price. The line under the header says how many times they have gone this season.
   A Bush Bus recruit is marked "Found by" the player (built in #998: the surname on

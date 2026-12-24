@@ -360,7 +360,7 @@ describe('send and return, pure (#997)', () => {
       expect(state.finance.find(f => f.season === s.season)!.other).toBe(out.finance.find(f => f.season === s.season)!.other + 3000);
       expect(state.rngSeed).toBe(s.rngSeed);
       expect(state.clubLoop.missions.out).toBeNull();
-      expect(missionReturnNotices(returned)).toEqual([{ text: missionReturnText(returned!), kind: 'success', from: 'coach' }]);
+      expect(missionReturnNotices(returned)).toEqual([{ text: missionReturnText(returned!), kind: 'success', from: 'coach', quiet: true }]);
     }
     expect(settleMissions(s)).toEqual({ state: s, returned: null });
   });
