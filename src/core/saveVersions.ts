@@ -51,3 +51,6 @@ export const MINI_MISSIONS_SAVE_VERSION = 64;
 
 /** First save format with sponsor renewals and the Protein camp record (#1308). */
 export const ECONOMY_SINKS_SAVE_VERSION = 65;
+
+/** First save format that records the squad behind each League title (#578). */
+export const TITLE_SQUAD_SAVE_VERSION = 66;

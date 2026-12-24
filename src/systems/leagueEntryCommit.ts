@@ -5,6 +5,7 @@ import { careerNamespace } from '../core/storage/local';
 import { failedIntervalProblem, weekHeld } from '../core/time';
 import { leagueValidationRuntimeKey } from './competitionCalendar';
 import { acceptLeagueEntry, type LeagueEntryRefusal, type LeagueEntryResult, type LeagueEntrySelection } from './leagueEntry';
+import { formerPlayerNews } from './formerPlayerNews';
 import { clearLiveMatch } from './liveMatchRecord';
 import { commitUndo } from './undo';
 
@@ -56,6 +57,8 @@ function publishEntry(source: ConfirmationSource, candidate: EntryCandidate): Le
   clearLiveMatch(source.slot);
   loadState(candidate.state);
   for (const notice of candidate.notices) bus.emit('ui:notify', notice);
+  const oldBoys = formerPlayerNews(source.state, candidate.state);
+  if (oldBoys) bus.emit('ui:notify', oldBoys);
   return { ok: true, state: candidate.state };
 }
 
