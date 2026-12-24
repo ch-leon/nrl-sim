@@ -6,7 +6,8 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
 /**
  * The sizes the dock phase runs at: #344's three (844×390 with an iPhone 14's insets, 667×375,
  * 956×330); a 956×440 iPhone with browser bars tucked away and simulated safe areas;
- * an iPhone SE on its side (568×320, where Settings scrolls to Coach calls), a landscape tablet and three
+ * an iPhone SE on its side (568×320, where Settings scrolls to Coach calls), a small Android (640×360) and
+ * an SE with Safari's bars (667×331), where PLAY WEEK sat on Club (#1832), a landscape tablet and three
  * narrow upright windows with a mouse (375×667, 320×568, 390×844: fine pointers stay below the
  * rotate prompt), where the dock stacks into two rows.
  */
@@ -16,6 +17,8 @@ const DOCK_RUNS = [
   { w: 956, h: 330, safe: NO_INSETS },
   { w: 956, h: 440, safe: { l: 62, t: 0, r: 62, b: 21 } },
   { w: 568, h: 320, safe: NO_INSETS, settingsScroll: true },
+  { w: 640, h: 360, safe: NO_INSETS, settingsScroll: true },
+  { w: 667, h: 331, safe: NO_INSETS, settingsScroll: true },
   { w: 1024, h: 768, safe: NO_INSETS },
   { w: 375, h: 667, safe: NO_INSETS, mouse: true },
   { w: 320, h: 568, safe: NO_INSETS, mouse: true },
@@ -261,7 +264,7 @@ export async function runDockTextSize(browser) {
         await press(seg);
         await page.waitForTimeout(250);
         // Coach calls (#350 X3) on screen and tappable with Settings open: two taps from ⚙.
-        // At Normal that must hold; at Large and Larger, and at 568×320 (its Settings is taller than the
+        // At Normal that must hold; at Large and Larger, and at 568×320 and 640×360 (Settings is taller than the
         // screen), the popup may scroll to it, which is noted.
         // Where it must hold, measure Settings as it opens, from the top. Picking Large above pushes the
         // text-size row below the fold in the narrow windows, the tap on the segment then scrolls the popup to
@@ -270,6 +273,22 @@ export async function runDockTextSize(browser) {
         if (size === 'normal' && !settingsScroll) await page.evaluate(() => { const sc = document.querySelector('.nrl-settings-modal .nrl-modal-scroll'); if (sc) sc.scrollTop = 0; });
         const reach = await reachProblems(page, '.nrl-settings-modal', ['.nrl-switch[aria-label="Coach calls"]']);
         const out = size === 'normal' && !settingsScroll ? reach : [];
+        // 568×320 and 640×360 squeezed Settings until the sizes were cut and Volume's number sat on the next switch's label.
+        // Two columns below 655px wide (audio.ts); from there up, 667×331 included, the four still trim a little.
+        if (settingsScroll && W < 655) out.push(...await page.evaluate(() => {
+          const bad = [...document.querySelectorAll('.nrl-settings-textsize [data-seg]')].filter((b) => {
+            const text = document.createRange();
+            text.selectNodeContents(b);
+            return text.getBoundingClientRect().width > b.clientWidth;
+          }).map((b) => `Settings cuts ${b.textContent}`);
+          const boxes = [...document.querySelectorAll('.nrl-settings-cols .nrl-audio-row > *')].filter((e) => e.getClientRects().length)
+            .map((e) => [e.textContent || e.getAttribute('aria-label') || e.tagName, e.getBoundingClientRect()]);
+          if (!boxes.length) bad.push('Settings: no rows found to check');
+          boxes.forEach(([a, x], i) => boxes.slice(i + 1).forEach(([b, y]) => {
+            if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 2 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 2) bad.push(`Settings: ${a} on ${b}`);
+          }));
+          return bad;
+        }));
         rec.notes.push(reach.length ? `Coach calls: ${reach.join('; ')}` : 'Coach calls on screen, two taps from ⚙');
         await page.screenshot({ path: join(OUT, `settings-${size}.png`) }).catch(() => {});
         await press('.nrl-settings-modal .nrl-screen-x');

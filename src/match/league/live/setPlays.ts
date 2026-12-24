@@ -14,7 +14,7 @@ import { dist, type Vec } from '../../core/vec';
 import { PLAYS_BY_ID, type Play, type PlayFrom, type PlayId, type RoleRef } from '../../../data/plays';
 import { traitBoost, traitLevel } from '../../../data/traits';
 import { TRAIT_PTS } from '../traits';
-import { PLAYS, POSTS_CHARGE, POSTS_CHARGE_PLAY, livePlay, pickAutoPlay, playBonus, playFit, playOdds, playOutcome, playTitle, playWhen, roleSlot, type Edge, type LivePlayId, type PlayFacts, type PlayFit } from '../plays';
+import { PLAYS, POSTS_CHARGE, POSTS_CHARGE_PLAY, livePlay, pickAutoPlay, playBonus, playFit, playOdds, playOutcome, playTitle, playWhen, roleSlot, type Edge, type LivePlayId, type PlayEnding, type PlayFacts, type PlayFit } from '../plays';
 import { FIVE_EIGHTH, FULLBACK, HOOKER, KICKER, PROP, ROLES } from '../roles';
 import { inPack, scrumWing } from '../scrum';
 import { RECEIVER_MIN_DEPTH_M } from '../tactics';
@@ -328,7 +328,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     const used = this.autoUsed[side];
     used.launched++;
     used.lastSet[id] = this.sets[side];
-    this.playsRun.launched[side]++;
+    this.countLaunch(side, id);
     this.emit('set-play', by === 'half' ? `${caller.name} calls ${playTitle(play)}` : `${this.names[side]} run ${playTitle(play)}`, caller);
     this.events[this.events.length - 1]!.detail = id;
     if (by === 'coach') this.judge.make(side, 'set-play', side, this.dirOf(side), b.x, id);
@@ -986,7 +986,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     const outcome = playOutcome(this.rng.next(), odds);
     const caller = men[0]!;
     this.playUsed[side] = true;
-    this.playsRun.launched[side]++;
+    this.countLaunch(side, play.id);
     if (by === 'star') this.emit('signature-play', `${caller.name} calls for the ball: ${play.name}!`, caller);
     else this.emit('set-play', by === 'half' ? `${caller.name} calls ${playTitle(play)}` : `${this.names[side]} run ${playTitle(play)}`, caller);
     // A special says who called it (the card, specials.md): `posts-charge:coach`, or the player himself.
@@ -1026,13 +1026,12 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     const s = this.scripted!;
     const toward = this.playTarget(s);
     this.recordCutOutStop(h, 'breakdown');
-    this.scripted = null;
+    this.dropPlay('brokeDown');
     const title = playTitle(livePlay(s.id));
     this.settleSpecial(s, false, 'breakdown');
     if (s.by === 'star') this.emit('signature-breakdown', `${h.name} tucks it up as ${title} breaks down`, h);
     else this.emit('play-breaks-down', `${h.name} can't find ${toward ? toward.name : 'his man'} — ${title} breaks down`, h);
     this.events[this.events.length - 1]!.detail = s.id;
-    this.playsRun.brokeDown[s.side]++;
     this.tucked = this.indexOf(h);
   }
 
@@ -1057,6 +1056,15 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     this.events[this.events.length - 1]!.detail = s.id;
   }
 
+  /** How a play that is over ended, when its last man never took his turn with the ball. */
+  private unfinished(s: ScriptedPlay): PlayEnding {
+    const kickOn = this.phase.kind === 'play' && this.pendingKick !== null && this.pendingKick.kicker === s.men[s.men.length - 1];
+    if (s.outcome === 'ok' && s.step > s.men.length && (kickOn || (this.ball.kind === 'flight' && this.ball.via === 'kick'))) return 'cameOff';
+    // He caught it over the line and put it down.
+    if (s.outcome === 'ok' && s.step === s.men.length && this.phase.kind === 'try' && this.phase.scorer === s.men[s.step - 1]) return 'cameOff';
+    return this.phase.kind === 'tackle' && this.attacking === s.side ? 'tackledFirst' : 'fellApart';
+  }
+
   /** A play is over at the next tackle, stoppage, turnover or kick, or when it has run its time; a tucked caller's tackle is made. */
   protected tidyPlays(): void {
     const s = this.scripted;
@@ -1068,7 +1076,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
       if ((!wrestle && this.phase.kind !== 'play') || this.attacking !== s.side || this.ball.kind === 'loose'
         || (this.ball.kind === 'flight' && this.ball.via === 'kick') || signaturePassEnded || this.tick > s.until) {
         this.settleSpecial(s, false, this.attacking !== s.side || this.ball.kind === 'loose' ? 'lost' : 'held');
-        this.scripted = null;
+        this.dropPlay(this.unfinished(s));
       }
     }
     if (this.tucked >= 0 && this.phase.kind !== 'play') this.tucked = -1;

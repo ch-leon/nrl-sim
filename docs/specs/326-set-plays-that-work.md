@@ -1,0 +1,188 @@
+# Set plays that work
+
+**Issue:** [#326](https://github.com/ch-leon/nrl-sim/issues/326) · **Plan:** [build plan](../plans/2026-12-set-plays.md) · **Written:** 23 December 2026, against `main` at `f948c3558` (engine revision 50, save version 65). Rechecked at `351607c6e`: nothing in the set-play code has changed since
+**Status:** Proposed. The direction is agreed. The numbers marked *starting point* are defaults Leon can change before the issue that uses them starts.
+
+Phases 1 to 3 shipped: ten plays, four attack coaches, the Playbook, the Lineup picker and live calling. This spec covers what is left: making the plays work, making them worth buying, showing the coach what happened, and giving them to rivals.
+
+## What is wrong today
+
+**1. The three wide plays rarely finish.** A play has 60 ticks to run. The ball often can't get to the last man in that time, or he is too far away when it is his turn. The play then stops and nothing tells the coach. With every man at 70 footy IQ, over 100 matches:
+
+| Play | Came off | Broke down | Tackled first | Fell apart, with no message |
+|---|---|---|---|---|
+| Cut-out to the winger | 22% | 12% | 9% | 58% |
+| Second-man play | 10% | 12% | 12% | 66% |
+| Block shift | 11% | 9% | 20% | 59% |
+
+**2. Some plays aren't worth running.** This is the share of points won by a side with plays against the same side without them, over 1,000 matches a row (±1.5). 50% means the plays did nothing.
+
+| Attack style and its plays | Share |
+|---|---|
+| Kick-chase with the kicking plays | 58.2% |
+| All-out with the razzle plays | 52.5% |
+| Balanced with the direct plays | 49.4% |
+| Expansive with the width plays | 49.2% |
+| Tight with the direct plays | 46.2% |
+
+The kicking result comes mostly from one play: the kick-pass alone wins 59.0%, chip and chase alone 53.4%.
+
+**3. The half always calls the first play that fits.** `pickAutoPlay` walks the list in order, so a play in third place may never run. Block shift, listed third, was never launched in any test.
+
+**4. Footy IQ is meant to matter, but the intercept almost never happens.** A bad play is supposed to risk an intercept. The code needs a defender standing in the passing lane, and otherwise turns the intercept into an ordinary breakdown.
+
+**5. The coach can't see how his plays went**, during the match or at full time.
+
+**6. Rivals carry no plays from the play-the-ball.** `rivalPlays` and the 0 / 1 / 3 setting exist, but only tests use them. Rivals do already carry scrum plays.
+
+## Decisions already made
+
+From Leon, 6 and 7 November, unchanged here:
+
+- Up to three plays are taken into a match. The half calls them, and the coach can call them live.
+- Bought plays stay if the attack coach leaves. One attack coach at a time. All four are always available, and razzle needs reputation 50.
+- A botched play is mostly a wasted tackle. There is a small intercept risk that grows when footy IQ is low.
+- Plays lean into attack styles and counters.
+
+## What we want
+
+| Goal | Target (*starting point*) |
+|---|---|
+| A side with the right IQ gains from its plays | 52–56% of points with a style's own family, over 2,000 matches |
+| No single play dominates | No play on its own above 56% |
+| Low IQ costs you | 46–50% with every man ten points short |
+| Wide plays finish | At IQ 70, at least 50% of cut-outs come off, and 40% of second-man plays and block shifts |
+| Every play in the list gets used | Each of the three plays runs at least once every two matches when its conditions come up |
+| Nothing ends silently | Every launch ends in a message the coach can see |
+
+## The rules
+
+### R1. Every launch has one recorded ending
+
+A launch ends as exactly one of: **came off**, **broke down**, **intercepted**, **tackled first** or **fell apart**. The sim counts them per side and per play. The balance harness reports them next to metres gained and the metres an ordinary run makes from the same part of the field on the same tackle.
+
+The first ending stands. The edges, as the sim counts them (`PLAY_ENDINGS`, `src/match/league/plays.ts`):
+
+- **Came off** is the last man taking his turn with the ball, whatever happens to him next. A kick play comes off when the kick is struck.
+- **Intercepted** is a pass thrown to a defender: a botched play's, or a cut-out the lane defender read.
+- **Fell apart** is everything the other four don't cover: out of time, a man out of reach or on the ground, a dropped or forward pass, a penalty, or an earlier man scoring himself.
+
+The comparison has to be like for like. A plain average misleads, because some plays only run close to the line, where there is less ground to gain.
+
+### R2. A wide play starts only when it can finish
+
+These apply to plays launched from the play-the-ball or a tap:
+
+- A play has **120 ticks** instead of 60.
+- It launches only if each man is within his pass's reach, plus **4 m**, of the man before him.
+- During the ruck, a runner who is out of reach closes the gap until the ball can reach him. Everyone else holds his normal line.
+- If the coach has called a play and a man is out of reach, the call waits for the next play-the-ball in the set. If the set ends first, it lapses as it does now.
+
+**Not changed:** plays launched from a scrum, Posts charge and the other specials. They keep 60 ticks and get no reach check. Scrum plays already finish (the long ball came off 78% of the time), and the reach check broke their tests in the trial.
+
+**Rejected:** moving every runner to his script position before the launch. It cut the cut-out from about 11 m a launch to between 5 and 6 m, because the defence had time to follow.
+
+### R3. The half picks the play that suits the moment
+
+From the plays that fit the field position and tackle, and are off cooldown, he picks:
+
+1. the one run least recently in this match
+2. then the one least likely to break down
+3. then the one highest in the coach's list
+
+No dice are rolled for this. The cap of four plays a half and the two-set cooldown stay. Lineup, the Playbook and the guide page say that the half picks the one that suits and that the order breaks ties.
+
+### R4. Each family of plays is worth buying
+
+Every family lands in the 52–56% band when the side has the IQ for it.
+
+- **Kicking comes down.** The first thing to try is limiting the kick-pass to tackle 5, which gave 54.5% in a trial.
+- **Direct plays go up.** Like for like, block play gains about a metre less than an ordinary run (6.7 m against 7.7 m) and the inside ball gains nothing (5.9 m against 6.2 m). Taking both means more such runs: 5.7 a match instead of about 3.6. In a trial that pair won only 44.0%.
+- **Razzle is checked** once the rules above are in.
+- **Ordinary attacking shapes stay switched off for a side that carries plays**, as now. Two trials that switched them back on lowered three of the four families tested.
+
+### R5. Low footy IQ costs you
+
+- With the needs met, a play breaks down about as often as now.
+- With every man ten points short, taking plays is a small loss (46–50%).
+- An intercept that is rolled becomes a real intercept when any defender can reach the pass, not only one already in the lane.
+- **Block play needs 8 less IQ and inside ball 6 less**, so a new club can start with one. On Normal, the share of new clubs that meet block play's needs goes from 10% to 66%, and inside ball's from 29% to 74%.
+
+Card levels II and III are built from the same base needs, so Card Week and Roguelite have to be measured in the same change.
+
+### R6. The coach sees how each play ended
+
+| Ending | During the match |
+|---|---|
+| Came off | A pop-up over the carrier and a commentary line |
+| Broke down | As now |
+| Intercepted | As now, naming the play |
+| Fell apart | A muted pop-up, a commentary line and a tag on the tray tile |
+| Tackled first | Commentary line only |
+
+It has to be readable at ×1 and ×2. The feel of the tap and the pay-off belongs to [#825](https://github.com/ch-leon/nrl-sim/issues/825).
+
+### R7. Full time says what the plays did
+
+"What won it" can name a play when it earned the place, for example "Cut-out to the winger: came off 3 of 4, one try". It competes for the existing three rows and adds no new panel. Nothing new is saved.
+
+### R8. Rivals run plays by difficulty
+
+Easy rivals carry none, Normal rivals one and Hard rivals up to three, from the family that matches their attack style. The kicking and razzle families only have two plays each. They use the same picking rule and the same IQ odds as the player's side. The pre-match read names what they carry. Matches between two rivals carry no plays, so their results don't move.
+
+**Still open:** whether rivals in Card Week and Roguelite careers get plays. The default is no, until the soak shows the effect.
+
+## What must not change
+
+- A match where neither side carries plays is identical, event for event. The Balanced and Expansive pins stay as they are.
+- The sim stays deterministic, and R1, R3, R6 and R7 add no dice rolls.
+- The save version. Nothing here needs a save change.
+- Posts charge and the other specials.
+- The edge from the Card Week Playmaker and wing-finish pairing. `prepareCalledCutOut` already closes the gap for that pair, so R2 must leave them better off than an unpaired side.
+- Rules for short matches (#513). The cap is per half, so it needs no change.
+
+## Evidence
+
+All numbers come from flat 60-rated squads on both sides, Slide defence, home and away swapped. The fix was tried in a throwaway copy that is not in the repo. Step 1 ([#1813](https://github.com/ch-leon/nrl-sim/issues/1813)) reproduces the baseline with the harness: `balance/plans/plays.json`, with the runs on the `balance-log` branch. Read those before these figures.
+
+**Share of points with plays against without (1,000 matches, ±1.5)**
+
+| Style and plays | Today | R2 | R2, plus ordinary shapes always on | R2, plus ordinary shapes on unless a play is due |
+|---|---|---|---|---|
+| Balanced, direct | 49.4 | 48.7 | 46.8 | 47.4 |
+| Tight, direct | 46.2 | 50.0 | 47.8 | 46.5 |
+| Expansive, width | 49.2 | 52.9 | 52.0 | 54.4 |
+| All-out, razzle | 52.5 | 50.5 | 47.9 | 47.5 |
+
+Differences under about 4 points between two cells can be luck. The "always on" trial also applied the reach check to scrum plays, which affects its razzle row. Kick-chase was only run with ordinary shapes always on, and won 57.0% (58.2% today).
+
+**How the wide plays end at IQ 70 (100 matches each, one play taken)**
+
+| Play | Came off today | Came off with R2 | Metres a launch today | With R2 | Launches a match today | With R2 |
+|---|---|---|---|---|---|---|
+| Cut-out | 22% | 64% | 7.8 | 10.9 | 4.5 | 3.3 |
+| Second-man | 10% | 46% | 6.3 | 6.5 | 4.5 | 3.7 |
+| Block shift | 11% | 53% | 4.0 | 4.2 | 3.4 | 0.6 |
+
+**Against an ordinary run from the same spot and tackle, with R2 (200 matches, needs not fully met at IQ 60)**
+
+| Play | Metres | Ordinary run | Try straight off it | Ordinary run |
+|---|---|---|---|---|
+| Cut-out | 13.7 | 6.6 | 9.4% | 6.6% |
+| Second-man | 7.5 | 6.5 | 4.4% | 6.1% |
+| Block play | 6.7 | 7.7 | 3.5% | 2.7% |
+| Inside ball | 5.9 | 6.2 | 8.4% | 8.1% |
+
+## Tests that will move
+
+In the trial of R2, 939 of the 958 tests that touch set plays still passed. The other 19 are in seven files:
+
+| Test file | Tests | Why |
+|---|---|---|
+| `tests/match/view/livePlaybackPlays.test.ts` | 7 | They look for a scrum on a fixed seed, and the seed's match has changed |
+| `tests/match/league/cardWeekCutOut.test.ts` | 4 | Two are a real clash with the Card Week pair (below). Two set up a launch from out of reach |
+| `tests/match/balance/balance.test.ts` | 3 | The plays-on pins |
+| `tests/prologue/final.test.ts` | 2 | The launch demo's pinned finals |
+| `tests/match/league/setPlay.test.ts`, `tests/match/balance/watch.test.ts`, `tests/ui/screens/matchTrayPlays.test.ts` | 1 each | A named seed, and two that expect a play to be over after 60 ticks |
+
+**The clash to avoid:** `prepareCalledCutOut` asks `playAtLaunch` whether the play is on. Once that answer includes reach, it says no exactly when the paired winger needs to close up, and the pair loses its edge. The set-up has to ask without the reach check, and the pair's own set-up has to win over the general one.

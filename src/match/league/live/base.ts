@@ -28,7 +28,7 @@ import { DEFAULT_INJURY_RISK, weatherEffect, windDirection, type WeatherEffect, 
 import type { MatchInjury, WeatherKind } from '../../../sim/events';
 import { styleFit, type StyleFit } from '../fit';
 import { compressedCounter, fitEdge, rushCounter, slideCounter } from '../counters';
-import { NO_AUTO_USED, sheetPlays, type AutoUsed } from '../plays';
+import { NO_AUTO_USED, sheetPlays, type AutoUsed, type LivePlayId, type PlayEnding, type PlayTally } from '../plays';
 import { GOAL_LINE_STAND, type StandOutcome } from '../goalLineStand';
 import { isScrumPlayId, type PlayId } from '../../../data/plays';
 import type { AttackingShape } from '../attackingShapes';
@@ -260,12 +260,8 @@ export abstract class LiveBase {
   protected playKick: { side: Side; edge: number; chasers: number[] } | null = null;
   protected tucked = -1;
   protected readonly autoUsed: Record<Side, AutoUsed> = { home: { ...NO_AUTO_USED, lastSet: {} }, away: { ...NO_AUTO_USED, lastSet: {} } };
-  /** Plays each side launched, and how many broke down or were intercepted (a view channel, like `verdicts`: not events). */
-  readonly playsRun: { launched: Record<Side, number>; brokeDown: Record<Side, number>; intercepted: Record<Side, number> } = {
-    launched: { home: 0, away: 0 },
-    brokeDown: { home: 0, away: 0 },
-    intercepted: { home: 0, away: 0 },
-  };
+  /** Each play a side has launched, and how its launches ended (a view channel, like `verdicts`: not events). */
+  readonly playsRun: Record<Side, Partial<Record<LivePlayId, PlayTally>>> = { home: {}, away: {} };
   /** Sets each side has had and how many it completed (§7 completion: a set not ended by its own error, a turnover or a penalty against it). */
   readonly sets: Record<Side, number> = { home: 0, away: 0 };
   readonly setsCompleted: Record<Side, number> = { home: 0, away: 0 };
@@ -965,4 +961,23 @@ export abstract class LiveBase {
   protected abstract readyDummyHalf(side: Side, ticks: number): void;
   protected abstract currentAttackShape(): AttackingShape | null;
   protected abstract assignTargets(): void;
+
+  /** Count a play's launch. */
+  protected countLaunch(side: Side, id: LivePlayId): void {
+    const tally = this.playsRun[side][id] ??= { launched: 0, cameOff: 0, brokeDown: 0, intercepted: 0, tackledFirst: 0, fellApart: 0 };
+    tally.launched++;
+  }
+
+  /** Count how a play ended. The first ending stands. */
+  protected countEnding(s: ScriptedPlay, how: PlayEnding): void {
+    if (s.ended) return;
+    s.ended = how;
+    this.playsRun[s.side][s.id]![how]++;
+  }
+
+  /** The play is over: with no ending yet, it fell apart. */
+  protected dropPlay(how: PlayEnding = 'fellApart'): void {
+    if (this.scripted) this.countEnding(this.scripted, how);
+    this.scripted = null;
+  }
 }

@@ -8,6 +8,7 @@ import { STAND_OUTCOMES } from '../league/goalLineStand';
 import { SIDE_COUNTS, MATCH_MINUTES, type CellResult, type CountKey, type MatchSample, type WatchStats } from './measure';
 import { MIN_SEEDS_TO_FLAG, delta, stat, type Stat } from './stats';
 import { LAST_TACKLES, ORIGINS, TAP_ORIGINS } from './watch';
+import { PLAY_ENDINGS, livePlay, type LivePlayId, type PlayEnding } from '../league/plays';
 
 /**
  * §7 balance targets per full Nines match, both sides combined. Tackles, line
@@ -76,7 +77,7 @@ export function reportMarkdown(r: ReportInput): string {
     'Penalties count whistles, including recalls. penaltiesWaived counts offsides where the referee called advantage over.',
     '',
   );
-  out.push(...weeklyFatigueTable(r.results), ...draftTrialTable(r.results));
+  out.push(...weeklyFatigueTable(r.results), ...draftTrialTable(r.results), ...setPlayTable(r.results));
   const scenarios = [...new Set(r.results.map((x) => x.scenario))];
   for (const sc of scenarios) {
     const rows = r.results.filter((x) => x.scenario === sc);
@@ -255,6 +256,35 @@ function weeklyFatigueTable(rows: readonly CellResult[]): string[] {
         { mean: 0, se: 0 }, s.hurt.length >= MIN_SEEDS_TO_FLAG)
       : '—';
     out.push(`| ${s.row.scenario} | ${s.row.variant} | ${s.side} ${s.position} | ${s.points} | ${injuries}/${s.hurt.length} | ${pct1(injuries / s.hurt.length)} | ${paired} |`);
+  }
+  return [...out, ''];
+}
+
+const ENDING_LABEL: Record<PlayEnding, string> = { cameOff: 'Came off', brokeDown: 'Broke down', intercepted: 'Intercepted', tackledFirst: 'Tackled first', fellApart: 'Fell apart' };
+
+/** Every play launched, by scenario, variant and side: how it ended, and what it gained beside ordinary plays from the same spots (#1813). */
+function setPlayTable(rows: readonly CellResult[]): string[] {
+  if (!rows.some(row => row.setPlays)) return [];
+  const heads = ['Launches a match', ...PLAY_ENDINGS.map(k => ENDING_LABEL[k]), 'Metres', 'Ordinary, same side', 'Ordinary, other side', 'Try', 'Ordinary try, same side', 'Ordinary try, other side'];
+  const out = ['## Set plays', '',
+    'Points share is the tracked side\'s wins plus half its draws. The endings are shares of the launches. Metres run to the end of the play and set each launch beside ordinary plays off the same restart, tackle and 10 m of field, by the side itself and by the other side; ± is one standard error. Kick plays have no metres. The rules are in balance/README.md.', '',
+    `| Scenario | Variant | Side | Play | Points share | ${heads.join(' | ')} |`, `|---|---|---|---|---:|${heads.map(() => '---:').join('|')}|`];
+  const m = (s: Stat | undefined): string => s ? `${s.mean.toFixed(1)} ± ${s.se.toFixed(1)}` : '—';
+  const share = (n: number | undefined): string => n === undefined ? '—' : pct1(n);
+  for (const row of rows) {
+    if (!row.setPlays) continue;
+    for (const side of ['home', 'away'] as const) {
+      for (const [id, p] of Object.entries(row.setPlays[side])) {
+        const tracked = row.trackedSide === side && row.pointsShare;
+        const cells = [
+          row.scenario, row.variant, side, livePlay(id as LivePlayId).name + (/:(I+)$/.exec(id)?.[0].replace(':', ' ') ?? ''),
+          tracked ? `${pct1(tracked.mean)} ± ${pct1(tracked.se)}` : '—',
+          (p.launched / row.setPlays.matches).toFixed(2), ...PLAY_ENDINGS.map(k => share(p[k] / p.launched)),
+          m(p.metres?.play), m(p.metres?.own), m(p.metres?.other), share(p.tries?.play), share(p.tries?.own), share(p.tries?.other),
+        ];
+        out.push(`| ${cells.join(' | ')} |`);
+      }
+    }
   }
   return [...out, ''];
 }
