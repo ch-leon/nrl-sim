@@ -26,6 +26,8 @@ export const IOS_INSTALL_HINT_KEY = 'nrlsim.iosInstallHintShown';
 /** Store prompts are device preferences, independent of the current career. */
 export const IOS_LOOKUP_KEY = 'nrlsim.iosLookupAt';
 export const UPDATE_DISMISSED_KEY = 'nrlsim.dismissedUpdate';
+/** 'yes' or 'no' to sharing play stats on this device (#455); absent until asked. Never in a career. */
+export const SHARE_STATS_KEY = 'nrlsim.shareStats';
 /** The last mute and volume the game used, for the title song before a career loads (#977). */
 export const SOUND_PREFS_KEY = 'nrlsim.soundPrefs';
 /** 'on' shows the match intros in a browser driven by automation, which goes without them otherwise (matchIntro.ts). */

@@ -107,7 +107,8 @@ import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
 import { devBootTarget, e2eHooksOn } from './labs/flags';
 import { loadPlayerArt, loadPortraitArt } from './labs/playerArt';
-import { reportHandledFailure, startAnalytics, startErrorReporting, track } from './analytics';
+import { askToShareStats } from './ui/shareStats';
+import { canAskToShare, reportHandledFailure, startAnalytics, startErrorReporting, track } from './analytics';
 import { dockTab } from './analytics/events';
 import { initGameAnalytics } from './analytics/gameEvents';
 import { bootNativeMirror } from './core/storage/native';
@@ -230,6 +231,9 @@ async function boot(): Promise<void> {
   // #1663: the title is up, so errors and handled failures from here (the title and slot
   // screens too) reach Error Tracking without waiting for a career, behind the same guard
   // as analytics. Curated events still wait for startAnalytics() below.
+  // Until the player says yes to sharing play stats (#455) nothing starts here; the question
+  // covers the title, so it is settled before a career opens.
+  if (firstTitle && canAskToShare()) void askToShareStats();
   void startErrorReporting();
   let choice: TitleChoice = firstTitle
     ? await firstTitle

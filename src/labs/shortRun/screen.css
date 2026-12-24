@@ -69,3 +69,5 @@
 
 /* The run's titles sit where the TEST CAREER tag does, and this sheet only exists in a test career. */
 .nrl-run-on .nrl-dev-marker { display: none; }
+/* The upright Cards shortcut opens the career's own hand, which a run doesn't have. */
+.nrl-run-on [data-portrait-cards] { display: none; }
