@@ -345,7 +345,9 @@ export async function runLeagueSelection(browser) {
       await page.locator('[data-history-season="3"] .nrl-history-review').tap();
       assert((await page.locator('[data-nrl-title-reward-earned]').innerText()).includes('The Big Tin Lid'),
         'Premier season review omits the trophy');
-      await resume(page); await skipIntro(page);
+      await resume(page);
+      await closeBigThreeNews(page); // Back on Continue until Week 1 is played.
+      await skipIntro(page);
       assert(await gateHasPennant(), 'Reload removed the gate pennant');
       await openNav(page, 'build');
       await page.locator('[data-build-card="grandstand"]').tap();
