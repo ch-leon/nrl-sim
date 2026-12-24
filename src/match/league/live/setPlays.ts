@@ -275,7 +275,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     const facts = this.playFacts(side, from, ahead);
     const pending = this.pendingPlay[side];
     let id: PlayId | null = null;
-    const reaches = (id: PlayId) => scrum !== null || !inReach || this.playInReach(id, launcher);
+    const reaches = (id: PlayId) => scrum !== null || !inReach || this.playInReach(id, launcher, pending !== null);
     if (pending) id = list.includes(pending) && playWhen(PLAYS_BY_ID[pending], facts) === null && reaches(pending) ? pending : null;
     else if (!this.playUsed[side]) {
       const used = this.autoUsed[side];
@@ -309,12 +309,12 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     return play.when.side === 'short' || play.when.side === 'near' ? near : (-near as 1 | -1);
   }
 
-  /** Every man after the caller is close enough to the man before him for the ball to get there (`launchSlackM`). */
-  private playInReach(id: PlayId, launcher: Player): boolean {
+  /** Every man after the caller is close enough to the man before him for the ball to get there (`launchSlackM`; a coach's call goes from further out, `callReachM`). */
+  private playInReach(id: PlayId, launcher: Player, called: boolean): boolean {
     const play = PLAYS_BY_ID[id];
     const edge: Edge = this.playWay(play, this.ballPos().y, launcher) < 0 ? 'left' : 'right';
     const men = play.script.map(s => this.at(launcher.side, roleSlot(s.to, edge)));
-    const reach = (play.reachM ?? PLAYS.reachM) + PLAYS.launchSlackM;
+    const reach = Math.max((play.reachM ?? PLAYS.reachM) + PLAYS.launchSlackM, called ? PLAYS.callReachM : 0);
     return men.every((p, k) => k === 0 || dist(p.body.pos, men[k - 1]!.body.pos) <= reach);
   }
 

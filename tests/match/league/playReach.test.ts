@@ -1,6 +1,6 @@
 // tests/match/league/playReach.test.ts — a wide play starts only when it can finish
 // (#1814, docs/specs/326-set-plays-that-work.md R2): the launch asks whether the ball can
-// reach each man, a called play waits when it can't, and a man out of reach closes up.
+// reach each man, a called play goes from further out and waits past that, and a man out of reach closes up.
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { dist } from '../../../src/match/core/vec';
@@ -49,8 +49,19 @@ describe('a wide play starts only when it can finish', () => {
     expect(sim.script?.id).toBe('second-man');
   });
 
+  it('runs the coach’s call from further out than the half would try it', () => {
+    const at = (wingM: number) => {
+      const sim = new ReachSim(['cut-out-winger'], wingM);
+      expect(sim.call('home', 'set-play', 'cut-out-winger')).toBeNull();
+      return sim.launch();
+    };
+    expect(PLAYS.callReachM).toBeGreaterThan(REACH);
+    expect(at(PLAYS.callReachM)).toBe(true);
+    expect(at(PLAYS.callReachM + 0.1)).toBe(false);
+  });
+
   it('keeps the coach’s call for the next play-the-ball, and runs nothing in its place', () => {
-    const sim = new ReachSim(['cut-out-winger', 'second-man'], REACH + 5);
+    const sim = new ReachSim(['cut-out-winger', 'second-man'], PLAYS.callReachM + 3);
     expect(sim.call('home', 'set-play', 'cut-out-winger')).toBeNull();
     expect(sim.launch()).toBe(false);
     expect(sim.pendingPlayOf('home')).toBe('cut-out-winger');

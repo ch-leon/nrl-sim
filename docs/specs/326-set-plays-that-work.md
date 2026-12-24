@@ -76,7 +76,7 @@ These apply to plays launched from the play-the-ball or a tap:
 - A play has **120 ticks** instead of 60 (`plays.scriptTicks`).
 - It launches only if each man after the caller is within his pass's reach, plus **4 m** (`plays.launchSlackM`), of the man before him. When the half's first choice can't reach, he runs the next play in the list that can.
 - During the ruck, a runner who is out of reach closes the gap until the ball can reach him. Everyone else holds his normal line (`plays.closeUp`).
-- If the coach has called a play and a man is out of reach, the call waits for the next play-the-ball in the set. If the set ends first, it lapses as it does now.
+- If the coach has called a play, it goes with each man up to **30 m** from the man before him (`plays.callReachM`), because a lapsed call costs the set its play. If a man is further out than that, the call waits for the next play-the-ball in the set. If the set ends first, it lapses as it does now.
 
 **Not changed:** plays launched from a scrum, Posts charge and the other specials. They keep 60 ticks and get no reach check. Scrum plays already finish (the long ball came off 78% of the time), and the reach check broke their tests in the trial.
 
@@ -155,7 +155,8 @@ Measured with the harness on flat 60-rated squads, home and away swapped. "Befor
 
 - **Points share:** Expansive with its three wide plays, against the same side without them, takes 53.8% at IQ 60 and 56.6% at IQ 70 (2,000 matches each, ±1.1). Before, it was 53.1% and 49.3% (1,000 each, ±1.5).
 - **In the full Expansive list the block shift is rare,** 0.08 to 0.09 launches a match, because the half takes the first play that reaches. Step 3 (R3) looks at which play he picks.
-- **Card Week pair (160 matches a row):** with the cut-out called each set, the Playmaker and wing-finish pair makes 7.4 m an opportunity on the left and 9.3 m on the right. The unpaired side makes 5.6 m and 7.8 m, and the pair with the partner out makes 4.9 m and 5.5 m. The pair's lead is now in metres: the side without the partner gets a useful carry about as often or slightly more often (45% and 50%, against 44% and 45%), because every winger now closes up.
+- **Card Week pair (160 matches a row):** with the cut-out called each set, the Playmaker and wing-finish pair makes 7.3 m an opportunity on the left and 7.7 m on the right. The unpaired side makes 6.3 m and 5.5 m, and the pair with the partner out makes 4.3 m and 5.2 m. The pair's lead is now in metres: the side without the partner gets a useful carry about as often or more often (41% and 47%, against 44% and 39%), because every winger now closes up.
+- **Plays the coach calls (100 matches a row, IQ 70, called at the first chance each set):** the launch check on its own cut a called Block shift from about 58% of calls run to 16%. With `plays.callReachM`, Block shift runs on 52 to 53% of calls (57 to 58% before) and the Cut-out on 57 to 61% (70 to 71% before). More of the calls come off: Block shift 24 to 25% (5 to 6% before), Cut-out 32 to 37% (13 to 15% before).
 - **Matches with no plays are unchanged:** 32 matches across four attack styles gave the same state at every one-second check as `main`. Match time is within 3% of `main`.
 
 ### The trial before the build

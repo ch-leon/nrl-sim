@@ -81,6 +81,8 @@ export const PLAYS = {
   scrumScriptTicks: 60,
   /** From the play-the-ball or a tap, each man may be this far (metres) past his pass's reach of the man before him at the launch: he makes it up while the ball gets there. */
   launchSlackM: 4,
+  /** A play the coach called goes with each man up to this far (metres) from the man before him, if that is further than the half would allow: he asked for it. */
+  callReachM: 30,
   /** 1 = with a play coming, a runner out of reach closes up during the ruck; 0 = he holds his line. */
   closeUp: 1,
   /** The half's own calls from the three: not the same play again for this many sets, and at most this many a half. */
