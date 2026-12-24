@@ -105,7 +105,7 @@ import {
 } from '../art/match/crowd';
 import { FAN_PX } from '../art/match/fans';
 import { fineBlitter } from './fineBlitter';
-import { reducedMotion } from '../match/view/impact';
+import { reducedMotion, reducedMotionQuery } from '../match/view/impact';
 import { isoProject } from '../art/match/iso3d';
 import { MatchArtRegistry } from './matchArt';
 import { MatchActor, MatchContactLayer, PlayerFrameCache } from './matchPlayers';
@@ -367,7 +367,8 @@ export class MatchScene extends Phaser.Scene {
   private crowdBusyAt = 0;
   private waveFrom: number | null = null;
   private waveNext = 0;
-  private crowdReduced = false;
+  /** Read on every crowd tick, so a change to Reduce Motion mid-match shows at once (#1778). */
+  private readonly crowdMotion = reducedMotionQuery();
   private offCrowd: (() => void) | null = null;
   private offZoom: (() => void) | null = null;
 
@@ -1084,7 +1085,6 @@ export class MatchScene extends Phaser.Scene {
       const flag = seat.flag ? blitter.create(pole.x, pole.y, flagFrameName(0)) : undefined;
       this.crowdBobs.push({ bob, seat, member, side: shirtSide(CAST[member]!.shirt), y: bob.y, ...(flag ? { flag, flagY: flag.y } : {}) });
     }
-    this.crowdReduced = reducedMotion();
     this.time.addEvent({ delay: CROWD_TICK_MS, loop: true, callback: () => this.animateCrowd() });
     const offEvent = bus.on('match:event', (ev) => this.crowdReact(ev));
     const offStand = bus.on('match:goal-line-stand', () => this.rise(0.45, 3000));
@@ -1170,7 +1170,8 @@ export class MatchScene extends Phaser.Scene {
     this.mood.groan = this.groanMood;
     this.mood.up = this.upMood;
     this.mood.rise = this.riseMood;
-    this.stepWave(now);
+    const reduced = !!this.crowdMotion?.matches;
+    this.stepWave(now, reduced);
     const homeFlags = this.mood.home >= 0.5;
     for (const c of this.crowdBobs) {
       const pose = crowdPose(c.seat.r, c.side, this.crowdTick, this.mood, c.seat.along ?? -1);
@@ -1180,7 +1181,7 @@ export class MatchScene extends Phaser.Scene {
       if (c.flag) {
         // Furled until the home side scores; then flown, the fan on his feet.
         const waving = homeFlags || (this.mood.wave !== undefined && pose === 3);
-        const frame = waving ? (this.crowdReduced ? 2 : 1 + ((this.crowdTick + Math.floor(c.seat.r * 7)) % 3)) : 0;
+        const frame = waving ? (reduced ? 2 : 1 + ((this.crowdTick + Math.floor(c.seat.r * 7)) % 3)) : 0;
         c.flag.setFrame(flagFrameName(frame));
         c.flag.y = c.flagY! - (waving ? Math.max(lift, poseLift(2)) : lift);
       }
@@ -1190,15 +1191,15 @@ export class MatchScene extends Phaser.Scene {
   /**
    * A Mexican wave round the stands facing the camera (#641): when one side is well
    * clear and nothing has happened for a while, it goes round twice; anything that
-   * stirs the crowd stops it. Never under reduced motion.
+   * stirs the crowd stops it, and so does reduced motion.
    */
-  private stepWave(now: number): void {
+  private stepWave(now: number, reduced: boolean): void {
     const sc = this.officials?.latest?.score;
     const quiet = now - this.crowdBusyAt > WAVE_LULL_MS && this.upMood === 0;
     if (this.waveFrom === null) {
       const blowout = !!sc && Math.abs(sc.home - sc.away) >= WAVE_MARGIN;
-      if (!this.crowdReduced && blowout && quiet && now >= this.waveNext) this.waveFrom = this.crowdTick;
-    } else if (!quiet || (this.crowdTick - this.waveFrom) * WAVE_PER_TICK > WAVE_LAPS) {
+      if (!reduced && blowout && quiet && now >= this.waveNext) this.waveFrom = this.crowdTick;
+    } else if (reduced || !quiet || (this.crowdTick - this.waveFrom) * WAVE_PER_TICK > WAVE_LAPS) {
       this.waveFrom = null;
       this.waveNext = now + WAVE_REST_MS;
     }

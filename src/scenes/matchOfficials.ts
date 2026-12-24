@@ -34,7 +34,7 @@ import { BENCH, REF, SIX_AGAIN_POSE_TICKS, benchJog, benchSeat, benchSeated, bin
 import type { MatchArtRegistry } from './matchArt';
 import { BOARD_TEX_H, BOARD_TEX_W, PREMIER_SCOREBOARD_LIFT, boardColor, drawPremierTrophy, drawScoreboard, flashWord, premierTrophyOrigin, scoreboardOrigin, type BoardState } from '../art/match/scoreboard';
 import type { GroundLook } from '../art/match/stadium';
-import { reducedMotion } from '../match/view/impact';
+import { reducedMotionQuery } from '../match/view/impact';
 import { breakKind } from '../match/view/walkOff';
 import type { WindDirection } from '../match/league/weather';
 
@@ -175,7 +175,8 @@ export class MatchOfficials {
   private boardShown = '';
   private boardLast: readonly [number, number] | null = null;
   private boardFlash: { word: string; side: Side; from: number } | null = null;
-  private readonly reduced = reducedMotion();
+  /** Read on each beat of a flash, so a change to Reduce Motion mid-match shows at once (#1778). */
+  private readonly motion = reducedMotionQuery();
   /** The points on the scoreboard now (the e2e run checks it against the score bug). */
   boardScore: readonly [number, number] | null = null;
 
@@ -284,7 +285,7 @@ export class MatchOfficials {
     if (f) {
       const t = now - f.from;
       if (t >= FLASH_MS) this.boardFlash = null;
-      else if (t < FLASH_WORD_MS) state = { ...state, flash: { word: f.word, side: f.side, on: this.reduced || Math.floor(t / BEAT_MS) % 2 === 0 } };
+      else if (t < FLASH_WORD_MS) state = { ...state, flash: { word: f.word, side: f.side, on: !!this.motion?.matches || Math.floor(t / BEAT_MS) % 2 === 0 } };
     }
     const key = JSON.stringify(state);
     if (key === this.boardShown) return;
