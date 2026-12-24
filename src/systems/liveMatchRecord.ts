@@ -19,6 +19,7 @@ import { careerReplacedInSlot, getActiveSlot } from '../core/save';
 import { browserStorage, careerNamespace, inCareerNamespace, type StorageLike } from '../core/storage/local';
 import { canWriteSlot } from '../core/storage/writerSession';
 import { liveMatchKey } from '../core/storageKeys';
+import { saveJson } from '../core/storage/saveJson';
 import { TICK_S } from '../match/core/engine';
 import { callIsKickoff, isCoachCall, isSpecialsHold } from '../match/league/calls';
 import { isSpecialId } from '../data/specials';
@@ -253,7 +254,7 @@ export function writeLiveMatch(r: LiveMatchRecord, slot: number = getActiveSlot(
   try {
     const s = store();
     if (!s) return false;
-    s.setItem(liveMatchKey(slot), JSON.stringify(optionalControls(r)));
+    s.setItem(liveMatchKey(slot), saveJson(optionalControls(r)));
     return true;
   } catch {
     // Storage full or blocked: the match can still be played, just not resumed.
