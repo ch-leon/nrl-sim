@@ -161,6 +161,20 @@ Measured with the harness on flat 60-rated squads, home and away swapped. "Befor
 - **Plays the coach calls (100 matches a row, IQ 70, called at the first chance each set):** the launch check on its own cut a called Block shift from about 58% of calls run to 16%. With `plays.callReachM`, Block shift runs on 52 to 53% of calls (57 to 58% before) and the Cut-out on 57 to 61% (70 to 71% before). More of the calls come off: Block shift 24 to 25% (5 to 6% before), Cut-out 32 to 37% (13 to 15% before).
 - **Matches with no plays are unchanged:** 32 matches across four attack styles gave the same state at every one-second check as `main`. Match time is within 3% of `main`.
 
+### What shipped in step 3 ([#1815](https://github.com/ch-leon/nrl-sim/issues/1815))
+
+Flat 60-rated squads, home and away swapped. The old pick is the same code with `plays.auto.suits` 0. Expansive with its three wide plays, over 1,500 matches a cell:
+
+| Launches a match | IQ 60, old pick | New pick | IQ 70, old pick | New pick |
+|---|---|---|---|---|
+| Cut-out | 2.95 | 2.20 | 3.02 | 2.50 |
+| Second-man | 2.62 | 2.82 | 2.68 | 2.61 |
+| Block shift | 0.09 | 0.55 | 0.08 | 0.59 |
+
+- **Each wide play now runs at least once every two matches.** The block shift comes off 45 to 46% of the time and makes 7.5 to 7.6 m a launch, against 32 to 37% and about 3.5 m for the few the old pick ran.
+- **Points share is a little lower:** 53.3% against 54.4% at IQ 60, and 53.7% against 56.4% at IQ 70 (±1.3). Either gap could be luck, but both point down, which fits: the half now shares launches with plays that make fewer metres than the cut-out. Both stay above the 51% target.
+- **Direct plays (1,000 matches a row):** the short-side raid goes from 0.46 to 0.86 launches a match in Balanced and from 0.45 to 0.84 in Tight. Points share is 47.2% in Balanced (47.0% before) and 46.4% in Tight (48.0% before), ±1.5. That is still below what the plays should be worth, and steps 4 and 5 look at it.
+
 ### The trial before the build
 
 These numbers come from flat 60-rated squads on both sides, Slide defence, home and away swapped. The fix was tried in a throwaway copy that is not in the repo. Step 1 ([#1813](https://github.com/ch-leon/nrl-sim/issues/1813)) reproduces the baseline with the harness: `balance/plans/plays.json`, with the runs on the `balance-log` branch. Read those before these figures.
