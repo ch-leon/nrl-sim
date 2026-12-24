@@ -86,7 +86,12 @@ export const PLAYS = {
   /** 1 = with a play coming, a runner out of reach closes up during the ruck; 0 = he holds his line. */
   closeUp: 1,
   /** The half's own calls from the three: not the same play again for this many sets, and at most this many a half. */
-  auto: { cooldownSets: 2, perHalf: 4 },
+  auto: {
+    cooldownSets: 2,
+    perHalf: 4,
+    /** 1 = he picks the play that suits (longest since it ran, then the safest, then list order); 0 = the first in the list that can be run. */
+    suits: 1,
+  },
   /** The Razzle coach needs this much reputation (phase 2). */
   razzleRep: 50,
   /** Plays taken into a match. */
@@ -271,18 +276,23 @@ export interface AutoUsed {
 export const NO_AUTO_USED: AutoUsed = { half: 1, launched: 0, lastSet: {} };
 
 /**
- * The half's own call from the side's three (plan §3.1): the first in the list
- * that can be run from here, not run in the last `auto.cooldownSets` sets, and
- * under `auto.perHalf` this half. `set` is the side's set count now. Rules only, no dice.
+ * The half's own call from the side's three (plan §3.1, spec R3): of the plays
+ * that can be run from here, not run in the last `auto.cooldownSets` sets and
+ * under `auto.perHalf` this half, the one run least recently in the match, then
+ * the one least likely to break down (`risk`), then the one highest in the list.
+ * `set` is the side's set count now. Rules only, no dice.
  */
-export function pickAutoPlay(list: readonly PlayId[], facts: PlayFacts, used: AutoUsed, set: number): PlayId | null {
+export function pickAutoPlay(list: readonly PlayId[], facts: PlayFacts, used: AutoUsed, set: number, risk: (id: PlayId) => number = () => 0): PlayId | null {
   if (used.launched >= PLAYS.auto.perHalf) return null;
+  let best: { id: PlayId; last: number; risk: number } | null = null;
   for (const id of list) {
-    const last = used.lastSet[id];
-    if (last !== undefined && set - last < PLAYS.auto.cooldownSets) continue;
-    if (playWhen(PLAYS_BY_ID[id], facts) === null) return id;
+    const last = used.lastSet[id] ?? -Infinity;
+    if (set - last < PLAYS.auto.cooldownSets || playWhen(PLAYS_BY_ID[id], facts) !== null) continue;
+    if (PLAYS.auto.suits <= 0) return id;
+    const next = { id, last, risk: risk(id) };
+    if (!best || next.last < best.last || (next.last === best.last && next.risk < best.risk)) best = next;
   }
-  return null;
+  return best?.id ?? null;
 }
 
 /** The family a style's plays come from: Balanced borrows the width coach's (plan §6). */

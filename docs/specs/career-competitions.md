@@ -354,6 +354,20 @@ Agreed 24 December 2026, part of [#832](https://github.com/ch-leon/nrl-sim/issue
 | `BIG_THREE_SEAT_RESERVE` | `content/career/bigThree.ts` | $25,000 | Cap kept for each seat still open, about a 64-rated player's pay |
 | `PRESEASON_CHANCE` / `PRESEASON_PASSES` | `systems/rivals.ts` | 0.25 / 16 | How fast, and how far at most, a chasing club trains up before the season |
 
+**Measured, 24 December 2026.** The same 24 test careers before and after (four ways of spending, six seeds each), ten seasons, Australian clubs, Normal, always moving up. Whether these numbers are right waits on a play-test.
+
+| | Before | After |
+| --- | --- | --- |
+| Top-league seasons that ended in a title | 52 of 143 (36%) | 29 of 131 (22%) |
+| The same, seasons 6 to 10 | 45 of 112 (40%) | 24 of 97 (25%) |
+| Player's club ahead of the best Big Three club, seasons 6 to 10 (median) | 8 points | 5 points |
+| The same, season 10 | 12 points | 7 points |
+| Big Three squad at the start of a season | Falls from 18, all at 13 by season 9 | 18 nearly always, 16 at worst |
+| Coaches sacked | 1 of 24 | 3 of 24 |
+| Other top-league clubs' squads, season 10 (average) | 14.9 | 13.4 |
+
+Two of the three sackings came before any title, so they come from the fuller Big Three squads and not from the chase. The sample is too small to say how much sackings really rise. The other clubs' squads were already shrinking, and now shrink sooner because the Big Three sign from the same market. Their average rating is about the same (60.9 against 61.1), and every club can still field a side.
+
 ### Career completion and score
 
 Approved 12 December 2026 in [#823](https://github.com/ch-leon/nrl-sim/issues/823). The first official Series win completes the scored career. Save the opponent, Series result, season, week and score breakdown in the same verified write as the winning week's settlement. Show the result once after full time and stop a multi-week advance at that week. The earliest finish is Season 4, Week 3. A Series loss leaves the club free to qualify again.
@@ -414,6 +428,14 @@ selected competition rank and the club's retained finance tier are distinct.
 Club shows the next career action and opens the existing League screen. League shows the current tier, permanent access and the finals title required for each locked tier. It reads the current title prize and named reward from the existing award rules. The Open Cup remains an optional event alongside the league calendar.
 
 In standard careers, the last step is the Champions Series. Season Review sends the coach to the existing annual chooser. Confirming Premier accepts the named invitation. Confirming a lower league passes up that preseason's Series and preserves Premier access. The live Series shows the opponent, series tally and next game. Game 3 needs a 1–1 split. A Series loss points to winning Premier again. The path links to the first Series banner in History, where #823 supplies the saved score. Recruitment, prizes, trial payments and fixture schedules use their existing rules. [#578](https://github.com/ch-leon/nrl-sim/issues/578)
+
+### The season calendar and old players
+
+"Your fixtures" lists every remaining week of a League season. Between the club's matches it adds rest weeks, Open Cup dates, finals the club can still reach, and entry weeks and booked trips for Skills Camp, Big Mick's contests and the Open Cup. A cup or final the club is out of reads as a free week. These lines read the saved calendar, offers and bookings (`src/systems/seasonCalendar.ts`). They book nothing. Entry stays in the existing dialogs.
+
+History's "Former players" view lists former players still in the game, latest departure first, with each one's present club or free agency, how he left and any fee (`src/systems/formerPlayers.ts`). A row opens his player page. Retired players follow. The next-match preview names old players at that opponent.
+
+Still open under [#578](https://github.com/ch-leon/nrl-sim/issues/578): news stories about former players, and the winning squad for league titles, which saves do not record.
 
 ## 7. Integrated rollover
 
