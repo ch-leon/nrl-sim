@@ -1046,7 +1046,7 @@ export function openPlaysScreen(): HTMLElement {
     const s = getState();
     const owned = ownedPlays(s);
     const taken = validPlays(s.lineup.plays, owned);
-    playsSub.textContent = owned.length === 0 ? 'None bought yet' : `${taken.length} of ${PLAYS.takeMax} · your half calls them in this order`;
+    playsSub.textContent = owned.length === 0 ? 'None bought yet' : `${taken.length} of ${PLAYS.takeMax} · your half picks what suits; order breaks ties`;
     if (owned.length === 0) {
       playsList.replaceChildren(el('p', { class: 'nrl-lineup-plays-empty', text: 'Buy plays on the Playbook: hire an attack coach and he opens a family of them.' }));
       return;
