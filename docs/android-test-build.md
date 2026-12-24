@@ -60,6 +60,11 @@ lifecycle, tracing, concurrent futures) to come from the app APK, so the debug b
 alone adds `android/app/debug-test-keep-rules.pro` to keep them (#1481). Force-stopping the app,
 restarting the phone and checking performance on a physical device need separate tests.
 
+The emulator draws in software with `-gpu swangle_indirect`. The emulator action's default,
+`swiftshader_indirect`, crashes the whole emulator (a segfault in its `RenderThread`) on the
+game's WebGL, which reads as "device 'emulator-5554' not found". Use the same flag if a local
+software-rendered emulator disappears mid-test.
+
 To repeat the check locally, build and sync the web app as above and boot a fresh,
 disposable Android emulator with no other device connected. Gradle installs and
 uninstalls the debug APK during the check, which can erase its app data.
