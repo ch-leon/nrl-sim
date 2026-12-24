@@ -392,6 +392,8 @@ export abstract class LiveContact extends LivePenalties {
         if (r !== null) {
           this.emit('offload', `${c.name} gets the offload away to ${this.players[r]!.name}`, c, credit);
           const event = this.events[this.events.length - 1]!;
+          const target = this.players[r]!.id;
+          if (this.observing === c.side && target) event.receiverId = target;
           // A Razzle Dazzle offload is the miracle ball — and the one that gets spilled; so is one the coach called for (#396).
           this.pass(c, this.players[r]!, (tr.credit.offload?.id === 'razzleDazzle' ? EDGE_COST.razzleDazzle : 0) + (this.playCall() === 'offload' ? CALLS.offload.spill : 0)
             + this.rushOffloadSpill(c.side));

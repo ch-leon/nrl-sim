@@ -15,7 +15,7 @@ import { effectiveRating, LINEUP_SLOTS, playerFit } from '../../systems/lineup';
 import { fmtMoney } from '../../utils/money';
 import { button, closeModal, el, onDialogChange } from '../dom';
 import { miniMissionOwner } from '../miniMission';
-import { benchXp, curfewComparison, miniDates, miniHeader, miniPerson } from './miniMissionParts';
+import { benchXp, curfewComparison, miniDates, miniHeader, miniPerson, miniVotes } from './miniMissionParts';
 
 function optionLabel(s: GameState, t: MiniMissionTerms) {
   if (t.kind === 'missedCurfew') {
@@ -117,7 +117,7 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
       ? el('div',{attrs:{'data-mini-teachers':''}},el('h3',{text:`Choose 1 of ${choices.length} starters to teach prop`}),...choices) : null;
     const termsPanel = el('section',{class:'nrl-mini-panel'},
       ...(teachers ? [teachers] : []), el('p',{text:miniMissionGoal(terms,people)}),
-      ...(teachers ? [] : choices), ...previewPeople(terms,people,preview));
+      ...(teachers ? [] : choices), ...(terms.kind === 'tvFeature' ? [] : previewPeople(terms,people,preview)));
     const details = el('section',{class:'nrl-mini-panel'});
     if (preview) {
       const view = miniMissionView(s, { phase:'active', terms, acceptedAt:s.competitions!.calendar!.elapsedIntervals, won:0, used:0, log:[] });
@@ -131,6 +131,14 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
           el('strong',{attrs:{'data-mini-deadline':''},text:`By Week ${preview.dates[preview.dates.length-1].week} · ${preview.dates.length === 2
             ? 'Both games must count.' : 'One spare game.'} If it ends early he keeps Workhorse I.`}),
           miniDates(s,preview.dates,unit));
+      } else if (view.votes) {
+        termsPanel.append(...miniVotes(s,view.votes));
+        details.append(el('h3',{text:'Follow the votes · No cash cost'}),
+          el('p',{class:'nrl-mini-reward',text:view.reward!}),
+          el('p',{text:'Each voted start is filmed and kept in History. You can veto one, no paperwork.'}),
+          el('p',{text:'If a pick can’t play, his vote waits for the next League game he can.'}),
+          el('strong',{attrs:{'data-mini-deadline':''},text:`By Week ${preview.dates[preview.dates.length-1].week} · A second veto ends it with no payment.`}),
+          el('p',{text:'This replaces the usual one-game TV spot. Go back if you’d rather take that.'}));
       } else if (terms.kind === 'missedCurfew' && preview.cover && preview.curfew) {
         const {slot, starter, reserve, short, fewer} = preview.cover;
         const cover = starter ? `${starter.name} covers ${LINEUP_SLOTS[slot]}.` : `No cover at ${LINEUP_SLOTS[slot]}.`;

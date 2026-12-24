@@ -11,6 +11,7 @@ import { honourIcon } from '../honoursArt';
 import { initCareerCelebration } from '../seasonCelebration';
 import { retiredPlayerRecords } from '../playerHistory';
 import { miniMissionHistory } from '../miniMission';
+import { episodeCards } from '../miniMissionEpisodes';
 import { getState, type GameState, type SeasonRecord, type Player } from '../../core/state';
 import { RAIL_QUERY, el, button, openScreen, closeScreen, screenHead, segmented, backButton } from '../dom';
 import { seasonTabs } from '../dockTabs';
@@ -279,7 +280,10 @@ function buildRecords(state: GameState): HTMLElement {
     ['Career tackles', fmt(r.careerTackles)],
     ['Career line breaks', fmt(r.careerLineBreaks)],
   ];
+  const episodes = [...(state.miniMissions?.episodes ?? [])].reverse();
   return el('div', { class: 'nrl-history-records' },
+    ...(episodes.length ? [el('section', { class: 'nrl-history-episodes', attrs: { 'data-history-episodes': '' } },
+      el('h3', { text: 'The fans pick · Episodes' }), ...episodeCards(episodes))] : []),
     ...rows.map(([label, value]) => el('div', { class: 'nrl-history-record' }, el('span', { class: 'nrl-label', text: label }), el('span', { class: 'nrl-name-wrap', text: value }))));
 }
 
@@ -506,6 +510,8 @@ export const HISTORY_CSS = `
 .nrl-history-record > .nrl-label { font-family: var(--nrl-f-body); font-size: 0.8125rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--nrl-text-2); line-height: 1.3; min-width: 0; }
 .nrl-history-record > span:last-child { text-align: right; font-family: var(--nrl-f-num); font-weight: 500; font-variant-numeric: tabular-nums; }
 /* Retired players: each a ringed card like a season's row, his lines under his name. */
+.nrl-history-episodes { grid-column: 1/-1; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); padding-bottom: 8px; }
+.nrl-history-episodes h3 { grid-column: 1/-1; margin: 0; font-family: var(--nrl-f-label); font-size: 0.8125rem; color: var(--nrl-accent); }
 .nrl-history-records[data-retired-records] { gap: 8px 12px; }
 .nrl-history-retired { padding: 8px 12px; background: var(--nrl-panel); border: 1px solid var(--nrl-line); border-radius: 12px; overflow-wrap: anywhere; font-size: 0.8125rem; color: var(--nrl-text-2); }
 .nrl-history-retired h3 { margin: 0 0 2px; font-family: var(--nrl-f-label); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.06em; color: var(--nrl-text); }

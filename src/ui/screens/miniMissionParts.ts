@@ -7,7 +7,7 @@ import { xpText } from '../../systems/training';
 import type { conditioningPrice } from '../../systems/miniMissions/conditioning';
 import { curfewLabels } from '../../systems/miniMissions/curfew';
 import type { MiniMissionDate } from '../../systems/miniMissions/settle';
-import { miniMissionDateLabel } from '../../systems/miniMissions/view';
+import { miniMissionDateLabel, type MiniMissionVoteRow } from '../../systems/miniMissions/view';
 import { button, el } from '../dom';
 
 export function benchXp(price: ReturnType<typeof conditioningPrice>) {
@@ -41,6 +41,18 @@ export function miniPerson(s: GameState, who: MiniMissionPerson, player: Player 
   card.append(...(face ? [face] : []), el('span', {}, el('strong', {text:who.name}), el('span', {text:line})));
   if (inspect) card.setAttribute('aria-label', `View ${who.name} · ${line}`);
   return card;
+}
+
+/** The published card: who comes in, who sits down, and for which game. */
+export function miniVotes(s: GameState, votes: readonly MiniMissionVoteRow[], inspect?: (id: string) => void) {
+  return votes.map((v,i) => {
+    const [reserve,starter] = v.ratings ?? [];
+    const swap = `${reserve === undefined ? 'In' : `${reserve} in`} for ${v.starter.name}${starter === undefined ? '' : ` ${starter}`} at ${v.position}`;
+    const row = miniPerson(s,v.reserve,v.player,[swap,v.when,v.movedFrom && `Moved from Week ${v.movedFrom}`,v.state].filter(Boolean).join(' · '),
+      inspect && v.player ? () => inspect(v.reserve.id) : undefined);
+    row.setAttribute('data-mini-vote',String(i));
+    return row;
+  });
 }
 
 export function miniDates(s: GameState, dates: MiniMissionDate[], unit: MiniMissionUnit) {
