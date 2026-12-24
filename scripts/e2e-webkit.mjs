@@ -409,7 +409,7 @@ const LONGEST = ['runGrandFinalWeek', 'runPlaytest', 'runScreens', 'runLargeText
  * These play on their own once the lanes are done, as a busy machine fails them: they check how long the game
  * took over something, or play it on Playwright's faked clock, which leaves a slow page no time to draw (#1800).
  */
-const TIMED = ['runTryShot', 'runFullTimeBeat', 'runMatchIntro', 'runLabsControls'];
+const TIMED = ['runTryShot', 'runFullTimeBeat', 'runMatchIntro', 'runLabsControls', 'runDevUnlock'];
 const rank = ([n]) => (LONGEST.includes(n) ? 0 : TIMED.includes(n) ? 2 : 1);
 const queue = LANES === 1 ? [...plan] : [...plan].sort((a, b) => rank(a) - rank(b));
 
@@ -458,7 +458,10 @@ try {
   // Every lane is waited for, so one that breaks doesn't cut the other's sections off.
   const ends = await Promise.allSettled(Array.from({ length: LANES }, () => lane(shared)));
   if (alone.length) ends.push(...await Promise.allSettled([lane(alone)]));
-  for (const end of ends) if (end.status === 'rejected') throw end.reason;
+  for (const end of ends) if (end.status === 'rejected') {
+    console.error(end.reason);
+    failed++;
+  }
 } catch (err) {
   console.error(err);
   failed++;
