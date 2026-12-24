@@ -341,7 +341,7 @@ Agreed 24 December 2026, part of [#832](https://github.com/ch-leon/nrl-sim/issue
 
 **Recruiting.** At each new season rivals sign one player each at a time, so a club's place in the list no longer decides who gets anybody. The Big Three go first until they have 18 players. Then the other clubs take turns, shortest squad first. Every signing is a real unsigned player, paid for in cash and inside the club's cap. A Big Three club picks on rating and potential together, and keeps cap room for each seat it still has to fill, so a dear reserve goes to the market before a seat goes empty. If the old market runs dry on them, the season's intake grows by the seats they have open and they sign from it, so the coach still finds a full market.
 
-**The chase.** Each top-league finals title the player's club wins lifts all three clubs' levels by 2 for the next season, up to 84. That applies even if the club steps down a league afterwards. After a rise each club trains toward the new level before the season starts, never past a player's potential. The limit is what an 18-man squad can cost under their $750k cap. Levels do not fall again.
+**The chase.** Each top-league finals title the player's club wins lifts all three clubs' levels by 3 for the next season, up to 84. That applies even if the club steps down a league afterwards. After a rise each club trains toward the new level before the season starts, never past a player's potential. The limit is what an 18-man squad can cost under their $750k cap. Levels do not fall again.
 
 **Shown, never silent.** The league chooser names the new levels before the coach confirms. Once the season is confirmed, a card says how each club's rating moved, who it signed and what it is aiming for. It opens when the club is in their league, or whenever a title has lifted them, and again on Continue until Week 1 is played.
 
@@ -349,7 +349,7 @@ Agreed 24 December 2026, part of [#832](https://github.com/ch-leon/nrl-sim/issue
 
 | Knob | File | Value | What it does |
 | --- | --- | --- | --- |
-| `BIG_THREE_CHASE.STEP` | `content/career/bigThree.ts` | 2 | Rating points added to each level per title |
+| `BIG_THREE_CHASE.STEP` | `content/career/bigThree.ts` | 3 | Rating points added to each level per title |
 | `BIG_THREE_CHASE.LIMIT` | `content/career/bigThree.ts` | 84 | No title lifts a level past this. At 86, squads no longer fit the cap |
 | `BIG_THREE_SEAT_RESERVE` | `content/career/bigThree.ts` | $25,000 | Cap kept for each seat still open, about a 64-rated player's pay |
 | `PRESEASON_CHANCE` / `PRESEASON_PASSES` | `systems/rivals.ts` | 0.25 / 16 | How fast, and how far at most, a chasing club trains up before the season |

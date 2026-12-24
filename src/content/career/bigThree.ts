@@ -31,7 +31,7 @@ export const BIG_THREE_SEAT_RESERVE = 25_000;
 /** The chase (#1871): each Premier title the player's club wins lifts every Big
  * Three level by STEP for the next season, and none past LIMIT, which sits just
  * below a very strong club and still fits BIG_THREE_CAP. */
-export const BIG_THREE_CHASE = { STEP: 2, LIMIT: 84 } as const;
+export const BIG_THREE_CHASE = { STEP: 3, LIMIT: 84 } as const;
 
 /** The levels after a title. A club already at or above the limit keeps its own. */
 export function raisedBigThree(levels: BigThreeLevels): Record<string, number> {

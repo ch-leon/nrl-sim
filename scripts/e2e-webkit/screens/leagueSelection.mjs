@@ -285,7 +285,7 @@ export async function runLeagueSelection(browser) {
       assert((await invitation.innerText()).includes('Week 3 away'), 'Premier preview omitted the away game');
       assert(!(await reachProblems(page, CHOOSER, [CONFIRM])).length, 'Series confirmation is unreachable');
       await shot('premier-series-invitation');
-      assert((await page.locator('[data-nrl-league-chase]').innerText()).includes('78 → 80'), 'The chooser omits the Big Three aiming higher');
+      assert((await page.locator('[data-nrl-league-chase]').innerText()).includes('78 → 81'), 'The chooser omits the Big Three aiming higher');
       await confirmAnnualChoice(page, source, shot);
       await closeBigThreeNews(page, shot);
       const played = await state(page);
