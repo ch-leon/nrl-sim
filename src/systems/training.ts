@@ -232,6 +232,27 @@ export function trainPlayer(player: Player, _facilities: PlacedFacility[] = [], 
   return next;
 }
 
+/** One player before and after a spend, so a mis-tap can be taken back. */
+export interface PointSpend { before: Player; after: Player }
+
+/** Every banked point the squad can use now, spent by the training focus (#540's “spend by focus” button). */
+export function spendSquadByFocus(): PointSpend[] {
+  const s = getState();
+  const made = playersWithSpendablePoints(s).map((before) => ({ before, after: spendByFocus(before, s.training?.focus ?? 'balanced') }));
+  if (!made.length) return [];
+  const after = new Map(made.map((m) => [m.before.id, m.after]));
+  setState({ squad: s.squad.map((p) => after.get(p.id) ?? p) });
+  return made;
+}
+
+/** Take a spend back. Refused, all of it, once anything else has changed one of its players. */
+export function undoSquadSpend(made: readonly PointSpend[]): boolean {
+  const s = getState();
+  if (!made.length || awaitingCampReplay(s) || !made.every((m) => s.squad.includes(m.after))) return false;
+  setState({ squad: s.squad.map((p) => made.find((m) => m.after === p)?.before ?? p) });
+  return true;
+}
+
 /** Weekly XP and decline. An away assignment can substitute for the XP and point spending. */
 export function trainWeek(player: Player, facilities: PlacedFacility[], focus: TrainingFocus = 'balanced',
   byHand = false, options: { skipXp?: boolean; xpFactor?: number } = {}): Player {
