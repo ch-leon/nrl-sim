@@ -35,6 +35,7 @@ import { hasStaff } from '../../systems/staff';
 import { styleLine, whenBehindLine } from '../tacticsBlurbs';
 import { shortName } from '../../match/view/commentary';
 import { buildOpenCupCard } from './openCupEntry';
+import { cupStakes } from '../../systems/rewardMoments';
 import { starsForOverall } from '../../data/player';
 import { ensurePartsStyles, starsEl } from '../parts';
 import { buildIndividualChallengeCards } from './individualChallenges';
@@ -805,6 +806,8 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   const line = (label: string, text: string): void => {
     lines.append(el('div', { class: 'nrl-next-line', attrs: { 'data-preview-line': label } }, el('span', { class: 'nrl-label', text: label }), el('span', { text })));
   };
+  const stakes = cupStakes(state, leagueSeasonView(state)?.next?.bridge);
+  if (stakes) line('On the line', `Open Cup knockout. ${stakes.line}`);
   // How they play (N11): the style of the nine they would field today; the Guide's Tactics page explains the words.
   if (oppClub) {
     const ours = kickoffRoster(state);

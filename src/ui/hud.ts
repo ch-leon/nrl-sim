@@ -15,6 +15,7 @@ import type { AdvanceTarget } from '../core/advanceRules';
 import { leagueIntervalInProgress, weekHeld } from '../core/time';
 import { advanceInProgress, stopAdvance } from '../core/advance';
 import { playerMatchPending, resumePlayerMatch } from '../systems/matchday';
+import { isOpenCupInstance } from '../systems/openCup';
 import { leagueFinalsRound, leagueSeasonView, leagueChoiceRequired, nextSeasonFixture } from '../systems/leagueSeasonView';
 import { ECON, WEEKS_PER_SEASON } from '../config';
 import { fmtMoney, fmtMoneyShort } from '../utils/money';
@@ -184,6 +185,8 @@ function playWeekText(s: DockMatchState, next?: ReturnType<typeof nextDockMatch>
   const opp = s.league.clubs.find((c) => c.id === (home ? f.awayId : f.homeId));
   const venue = dated?.fixture.neutral ? 'neutral' : home ? 'home' : 'away';
   const date = dated && dated.slot !== s.week ? `${view!.currentLabel} · Week ${dated.slot}: ` : '';
+  // The rail has one short line, and the coach must know a loss ends the cup run.
+  if (dated && opp && isOpenCupInstance(dated.instance)) return `${date}Cup knockout · ${venue}`;
   const final = dated && leagueFinalsRound(dated.instance, dated.fixture);
   return opp ? `${date}${final ? `${final.name} · ` : ''}v ${placeName(opp.name)} · ${venue}` : '';
 }
