@@ -211,7 +211,8 @@ function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): vo
       saleHost.querySelector<HTMLButtonElement>('[data-renewal-cancel]')?.focus();
     };
     if (receipt) {
-      renew = priced(`✓ ${seasonsWord(receipt.seasons)}`, `${fmtShort(receipt.fee)} fee`, () => {});
+      // Two short lines, like the prices beside it, so the row keeps its height at Larger text (F3).
+      renew = priced('✓ KEPT', seasonsWord(receipt.seasons), () => {});
       renew.disabled = true;
       renew.classList.add('nrl-contract-kept');
       renew.title = `Signed this week for ${seasonsWord(receipt.seasons)}. Fee ${fmtMoney(receipt.fee)}.`;
