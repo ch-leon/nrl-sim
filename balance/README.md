@@ -348,7 +348,7 @@ plays. The [spec](../docs/specs/326-set-plays-that-work.md) has the targets.
 - **Ordinary, same side / other side**: the metres of plays with no set play called, from
   the same restart (play-the-ball, tap or scrum), on the same tackle and in the same 10 m of
   field, weighted by where the set play was launched. The two differ because a side that
-  carries plays runs no ordinary attacking shapes. A launch from a spot where either side
+  carries plays runs the open-side shift but none of the other ordinary attacking shapes. A launch from a spot where either side
   has nothing to compare is left out; `compared` in the JSONL says how many were in.
 - **Try**: the share of those launches that ended in a try before the next tackle or loss of
   the ball, a regathered kick included, beside ordinary plays from the same spots, kicked or
