@@ -17,7 +17,7 @@ import { leagueSlotState } from '../helpers/leagueSlot';
 import type { Fixture, GameState } from '../../src/core/state';
 
 const env = { MODE: 'production', VITE_POSTHOG_KEY: 'phc_fake0000000000000000' };
-const page = { hash: '', search: '', labs: false, automated: false };
+const page = { hash: '', search: '', labs: false, automated: false, consent: true };
 const captured: { name: string; props: Record<string, string | boolean> }[] = [];
 async function boot(dnt = false) {
   __resetAnalytics();
