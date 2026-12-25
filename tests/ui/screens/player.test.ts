@@ -1,8 +1,9 @@
 // tests/ui/screens/player.test.ts — the player page (N7, #185).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  fmtTally, lineupSlotText, moraleMatchText, moraleReasons, moraleWord, openPlayerPage, playerActions, playerPageModel, positionLabel, riskWord, type PlayerContext,
+  lineupSlotText, moraleMatchText, moraleReasons, moraleWord, openPlayerPage, playerActions, playerPageModel, positionLabel, riskWord, type PlayerContext,
 } from '../../../src/ui/screens/player';
+import { fmtTally } from '../../../src/ui/playerHistory';
 import { createNewGame, getState, loadState, setState, type Player } from '../../../src/core/state';
 import { initLeague } from '../../../src/systems/fixtures';
 import { bus } from '../../../src/core/events';
@@ -17,6 +18,26 @@ import { discoveredFreeAgents } from '../../../src/systems/playerCareer';
 import { commitUndo, currentOffer, undoNow } from '../../../src/systems/undo';
 import { closeModal } from '../../../src/ui/dom';
 import { stubDocument, type StubNode } from '../stubDom';
+
+describe('Spend points on his Stats tab', () => {
+  beforeEach(() => { bus.clear(); stubDocument(); });
+  afterEach(() => { closeModal(); bus.clear(); vi.unstubAllGlobals(); });
+
+  it('says the points are banked when every stat is at its ceiling, and offers to spend them when one is not', () => {
+    const p = { ...createNewGame('Ceiling FC', 12).squad[0]!, unspentPoints: 9 };
+    const show = (ceilings: Player['ceilings']): StubNode => {
+      setState({ ...getState(), squad: [{ ...p, ceilings }, ...getState().squad.slice(1)] });
+      return openPlayerPage(getState().squad[0]!, { kind: 'squad' }) as unknown as StubNode;
+    };
+    const capped = show({ ...p.stats });
+    expect(capped.querySelector('[data-spend-open]')).toBeNull();
+    expect(capped.querySelector('[data-spend-capped]')!.textContent).toBe('9 points banked · All stats at ceiling');
+    closeModal();
+    const room = show({ ...p.stats, [shownStats(p.position)[0]!]: 100 });
+    expect(room.querySelector('[data-spend-open]')!.textContent).toBe('Spend 9 points ▸');
+    expect(room.querySelector('[data-spend-capped]')).toBeNull();
+  });
+});
 
 describe('free-agent Deal Sign', () => {
   const context = { kind: 'freeAgent' } as const;

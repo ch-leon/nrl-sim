@@ -115,7 +115,8 @@ it('goes back to the screen it was opened from', () => {
   openSpendPointsScreen({ label: 'Lineup', open });
   expect(q('[data-back]')!.words()).toContain('Lineup');
   q('[data-back]')!.click();
-  expect(open).toHaveBeenCalledOnce();
+  // Not the click event: Lineup's opener would read it as a mission to edit, and draw nothing.
+  expect(open).toHaveBeenCalledExactlyOnceWith();
 });
 
 it('opens the player page from his name, ready to spend there', () => {

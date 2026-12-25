@@ -123,11 +123,24 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
   .nrl-recruit-tools > .nrl-btn { padding-inline: 4px; }
   .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { max-width: 6.5rem; }
 }
-@media ${RAIL_QUERY} and (max-width: 740px) {
-  html:root .nrl-recruit { --nrl-recruit-cols: 28px minmax(0, 1fr) 36px 3.7rem 3.15rem 3.35rem 5rem; }
-  .nrl-recruit .nrl-grid-head, .nrl-recruit .nrl-row { column-gap: 4px; }
+/* The list goes by the room beside the rail and a notch, not the screen: names were cut to "Blak…". */
+.nrl-recruit-browser { container: nrl-recruit-list / inline-size; }
+@container nrl-recruit-list (max-width: 40rem) {
+  html:root .nrl-recruit :is(.nrl-grid-head, .nrl-row) { --nrl-recruit-cols: 28px minmax(0, 1fr) 36px 3.7rem 3.15rem 3.35rem 5rem; column-gap: 4px; }
   .nrl-recruit-name { gap: 3px; }
   .nrl-recruit-name > .nrl-row-name { min-width: min(3em, 100%); }
+}
+/* A small phone, or a bigger text size: who he is gets a line of his own over the numbers, which then say what they are. */
+@container nrl-recruit-list (max-width: 30rem) {
+  .nrl-recruit .nrl-grid-head { display: none; }
+  html:root .nrl-recruit .nrl-row { grid-template-columns: 28px 2.25rem 4.25rem auto minmax(0, 1fr) 5rem; column-gap: 6px; row-gap: 2px; padding-block: 3px; }
+  .nrl-recruit .nrl-row > .nrl-recruit-face { grid-row: 1 / 3; }
+  .nrl-recruit .nrl-row > .nrl-recruit-who { grid-column: 2 / 6; }
+  .nrl-recruit .nrl-row > .nrl-row-pos { grid-column: 2; grid-row: 2; }
+  .nrl-recruit .nrl-row > .nrl-row-action { grid-column: 6; grid-row: 1 / 3; }
+  .nrl-recruit .nrl-row > .nrl-num { white-space: nowrap; }
+  .nrl-recruit .nrl-row > .nrl-recruit-fee::before { content: 'Fee '; font-weight: 400; color: var(--nrl-muted); }
+  .nrl-recruit .nrl-row > .nrl-row-dim::before { content: 'Cap '; color: var(--nrl-muted); }
 }
 /* The fit line (§3): green when he'd start, gold when he grows, plain for depth, muted when he adds nothing. */
 .nrl-recruit-fit { font-size: 0.6875rem; line-height: 1.25; font-weight: 600; color: var(--nrl-text-2); }

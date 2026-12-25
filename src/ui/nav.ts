@@ -392,7 +392,11 @@ export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void):
 
   function paintInbox(): void {
     const v = inboxView(inboxId ? counts.get(inboxId) ?? 0 : 0);
-    if (inboxBtn.textContent !== v.text) inboxBtn.textContent = v.text;
+    if (inboxBtn.textContent !== v.text) {
+      // The words sit in their own span: a small phone at Larger text keeps the ✉ and the count only.
+      const words = v.pending ? v.text.indexOf(' TO') : v.text.length;
+      inboxBtn.replaceChildren(v.text.slice(0, words), el('span', { class: 'nrl-inbox-words', text: v.text.slice(words) }));
+    }
     inboxBtn.toggleAttribute('data-inbox-pending', v.pending);
     inboxBtn.setAttribute('aria-label', v.label);
     inboxBtn.title = v.label;

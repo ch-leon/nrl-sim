@@ -1118,7 +1118,8 @@ export function showRestartKickCard(
     attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': head },
   }, el('div', { class: 'nrl-mo-plan-sheet' },
     el('div', { class: 'nrl-mo-plan-top' },
-      el('div', { class: 'nrl-mo-plan-head', text: head }),
+      // One word that never splits at its hyphen.
+      el('div', { class: 'nrl-mo-plan-head' }, 'Choose your ', el('span', { text: head.split(' ').pop()!, attrs: { style: 'white-space:nowrap' } })),
       button('Match menu', onMenu),
     ),
     el('p', {
@@ -1543,6 +1544,8 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   };
   const boardObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleBoard) : null;
   boardObserver?.observe(board);
+  // The tray and the plan sheets take the chip away and bring it back in CSS alone.
+  boardObserver?.observe(tackleEl);
   window.addEventListener('resize', scheduleBoard);
   placeBoard();
 
@@ -2019,6 +2022,8 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-tackle::before { content: ''; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--nrl-accent); }
 .nrl-mo-tackle-theirs::before { background: var(--nrl-pos); }
 .nrl-mo-tackle[hidden], .nrl-mo-tray-open .nrl-mo-tackle { display: none; }
+/* The plan sheet's top edge would cut through both chips on a phone on its side; play is stopped, so they step aside. */
+#ui-root:has(.nrl-mo-plan) :is(.nrl-mo-tackle, .nrl-mo-stakes) { display: none; }
 @media (orientation: portrait) { .nrl-mo-tackle, .nrl-mo-stakes { display: none; } }
 .nrl-mo-tackle-last { background: var(--nrl-accent); color: var(--nrl-on-accent); }
 .nrl-mo-tackle-last::before { background: var(--nrl-on-accent); }
@@ -2074,6 +2079,7 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
   padding: 8px 12px 10px; border-radius: 14px; background: var(--nrl-ink); box-shadow: inset 0 0 0 1px var(--nrl-line), var(--nrl-shadow-tray); pointer-events: auto;
 }
 .nrl-mo-statsheet[hidden] { display: none; }
+.nrl-mo-tray-open .nrl-mo-statsheet { display: none; }
 .nrl-mo-stat-foot, .nrl-mo-stat-note { margin-top: 6px; font-size: 0.75rem; color: var(--nrl-muted); }
 .nrl-mo-stat-note { color: var(--nrl-accent); }
 .nrl-mo-stat-note[hidden] { display: none; }
@@ -2337,7 +2343,11 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
   .nrl-mo-banner-try {
     top: calc(12px + var(--nrl-safe-t)); left: auto; right: calc(12px + var(--nrl-safe-r));
     max-width: calc(100vw - var(--nrl-mo-score-right, 55vw) - var(--nrl-safe-r) - 20px);
+    height: auto; min-height: 52px;
   }
+  /* The room beside the score is short: the scorer and the conversion take a second line, never dots. */
+  .nrl-mo-banner-try .nrl-mo-banner-text { padding-top: 4px; padding-bottom: 4px; }
+  .nrl-mo-banner-try :is(.nrl-mo-banner-who, .nrl-mo-banner-sub) { white-space: normal; overflow-wrap: anywhere; }
   .nrl-mo-banner[data-tone="stand"] {
     top: calc(12px + var(--nrl-safe-t)); left: auto; right: calc(12px + var(--nrl-safe-r)); height: auto; min-height: 56px; padding: 2px 0;
     max-width: calc(100vw - var(--nrl-mo-score-right, 55vw) - var(--nrl-safe-r) - 20px);
@@ -2349,6 +2359,9 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 }
 /* PLAY CALLED (#825) on a narrow phone: the words over the play's name, so the name is never cut beside the score. */
 @media (orientation: landscape) and (min-width: 540px) and (max-width: 760px) {
+  .nrl-mo-banner-try .nrl-mo-banner-head { padding: 0 10px; font-size: min(1.375rem, 24px); }
+  .nrl-mo-banner-try .nrl-mo-banner-text { padding-left: 10px; padding-right: 10px; }
+  .nrl-mo-banner-try .nrl-mo-banner-who { font-size: min(1rem, 18px); }
   .nrl-mo-banner-hit { flex-direction: column; min-width: 150px; height: auto; min-height: 52px; }
   .nrl-mo-banner-hit .nrl-mo-banner-head { justify-content: center; padding: 2px 10px; font-size: min(1rem, 19px); line-height: 1.2; letter-spacing: 0; }
   .nrl-mo-banner-hit .nrl-mo-banner-text { flex: 1; align-items: center; padding: 0 10px; }
@@ -2379,6 +2392,7 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-replay[hidden] { display: none; }
 /* Never over the open coach tray (#348): it waits, hidden, for the tray to shut. */
 .nrl-mo-tray-open .nrl-mo-replay { display: none; }
+.nrl-mo-tray-open .nrl-mo-replay-tag { display: none; }
 .nrl-mo-replay-count {
   display: inline-grid; place-items: center; min-width: 26px; height: 26px; border-radius: 6px; box-sizing: border-box;
   background: var(--nrl-raised); color: var(--nrl-accent); font-family: var(--nrl-f-num); font-size: 0.8125rem; font-weight: 600;
@@ -2401,6 +2415,7 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-plan { align-items: flex-end; justify-content: center; }
 .nrl-mo-restart .nrl-mo-plan-sheet { max-width: 480px; min-height: 0; overflow-y: auto; }
 .nrl-mo-restart .nrl-mo-plan-top { align-items: center; }
+.nrl-mo-restart .nrl-mo-plan-top > .nrl-btn { flex: 0 0 auto; }
 .nrl-mo-restart .nrl-mo-plan-hint { margin: 0; }
 .nrl-mo-restart .nrl-btn { min-height: 44px; }
 .nrl-mo-restart-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -2443,6 +2458,31 @@ ${PLAN_FIT_CSS}
 .nrl-mo-plan-hint { min-width: 0; font-size: 0.8125rem; line-height: 1.4; color: #e6e9ef; }
 .nrl-mo-plan-hint-name { font-family: var(--nrl-f-label); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .nrl-btn.nrl-mo-plan-go { flex: 0 0 auto; height: 50px; padding: 0 22px; border-radius: 10px; font-size: 1.125rem; }
+/* A phone on its side: the read and the foot close up and the whole sheet scrolls under a foot that stays put.
+   At Larger text the read used to push both rows of plans off the sheet. */
+@media (orientation: landscape) and (max-height: 450px) {
+  .nrl-mo-plan:not(.nrl-mo-restart) .nrl-mo-plan-sheet { gap: 6px; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0; }
+  .nrl-mo-plan-title > :is(.nrl-mo-plan-head, .nrl-mo-plan-score) { font-size: min(1.625rem, 26px); }
+  .nrl-mo-plan-line { font-size: min(0.9375rem, 17px); line-height: 1.25; }
+  .nrl-mo-plan-rows { flex: 0 0 auto; overflow: visible; gap: 4px 12px; }
+  .nrl-mo-plan .nrl-seg > .nrl-btn { font-size: min(0.9375rem, 16px); letter-spacing: 0.03em; }
+  .nrl-mo-plan-foot { position: sticky; bottom: 0; z-index: 1; padding: 6px 0 calc(8px + var(--nrl-safe-b)); background: var(--nrl-navy); }
+  .nrl-mo-plan-foot .nrl-mo-plan-hint { font-size: min(0.8125rem, 15px); line-height: 1.25; }
+  .nrl-btn.nrl-mo-plan-go { height: 44px; padding: 0 16px; font-size: min(1.125rem, 19px); }
+}
+/* The smallest phone at Normal: the attack's five names touched, so the labels' column gives them its room. */
+@media (orientation: landscape) and (max-width: 600px) and (max-height: 450px) {
+  .nrl-mo-plan-rows { grid-template-columns: min-content minmax(0, 1fr); column-gap: 8px; }
+  .nrl-mo-plan .nrl-mo-plan-rows .nrl-mo-plan-label { font-size: 0.6875rem; letter-spacing: 0.04em; }
+  .nrl-mo-plan .nrl-seg { gap: 2px; padding: 3px; }
+  .nrl-mo-plan .nrl-seg > .nrl-btn { font-size: min(0.875rem, 16px); letter-spacing: 0; }
+}
+@media (orientation: landscape) and (max-width: 700px) and (max-height: 450px) {
+  html[data-text-size] .nrl-mo-plan-rows { grid-template-columns: minmax(0, 1fr); }
+  /* The plans are what he came for: the guide reads on under them. */
+  html[data-text-size] .nrl-mo-working { order: 1; }
+  html[data-text-size] .nrl-mo-plan-foot { order: 2; }
+}
 .nrl-mo-sheet { align-items: center; justify-content: center; }
 .nrl-mo-sheet-card {
   position: relative; width: min(340px, calc(100vw - 32px)); max-height: calc(100% - 24px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box;

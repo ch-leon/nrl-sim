@@ -1068,7 +1068,7 @@ export const REPORT_CSS = `
 .nrl-ft-potm { animation: nrl-ft-slide var(--nrl-dur-sheet) var(--nrl-ease-out) calc(var(--nrl-dur-sheet) * 3) backwards; }
 @keyframes nrl-ft-slide { from { opacity: 0; transform: translateX(var(--nrl-rise)); } to { opacity: 1; transform: none; } }
 /* The actions stay in reach when a short screen makes the card scroll. */
-.nrl-ft-actions { display: flex; justify-content: flex-end; gap: 8px; position: sticky; bottom: 0; background: var(--nrl-navy); }
+.nrl-ft-actions { display: flex; justify-content: flex-end; gap: 8px; position: sticky; bottom: 0; z-index: 1; background: var(--nrl-navy); box-shadow: 0 24px 0 var(--nrl-navy); } /* the shadow covers the card's own padding, where the scrolled text showed under the buttons */
 .nrl-ft-actions .nrl-btn { height: 48px; font-size: 0.9375rem; padding: 0 20px; border-radius: 10px; }
 .nrl-ft-actions .nrl-btn-primary { padding: 0 22px; font-size: 1.0625rem; }
 @media (max-height: 400px) {
@@ -1096,7 +1096,9 @@ export const REPORT_CSS = `
 .nrl-report { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr); gap: 20px; }
 .nrl-rp-left { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
 .nrl-rp-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }
-.nrl-rp-title { font-family: var(--nrl-f-display); font-size: 1.375rem; letter-spacing: -0.02em; text-transform: uppercase; color: var(--nrl-text); }
+/* A narrow sheet: the result goes under the title, not over the numbers beside it. */
+.nrl-rp-head { flex-wrap: wrap; gap: 4px 10px; }
+.nrl-rp-title { white-space: nowrap; font-family: var(--nrl-f-display); font-size: 1.375rem; letter-spacing: -0.02em; text-transform: uppercase; color: var(--nrl-text); }
 .nrl-rp-round { font-size: 0.8125rem; font-weight: 600; color: var(--nrl-text-2); }
 .nrl-rp-team {
   flex: 0 0 auto; display: grid; grid-template-columns: 6px minmax(0, 1fr) auto; column-gap: 12px; align-items: center;

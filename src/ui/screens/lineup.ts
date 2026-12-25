@@ -310,9 +310,20 @@ ${TWO_ROW_HEAD}
 @container nrl-lineup (min-width: 400px) and (max-width: 30.5rem) {
   .nrl-lineup .nrl-pcard-face { display: none; }
 }
+@container nrl-lineup (max-width: 38rem) {
+  /* A swap row's tag goes under the name, which it cut to "B. DUN…". */
+  .nrl-lineup .nrl-swap-row { grid-template-columns: 28px minmax(0, 1fr); gap: 2px 6px; padding-inline: 6px; }
+  .nrl-lineup .nrl-swap-row > .nrl-swap-meta { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .nrl-lineup .nrl-swap-row .nrl-lineup-row-name { white-space: normal; overflow-wrap: anywhere; }
+}
+/* 568px at Larger: AUTO PICK and the bench tabs ran off the sheet. */
+@container nrl-lineup (max-width: 24rem) {
+  .nrl-lineup .nrl-screen-head .nrl-btn { padding-inline: 5px; font-size: 0.8125rem; letter-spacing: 0; }
+  .nrl-lineup .nrl-side-tabs > .nrl-btn { padding: 0 1px; font-size: 0.625rem; }
+}
 /* MATCHDAY ▸ Game plan and Plays (#342, #326; screens since #1377): the half-time sheet's rows (3r). */
 .nrl-lineup-plan { display: flex; flex-direction: column; gap: 4px; }
-.nrl-matchday-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.nrl-matchday-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; container: nrl-matchday / inline-size; }
 .nrl-matchday-body.nrl-lineup-plays { overflow: hidden; }
 .nrl-matchday-body .nrl-lineup-plays-list { flex: 1 1 auto; min-height: 0; max-height: none; }
 .nrl-lineup-plan-head { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
@@ -372,6 +383,15 @@ ${PLAN_FIT_CSS}
   .nrl-lineup-plan .nrl-seg > .nrl-btn { font-size: 0.9375rem; padding: 0 4px; }
 }
 ${PLAN_SHEET_CSS}
+/* Large text on a small phone: the match and how they play take a line each, and each row's label goes over its picks. */
+@container nrl-matchday (max-width: 38rem) {
+  .nrl-lineup-plan-head { flex-wrap: wrap; gap: 0 12px; }
+  .nrl-lineup-plan-sub, .nrl-lineup-opp { margin-left: 0; white-space: normal; }
+}
+@container nrl-matchday (max-width: 22rem) {
+  .nrl-lineup-plan-rows { grid-template-columns: minmax(0, 1fr); }
+  .nrl-lineup-plan .nrl-seg > .nrl-btn { letter-spacing: 0; }
+}
 `;
 
 /** Human label for a position (title-cased, hyphens kept). */

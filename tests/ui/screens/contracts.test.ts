@@ -54,7 +54,7 @@ describe('the table at a larger Text size (#350, #371)', () => {
   });
 
   it("puts each action's label over its amount at the narrowest (568px at Larger), armed labels too", () => {
-    const i = FINANCE_CSS.indexOf('@container (max-width: 27rem)');
+    const i = FINANCE_CSS.indexOf('@container (max-width: 30rem)');
     expect(i).toBeGreaterThan(FINANCE_CSS.indexOf('@container (max-width: 38rem)'));
     const block = FINANCE_CSS.slice(i, FINANCE_CSS.indexOf('\n}', i));
     expect(block).toMatch(/\.nrl-contract-actions \.nrl-btn \{[^}]*white-space: normal/);

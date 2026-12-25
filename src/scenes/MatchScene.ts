@@ -460,6 +460,15 @@ export class MatchScene extends Phaser.Scene {
     this.madePlayAt = 0;
   }
 
+  /**
+   * This fixture is already on its way up, behind "Kick-off…". The dock still shows until the
+   * build ends, so a second Play Week tap lands here: starting again would throw the painting
+   * away, and a coach who kept tapping never got to the match.
+   */
+  settingUp(fixture: Fixture): boolean {
+    return this.fixture === fixture && this.buildPhase !== 'ready' && this.scene.isActive();
+  }
+
   /** The saved ground for this fixture. The lab has no save and keeps the full stand. */
   private groundNow(): GroundLook {
     if (!this.fixture) return CLASSIC_GROUND;
