@@ -140,7 +140,9 @@ bust, fend, big hit. A strip becomes a fumble, at about 1.5% a carry.
 
 ### 5.5 Kicks
 
-Field goals use the league's goal maths: about 90% from 20 yards, 70% from 35, 40% from 50. A punt
+Field goals use the league's goal formula, re-tuned. The aim is about 90% from 20 yards, 70% from 35
+and 40% from 50. As it stands the formula gives 76%, 42% and 25% at Kicking 60, because league's are
+drop kicks. A punt
 nets about 35 yards. Kick-offs start the other side near its 20 unless the returner breaks one.
 
 ## 6. Coaching: the play call
@@ -201,7 +203,9 @@ preset decides who rests on which side of the ball.
 
 Kept with a gridiron meaning: Dancing Feet, Wrecking Ball, Don't Argue, Jets, Playmaker (a quarterback
 who finds the third receiver), Finisher (inside the 20), Big Boot (kicker), Hitman, Brick Wall, Last
-Line, Pickpocket (strips), Poacher (interceptions), Hothead, Razzle Dazzle, Gambler. Offload King goes. New:
+Line, Pickpocket (strips), Poacher (interceptions), Hothead, Razzle Dazzle, Gambler.
+The five about a career rather than a play (Workhorse, Young Gun, Veteran, Club Legend, Injury Prone)
+stay as they are. Offload King goes. New:
 
 | Trait | Fires when |
 |---|---|

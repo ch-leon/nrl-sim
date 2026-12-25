@@ -145,8 +145,9 @@ front. It is the match's dunk: slow motion, crowd, and a still for the full-time
 
 ### 5.3 The loose ball
 
-The nearest two or three race to it, then one roll by Ground ball and distance. The winner is under
-pressure at once, which sets up the tackle.
+The nearest two or three race to it, then one roll. Two even players the same distance away are 50/50.
+Each metre closer is worth 10 points and Ground ball moves it up to 15. The winner is under pressure at
+once, which sets up the tackle.
 
 ### 5.4 The tackle
 
@@ -262,7 +263,7 @@ For 60 v 60, Balanced against One on one, four 2:00 quarters. The counts are gue
 | Contested marks, both sides | 6–12 |
 | Big grabs, both sides | 0.5–1.5 |
 | Tackles, both sides | 25–40 |
-| Free kicks, both sides | 8–14 |
+| Free kicks, both sides | 4–8 |
 | Shots from a turnover | 35–55% |
 | Draws, even sides | 1–4% |
 | Final margin under two goals, even sides | 45–60% of matches |

@@ -9,8 +9,8 @@ Match designs: [Rugby union](../specs/union-live-match.md) ·
 
 ## The short version
 
-1. **Make them in this order: rugby union, Aussie rules, gridiron.** Union is the cheapest by a
-   long way. Gridiron is a real project of its own.
+1. **Make them in this order: rugby union, Aussie rules, gridiron.** Union is the cheapest,
+   in the match and even more in the club. Gridiron is a real project of its own.
 2. **Strip the club game once, not three times.** Make a clean base with the side modes and old saves
    removed, and fork each sport from it.
 3. **Build each match in a lab first,** as basketball did. If it is not worth watching on a phone,
@@ -34,9 +34,9 @@ Everything else on this page is a recommendation. The ones that need Leon are in
 
 - **The basketball fork,** [ch-leon/big-coach-basketball](https://github.com/ch-leon/big-coach-basketball).
   It is the worked example for all of this.
-- **Knights of Brackenford** took the other route: a new game built beside the rugby one, then rugby
-  deleted. That was right for a tournament of single riders. These three are all two teams playing a
-  fixture, so basketball's route fits.
+- **Knights of Brackenford** took the other route: a new game built beside the rugby one, with rugby
+  to be removed once it takes over. That is right for a tournament of single riders. These three are all
+  two teams playing a fixture, so basketball's route fits.
 - **A rugby union test build from 2 December.** A Codex session made one playable week: train a
   jumper, read which end of the lineout the defence has loaded, and choose the throw. It is commit
   `404ff70d4` on the branch `codex/union-lineout-build-test`, on Leon's Mac only. The union design
@@ -77,17 +77,19 @@ Three lessons:
 | Match sim | New flow, on league's tackles, kicks and set plays | New, on basketball's structure | New, on basketball's structure plus league's tackle |
 | Match view | About half may carry over | Mostly new | Mostly new |
 | Positions | Nine, each a rename of a league one | Seven, new | Seven, new |
-| The 814 fixed players | Renamed by a script | Rebuilt by a script | Rebuilt, with American names |
+| The 814 fixed players | Renamed by a script, with some stats rolled again | Rebuilt by a script | Rebuilt, with American names |
 | Stats | Same six | Same six, plus height | Same six, with one label changed and two ratings a player |
 | Ground art | New markings | New oval, stands and posts | New field and markings |
 | Setting and jokes | Mostly carry over | Mostly carry over | All new |
-| Draws, weather, ladder | Kept; new ladder points | Kept; percentage added | Draws go; snow added |
+| Draws, weather, ladder | Kept; new ladder points | Kept; percentage added | Draws go; weather kept |
 | Biggest risk | Looks like league with extra steps | Losing the ball on a big ground | The setting, and helmets hiding the players |
-| Match code to write (estimate) | 9,000 to 12,000 lines | 17,000 to 20,000 | 17,000 to 20,000 |
+| Match code to write (estimate) | 11,500 to 13,500 lines | 17,000 to 20,000 | 17,000 to 20,000 |
 
-The last row is an estimate. Aussie rules and gridiron are set beside basketball's measured 19,390;
-union is lower because about 1,550 lines of league rules copy across nearly whole and up to 4,364
-lines of view may.
+The last row is an estimate. Aussie rules and gridiron are set beside basketball's measured 19,390.
+Union starts from the same figure and takes off about 1,550 lines of league rules that copy nearly
+whole and up to 4,364 lines of view that may carry over, which leaves about 13,500. If half of the
+3,650 lines of league rules that need reworking also survive, it is about 11,700. If the view does not
+carry over, it is nearer 16,000 to 18,000, so slice U1 checks that first.
 
 **Why gridiron is last,** although its match is the easiest to structure:
 
@@ -113,7 +115,8 @@ lines of view may.
 A new repository, `big-coach-base`, cloned from this one with its history.
 
 **The rule: it only removes.** No sport settings, no new layers, no renaming for some future sport.
-The moment it starts to generalise it has become option D.
+The moment it starts to generalise it has become option D. B7 is the one exception, and it only moves
+names and keys into one place.
 
 | Step | Removes | Size today | Done when |
 |---|---|---|---|
@@ -161,7 +164,7 @@ The same nine steps for each sport, starting from the base. "Same" means no chan
 | Step | Union | Aussie rules | Gridiron |
 |---|---|---|---|
 | **1. Identity** | Name, app id, icon | Same work | Same work |
-| **2. Players** | Rename positions in one pass; new shown stat for props, hookers and locks | Seven positions, height, new catalogue | Seven positions, two ratings, new catalogue |
+| **2. Players** | Rename positions in one pass; new shown stat for props and locks, and higher hidden stats | Seven positions, height, new catalogue | Seven positions, two ratings, new catalogue |
 | **3. Squad sizes** | 10 on, 5 on the bench, minimum 15 | 12 on, 4 on the bench, minimum 16, cap 32 | 8 on plus 2 specialists, 5 on the bench, minimum 15, cap 20 |
 | **4. Join the match to the club** | Sheets in; result, events and tallies out | Same work | Same work |
 | **5. Match, lineup and tactics screens** | Same shape; the pack grows; one new setting | Oval lineup, and the magnet board | A two-sided lineup and the play book |
@@ -229,7 +232,7 @@ yard lines for gridiron, and probably a scrum or a lineout lift for union.
 | **Union and league compete for the same buyers** | Not known. Ask rugby league's players after launch before stage 2 |
 | **Frame rate with 24 players** | Simpler far-off players; measured in A1, not at the end |
 | **Fixes stop crossing between games** once each has switched over | Accepted. It is the price of forks, and basketball pays it now |
-| **The base drifts into a shared codebase** | The "only removes" rule, and a review that rejects anything else |
+| **The base drifts into a shared codebase** | The "only removes" rule, and a review that rejects anything else past B7 |
 
 ## Questions for Leon
 

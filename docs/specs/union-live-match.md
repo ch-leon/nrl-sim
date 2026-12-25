@@ -41,7 +41,7 @@ scrums, and marks (a clean catch in your own 22).
 ### 3.1 Positions: a rename, not a redesign
 
 Union in this format has nine positions, and each has a rugby league counterpart. That means the
-814 fixed players, their ceilings, the intake profiles and the lineup rules convert by renaming.
+814 fixed players, their ceilings, the intake profiles and the lineup rules convert mostly by renaming.
 
 | Rugby league today | Union | Group | Shown stats |
 |---|---|---|---|
@@ -64,8 +64,8 @@ fullback. League starts two wingers and one prop; union starts two props and one
 catalogue has 97 wingers and 91 props, so supply holds overall, but each club must be checked for
 two fit props.
 
-A prop, hooker or lock shows Handling instead of Speed. Those players therefore need a new shown
-stat rolled when the catalogue is converted.
+Hookers already show these four. Props and locks (today's second-rows) show Speed now and would show
+Handling instead, so those 181 players need a new Handling rolled when the catalogue is converted.
 
 ### 3.2 Stats
 
@@ -78,6 +78,9 @@ to rename two and it touched 64 files. Union does not.
 | Jackal | (Strength + Footy IQ) / 2 | Stealing at the breakdown |
 | Clear-out | (Strength + Speed) / 2 | Protecting the ball at the breakdown |
 | Lineout | (Handling + Footy IQ) / 2 | Jumping and throwing |
+
+**Hidden stats start at 35 to 50, not 10 to 25,** as basketball measured. It matters here because the
+tight five hide their Speed and Clear-out uses it. The conversion script raises them.
 
 Player height is not added in v1 (O3).
 
@@ -207,8 +210,8 @@ A penalty kicked to touch keeps the throw. That is what makes the corner a real 
 
 ### 5.7 Penalties, advantage and cards
 
-- **Penalties come out of contests** (breakdown, scrum, maul, offside, high tackles). There is no
-  separate dice roll on top.
+- **Most penalties come out of contests** (breakdown, scrum, lineout, maul). Offside and high tackles
+  add about 1.5 a match between the two sides.
 - **Advantage** exists already for errors and offside, and is used for every penalty.
 - **Yellow card:** the sin bin as built. The third penalty in a row inside your own 22 is a card.
 
@@ -296,7 +299,7 @@ arithmetic: about 70% of six minutes in open play at one breakdown every 6.5 sec
 | Tries | 3–5 |
 | Points | 24–38 |
 | Penalty goals | 0.4–1.4 |
-| Penalties | 5–8 |
+| Penalties | 4–7 |
 | Scrums / lineouts | 2–4 / 3–6 |
 | Scrums won by the side putting in | 82–90% |
 | Lineouts won by the thrower | 78–88% |
@@ -310,8 +313,8 @@ A new folder, `src/match/union/`, with its lab at `/#unionlab` and Flag codes st
 
 **Build it as state plus phase modules, not on top of `LiveSim`.** The league's live sim is one
 chain of fourteen classes built around the play-the-ball: `positioning.ts` alone mentions the ruck,
-markers, dummy-half or tackle count on 94 lines and `restarts.ts` on 61. Basketball's sim, written as
-state plus phases, is the pattern to follow.
+markers, dummy-half or tackle count on roughly 90 lines and `restarts.ts` on 60. Basketball's sim,
+written as state plus phases, is the pattern to follow.
 
 Copy, do not import. The league folder is deleted at the club switch-over, so anything imported from
 it would have to move then.
@@ -353,7 +356,7 @@ Browsers may round `Math.sin`, `exp` and `pow` differently, and one bit can turn
 |---|---|---|---|
 | O1 | Halves of 2:30, 3:00 or 3:30 | Start at 3:00 and decide after watching U2 | U2 |
 | O2 | Does the coach call each lineout? | No by default: the hooker calls it. A coach who wants to can, on throws inside their 22 only, so the match is not stop-start | U3 |
-| O3 | Add player height, as basketball did? | Not in v1. Without it the player model is a straight rename. Add it later if lineouts feel samey | Club switch-over |
+| O3 | Add player height, as basketball did? | Not in v1. Without it the player model keeps its shape. Add it later if lineouts feel samey | Club switch-over |
 | O4 | Bonus points on the ladder (a fourth try, or losing by seven or fewer) | Yes for the close loss. For tries, set the number after U2, because three to five tries a match in total makes four too many | Club switch-over |
 | O5 | Keep the wrestle anywhere in open play? | No. A tackled player held up off the ground could become a maul later | U1 |
 | O6 | Is 60 m long enough? With the offside line at the ball and two more players, space is tighter than in league | Watch U1 on 60 m and 80 m and pick one | U1 |
