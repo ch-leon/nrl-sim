@@ -6,6 +6,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **25 December 2026 · Formats and timing approved (Leon); the rest proposed.** [Three more sports](three-more-sports-formats-and-timing.md): rugby union at ten a side, Aussie rules at twelve, gridiron at eight with two-way players. Plan only until rugby league has launched. [Plan](../../../plans/2026-12-three-sport-forks.md) · [#1903](https://github.com/ch-leon/nrl-sim/issues/1903)
+
 - **24 December 2026 · Direction agreed; the numbers wait on a play-test.** [A Big Three club can bid for your star](../../../specs/career-competitions.md#rival-bids-for-your-star), at most once a season after a strong year. The coach sells, matches the pay, or says no and risks losing him. A forced sale was turned down: in a trial it took a win a season and sacked 2 of 8 coaches against 0. [#832](https://github.com/ch-leon/nrl-sim/issues/832) · [#1872](https://github.com/ch-leon/nrl-sim/issues/1872)
 
 - **24 December 2026 · Direction agreed; the numbers wait on a play-test.** [The Big Three chase a title-winning club](../../../specs/career-competitions.md#the-big-threes-chase): they recruit full squads, and each top-league title lifts their levels by 3, up to 84, just below a very strong club. It is always shown before the season starts. Matching the player's club without limit, and fixing recruiting alone, were turned down. [#832](https://github.com/ch-leon/nrl-sim/issues/832) · [#1871](https://github.com/ch-leon/nrl-sim/issues/1871)
