@@ -11,6 +11,7 @@ import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
 import { drawEvent } from '../../src/systems/events';
 import { makeRng } from '../../src/utils/rng';
+import { restClubStories } from './clubStories';
 
 /** Sample both dice for deck coverage. A fixed career and week replay the same
  * mission preference, even when the ordinary event die changes (#1359).
@@ -31,6 +32,8 @@ export async function leagueCareer(seed = 42): Promise<void> {
   const entered = confirmLeagueEntry(preview.preview);
   if (!entered.ok) throw Error(entered.message);
   registerAllSystems();
+  // The seeded mission scenarios keep the draws they were written around.
+  restClubStories();
 }
 
 /** Play to registration week and enter before the draw. */

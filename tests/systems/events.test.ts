@@ -162,7 +162,7 @@ describe('drawEvent', () => {
     for (let i = 0; i < 200; i++) {
       const ev = drawEvent(s, 10, makeRng(i));
       if (!ev) continue;
-      expect(ev.expiresAt).toBe(10 + EVENTS.ANSWER_WEEKS);
+      expect(ev.expiresAt).toBe(10 + (card(ev.cardId).answerWeeks ?? EVENTS.ANSWER_WEEKS));
       const rule = card(ev.cardId).subject;
       if (rule === 'rivalStar') {
         const club = s.league.clubs.find((c) => c.id === ev.rivalId)!;

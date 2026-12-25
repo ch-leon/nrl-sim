@@ -40,6 +40,7 @@ import { supporterChangeText } from './supporters';
 import { clubLoopOn } from './clubLoop';
 import { clampMorale } from './morale';
 import { getCurrentFixture, PLAYER_ID } from './fixtures';
+import { seasonFormGuide } from './league';
 import { elapsedInterval } from '../core/season';
 import { fixtureBridge, hasStructuralCalendar } from './competitionCalendar';
 
@@ -392,6 +393,12 @@ function cardWindow(card: EventCardDef, state: GameState, now: number, opts?: { 
   if (w?.reputation && (state.reputation < w.reputation[0] || state.reputation > w.reputation[1])) return false;
   if (w?.minMoney !== undefined && state.money < w.minMoney) return false;
   if (w?.minFacilities !== undefined && state.facilities.length < w.minFacilities) return false;
+  if (w?.facility && !state.facilities.some(f => f.defId === w.facility)) return false;
+  if (w?.streak) {
+    const { result, length } = w.streak;
+    const form = seasonFormGuide(state, state.clubId, length);
+    if (form.length < length || form.some(r => r !== (result === 'win' ? 'W' : 'L'))) return false;
+  }
   if (w?.nextMatch) {
     const next = nextMatchFixture(state);
     if (!next) return false;
@@ -465,7 +472,7 @@ function drawDecision(state: GameState, now: number, rng: Rng, sheets = state.mi
     cardId: card.id,
     season: state.season,
     week: state.week,
-    expiresAt: now + EVENTS.ANSWER_WEEKS,
+    expiresAt: now + (card.answerWeeks ?? EVENTS.ANSWER_WEEKS),
   };
   if (card.subject === 'rivalStar') {
     const pick = terms?.kind === 'rivalUnsettled' ? rivalStar(state,state.league.clubs.find(c => c.id === terms.rivalId))! : rival!;
@@ -1041,7 +1048,7 @@ export function plantPending(cardId: string): boolean {
     cardId,
     season: s.season,
     week: s.week,
-    expiresAt: now + (card.when?.offer === 'rollover' ? 0 : EVENTS.ANSWER_WEEKS),
+    expiresAt: now + (card.when?.offer === 'rollover' ? 0 : card.answerWeeks ?? EVENTS.ANSWER_WEEKS),
   };
   if (card.id === 'matchDayStorm') {
     const match = scheduledClubMatches(s).sort((a, b) => a.slot - b.slot)[0];

@@ -1156,9 +1156,11 @@ describe('a League week with the card week on', () => {
     // Revision 50 (morale on match day) puts morale on his sheet and moves his results (577 was 1d02cd32…, 911 was 459913b0…).
     // Revision 51 (kick-off and drop-out chase) moves the matches in both careers (577 was c4d12b6e…, 911 was 740ee61e…).
     // Revision 57 (meet the pass near the line, #1629) moves both again (577 was 5603af5b…, 911 was 702a27bf…).
-    [577, '5e6928fa76916d1e191c33167cb3fb0e6f59ed99fe592affc25b37f17bbab708'],
+    // The first nine club stories (#942) deal both careers different decisions (577 was 5e6928fa…, 911 was c3b60657…);
+    // without those nine, both still give the old fingerprints.
+    [577, '23e0476f73868b18d1c8c0c2a4b255c4a9702ec001b941c66191c2578eea4a46'],
     // With #1625's specials off, seed 911's goal-line fingerprint is a16137af… (3bc813f0… was measured with specials on).
-    [911, 'c3b60657134865160e501acb45a2489e3c0f613956a9bbebeeaf7388288dc44d'],
+    [911, '4118952d9e2c76ac35c7f07651f3aabf8f85f82bb162e19e051902edb77664d4'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     // The big one and Line him up (#1582, revision 43) move rival kickers' and hookers' matches; with
     // specials off both careers hold their fingerprints, so the pin plays with specials off.

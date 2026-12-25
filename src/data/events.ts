@@ -13,6 +13,7 @@ import { activePack, onPackChange } from '../content';
 import type { CardText } from '../content/pack';
 import type { OutreachDayId } from './outreach';
 import type { SponsorId } from './sponsors';
+import type { FacilityDefId } from './facility';
 
 /** Where a ban came from. #328's Club Lawyer will tell these apart. */
 export type BanSource = 'event' | 'trip' | 'judiciary';
@@ -102,6 +103,10 @@ export interface EventConditions {
   reputation?: [number, number];
   minMoney?: number;
   minFacilities?: number;
+  /** The club has built this (#942). */
+  facility?: FacilityDefId;
+  /** The club's last `length` league results this season all went this way (#942). */
+  streak?: { result: 'win' | 'loss'; length: number };
   /** The club must have a match next week (and, if set, at home / away). */
   nextMatch?: 'any' | 'home' | 'away';
   /**
@@ -120,6 +125,8 @@ export interface EventCardDef {
   weight: number;
   /** Weeks before this card can be drawn again. */
   cooldown: number;
+  /** Weeks to answer when shorter than EVENTS.ANSWER_WEEKS: 1 for a story about the very next match. */
+  answerWeeks?: number;
   when?: EventConditions;
   subject?: SubjectRule;
   choices: EventChoice[];
@@ -509,6 +516,113 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     choices: [
       { label: 'Put on an open session', effects: [{ kind: 'money', amount: -3_000 }, { kind: 'reputation', amount: 3 }, { kind: 'squadMorale', amount: 2 }], outcome: '{sponsor} came down to watch. This time the boys made it back onside before anyone started filming.' },
       { label: 'Front up in person', effects: [{ kind: 'reputation', amount: 1 }], outcome: 'Mick took the captain to {sponsor}. They made him hand over the receipt for the whole trip. It unfolded all the way to the door.' },
+    ],
+    defaultChoice: 1,
+  },
+  // ── Club stories, first batch (#942) ──
+  {
+    id: 'bestMan',
+    title: 'The best man',
+    text: '{player} is best man at a wedding and the away bus leaves during his speech. He\'s shown us the speech. The bus might be back before he\'s done.',
+    weight: 5, cooldown: 40, answerWeeks: 1, subject: 'any', when: { nextMatch: 'away' },
+    choices: [
+      { label: 'Let him travel later', effects: [{ kind: 'playerMorale', amount: 12 }, { kind: 'squadMorale', amount: -2, exceptSubject: true }], outcome: '{player} stayed for the speech and made his own way. The boys warmed up one short, and they\'re filthy about missing the cake.' },
+      { label: 'Keep him on the bus', effects: [{ kind: 'playerMorale', amount: -8 }, { kind: 'squadMorale', amount: 3, exceptSubject: true }], outcome: '{player} will do the speech by phone from the back seat. The boys have asked for a rehearsal. The groom has asked for a new best man.' },
+    ],
+    defaultChoice: 0,
+  },
+  {
+    id: 'cursedJersey',
+    title: 'The jersey nobody wants',
+    text: 'We can\'t buy a win and {player} blames his training jersey. Now nobody will hang their gear next to it.',
+    weight: 7, cooldown: 40, subject: 'any', when: { streak: { result: 'loss', length: 3 } },
+    choices: [
+      { label: 'Find him another one', effects: [{ kind: 'playerMorale', amount: 12 }], outcome: '{player} has a new training jersey. The old one\'s on a hook by the door, facing the wall.' },
+      { label: 'Make the captain wear it', effects: [{ kind: 'squadMorale', amount: 3 }], outcome: 'The captain wore it all session. He dropped one ball and the whole paddock went quiet. Then he started laughing.' },
+    ],
+    defaultChoice: 0,
+  },
+  {
+    id: 'luckyBoots',
+    title: 'Boots on the auction block',
+    text: '{player} has offered his lucky boots for the club fundraiser. He\'s never washed them. He says that\'s where the luck is.',
+    weight: 5, cooldown: 40, subject: 'star',
+    choices: [
+      { label: 'Auction the boots', effects: [{ kind: 'money', amount: 1_800 }, { kind: 'playerMorale', amount: -6 }], outcome: 'The boots went for $1,800. The buyer asked for a sealed bag. {player} is breaking in a new pair and making sure we all know it.' },
+      { label: 'Raffle a signed jumper', effects: [{ kind: 'money', amount: 400 }, { kind: 'reputation', amount: 1 }], outcome: 'The signed jumper brought in $400. {player} kept his boots. They\'ve been asked to stay outside.' },
+    ],
+    defaultChoice: 1,
+  },
+  {
+    id: 'seatNumberOne',
+    title: 'Grandstand seat number one',
+    text: 'Somebody has to get seat number one in the grandstand. Bev has painted the fence every summer. Half the town would buy a raffle ticket for it.',
+    weight: 5, cooldown: 250, when: { facility: 'grandstand' },
+    choices: [
+      { label: 'Give it to Bev', effects: [{ kind: 'reputation', amount: 3 }], outcome: 'Bev has seat number one. She checked the paint before she sat down.' },
+      { label: 'Raffle the seat', effects: [{ kind: 'money', amount: 2_500 }], outcome: 'The raffle made $2,500. The winner has seat number one. Bev\'s in number two, pointing out a spot they missed.' },
+    ],
+    defaultChoice: 0,
+  },
+  {
+    id: 'muralMixUp',
+    title: 'The mural mix-up',
+    text: 'A local artist has painted a town footy great on our wall. It\'s a ripping likeness in completely the wrong jumper. A repaint is $1,200.',
+    weight: 5, cooldown: 250,
+    choices: [
+      { label: 'Keep it, invite the old boys', effects: [{ kind: 'reputation', amount: 2 }], outcome: 'The old boys came down for a photo under the mural. Three of them reckon it\'s meant to be them.' },
+      { label: 'Repaint the jumper', effects: [{ kind: 'money', amount: -1_200 }, { kind: 'squadMorale', amount: 4 }, { kind: 'reputation', amount: 1 }], outcome: 'He\'s in our colours now. The boys tap the wall on the way out. The front-rowers have asked how much for a smaller waist.' },
+    ],
+    defaultChoice: 0,
+  },
+  {
+    id: 'pieTrial',
+    title: 'The pie trial',
+    text: '{player} has been selling homemade pies out of his ute after training. The canteen has noticed. So has everyone downwind.',
+    weight: 5, cooldown: 40, subject: 'veteran', when: { facility: 'canteen' },
+    choices: [
+      { label: 'Put them on the menu', effects: [{ kind: 'modifier', label: 'Pie takings', trigger: 'weekly', weeks: 8, effects: [{ kind: 'money', amount: 250 }] }], outcome: '{player}\'s pies are on the canteen menu and the club gets a cut. The recipe is a secret. The burnt bits aren\'t.' },
+      { label: 'Give him his own stall', effects: [{ kind: 'playerMorale', amount: 10 }, { kind: 'reputation', amount: 1 }], outcome: '{player} has his own stall and a queue to the gate. He\'s asked if he can come off early to check the oven.' },
+    ],
+    defaultChoice: 0,
+  },
+  {
+    id: 'fenceSigns',
+    title: 'The signs on the fence',
+    text: 'Council wants the supporters\' handmade signs off the fence. One\'s held up with strapping tape. Proper mounts are $1,500.',
+    weight: 5, cooldown: 60, when: { minMoney: 1_500 },
+    choices: [
+      { label: 'Pay for the mounts', effects: [{ kind: 'money', amount: -1_500 }, { kind: 'reputation', amount: 2 }], outcome: 'The signs are back up and dead level. One of them still spells “defence” two different ways.' },
+      { label: 'Take them down', effects: [{ kind: 'reputation', amount: -1 }], outcome: 'The fence is bare. One bloke brought his sign along anyway and held it up for the whole session.' },
+    ],
+    defaultChoice: 1,
+  },
+  {
+    id: 'borrowedBoots',
+    title: 'The borrowed boots',
+    text: 'We\'re away next and the gear bag has gone off on somebody else\'s bus. The hosts have a box of spare boots. Chasing the bag down is $900.',
+    weight: 6, cooldown: 40, answerWeeks: 1, when: { nextMatch: 'away' },
+    choices: [
+      { label: 'Borrow the spares', effects: [{ kind: 'squadMorale', amount: -3 }, { kind: 'reputation', amount: 2 }], outcome: 'The spares are sorted and the hosts\' photo is all over town. One prop has two left boots. He says they feel normal.' },
+      { label: 'Chase the bag', effects: [{ kind: 'money', amount: -900 }, { kind: 'squadMorale', amount: 2 }], outcome: 'The kit man has the bag. He\'s sent the boys a photo of it wearing a seatbelt.' },
+    ],
+    defaultChoice: 0,
+  },
+  {
+    id: 'everybodysTipping',
+    title: 'Everybody\'s tipping us',
+    text: 'We keep winning and now the whole town\'s tipping us. The local footy show wants the captain on the couch. Mick\'s free too, if they\'re desperate.',
+    weight: 7, cooldown: 40, answerWeeks: 1, when: { nextMatch: 'any', streak: { result: 'win', length: 3 } },
+    choices: [
+      {
+        label: 'Put the captain on',
+        effects: [
+          { kind: 'modifier', label: 'The captain backed up his big talk', trigger: 'win', weeks: 1, effects: [{ kind: 'reputation', amount: 4 }] },
+          { kind: 'modifier', label: 'The footy show replayed the captain\'s big talk', trigger: 'loss', weeks: 1, effects: [{ kind: 'reputation', amount: -2 }] },
+        ],
+        outcome: 'The captain said we\'re taking it one week at a time. Then he told them how this week ends.',
+      },
+      { label: 'Send Mick instead', effects: [{ kind: 'trainingXp', group: 'squad', amount: 6 }], outcome: 'Mick took his magnets on the show. The host was lost by the second arrow. The boys got a full session in.' },
     ],
     defaultChoice: 1,
   },
