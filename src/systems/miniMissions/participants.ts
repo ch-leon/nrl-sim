@@ -5,6 +5,7 @@ import {
 } from '../../data/miniMissions';
 import { endMiniMission } from './progress';
 import { expireCurfewChoice } from './curfew';
+import { twinRoster } from './twinBond';
 
 // Older player records may carry unrelated fields. Freeze only the six
 // supported stats while leaving the original player intact.
@@ -53,6 +54,7 @@ export function missingMiniMissionPlayer(s: GameState, run: MiniMissionRun): Min
 }
 
 export function miniMissionRoster(s: GameState, t: MiniMissionTerms, i: number) {
+  if (i === 1 && t.kind === 'twinTrial') return twinRoster(s,t);
   return i === 0 && t.kind === 'rivalUnsettled' ? s.league.clubs.find(c => c.id === t.rivalId)?.squad : s.squad;
 }
 

@@ -13,6 +13,7 @@ export const MINI_MISSIONS = {
   homesick:        { title: 'A reason to stay', mode: 'league', unit: 'league', goals: ['leave', 'leave', 'homeStart'], budget: 3 },
   stormDamage:     { title: 'Build the fourth rack', mode: 'league', unit: 'league', goals: ['crew', 'crew'], budget: 2 },
   captainFuming:   { title: 'Give him the whistle', mode: 'league', unit: 'league', goals: ['filmAndCaptain', 'filmAndCaptain'], budget: 3 },
+  twinTrial:       { title: 'Two for one', mode: 'league', unit: 'league', goals: ['pair', 'pair'], budget: 3 },
   councilClinics:  { title: 'Who spotted him?', mode: 'cardWeek', unit: 'recovery', goals: ['clinic', 'clinic'], budget: 3 },
 } as const;
 
@@ -51,6 +52,8 @@ export type MiniMissionTerms = MiniMissionHeader & { cost: number } & (
   | { kind: 'rivalUnsettled'; people: Pair; rivalId: string; position: 'lock' | 'second-row'; deal: NonNullable<Player['deal']> }
   | { kind: 'missedCurfew'; people: [MiniMissionPerson]; from: CurfewSource; to: CurfewTarget; level: TraitLevel }
   | { kind: 'preseasonCamp'; people: Pair; slots: [number, number] }
+  /** The brother isn't anybody's player until he signs, so the terms carry him. */
+  | { kind: 'twinTrial'; people: Pair; twin: Pick<Player, 'age' | 'position' | 'stats' | 'ceilings'> }
   | { kind: 'specialistCoach'; people: [MiniMissionPerson]; stamina: number; ceiling: number }
   | { kind: 'tvFeature'; people: MiniMissionPerson[]; votes: [MiniMissionVote, MiniMissionVote, MiniMissionVote] }
   | { kind: 'homesick'; people: Pair }
@@ -111,6 +114,7 @@ export interface LearnedProp {
   runKey: string; season: number; week: number; teacher: MiniMissionPerson; rivalId: string;
   before: Pick<Player, 'position' | 'stats' | 'ceilings'>;
 }
+export type TwinTerms = Extract<MiniMissionTerms, {kind: 'twinTrial'}>;
 export type LessonTerms = Extract<MiniMissionTerms, {kind: 'veteranMentor'}>;
 export type CurfewTerms = Extract<MiniMissionTerms, {kind: 'missedCurfew'}>;
 /** Permanent evidence for a trait exchange even after the story rolls off. */
