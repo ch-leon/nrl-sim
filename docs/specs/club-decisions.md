@@ -58,6 +58,8 @@ Standard League careers use bookable outreach and named sponsor deals in place o
 | Bali with the boys / Weekend with the lads · `baliTrip` | Have a club send-off. +3 squad morale. | Give them the trip. +8 squad morale and a 20% risk of missed transport home. An incident can cost −$2,500, −60 supporters and a one-fixture ban, and can prompt a sponsor call. |
 | The sponsor got the video · `baliHangover` | Front up in person. +30 supporters. | Put on an open session. −$3,000, +90 supporters and +2 squad morale. Follows the trip's missed-transport incident. |
 
+**They want your star** (`starBid`) looks like any other decision and isn't in the deck: a Big Three club's bid decides when it comes, and its terms are its own. [Rival bids for your star](career-competitions.md#rival-bids-for-your-star) · [#1872](https://github.com/ch-leon/nrl-sim/issues/1872)
+
 ## Club stories, first batch
 
 **25 December 2026. Approved for both career types.** Nine of the 52 stories in [#942](https://github.com/ch-leon/nrl-sim/issues/942) that the deck's existing effects can represent. Amounts are playtest proposals. They join the same weekly draw, so the number of decisions a season doesn't change. All nine can turn up in every League career, Management or Roguelite.
