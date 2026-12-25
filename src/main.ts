@@ -470,6 +470,7 @@ async function boot(): Promise<void> {
     // open), so clear any screen/dialog before the match takes over the view.
     closeScreen();
     closeModal();
+    if ((g.scene.getScene('Match') as MatchScene).settingUp(fixture)) return;
     g.scene.stop('IndividualChallenge');
     const play = () => {
       g.scene.stop('Grounds');

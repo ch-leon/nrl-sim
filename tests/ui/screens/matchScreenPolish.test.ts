@@ -87,6 +87,12 @@ describe('the half-time sheet waits (#341)', () => {
     expect(rows).toContain('overflow-y: auto');
     expect(rule(OVERLAY_CSS, '.nrl-mo-plan-sheet')).toContain('max-height: 100%');
   });
+  it('on a phone on its side the whole sheet scrolls under a foot that stays, so big text never squeezes the plans out', () => {
+    const phone = OVERLAY_CSS.slice(OVERLAY_CSS.indexOf('.nrl-mo-plan:not(.nrl-mo-restart) .nrl-mo-plan-sheet {'));
+    expect(phone.slice(0, phone.indexOf('}'))).toContain('overflow-y: auto');
+    expect(phone).toMatch(/\.nrl-mo-plan-rows \{ flex: 0 0 auto;/);
+    expect(phone).toMatch(/\.nrl-mo-plan-foot \{ position: sticky; bottom: 0;/);
+  });
   it('the replay offer hides under the sheets, the full-time card and the report', () => {
     expect(CARD_SELECTOR).toContain('.nrl-mo-plan');
     expect(CARD_SELECTOR).toContain('.nrl-mo-sheet');
@@ -95,6 +101,9 @@ describe('the half-time sheet waits (#341)', () => {
   });
   it('the replay offer steps out from over the open coach tray (#348)', () => {
     expect(rule(OVERLAY_CSS, '.nrl-mo-tray-open .nrl-mo-replay')).toContain('display: none');
+    // So do the REPLAY tag and the stats, which showed over and behind it.
+    expect(rule(OVERLAY_CSS, '.nrl-mo-tray-open .nrl-mo-replay-tag')).toContain('display: none');
+    expect(rule(OVERLAY_CSS, '.nrl-mo-tray-open .nrl-mo-statsheet')).toContain('display: none');
   });
 });
 

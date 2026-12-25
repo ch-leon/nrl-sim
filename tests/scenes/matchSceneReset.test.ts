@@ -38,4 +38,13 @@ describe('MatchScene between matches', () => {
   it('the badge holds a made call only until the tick after it was made', () => {
     expect(body('  private refreshCallChips(): void {')).toContain('pb.tick > this.madeAt + 1) this.madeCall = null');
   });
+
+  it('a second Play Week tap during "Kick-off…" lets the first one finish', () => {
+    expect(body('  settingUp(fixture: Fixture): boolean {')).toContain("this.fixture === fixture && this.buildPhase !== 'ready' && this.scene.isActive()");
+    const main = Object.values(import.meta.glob('../../src/main.ts', { query: '?raw', import: 'default', eager: true }))[0] as string;
+    const start = main.slice(main.indexOf("bus.on('match:started'"));
+    const guard = start.indexOf('.settingUp(fixture)) return;');
+    expect(guard).toBeGreaterThan(0);
+    expect(guard).toBeLessThan(start.indexOf("g.scene.start('Match'"));
+  });
 });
