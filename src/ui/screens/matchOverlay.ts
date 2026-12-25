@@ -2470,6 +2470,13 @@ ${PLAN_FIT_CSS}
   .nrl-mo-plan-foot .nrl-mo-plan-hint { font-size: min(0.8125rem, 15px); line-height: 1.25; }
   .nrl-btn.nrl-mo-plan-go { height: 44px; padding: 0 16px; font-size: min(1.125rem, 19px); }
 }
+/* The smallest phone at Normal: the attack's five names touched, so the labels' column gives them its room. */
+@media (orientation: landscape) and (max-width: 600px) and (max-height: 450px) {
+  .nrl-mo-plan-rows { grid-template-columns: min-content minmax(0, 1fr); column-gap: 8px; }
+  .nrl-mo-plan .nrl-mo-plan-rows .nrl-mo-plan-label { font-size: 0.6875rem; letter-spacing: 0.04em; }
+  .nrl-mo-plan .nrl-seg { gap: 2px; padding: 3px; }
+  .nrl-mo-plan .nrl-seg > .nrl-btn { font-size: min(0.875rem, 16px); letter-spacing: 0; }
+}
 @media (orientation: landscape) and (max-width: 700px) and (max-height: 450px) {
   html[data-text-size] .nrl-mo-plan-rows { grid-template-columns: minmax(0, 1fr); }
   /* The plans are what he came for: the guide reads on under them. */
