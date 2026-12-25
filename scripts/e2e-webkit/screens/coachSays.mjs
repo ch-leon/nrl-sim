@@ -1,4 +1,5 @@
 // Standard League has no Coach says row or weekly summary modal, at phone landscape.
+// Mick's one line is on the week's payout, and its button opens what he names.
 // Evidence goes to the existing screens CI artifact, never into git.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -59,6 +60,8 @@ export async function runCoachSays(browser) {
           s.squad.forEach((p) => { p.injuredWeeks = 0; p.suspendedWeeks = 0; });
           s.money = 1000;
           s.objectives = [];
+          // Mick's line names him first, ahead of anything that takes turns.
+          s.squad.find((p) => p.id === s.lineup.starters[0]).injuredWeeks = 5;
           // A 10-player start leaves empty bench spots, and that tip would outrank the money line this check pins.
           const on = new Set([...s.lineup.starters, ...s.lineup.bench].filter(Boolean));
           while (s.lineup.bench.length < 4) {
@@ -80,6 +83,16 @@ export async function runCoachSays(browser) {
         });
         if (await page.locator('[data-week-summary]').count()) throw new Error('The old summary still opens in Standard League');
         await shot('week-start');
+        const tip = page.locator('[data-week-tip="unfit"]');
+        const fits = await tip.evaluate((n) => {
+          const r = n.getBoundingClientRect();
+          return r.height >= 44 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && n.scrollWidth <= n.clientWidth;
+        });
+        if (!fits) throw new Error("Mick's line does not fit the payout");
+        await tip.tap();
+        await page.waitForSelector('[data-week-start]', { state: 'detached' });
+        await page.waitForSelector('[data-screen-key="lineup"]');
+        await shot('week-tip-opened');
       }
     } catch (e) {
       rec.problems.push(e.message);

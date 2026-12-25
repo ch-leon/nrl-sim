@@ -453,7 +453,7 @@ async function boot(): Promise<void> {
   // #368: the weekly summary, from the club as it stands now; its Play Week is the dock's.
   const weekSummary = initWeekSummary({
     onAdvance: () => advanceFromClub(advanceOneWeek, onChooseLeague), runwayWeeks, onPick: () => { openCardPick(); },
-    onClubWeek: createWeekStart(hud.resources, hud.finishPayout, hold => holdClubNotices('receipt', hold)),
+    onClubWeek: createWeekStart(hud.resources, hud.finishPayout, hold => holdClubNotices('receipt', hold), screen => { nav.open(screen); }),
     onClubWeekDeferred: hud.syncDeferredPayout,
     holdClubNotices: hold => holdClubNotices('settlement', hold),
   });
