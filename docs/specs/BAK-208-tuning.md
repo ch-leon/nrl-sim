@@ -2073,7 +2073,8 @@ as a new draw). Phase 5 adds the per-play table and the balance runs.
 | `plays.failCap` | 0.65 | The fail odds never go above this |
 | `plays.interceptBase` | 0.05 | Of the botches, this share is an intercept (a play may set its own: the Rambo 0.08, the long ball 0.10) |
 | `plays.interceptPerPoint` | 0.005 | Added to the intercept share per IQ point short |
-| `plays.interceptCap` | 0.30 | The intercept share never goes above this |
+| `plays.interceptCap` | 0.12 | The intercept share never goes above this (0.30 before #1818, when most rolled intercepts had nobody in the lane and turned into breakdowns) |
+| `plays.kickMishit` | 0.5 | Of a kick play's botches, this share is kicked straight to a defender (#1818), whatever the IQ; the rest a wasted tackle |
 | `plays.styleFail` | −0.05 | On the fail odds when the side's attack preset is the play's style |
 | `plays.counterFail.against` / `.for` | +0.05 / −0.03 | On the fail odds when their defence reads the play's style (`COUNTER_MATRIX` −1) / leaves room for it (+1) |
 | `plays.bonusByFit` | 1 | 1 scales a play's success mods by the side's `planFit.attack` when it plays the play's style |
@@ -2106,7 +2107,11 @@ bust bonus (`mods.broken`) is 0.16 on the block play, 0.14 on the inside ball an
 
 A botched play is mostly a wasted tackle: its caller tucks it (no step, no
 offload, no kick) and takes the tackle. The intercept band (fail × intercept)
-throws the pass to the lane defender; with nobody in the lane it is a breakdown.
+throws the pass to the lane defender, or to the nearest one who can get to it;
+while nobody can, he holds on and throws it late, into the line (#1818; before, it
+was a breakdown, and off a scrum it still is). On a kick play the same share
+(`plays.kickMishit`) is kicked straight to a defender. Block play's needs are 50, 42
+and 44, and the inside ball's 49 and 44 (#1818; 8 and 6 higher before).
 
 ### Posts charge (#663)
 

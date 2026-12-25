@@ -56,7 +56,9 @@ export const PLAYS = {
   /** Of the botches, this share is an intercept (plus `interceptPerPoint` per point short, capped); the rest a wasted tackle. */
   interceptBase: 0.05,
   interceptPerPoint: 0.005,
-  interceptCap: 0.3,
+  interceptCap: 0.12,
+  /** Of a kick play's botches, this share is kicked straight to a defender; the rest a wasted tackle. */
+  kickMishit: 0.5,
   /** The side's attack preset is the play's style: this much on the fail odds. */
   styleFail: -0.05,
   /** The play's style against their defence (COUNTER_MATRIX −1 / +1): this much on the fail odds. */
@@ -215,7 +217,7 @@ function counterTerm(play: Play<LivePlayId>, defence: DefencePreset): number {
  */
 export function playOdds(play: Play<LivePlayId>, shortfall: number, style: AttackPreset, defence: DefencePreset): { fail: number; intercept: number } {
   const fail = clamp(PLAYS.failBase + PLAYS.failPerPoint * shortfall + styleTerm(play, style) + counterTerm(play, defence), 0, PLAYS.failCap);
-  const intercept = clamp((play.interceptBase ?? PLAYS.interceptBase) + PLAYS.interceptPerPoint * shortfall, 0, PLAYS.interceptCap);
+  const intercept = play.kick ? PLAYS.kickMishit : clamp((play.interceptBase ?? PLAYS.interceptBase) + PLAYS.interceptPerPoint * shortfall, 0, PLAYS.interceptCap);
   return { fail, intercept };
 }
 
