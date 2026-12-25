@@ -196,10 +196,9 @@ function makeParam(v = 0): FakeParam {
 }
 
 const fileOf = (url = ''): string => url.replace(/^.*\//, '').replace(/\.m4a$/, '');
-/** Let the fetches and decodes a load started finish. */
-const settle = async (): Promise<void> => {
-  for (let i = 0; i < 8; i += 1) await Promise.resolve();
-};
+// Drain the fake network and all ready decodes, including the two-at-a-time
+// pilot queue. The fake audio clock only advances when the test moves it.
+const settle = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
 /** A network that serves every audio file as a buffer that remembers its url. */
 const serveAudio = (): void => {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, arrayBuffer: async () => ({ url }) })));
