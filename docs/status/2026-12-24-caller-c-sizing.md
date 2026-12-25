@@ -128,4 +128,4 @@ Leon reported silence on the iPhone. The test fixture had sound on, and the Marl
 
 An isolated local preview now creates and resumes one AudioContext directly on **Check sound**, plays “Straight through!” (a whistle for crowd only), then resumes the same context on **Play the try** and passes it to [the engine](../../src/fx/audio.ts). It offers a retry if starting audio fails. A WebKit output meter on the same stricter test recorded nonzero sample peaks for the check (0.50) and the match (0.68). In a separate run the crowd bed, tackle, roar, surname and career phrase started. The control played the same effects without speech. Both stayed within two concurrent decodes. Replay worked at 568 × 320.
 
-The test is local and temporary. Phone speaker output, the original reset and lag reports and any change to the shipping game remain open.
+**25 December 2026 · iPhone sound check passed.** Asked whether “Straight through!” played before the match, Leon confirmed it worked and said he was happy. The preview remains local and temporary. Full-match audio on the phone, the title-screen resets and lag still need verification. No change to the shipping game.
