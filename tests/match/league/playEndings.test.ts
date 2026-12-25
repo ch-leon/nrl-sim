@@ -33,7 +33,9 @@ describe('how a set play ended (#1819)', () => {
         expect(PLAY_ENDINGS.reduce((n, k) => n + t[k], 0)).toBe(t.launched);
         const of = (kind: string) => events.filter((e) => e.kind === kind && e.side === 'home' && e.detail === id).length;
         for (const [kind, k] of [['play-comes-off', 'cameOff'], ['play-falls-apart', 'fellApart'], ['play-breaks-down', 'brokeDown']] as const) {
-          expect(of(kind)).toBe(t[k]);
+          // A side that scores before its play finishes gets the try alone, so there can be one message fewer.
+          if (kind === 'play-falls-apart') expect(of(kind)).toBeLessThanOrEqual(t[k]);
+          else expect(of(kind)).toBe(t[k]);
           said[kind] = (said[kind] ?? 0) + of(kind);
         }
         for (const k of PLAY_ENDINGS) counted[k] = (counted[k] ?? 0) + t[k];
@@ -60,6 +62,35 @@ describe('how a set play ended (#1819)', () => {
     }
     expect(called).toBeGreaterThan(0);
   }, 30_000);
+
+  it('says nothing about the play when its side scores before it finishes', () => {
+    // Matches where the half goes over himself while the inside ball is still on.
+    for (const seed of [36, 54, 161]) {
+      const sim = new LiveSim({ ...sideSheet('H', { rating: 80, tactics: { attack: 'grind' } }), plays: ['inside-ball'] }, sideSheet('A', { rating: 45 }), seed);
+      let quiet = 0;
+      let before = 0;
+      while (!sim.finished) {
+        sim.step();
+        const now = sim.playsRun.home['inside-ball']?.fellApart ?? 0;
+        const tick = sim.tickEvents;
+        if (now > before && tick.some((e) => e.kind === 'try' && e.side === 'home')) {
+          quiet++;
+          expect(tick.some((e) => e.kind === 'play-falls-apart')).toBe(false);
+        }
+        before = now;
+      }
+      expect(quiet, `seed ${seed} no longer has the case`).toBeGreaterThan(0);
+    }
+  }, 30_000);
+
+  it('does not name a scrum play the side never brought in a later tackle', () => {
+    const sheets = { home: sideSheet('H', { rating: 60 }), away: sideSheet('A', { rating: 60 }) };
+    for (const [plays, named] of [[undefined, false], [['long-ball' as const], true]] as const) {
+      const c = new Commentator(3, { home: 'Lions', away: 'Roos' }, { ...sheets, home: { ...sheets.home, ...(plays ? { plays: [...plays] } : {}) } });
+      c.line(ev('set-play', { detail: 'long-ball', tick: 2 }));
+      expect(/long ball/.test(c.line(ev('tackle', { side: 'away', tick: 30 })))).toBe(named);
+    }
+  });
 
   it('counts a called play that falls apart as a miss, and tags it', () => {
     const j = new CallJudge();

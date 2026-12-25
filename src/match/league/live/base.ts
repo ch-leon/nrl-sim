@@ -990,6 +990,8 @@ export abstract class LiveBase {
    */
   private sayEnding(s: ScriptedPlay, how: 'cameOff' | 'fellApart'): void {
     if (s.by === 'star' || (s.fromScrum && s.by !== 'coach' && !this.sheetPlays[s.side].some((id) => id === s.id))) return;
+    // He scored before the play got to its last man: the try is the whole story.
+    if (how === 'fellApart' && this.phase.kind === 'try' && this.attacking === s.side) return;
     const by = this.ball.kind === 'held' ? this.ball.by : -1;
     const held = by >= 0 && this.players[by]!.side === s.side ? by : s.men[Math.max(0, Math.min(s.step, s.men.length) - 1)]!;
     const title = playTitle(livePlay(s.id));

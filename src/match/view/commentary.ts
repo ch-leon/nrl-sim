@@ -633,6 +633,8 @@ export class Commentator {
   private readonly lastCalledPlay: Record<Side, Play | null> = { home: null, away: null };
   /** The coach's play from its launch until the script ends (#825). Not read by the sim. */
   private livePlay: { side: Side; play: Play; tick: number; credited: PlayHit | null } | null = null;
+  /** The plays each side brought to the match; null when the sheets aren't known. */
+  private readonly brought: Readonly<Record<Side, readonly string[]>> | null;
   /** Either side's play from its launch until something ends it, so a tackle or an intercept can name it (#1819). */
   private runningPlay: { side: Side; play: Play } | null = null;
   /**
@@ -662,6 +664,7 @@ export class Commentator {
     /** `knockout`: a final (finals lines; golden point is the sim's, not this); `matchMinutes`: its length, for "n to play". */
     opts: { knockout?: boolean; matchMinutes?: number } = {},
   ) {
+    this.brought = sheets ? { home: sheets.home.plays ?? [], away: sheets.away.plays ?? [] } : null;
     this.tryActors = { home: matchSideActors(sheets?.home), away: matchSideActors(sheets?.away) };
     this.knockout = !!opts.knockout;
     this.matchMinutes = opts.matchMinutes ?? 2 * NINES.halfMinutes;
@@ -868,7 +871,9 @@ export class Commentator {
       const p = playOfDetail(e.detail);
       const coach = !!p && !!side && this.calledPlay[side] === p;
       this.calledPlay[side] = null;
-      this.runningPlay = p ? { side, play: p } : null;
+      // A half's own play off a scrum is every club's and says nothing when it comes off, so nothing would end it here.
+      const brought = coach || !this.brought || this.brought[side].includes(p?.id ?? '');
+      this.runningPlay = p && brought ? { side, play: p } : null;
       this.livePlay = coach && side && p ? { side, play: p, tick: e.tick, credited: null } : null;
       return { key: coach ? 'set-play' : 'set-play:half', paid: null };
     }
