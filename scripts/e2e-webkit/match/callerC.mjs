@@ -2,7 +2,7 @@
 import { deepStrictEqual, equal, ok } from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { runPhone } from './callerCPhone.mjs';
+import { checkPhone } from './callerCPhone.mjs';
 import { preview } from './callerCPreview.mjs';
 import { advanceToMatch, BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, IPHONE_UA, leaveFullTimeForClub, log, playPhoneWeek, setupStep, skipFromPill } from '../common.mjs';
 
@@ -149,7 +149,7 @@ export async function runCallerC(browser) {
     log('ok Caller C', moment);
   }
   for (const on of [false, true]) {
-    await runPhone(browser, on, baseline.award, baseline.storage);
+    await checkPhone(browser, on, baseline.award, baseline.storage);
     log('ok Caller C full mix and four matches', on ? 'on' : 'off');
   }
   return 0;

@@ -64,7 +64,7 @@ function probe() {
   };
 }
 
-export async function runPhone(browser, on, award, storage) {
+export async function checkPhone(browser, on, award, storage) {
   const page = await browser.newPage({
     viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
   });
