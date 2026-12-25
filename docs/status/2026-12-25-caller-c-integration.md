@@ -2,7 +2,7 @@
 
 [Issue #1912](https://github.com/ch-leon/nrl-sim/issues/1912) · [Story rules](../specs/caller-c-career-stories.md) · [Build plan](../superpowers/plans/2026-12-25-caller-c-career-stories.md) · [Original phone findings](2026-12-24-caller-c-sizing.md#sound-check-before-the-scoring-play)
 
-**Private developer build only.** Three isolated sessions worked on the full audio mix, spoken choices and live commentary. Integrated on top of main `2da8d3387`. The earlier physical iPhone result confirms the opening sound check only. The title-screen reset and reported lag remain open until the device comparison.
+**Private developer build only.** Three isolated sessions worked on the full audio mix, spoken choices and live commentary. First integrated on main `2da8d3387`, then refreshed with the iPhone list fixes at `b10165a84`. The earlier physical iPhone result confirms the opening sound check only. The title-screen reset and reported lag remain open until the device comparison.
 
 ## What works in this build
 
@@ -35,5 +35,6 @@ The WebKit command writes a disposable `caller-c.html` inside `e2e-output/dist-w
 - Tools typecheck and standard build passed on Node 22. The ordinary build contains no Caller C media. The private manifest passed the nine-file check.
 - The combined targeted test run passed 225 cases in 14 files. The new former-club and edited-name tests first failed against the earlier pilot. Desktop WebKit at 568 × 320 and 667 × 375 exercised the editor, preview, Cancel and Save. The preview fetched Barrow and the hat-trick phrase only.
 - The phone session’s full-mix desktop WebKit comparison at 844 × 390 and DPR 3 counted two concurrent decodes at peak with and without speech. One document survived three Skips and a fourth finish from near the whistle. The stored weeks reached 6, 7, 9 and 10, with one result each. The same seeded try with the nickname selected started Barrow and the first-try phrase. This is automated playback evidence. Speaker listening, keyboard ergonomics on hardware, retained memory over ten matches and paired speed measurements are outstanding.
+- At `517d79615`, all eight original private WebKit checks passed. A follow-up compared the complete stored slot from the same disposable resume at ×1, ×2, ×4 and ×8 after watching the first try, skipping and returning to the club. Each speech-on save matched its speech-off partner byte for byte. The first-try phrase started at all speeds, joined to Marlow at ×1 and ×2. The expanded private section now repeats those four comparisons.
 
 Keep live check results, the reviewed SHA and any follow-up fixes on the pull request. No production release is authorised.

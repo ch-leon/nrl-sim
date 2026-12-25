@@ -152,7 +152,14 @@ export async function runCallerC(browser) {
     await checkPhone(browser, on, baseline.award, baseline.storage);
     log('ok Caller C full mix and four matches', on ? 'on' : 'off');
   }
-  await checkPhone(browser, true, baseline.award, baseline.storage, true);
+  await checkPhone(browser, true, baseline.award, baseline.storage, { nickname: true });
   log('ok Caller C resumed nickname');
+  for (const compareSpeed of [1, 2, 4, 8]) {
+    const off = await checkPhone(browser, false, baseline.award, baseline.storage, { compareSpeed });
+    const on = await checkPhone(browser, true, baseline.award, baseline.storage, { compareSpeed });
+    // Do not dump a complete career into the log on a mismatch.
+    ok(off && off === on, 'stored career changed with voice at ×' + compareSpeed);
+    log('ok Caller C identical save at ×' + compareSpeed);
+  }
   return 0;
 }

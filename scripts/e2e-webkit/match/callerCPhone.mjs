@@ -1,6 +1,6 @@
 import { deepStrictEqual, equal, ok } from 'node:assert/strict';
 import { preview } from './callerCPreview.mjs';
-import { advanceOnce, BASE, closeWeekSummary, IPHONE_UA, log, skipFromPill, toGrounds } from '../common.mjs';
+import { advanceOnce, BASE, closeWeekSummary, IPHONE_UA, leaveFullTimeForClub, log, skipFromPill, toGrounds } from '../common.mjs';
 
 // Exercise the full match mix (normally suppressed under WebDriver). The Web
 // Audio implementation is real. Only permission to start it is stricter.
@@ -64,7 +64,7 @@ function probe() {
   };
 }
 
-export async function checkPhone(browser, on, award, storage, nickname = false) {
+export async function checkPhone(browser, on, award, storage, { nickname = false, compareSpeed } = {}) {
   const page = await browser.newPage({
     viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
   });
@@ -100,13 +100,25 @@ export async function checkPhone(browser, on, award, storage, nickname = false) 
     await page.locator('#play-try').tap();
     await page.waitForSelector('.nrl-mo-controls');
     await page.evaluate(() => { trace.level = 0; trace.frames = []; });
-    const resumed = await page.evaluate(() => {
+    const resumed = await page.evaluate(speed => {
       const pb = window.__nrlGame.scene.getScene('Match').playback;
+      if (speed) pb.setSpeed(speed);
       return { seed: pb.opts.seed, tick: pb.opts.resumeAt };
-    });
+    }, compareSpeed);
     deepStrictEqual(resumed, { seed: award.seed, tick: award.award - 190 });
     await page.waitForFunction(t => window.__nrlGame.scene.getScene('Match').playback.runner.tick >= t, award.award + 10);
     deepStrictEqual(await page.evaluate(() => window.__nrlGame.scene.getScene('Match').playback.runner.cur.score), award.score);
+    if (compareSpeed) {
+      equal(await page.evaluate(() => window.__nrlGame.scene.getScene('Match').playback.getSpeed()), compareSpeed);
+      if (on) await page.waitForFunction(() => trace.starts.includes('first.m4a'));
+      await skipFromPill(page);
+      await leaveFullTimeForClub(page);
+      await page.waitForFunction(() => JSON.parse(localStorage.getItem('nrl-sim-save-slot-1')).week === 6);
+      if (!on) equal(requests.length, 0);
+      equal(documents, 1);
+      deepStrictEqual(errors, []);
+      return await page.evaluate(() => localStorage.getItem('nrl-sim-save-slot-1'));
+    }
     await page.waitForTimeout(3300); // let the scheduled second source finish
     const { contexts, starts, resumes, level, peak, decoded, bytes, frames } = await page.evaluate(() => trace);
     frames.sort((a, b) => a - b);
