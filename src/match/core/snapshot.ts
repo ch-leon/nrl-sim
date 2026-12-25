@@ -263,7 +263,7 @@ export interface SimEvent {
   trait?: string;
   /** Flavour of the kind (a kick's type: long, bomb, grubber, chip, cross-field). */
   detail?: string;
-  /** The receiver's slot, when a cut-out names the man it was thrown to (N15.4). The view draws the line; the sim does not read it. */
+  /** The receiver's slot, when a cut-out names the man it was thrown to (N15.4), or their man's when a botched kick play goes to him (#1818). For the view and the commentary; the sim does not read it. */
   toSlot?: number;
   /** A penalty called back to the original mark after advantage. */
   recalled?: true;

@@ -108,7 +108,8 @@ Every family lands in the 52–56% band when the side has the IQ for it.
 
 - With the needs met, a play breaks down about as often as now.
 - With every man ten points short, taking plays is a small loss (46–50%).
-- An intercept that is rolled becomes a real intercept when any defender can reach the pass, not only one already in the lane.
+- An intercept that is rolled becomes a real intercept when any defender can reach the pass, not only one already in the lane. While nobody can, the passer holds on and throws it late. The share is capped at 12% of botches (`plays.interceptCap`, 30% before), because now nearly every one costs the ball. Plays off a scrum are left as they were.
+- **A kick play has no pass to pick off**, so half its botches are kicked straight to a defender (`plays.kickMishit`).
 - **Block play needs 8 less IQ and inside ball 6 less**, so a new club can start with one. On Normal, the share of new clubs that meet block play's needs goes from 10% to 66%, and inside ball's from 29% to 74%.
 
 Card levels II and III are built from the same base needs, so Card Week and Roguelite have to be measured in the same change.
@@ -223,6 +224,21 @@ Metres a launch at IQ 60, against the other side's ordinary plays from the same 
 - The three direct plays together do no worse than block play or the inside ball alone, within luck.
 - Timing the run on short passes as well lifted All-out but cost Expansive (54.0% to 51.4% at IQ 70), so only throws of 16 m or more are timed.
 - The long ball off a scrum still has the overrun. Fixing it would change every match, so it is left alone.
+
+### What step 6 measured ([#1818](https://github.com/ch-leon/nrl-sim/issues/1818))
+
+Each position on both sides about ten points under what the family's plays ask of it, 2,000 matches a row (±1.1). These rows are in `plays.json` as 'ten short'.
+
+| | Points share |
+|---|---|
+| Balanced, direct plays | 48.8% |
+| Expansive, wide plays | 48.9% |
+| All-out, razzle plays | 46.0% |
+| Kick-chase, kicking plays | 50.6% |
+
+- The target is 46–50%. Kicking is 0.6 over it, inside the ±1.1.
+- A forced intercept roll became a real one in 86 of 89 launches (97%), at footy IQ 50.
+- With the old 30% cap, razzle fell to 44.5% ±1.5. Sending every botched kick to a defender instead of half made no difference (50.6% against 50.7%).
 
 ### The trial before the build
 
