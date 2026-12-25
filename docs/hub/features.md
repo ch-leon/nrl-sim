@@ -72,6 +72,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Season ▸ Events only shows what's on.** Once you're knocked out of the Open Cup, its card leaves Events and stops lighting Season's dot. The result and bracket stay in Season ▸ Fixtures. The "Could turn up" list of jobs you can't take yet is gone too; the Guide's Missions section says how each job turns up and what it needs. [Club dock](../specs/club-dock.md)
 - **Mick has a word each week.** In Management careers the weekly payout now ends with one line from Mick and a button that takes you there: a starter who can't play, a game plan that suits the next opponent, a drill you can pay for, stat points going begging, a sponsor ready to talk, or a full tin. The urgent ones come first and the rest take turns. [Club dock](../specs/club-dock.md#micks-weekly-line)
 - **Game plan shows what suits this opponent.** Each attack and defence is marked ▲ Good or ▼ Risky against the plan the next club will run. The advice was already in the next-match preview; now it's where you choose. No match rules changed.
 - **Two wrong messages fixed.** The opening no longer tells you to cover weekly bills that don't exist, and a sponsor who wants a sit-down before you have a Sponsor Board now says you need one.
@@ -587,7 +588,7 @@ What's in the game, with the PR that added each.
 - **Missions and outreach days as cards.** Pick a card to see its terms and why it might have to wait. Send someone from the Missions bar or book a day from the Supporters bar. [PR #1130](https://github.com/ch-leon/nrl-sim/pull/1130)
 - **Missions and Supporters stay tappable under notices.** When queued club notices appear, the sheets leave room for their Send and Book day actions. The notices remain tappable, and the space returns when they are dismissed. [#1504](https://github.com/ch-leon/nrl-sim/issues/1504)
 
-- **Plan the school visit before booking outreach.** The booking preview shows when Show and Tell can turn up, its separate Snags price and the bank left after outreach. Missions shows whether the Canteen is in place and the balance on Snags-priced offers. [#1070](https://github.com/ch-leon/nrl-sim/issues/1070).
+- **Plan the school visit before booking outreach.** The booking preview shows when Show and Tell can turn up, its separate Snags price and the bank left after outreach. It also says when no Canteen is placed, and Snags-priced offers show the balance. [#1070](https://github.com/ch-leon/nrl-sim/issues/1070).
 
 - **Player skills and gear.** A picture sits beside each of the four stats for a player’s position. The captain keeps his C and gains a gold star. All nine Kit bag items have their own drawings, from the grey outline before you earn an item to the badge on its wearer. [#1427](https://github.com/ch-leon/nrl-sim/issues/1427)
 

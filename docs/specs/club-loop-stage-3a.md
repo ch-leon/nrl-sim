@@ -648,7 +648,7 @@ the trip labels in `src/ui/playerReservations.ts`; the Events rows in
   offer"). Only when `clubLoopOn`: a Card Week career has no entry, no screen and no
   mission rows in the Events list. ◂ Squad goes back.
 - **Layout.** Two columns on a phone on its side: away and the offers on the left; the
-  camp and contests, what else can turn up and the receipts on the right. The body
+  camp and contests and the receipts on the right. The body
   scrolls; the header (the bank) holds still. Every term wraps rather than cuts.
 - **An offer** shows Mick's line from its News line (`missionOfferLine`), then Who (one
   of your best nine), Away, Price, Brings back (the Roundabout's fee; for the Bush Bus
@@ -673,10 +673,10 @@ the trip labels in `src/ui/playerReservations.ts`; the Events rows in
 - **The camp and contests** are the Events list's own rows (`eventOpportunities`) for
   the Skills Camp and the two contests, each with its state, and OPEN calls the same
   `openSkillsCamp` / `openIndividualChallenge` the Events list calls.
-- **Could turn up** lists each mission not on offer and not out: "Turns up now and
-  then." (the Roundabout), "Turns up now and then, or when someone's out for three
-  weeks or more." (the Bush Bus), its terms, and "Needs a Scout Office." in red while
-  none is placed.
+- **What could turn up isn't listed** (removed December 2026). The screen shows only
+  what the coach can act on, who is away and what came back. How each job turns up, its
+  terms and the building it needs are in the Guide's Missions section; Build's Scout
+  Office card and the outreach preview name theirs too.
 - **Receipts.** The last five, newest first: "{mission} · {player} · Week N · came back
   with $3,000" (or "with a recruit, {name}", or "called home, came back with nothing").
   A receipt from an earlier season says the season instead of the week.

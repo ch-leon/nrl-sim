@@ -2,7 +2,7 @@ import { getState, type GameState } from '../../core/state';
 import { isExecutableCompetitionRewardPolicy, type CompetitionInstance } from '../../data/competition';
 import type { OpenCupOffer } from '../../data/openCupEntry';
 import { leagueFixtureView } from '../../systems/leagueSeasonView';
-import { isOpenCupInstance, openCupByes } from '../../systems/openCup';
+import { isOpenCupInstance, knockedOutOfCup, openCupByes } from '../../systems/openCup';
 import {
   captureOpenCupEntryPreview, confirmOpenCupChoice, confirmOpenCupWithdrawal,
   type OpenCupEntryConfirmationResult,
@@ -36,9 +36,7 @@ function cupStatus(state: GameState, offer: Offer, cup: CompetitionInstance | un
   if (offer.resolution === 'declined') return 'Registration closed · Declined';
   if (offer.resolution === 'expired') return 'Registration closed · No decision';
   if (cup?.winnerId === state.clubId) return 'Open Cup champions';
-  if (cup?.fixtures.some(f => f.result && (f.homeId === state.clubId || f.awayId === state.clubId) && f.result.winnerId !== state.clubId)) {
-    return 'Eliminated';
-  }
+  if (cup && knockedOutOfCup(cup, state.clubId)) return 'Eliminated';
   if (cup?.status === 'completed') return 'Cup complete';
   if (cup?.status === 'withdrawn') return 'Cup closed';
   return 'Registration closed · Entered';
