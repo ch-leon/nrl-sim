@@ -152,5 +152,7 @@ export async function runCallerC(browser) {
     await checkPhone(browser, on, baseline.award, baseline.storage);
     log('ok Caller C full mix and four matches', on ? 'on' : 'off');
   }
+  await checkPhone(browser, true, baseline.award, baseline.storage, true);
+  log('ok Caller C resumed nickname');
   return 0;
 }

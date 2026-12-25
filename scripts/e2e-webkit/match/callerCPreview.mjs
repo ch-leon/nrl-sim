@@ -1,8 +1,15 @@
 // Serialized into an extra HTML file in the local private WebKit build only.
 // The disposable club lives in memory, even on a device with a save on this origin.
 export function preview(storage) {
-  const off = new URLSearchParams(location.search).get('voice') === 'off';
+  const params = new URLSearchParams(location.search);
+  const off = params.get('voice') === 'off';
+  const renamed = params.get('name') === 'barrow';
   const keys = new Map(Object.entries(storage));
+  if (renamed) {
+    const club = JSON.parse(keys.get('nrl-sim-save-slot-1'));
+    Object.assign(club.squad[0], { name: 'Leon Baker', commentaryName: 'barrow' });
+    keys.set('nrl-sim-save-slot-1', JSON.stringify(club));
+  }
   keys.set('nrlsim.iosInstallHintShown', '1');
   keys.set('nrl-sim-labs', JSON.stringify({ visible: true, on: {}, hintsSeen: [], commentary: off ? 'off' : 'caller-c' }));
   Object.defineProperty(window, 'localStorage', { value: {
@@ -13,11 +20,12 @@ export function preview(storage) {
   addEventListener('DOMContentLoaded', () => {
     const panel = document.createElement('section');
     panel.style.cssText = 'position:fixed;inset:0;z-index:2147483647;overflow:auto;background:#051933;color:white;text-align:center;font:16px system-ui;pointer-events:auto';
-    panel.innerHTML = `<h2>${off ? 'Crowd only' : 'Caller C'} · Marlow’s try</h2>
+    panel.innerHTML = `<h2>${off ? 'Crowd only' : 'Caller C'} · ${renamed ? 'Leon Baker, called Barrow' : 'Marlow’s try'}</h2>
       <p>Disposable club · Turn your phone sideways</p><p id="last-action"></p>
       <button disabled id="check-sound">Check sound</button>
       <button disabled id="play-try">Play the try</button>
-      <p role="status"></p><a style="color:#87e5ff" href="?voice=${off ? 'on' : 'off'}">Switch Caller C ${off ? 'on' : 'off'}</a>`;
+      <p role="status"></p><a style="color:#87e5ff" href="?voice=${off ? 'on' : 'off'}&name=${renamed ? 'barrow' : 'auto'}">Switch Caller C ${off ? 'on' : 'off'}</a>
+      <p><a style="color:#87e5ff" href="?name=${renamed ? 'auto' : 'barrow'}">Try ${renamed ? 'Marlow' : 'a renamed player'}</a></p>`;
     document.body.append(panel);
     for (const button of panel.querySelectorAll('button')) button.style.cssText = 'background:#ffd831;color:#051933;font:bold 17px system-ui;padding:14px;border-radius:10px;cursor:pointer';
     const check = panel.querySelector('#check-sound'), play = panel.querySelector('#play-try'), status = panel.querySelector('[role=status]');

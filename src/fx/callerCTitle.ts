@@ -24,7 +24,7 @@ export function titleCall(previous: SeasonRecord | undefined, current: SeasonRec
     || final.fixtureId !== fixture.id || final.homeId !== fixture.homeId || final.awayId !== fixture.awayId
     || outcome(current, club) !== 'won') return;
   const prior = outcome(previous, club);
-  if (prior) return prior === 'won' ? 'repeat' : 'redemption';
+  return prior === 'won' ? 'repeat' : prior === 'lost' ? 'redemption' : undefined;
 }
 
 /** A final can settle inside the finish handler or after the rival worker.

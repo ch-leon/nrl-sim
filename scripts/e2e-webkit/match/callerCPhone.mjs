@@ -64,7 +64,7 @@ function probe() {
   };
 }
 
-export async function checkPhone(browser, on, award, storage) {
+export async function checkPhone(browser, on, award, storage, nickname = false) {
   const page = await browser.newPage({
     viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
   });
@@ -82,6 +82,7 @@ export async function checkPhone(browser, on, award, storage) {
     const url = new URL(process.env.E2E_URL ? BASE : 'caller-c.html?e2e', BASE);
     if (process.env.E2E_URL) await page.addInitScript(preview, storage);
     url.searchParams.set('voice', on ? 'on' : 'off');
+    if (nickname) url.searchParams.set('name', 'barrow');
     await page.goto(url.href);
     await page.locator('#check-sound').tap();
     await page.getByText('Retry sound', { exact: true }).tap();
@@ -118,7 +119,12 @@ export async function checkPhone(browser, on, award, storage) {
     ok(decoded.includes('win.m4a') && decoded.includes('restart.m4a'));
     ok(starts.some(s => s.startsWith('tackle-')));
     ok(starts.includes('crowd-bed.m4a') && starts.some(s => s.startsWith('crowd-roar-')));
-    deepStrictEqual(starts.filter(s => ['marlow.m4a', 'first.m4a'].includes(s)), on ? ['marlow.m4a', 'first.m4a'] : []);
+    const call = nickname ? 'barrow.m4a' : 'marlow.m4a';
+    deepStrictEqual(starts.filter(s => ['marlow.m4a', 'barrow.m4a', 'first.m4a'].includes(s)), on ? [call, 'first.m4a'] : []);
+    if (nickname) {
+      equal(await page.evaluate(() => window.__nrlState().squad[0].name), 'Leon Baker');
+      return;
+    }
     if (!on) equal(requests.length, 0);
     if (on) {
       await page.evaluate(() => window.__nrlGame.scene.getScene('Match').playback.opts.voice.audio.setMuted(true));
