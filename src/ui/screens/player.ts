@@ -415,6 +415,13 @@ export const PLAYER_CSS = `
 .nrl-player-bar { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .nrl-player-bar .nrl-seg { flex: 0 1 auto; }
 .nrl-player-bar .nrl-rename-open { margin-left: auto; }
+/* The tab's page: it scrolls on its own; the header, the tabs and the foot hold still (#415). */
+.nrl-player-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
+.nrl-player-panel > * { flex-shrink: 0; }
+.nrl-player-foot { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.nrl-player-foot > .nrl-player-where { flex: 1 1 auto; min-width: 0; }
+.nrl-player-where { font-size: 0.8125rem; color: var(--nrl-text-2); }
+.nrl-player-out { color: var(--nrl-neg); }
 /* The extra picker needs room across the phone and a scrollable page above the keyboard. */
 .nrl-player.nrl-editing-commentary { display: block; overflow-y: auto; overscroll-behavior: contain; }
 .nrl-editing-commentary .nrl-player-head { display: flex; align-items: flex-start; margin-bottom: 8px; }
@@ -427,13 +434,6 @@ export const PLAYER_CSS = `
 @media (max-width: 480px) {
   .nrl-editing-commentary .nrl-player-head { flex-direction: column; align-items: stretch; }
 }
-/* The tab's page: it scrolls on its own; the header, the tabs and the foot hold still (#415). */
-.nrl-player-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
-.nrl-player-panel > * { flex-shrink: 0; }
-.nrl-player-foot { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-.nrl-player-foot > .nrl-player-where { flex: 1 1 auto; min-width: 0; }
-.nrl-player-where { font-size: 0.8125rem; color: var(--nrl-text-2); }
-.nrl-player-out { color: var(--nrl-neg); }
 /* Stats: his four as big tiles (00's stat tile); the faint bar is the ceiling. */
 .nrl-player-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .nrl-player-stats .nrl-stat-tile { display: grid; grid-template-columns: 1fr auto; grid-template-rows: 1fr auto auto; align-items: center; }
