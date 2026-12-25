@@ -10,6 +10,7 @@ import { competitionLadder } from './competitionCalendar';
 import { leagueEntryAccount } from './leagueSelection';
 import { entryQuote } from './leagueEntryQuote';
 import { expirePlayerDeals } from './economy';
+import { refusedBid, settleRefusedBid } from './starBid';
 import { agePlayerPopulation } from './aging';
 import { applyAnnualYouth } from './youth';
 import { chasePreseason, rolloverRivalPopulationChecked } from './rivals';
@@ -50,8 +51,10 @@ export function annualLeagueEntry(source: GameState, fields: LeagueFields, recei
     }
   };
   const clock = careerActionClock(next);
-  const expiry = expirePlayerDeals(next, clock.duration);
-  const aging = agePlayerPopulation(expiry.state);
+  const refused = refusedBid(source);
+  const expiry = expirePlayerDeals(next, clock.duration, refused?.bid.leaves ? refused.player.id : undefined);
+  const poached = settleRefusedBid(source, expiry.state, clock);
+  const aging = agePlayerPopulation(poached.state);
   const youth = applyAnnualYouth(aging.state);
   if (!youth.ok) throw new Error(youth.error);
   const rivals = rolloverRivalPopulationChecked(youth.state);
@@ -90,5 +93,5 @@ export function annualLeagueEntry(source: GameState, fields: LeagueFields, recei
     marketBirths: next.freeAgents.filter(p => !preMarketIds.has(p.id)).length, rivalRenewals
   };
   next = { ...next, competitions: { ...next.competitions!, leagueCareer: { ...next.competitions!.leagueCareer!, accepted: { ...receipt, annualChanges } } } };
-  return { state: reconcileMatchEffects(next), notices: [...expiry.notices, ...aging.notices, ...youth.notices, ...rivals.notices] };
+  return { state: reconcileMatchEffects(next), notices: [...expiry.notices, ...poached.notices, ...aging.notices, ...youth.notices, ...rivals.notices] };
 }

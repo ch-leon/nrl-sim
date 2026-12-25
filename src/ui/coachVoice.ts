@@ -55,6 +55,7 @@ export const EVENT_COMMENTS: Readonly<Record<string, string>> = {
   shortsSponsor: 'We get paid when we win. Either way, we\'ve still got pizza on our backsides.',
   unhappyTalk: 'He\'s still here. Usual bloke who\'s first out when it\'s his turn to lock up.',
   foodTruck: 'The canteen had a look at their menu. It\'s already crossed out the word fusion.',
+  starBid: 'Big club, big cheque, tiny little card. Read all three before you answer.',
   rivalUnsettled: 'Know where he fits in our side before you pay to get him out of theirs.',
   nightOut: 'One song each. Tell the captain a medley counts as three.',
   pressSpray: 'He\'s picked a fight with the only part of this club that\'s undefeated.',
@@ -82,7 +83,7 @@ export const EVENT_MOODS: Readonly<Record<string, CoachMood>> = {
   billboardSponsor: 'pleased', fanDay: 'pleased', veteranMentor: 'pleased', merchDeal: 'pleased',
   councilClinics: 'pleased', shortsSponsor: 'pleased', foodTruck: 'pleased',
   seatNumberOne: 'pleased', pieTrial: 'pleased', everybodysTipping: 'pleased',
-  homesick: 'worried', radioGaffe: 'worried', stormDamage: 'worried', unhappyTalk: 'worried', pressSpray: 'worried',
+  starBid: 'worried', homesick: 'worried', radioGaffe: 'worried', stormDamage: 'worried', unhappyTalk: 'worried', pressSpray: 'worried',
   sponsorJitters: 'worried', captainFuming: 'worried', missedCurfew: 'worried', baliTrip: 'worried', baliHangover: 'worried',
   cursedJersey: 'worried', borrowedBoots: 'worried',
 };

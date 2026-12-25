@@ -23,6 +23,7 @@ import { releasePlayer } from '../../systems/freeagency';
 import { activeSalary, commitment, publishedCap, releaseTerms } from '../../systems/cap';
 import { promiseWords, startsPromise } from '../../systems/miniMissions/promises';
 import { contractRows, renewalQuote, renewalRefusal } from '../../systems/contracts';
+import { bidRenewalRefusal } from '../../systems/starBid';
 import { quotePlayerSale } from '../../systems/playerTransfers';
 import { saleConfirmation } from '../saleConfirmation';
 import { dealIsOver, ensureRenewalStyles, openReceipt, renewalReview, seasonsWord } from '../renewalReview';
@@ -35,6 +36,9 @@ function whyRenewOff(blocked: { reason: string; message: string }): string {
   if (blocked.reason === 'not-final-season') return 'Renew in his last season';
   if (blocked.reason === 'over-cap') return 'Over the cap';
   if (blocked.reason === 'insufficient-funds') return 'Not enough cash';
+  if (blocked.reason === 'bid-open') return 'Answer the bid first';
+  if (blocked.reason === 'bid-refused') return 'Decides at season end';
+  if (blocked.reason === 'signed-elsewhere') return blocked.message.split('. ')[0]!; // he has signed with the club that bid
   return blocked.message;
 }
 
@@ -138,11 +142,14 @@ const letGo = new Set<string>();
 let whoStays = false;
 const gone = new Map<string, GoneRow>();
 
+/** He told the club he is going, after it turned down a bid for him. There is nothing left to decide. */
+const signedElsewhere = (id: string): boolean => bidRenewalRefusal(getState(), id)?.reason === 'signed-elsewhere';
+
 function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): void {
   const s = getState();
   const season = whoStays ? careerActionClock(s).season : signingSeason(s.squad);
   const cap = `season ${season} cap ${fmtMoney(commitment(s.squad, season))} of ${fmtMoney(publishedCap(s.capAccount))}`;
-  const undecided = s.squad.filter(p => dealIsOver(p) && !letGo.has(p.id)).length;
+  const undecided = s.squad.filter(p => dealIsOver(p) && !letGo.has(p.id) && !signedElsewhere(p.id)).length;
   sub.textContent = whoStays
     ? `${undecided} to decide · ${cap}`
     : `${contractsSummary(contractRows(s), careerActionClock(s).season)} · ${cap}`;
@@ -220,6 +227,10 @@ function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): vo
       renew = button('SIGNED', () => {});
       renew.disabled = true;
       renew.title = `His new deal starts in season ${queued.startSeason} at ${fmtMoney(queued.salary)} a season.`;
+    } else if (blocked?.reason === 'signed-elsewhere') {
+      renew = priced('LEAVING', 'signed', () => {});
+      renew.disabled = true;
+      renew.title = blocked.message;
     } else if (letGo.has(p.id)) {
       renew = priced('LEAVING', 'no fee', () => {});
       renew.disabled = true;
@@ -296,7 +307,7 @@ function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): vo
         : el('td', { class: 'nrl-num', text: fmtMoney(careerActionClock(s).structural ? activeSalary(p, careerActionClock(s).season) : p.deal?.salary ?? 0), attrs: { title: 'Annual salary on the cap' } }),
       el('td', {}, el('div', { class: 'nrl-contract-actions' }, renew,
         // Signed this week: the coach can still change their mind. A deal that is over has nothing to release or sell.
-        ...(receipt || letGo.has(p.id) ? [change()] : over ? [leave()] : [release, sell]))),
+        ...(receipt || letGo.has(p.id) ? [change()] : over ? signedElsewhere(p.id) ? [] : [leave()] : [release, sell]))),
     ));
   }
   tbody.replaceChildren(...rows);

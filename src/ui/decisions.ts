@@ -24,6 +24,7 @@ import { chooseEvent, deckWaitsForLeagueChoice, describeChoice, eventAvailable, 
 import { elapsedInterval } from '../core/season';
 import { hasStaff } from '../systems/staff';
 import { contractActionView } from '../systems/cap';
+import { BID_ANSWERS, bidAnswerTerms } from '../systems/starBid';
 import { fmtMoney } from '../utils/money';
 import { recruitFit } from './recruitShortlist';
 import { el, button, openModal, closeModal, activeScreen, dialogOpen } from './dom';
@@ -127,14 +128,16 @@ export function decisionViews(state: GameState): DecisionView[] {
       choices: card.choices.map((c, index) => {
         const signs = c.effects.some(e => e.kind === 'signSubject');
         const fee = signs ? ev.fee : undefined;
-        const { sure, risks, cash, cashRate } = describeChoice(c.effects, { welfare, cashBadge: true, subject, state });
+        const answer = BID_ANSWERS.find(a => c.effects.some(e => e.kind === a));
+        const bid = answer && bidAnswerTerms(state, ev, answer);
+        const { sure, risks, cash, cashRate } = bid ? { ...bid, cash: bid.gain, cashRate: undefined } : describeChoice(c.effects, { welfare, cashBadge: true, subject, state });
         const cashRisk = c.effects.some(e => e.kind === 'chance' && e.hit.some(hit => hit.kind === 'money' && hit.amount < 0));
         const amount = fee === undefined ? cash : -fee;
         const price: CardPrice = amount !== undefined && amount !== 0
           ? { kind: amount > 0 ? 'gain' : 'cash', amount }
           : cashRate
             ? { kind: 'cash', ...cashRate }
-            : { kind: cashRisk ? 'noUpfront' : 'free' };
+            : { kind: cashRisk || answer === 'matchBid' ? 'noUpfront' : 'free' };
         const problem = eventChoiceProblem(state, ev, c.effects);
         const spendWarning = !problem && !waiting && choiceSpendWarning(state,c.effects);
         const conditional = c.effects.length > 0 && c.effects.every(e => e.kind === 'modifier' && e.trigger !== 'weekly');
