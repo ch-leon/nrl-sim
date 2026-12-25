@@ -103,10 +103,8 @@ ${(['common', 'rare', 'gold'] as const).map((tier) =>
 .nrl-row .nrl-num { font-weight: 500; }
 .nrl-row .nrl-row-ovr { font-weight: 600; }
 /* #600: the rating ("4½★ 76") ends on one line down its column, a clear gap before the next; so does its head. */
-.nrl-grid-head > .nrl-col-ovr, .nrl-row > .nrl-row-ovr { text-align: right; padding-right: 0.625rem; }
+.nrl-row > .nrl-row-ovr { text-align: right; padding-right: 0.625rem; }
 .nrl-row-dim { color: var(--nrl-text-2); font-size: 0.75rem; }
-.nrl-row-attn { color: var(--nrl-accent); }
-.nrl-row-bad { color: var(--nrl-neg); }
 /* The ▾ menus (sort, training): a tray under their button, over the table. */
 .nrl-pop {
   position: absolute;

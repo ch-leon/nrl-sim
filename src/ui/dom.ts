@@ -1059,12 +1059,12 @@ ${REDUCED_MOTION}
   transform: scale(var(--nrl-press));
   transition: transform var(--nrl-dur-press) var(--nrl-ease-out);
 }
-/* Rows that had no press at all: the players in Drills and the Kit bag, a drill, a board goal. */
-:is(.nrl-drills-drill, .nrl-drills-player, .nrl-kit-player, .nrl-board-goal-row):active:not(:disabled, [aria-disabled="true"]) { background: var(--nrl-raised-hover); }
+/* Rows that had no press at all: the players in Drills and the Kit bag, a board goal. */
+:is(.nrl-drills-player, .nrl-kit-player, .nrl-board-goal-row):active:not(:disabled, [aria-disabled="true"]) { background: var(--nrl-raised-hover); }
 /* A row's fill lets go over --nrl-dur-press, as a button's does, instead of blinking off. Only the
    fill: a scale still snaps back, so a box measured just after a tap is whole. */
 :where(.nrl-lineup-row, .nrl-next-card, button.nrl-fixture-row, .nrl-ladder-rival td, .nrl-rival-row, .nrl-row.nrl-card-open,
-  button.nrl-finance-contracts, .nrl-drills-drill, .nrl-drills-player, .nrl-kit-player, .nrl-board-goal-row) {
+  button.nrl-finance-contracts, .nrl-drills-player, .nrl-kit-player, .nrl-board-goal-row) {
   transition: background-color var(--nrl-dur-press) ease;
 }
 .nrl-btn:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
@@ -1804,7 +1804,6 @@ body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100
 .nrl-screen-tools::-webkit-scrollbar { display: none; }
 .nrl-screen-tools > * { flex: 0 0 auto; }
 .nrl-screen-tools > :first-child { margin-left: auto; }
-.nrl-screen-label { color: var(--nrl-muted); line-height: 1.2; font-family: var(--nrl-f-label); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .nrl-screen-body {
   flex: 1 1 auto;
   min-height: 0;

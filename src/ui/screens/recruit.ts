@@ -239,7 +239,7 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
   min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .nrl-recruit-more-go > strong { font: 700 0.875rem/1.1 var(--nrl-f-label); letter-spacing: 0.04em; text-transform: uppercase; color: var(--nrl-text); }
 .nrl-recruit-more-all { color: var(--nrl-muted); }
-.nrl-recruit-list-wrap .nrl-recruit-more, .nrl-recruit:not(.nrl-recruit-cards) .nrl-recruit-more { flex-direction: row; flex-wrap: wrap; min-height: 0; margin-top: 6px; }
+.nrl-recruit:not(.nrl-recruit-cards) .nrl-recruit-more { flex-direction: row; flex-wrap: wrap; min-height: 0; margin-top: 6px; }
 .nrl-recruit-gap { justify-self: center; }
 /* The sign bar takes the dock's place while a card is picked (§5), and gives it back. */
 .nrl-recruit-signbar {
