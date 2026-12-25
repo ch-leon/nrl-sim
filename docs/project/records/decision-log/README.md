@@ -6,6 +6,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **25 December 2026 · Proposed; waits on Leon.** [The board's ladder finish comes first](../../../specs/finance-prototype.md#board-objectives-692): a season that meets it loses no patience over a building or rival goal and is never a sacking. In 128 test careers the building goal cost more patience than the ladder did, and 10 of the 53 sacked coaches had met their ladder goal that season. [#1901](https://github.com/ch-leon/nrl-sim/issues/1901). It widens the title-only rule from [#692](https://github.com/ch-leon/nrl-sim/issues/692).
+
 - **24 December 2026 · Direction agreed; the numbers wait on a play-test.** [A Big Three club can bid for your star](../../../specs/career-competitions.md#rival-bids-for-your-star), at most once a season after a strong year. The coach sells, matches the pay, or says no and risks losing him. A forced sale was turned down: in a trial it took a win a season and sacked 2 of 8 coaches against 0. [#832](https://github.com/ch-leon/nrl-sim/issues/832) · [#1872](https://github.com/ch-leon/nrl-sim/issues/1872)
 
 - **24 December 2026 · Direction agreed; the numbers wait on a play-test.** [The Big Three chase a title-winning club](../../../specs/career-competitions.md#the-big-threes-chase): they recruit full squads, and each top-league title lifts their levels by 3, up to 84, just below a very strong club. It is always shown before the season starts. Matching the player's club without limit, and fixing recruiting alone, were turned down. [#832](https://github.com/ch-leon/nrl-sim/issues/832) · [#1871](https://github.com/ch-leon/nrl-sim/issues/1871)

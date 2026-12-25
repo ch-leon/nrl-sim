@@ -302,7 +302,7 @@ describe('League interval gate', () => {
     expect(titled.history[0]!.premiership).toBe(true);
     expect(titled.objectives.map(o => o.status)).toEqual(['met', 'missed']);
     expect(titled.sacked).toBeUndefined();
-    expect(titled.boardPatience).toBe(0);
+    expect(titled.boardPatience).toBe(1);
     expect(titled.history[0]!.review!.board).toMatchObject({ sacked: false, missed: 1 });
     expect(validateLeagueHistory(titled)).toBeNull();
 
