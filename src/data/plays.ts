@@ -91,6 +91,8 @@ export interface Play<Id extends string = PlayId> {
   reachM?: number;
   /** A cut-out play: its scripted pass is read by the lane defender at `PLAYS.cutOutRead` (the others' are not read). */
   cutOut?: boolean;
+  /** The man who holds a defender as the last pass is thrown: a lead runner, or the half who ran at the line (`PLAYS.holdTicks`). */
+  holds?: RoleRef;
   mods: PlayMods;
   /** A botch's intercept base, when not `PLAYS.interceptBase`. */
   interceptBase?: number;
@@ -105,20 +107,22 @@ export const PLAY_LIST: readonly Play<BasePlayId>[] = [
   {
     id: 'block-play', name: 'Block play', short: 'Block play', style: 'grind', family: 'direct', from: ['ptb'],
     when: { zones: ['ownHalf', 'midfield', 'attackingHalf'], tackles: [1, 3] },
-    roles: [{ who: 5, job: 'caller', iq: 58 }, { who: 7, job: 'lead', iq: 50 }, { who: 8, job: 'receiver', iq: 52 }],
+    roles: [{ who: 5, job: 'caller', iq: 50 }, { who: 7, job: 'lead', iq: 42 }, { who: 8, job: 'receiver', iq: 44 }],
     script: [{ to: 5, latM: 4 }, { to: 8, latM: 6 }],
     decoys: [{ to: 7, latM: 2 }],
-    mods: { broken: 0.1 },
+    holds: 7,
+    mods: { broken: 0.16 },
     price: 8000,
     blurb: 'The prop runs a lead line at the near defender; the half holds and passes late behind him to the second-row.',
   },
   {
     id: 'inside-ball', name: 'Inside ball', short: 'Inside ball', style: 'grind', family: 'direct', from: ['ptb'],
     when: { zones: ['attackingHalf', 'redZone'], tackles: [1, 4] },
-    roles: [{ who: 5, job: 'caller', iq: 55 }, { who: 7, job: 'receiver', iq: 50 }],
+    roles: [{ who: 5, job: 'caller', iq: 49 }, { who: 7, job: 'receiver', iq: 44 }],
     script: [{ to: 5, latM: 5 }, { to: 7, latM: -3 }],
     decoys: [],
-    mods: { broken: 0.08, offload: 0.05 },
+    holds: 5,
+    mods: { broken: 0.14, offload: 0.05 },
     price: 7000,
     blurb: 'The half runs at the line and turns a short ball back inside to the prop hitting the hole.',
   },
@@ -128,7 +132,8 @@ export const PLAY_LIST: readonly Play<BasePlayId>[] = [
     roles: [{ who: 6, job: 'caller', iq: 55 }, { who: 4, job: 'link', iq: 58 }, { who: 'wing', job: 'receiver', iq: 50 }],
     script: [{ to: 4, latM: 4 }, { to: 'wing', latM: 5 }],
     decoys: [],
-    mods: { stepAgainst: 0.08, broken: 0.06 },
+    holds: 4,
+    mods: { stepAgainst: 0.08, broken: 0.12 },
     price: 9000,
     blurb: 'Dummy-half to the five-eighth on the blind side, the winger trailing for the second pass.',
   },
@@ -166,7 +171,7 @@ export const PLAY_LIST: readonly Play<BasePlayId>[] = [
   },
   {
     id: 'kick-pass', name: 'Kick-pass to the corner', short: 'Kick-pass', style: 'kick-chase', family: 'kicking', from: ['ptb'],
-    when: { toLineM: [0, 25], tackles: [4, 5], side: 'open' },
+    when: { toLineM: [0, 20], tackles: [5, 5], side: 'open' },
     roles: [{ who: 5, job: 'kicker', iq: 60 }, { who: 'wing', job: 'chaser', iq: 55 }],
     script: [{ to: 5, latM: 4 }],
     decoys: [],
@@ -192,6 +197,7 @@ export const PLAY_LIST: readonly Play<BasePlayId>[] = [
     roles: [{ who: 5, job: 'taker', iq: 66 }, { who: 7, job: 'decoy', iq: 52 }, { who: 8, job: 'decoy', iq: 52 }],
     script: [{ to: 5, latM: 0 }],
     decoys: [{ to: 7, latM: -4 }, { to: 8, latM: 4 }],
+    holds: 7,
     mods: { stepAgainst: 0.15, broken: 0.1 },
     interceptBase: 0.08,
     price: 16000,
@@ -199,7 +205,7 @@ export const PLAY_LIST: readonly Play<BasePlayId>[] = [
   },
   {
     id: 'long-ball', name: 'The long ball', short: 'Long ball', style: 'all-out', family: 'razzle', from: ['tap', 'scrum', 'ptb'],
-    when: { zones: ANY_BUT_OWN20, tackles: [1, 1], side: 'open' },
+    when: { zones: ANY_BUT_OWN20, tackles: [1, 2], side: 'open' },
     roles: [{ who: 5, job: 'caller', iq: 70 }, { who: 'wing', job: 'receiver', iq: 55 }, { who: 3, job: 'decoy', iq: 50 }, { who: 8, job: 'decoy', iq: 50 }],
     script: [{ to: 5, latM: 3 }, { to: 'wing', latM: 20 }],
     decoys: [{ to: 3, latM: 5 }, { to: 8, latM: 10 }],
@@ -241,3 +247,17 @@ export function isScrumPlayId(v: unknown): v is PlayId {
 export function playsOfFamily(family: PlayFamily): Play[] {
   return PLAY_LIST.filter((p) => p.family === family);
 }
+
+/** Mick on a set play that led to something (the report's "What won it", #1820). `{player}` is the man who finished it. */
+export const PLAY_WON_LINES: Readonly<Record<'try' | 'break', readonly string[]>> = {
+  try: [
+    'Drew it up on a coaster. {player} did the rest.',
+    'Nine blokes remembered the plan. Frame it.',
+    'We’ve run that at training for weeks. First time nobody fell over.',
+  ],
+  break: [
+    '{player} went through like the gate was open. We opened the gate.',
+    'They’re still working out who had the decoy.',
+    'All that yelling on a Tuesday night was for this.',
+  ],
+};

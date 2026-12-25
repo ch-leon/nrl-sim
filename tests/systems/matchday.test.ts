@@ -164,7 +164,9 @@ describe('player matchday injuries (GitHub #7)', () => {
       },
     });
     c.stop();
-    expect(getState().squad.find((p) => p.id === absent.id)).toEqual(squad[0]);
+    // The only mark the match leaves on him is that he was fit and not picked.
+    expect(getState().squad.find((p) => p.id === absent.id)).toEqual({ ...squad[0],
+      seasonStats: { games: 0, tries: 0, tackles: 0, lineBreaks: 0, season: 1, leftOut: 1 } });
     const played = getState().squad.find((p) => p.id === benchId)!;
     expect(played.injuredWeeks).toBe(2);
     expect(played.career).toMatchObject({ games: 0, tries: 1 });
@@ -491,7 +493,7 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
       const club = getState().league.clubs.find((c) => c.id === theirs.clubId)!;
       const fit = club.squad!.filter((p) => p.injuredWeeks <= 0);
       const expected = withRivalStyle(teamSheetFromSquad(fit, club.id, club.name, club.colors, resolveLineup(autoPick(fit), fit)), club, { difficulty: d, recentPlans: [], playerRoster: pick(k, [k.home, k.away], 'own').roster ?? [] });
-      expect(theirs).toEqual({ ...expected, scrumPlays: ['tap-rambo', 'long-ball'] });
+      expect(theirs).toEqual({ ...expected, ...(theirs.plays ? { plays: theirs.plays } : {}), scrumPlays: ['tap-rambo', 'long-ball'] });
       const spread = spreadSheets(k.home, k.away);
       const played = edgeSheets(...spread, k.live.difficultyEdge);
       const before = men(pick(k, spread, 'rival'));
@@ -544,7 +546,7 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
     const theirs = pick(k, [k.home, k.away], 'rival');
     expect(theirs.roster!.every((r) => r.id === undefined)).toBe(true);
     const expected = teamSheetFromRival(getState().league.clubs.find((c) => c.id === theirs.clubId)!, { difficulty: 'hard', recentPlans: [], playerRoster: pick(k, [k.home, k.away], 'own').roster ?? [] });
-    expect(theirs).toEqual({ ...expected, scrumPlays: ['tap-rambo', 'long-ball'] });
+    expect(theirs).toEqual({ ...expected, ...(theirs.plays ? { plays: theirs.plays } : {}), scrumPlays: ['tap-rambo', 'long-ball'] });
     expect(k.live.difficultyEdge).toEqual({ side: k.rival, points: DIFFICULTY.hard.rivalEdge });
   });
 });

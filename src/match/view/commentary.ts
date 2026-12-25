@@ -23,7 +23,7 @@ import { TRAITS } from '../../data/traits';
 import type { MatchResult, MissionFixture, MissionPlay, TeamSheet } from '../../sim/events';
 import { matchActorIdentity, matchActors, matchSideActors } from '../../sim/matchActors';
 import { CALL_LABEL, callIsPenalty, isCoachCall } from '../league/calls';
-import { PLAYS, POSTS_CHARGE_PLAY, playOfDetail, playShortTitle } from '../league/plays';
+import { PLAYS, POSTS_CHARGE_PLAY, playOfDetail, playShortTitle, sheetPlays } from '../league/plays';
 import type { Play } from '../../data/plays';
 import { MID_Y } from '../core/field';
 import { NINES } from '../league/rules';
@@ -244,6 +244,13 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'coach-call:play': ['{team} coach calls {play}.', 'From the {team} box: {play}.', 'A play from the box: {play}.'],
   'set-play': ['{player} calls {play}.', '{team} go to {play}.', 'Here comes {play}.'],
   'play-breaks-down': ['It breaks down: {player} tucks it.', 'Nobody there: {play} breaks down.', '{play} goes wrong for {team}.'],
+  // A botched kick play (#1818): he kicks it, straight to one of theirs.
+  'play-breaks-down:kick': ['{player} kicks it straight to them.', 'Straight to them: {play} goes wrong.', '{play} finds the wrong man.'],
+  // How the other plays end (#1819): it comes off, it falls apart, the defence reads it, or gets there first.
+  'play-comes-off': ['{player} is away off {play}.', 'It comes off: {play}.', '{team} pull off {play}.'],
+  'play-falls-apart': ['{play} falls apart.', 'No room: {play} falls apart.', '{team} run out of room on {play}.'],
+  'intercept:play': ['{player} reads {play}!', 'Picked off! {player} reads {play}.', '{player} intercepts {play}!'],
+  'tackle:play': ['{player} shuts down {play}.', '{player} snuffs out {play}.', '{player} beats {play} to it.'],
   // Specials (specials.md): the coach sends for his man's own move, and it pays off. Posts charge by default; Flat chat its own.
   'coach-call:special': [
     `{team} coach wants the ${POSTS_CHARGE_PLAY.name}.`,
@@ -388,17 +395,25 @@ export interface Said {
   counter?: boolean;
   /** The coach's set play just came off (#825). The playback's pay-off reads this; the sim does not. */
   playHit?: PlayHit;
+  /** The play that came off, by its short name, for the PLAY CALLED banner. */
+  play?: string;
   /** The coach's set play broke down (#825). A muted read, not a pay-off. */
   playMiss?: boolean;
 }
 
-/** What a called play coming off looks like (#825): a bust, a clean line break, or a try. */
+/** What a called play coming off looks like (#825): a bust, a line break, or a try. */
 export type PlayHit = 'bust' | 'break' | 'try';
 
-/** The event that is a called play coming off, or null. A half break is the plain thing. */
-export function playHitOf(kind: string, detail?: string): PlayHit | null {
+/** Later in a play beats earlier: a bust that turns into a break, then a try, lands each time it gets better. */
+const HIT_RANK: Readonly<Record<PlayHit, number>> = { bust: 1, break: 2, try: 3 };
+
+/**
+ * The event that is a called play coming off, or null. A half break (#638) counts here: nearly every
+ * break off a play is one, and the coach's call is judged a line break either way.
+ */
+export function playHitOf(kind: string): PlayHit | null {
   if (kind === 'break-tackle') return 'bust';
-  if (kind === 'line-break' && detail !== 'half') return 'break';
+  if (kind === 'line-break') return 'break';
   if (kind === 'try') return 'try';
   return null;
 }
@@ -408,6 +423,10 @@ export function playCalledCredit(title: string): string {
   return `PLAY CALLED: ${title}`;
 }
 
+/** The events whose detail names their play. */
+const PLAY_NAMED = new Set(['set-play', 'play-breaks-down', 'play-comes-off', 'play-falls-apart', 'coach-call']);
+/** What finishes a play the tackle or the intercept could still be named for (#1819). */
+const ENDS_RUNNING_PLAY = new Set(['play-breaks-down', 'play-comes-off', 'play-falls-apart', 'break-tackle', 'line-break', 'offload', 'kick', 'error', 'drop', 'strip', 'try', 'penalty', 'scrum', 'handover', 'half-time', 'full-time']);
 const ENDS_LIVE_PLAY = new Set(['tackle', 'big-hit', 'set-start', 'handover', 'half-time', 'full-time', 'intercept', 'strip']);
 
 /** Minutes with no score before a side's drought (or a scoreless match) is worth saying; the match is two halves of seven. */
@@ -469,6 +488,8 @@ export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record
       return d === 'half' ? 'line-break:half' : 'line-break';
     case 'dummy-pass':
       return d === 'bite' || d === 'square' ? `dummy-pass:${d}` : 'dummy-pass';
+    case 'play-breaks-down':
+      return e.toSlot !== undefined ? 'play-breaks-down:kick' : 'play-breaks-down';
     case 'lapse':
       return d === 'caught' ? 'lapse:caught' : 'lapse';
     case 'break-tackle':
@@ -611,7 +632,11 @@ export class Commentator {
   private readonly calledPlay: Record<Side, Play | null> = { home: null, away: null };
   private readonly lastCalledPlay: Record<Side, Play | null> = { home: null, away: null };
   /** The coach's play from its launch until the script ends (#825). Not read by the sim. */
-  private livePlay: { side: Side; play: Play; tick: number; credited: boolean } | null = null;
+  private livePlay: { side: Side; play: Play; tick: number; credited: PlayHit | null } | null = null;
+  /** The plays each side brought to the match; null when the sheets aren't known. */
+  private readonly brought: Readonly<Record<Side, readonly string[]>> | null;
+  /** Either side's play from its launch until something ends it, so a tackle or an intercept can name it (#1819). */
+  private runningPlay: { side: Side; play: Play } | null = null;
   /**
    * The match so far: only what the events, the score and the clock after each one
    * say, so a resumed or skipped stretch heard in order leaves the same memory as a
@@ -639,6 +664,7 @@ export class Commentator {
     /** `knockout`: a final (finals lines; golden point is the sim's, not this); `matchMinutes`: its length, for "n to play". */
     opts: { knockout?: boolean; matchMinutes?: number } = {},
   ) {
+    this.brought = sheets ? { home: sheetPlays(sheets.home.plays), away: sheetPlays(sheets.away.plays) } : null;
     this.tryActors = { home: matchSideActors(sheets?.home), away: matchSideActors(sheets?.away) };
     this.knockout = !!opts.knockout;
     this.matchMinutes = opts.matchMinutes ?? 2 * NINES.halfMinutes;
@@ -670,7 +696,7 @@ export class Commentator {
     const feel = this.noteLivePlay(e);
     const out: Said[] = main.text ? [{ text: main.text, important: isImportantKey(main.key, e.detail), ...(main.key.startsWith('counter:') ? { counter: true } : {}), ...(feel.miss ? { playMiss: true } : {}) }] : [];
     for (const text of this.remember(e, score, minute)) out.push({ text, important: true });
-    if (feel.hit) out.push({ text: feel.hit.text, important: true, playHit: feel.hit.how });
+    if (feel.hit) out.push({ text: feel.hit.text, important: true, playHit: feel.hit.how, play: feel.hit.play });
     return out;
   }
 
@@ -693,7 +719,7 @@ export class Commentator {
     if (!lines) return { text: e.text, key };
     const side = e.side;
     const plan = e.kind === 'plan' ? planLabel(e.detail) : undefined;
-    const setPlay = e.kind === 'set-play' || e.kind === 'play-breaks-down' || e.kind === 'coach-call' ? playOfDetail(e.detail) : play.paid;
+    const setPlay = PLAY_NAMED.has(e.kind) ? playOfDetail(e.detail) : play.paid;
     const pairing = e.cardWeekPlay;
     const runner = pairing?.receiver ?? pairing?.spilledBy ?? pairing?.target;
     const f: LineFill = {
@@ -795,32 +821,30 @@ export class Commentator {
   }
 
   /**
-   * The coach's play, once it has been launched (#825). A bust, a clean break or a try
-   * inside the script is "PLAY CALLED". A breakdown is a miss. Anything that ends the
-   * script (a tackle, a turnover, the next set) forgets it. The half's own launch never
-   * arms it. None of this picks a line, so the seed's choices stay put.
+   * The coach's play, once it has been launched (#825). A bust, a break or a try
+   * inside the script is "PLAY CALLED", once each and only as it gets better. A breakdown
+   * or a play that falls apart is a miss. Anything that ends the script (a tackle, a turnover, the next set) forgets
+   * it. The half's own launch never arms it. None of this picks a line, so the seed's choices stay put.
    */
-  private noteLivePlay(e: SimEvent): { hit: { how: PlayHit; text: string } | null; miss: boolean } {
+  private noteLivePlay(e: SimEvent): { hit: { how: PlayHit; text: string; play: string } | null; miss: boolean } {
     if (e.kind === 'set-play') return { hit: null, miss: false };
     const live = this.livePlay;
     if (!live) return { hit: null, miss: false };
-    if (e.tick - live.tick > PLAYS.scriptTicks) {
+    // Once it has come off, the run it opened is still the play's until somebody ends it.
+    if (!live.credited && e.tick - live.tick > PLAYS.scriptTicks) {
       this.livePlay = null;
       return { hit: null, miss: false };
     }
-    const hit = e.side === live.side ? playHitOf(e.kind, e.detail) : null;
+    const hit = e.side === live.side ? playHitOf(e.kind) : null;
     if (hit) {
-      if (live.credited) {
-        if (hit === 'try') this.livePlay = null;
-        return { hit: null, miss: false };
-      }
+      if (live.credited && HIT_RANK[hit] <= HIT_RANK[live.credited]) return { hit: null, miss: false };
       const text = playCalledCredit(playShortTitle(live.play));
       if (hit === 'try') this.livePlay = null;
-      else this.livePlay = { ...live, credited: true };
-      return { hit: { how: hit, text }, miss: false };
+      else this.livePlay = { ...live, credited: hit };
+      return { hit: { how: hit, text, play: live.play.short }, miss: false };
     }
     const theirs = e.side !== undefined && e.side !== live.side;
-    const miss = e.kind === 'play-breaks-down' && e.side === live.side;
+    const miss = (e.kind === 'play-breaks-down' || e.kind === 'play-falls-apart') && e.side === live.side;
     const ends = miss
       || ENDS_LIVE_PLAY.has(e.kind)
       || ((e.kind === 'kick' || e.kind === 'error' || e.kind === 'drop') && e.side === live.side)
@@ -837,7 +861,10 @@ export class Commentator {
    */
   private followPlays(e: SimEvent): { key: string | null; paid: Play | null } {
     const side = e.side;
-    if (e.kind === 'set-start') this.calledPlay.home = this.calledPlay.away = null;
+    if (e.kind === 'set-start') {
+      this.calledPlay.home = this.calledPlay.away = null;
+      this.runningPlay = null;
+    }
     if (!side) return { key: null, paid: null };
     if (e.kind === 'coach-call' && e.detail?.startsWith('set-play:')) {
       const p = playOfDetail(e.detail);
@@ -849,8 +876,18 @@ export class Commentator {
       const p = playOfDetail(e.detail);
       const coach = !!p && !!side && this.calledPlay[side] === p;
       this.calledPlay[side] = null;
-      this.livePlay = coach && side && p ? { side, play: p, tick: e.tick, credited: false } : null;
+      // A half's own play off a scrum is every club's and says nothing when it comes off, so nothing would end it here.
+      const brought = coach || !this.brought || this.brought[side].includes(p?.id ?? '');
+      this.runningPlay = p && brought ? { side, play: p } : null;
+      this.livePlay = coach && side && p ? { side, play: p, tick: e.tick, credited: null } : null;
       return { key: coach ? 'set-play' : 'set-play:half', paid: null };
+    }
+    // A play still running: the tackle or the intercept that ends it is named for it (#1819).
+    const running = this.runningPlay;
+    if (running) {
+      const stops = side !== running.side && (e.kind === 'tackle' || e.kind === 'big-hit' || e.kind === 'intercept');
+      if (stops || ENDS_RUNNING_PLAY.has(e.kind)) this.runningPlay = null;
+      if (stops && e.kind !== 'big-hit' && !(e.kind === 'tackle' && e.detail)) return { key: `${e.kind}:play`, paid: running.play };
     }
     // Not knowing the play (a stretch it never heard), the call's own pay-off line.
     if (e.kind === 'call-paid' && e.detail === 'set-play' && this.lastCalledPlay[side]) return { key: 'call-paid:play', paid: this.lastCalledPlay[side] };

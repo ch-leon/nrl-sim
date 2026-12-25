@@ -51,7 +51,7 @@ describe('League career presentation', () => {
     expect(forecastFor(s)).toBeUndefined();
     s.week = 3; expect(forecastFor(s)).toBe(s.weather);
     expect(nextMatchChip(s)?.label).toContain('Week 3');
-    s.week = 2; expect(playWeekSub(s)).toContain('Week 3');
+    s.week = 2; expect(playWeekSub(s)).toMatch(/^Wk 3: v /);
   });
 
   it('reports the actual knockout winner for a tied score and preserves the decider', () => {
@@ -93,7 +93,7 @@ describe('League career presentation', () => {
   it.each(['initial-choice', 'next-season-choice'] as const)('shows %s without a next match and routes only the live gate to choice', phase => {
     const s = state(); s.competitions!.leagueCareer!.phase = phase; setState(s);
     expect(nextMatchPreview(s)).toBeNull(); expect(nextMatchChip(s)).toBeNull();
-    expect(playWeekSub(s)).toMatch(/Choose/i); expect(seasonWeekLabel(s)).toMatch(/Choose/);
+    expect(playWeekSub(s)).toBe('Before round 1'); expect(seasonWeekLabel(s)).toMatch(/Choose/);
     const choose = vi.fn(); const screen = openFixturesScreen({ onChooseLeague: choose }) as unknown as StubNode;
     const button = screen.querySelector('[data-choose-league]'); expect(button).not.toBeNull();
     button!.click(); expect(choose).toHaveBeenCalledTimes(1);
@@ -192,7 +192,7 @@ describe('admitted League cancellations', () => {
     const f = leagueSeasonView(s)!.next!.fixture; f.status = 'cancelled';
     expect(leagueCareerStateProblem(s)).toBeNull();
     expect(leagueSeasonView(s)!.currentLabel).toBe('No club fixture');
-    expect(playWeekSub(s)).toContain('No club fixture · Week 6:');
+    expect(playWeekSub(s)).toMatch(/^Wk 6: v \S.* · (home|away|neutral)$/);
     expect(playWeekSub(s)).not.toContain('round 1');
     expect(myFixtureRows(s, {}).find(row => row.fixtureId === f.id)?.res).toBe('Cancelled');
   }, 30_000);
@@ -208,7 +208,7 @@ describe('admitted League cancellations', () => {
     const view = leagueSeasonView(s)!;
     expect(view.next?.slot).toBe(6);
     expect(view.currentLabel).toBe('No club fixture');
-    expect(playWeekSub(s)).toContain('No club fixture · Week 6:');
+    expect(playWeekSub(s)).toMatch(/^Wk 6: v \S.* · (home|away|neutral)$/);
     expect(playWeekSub(s)).not.toContain('round 1');
     expect(myFixtureRows(s, {}).find(row => row.fixtureId === f.id)).toMatchObject({ res: 'Pending', tone: 'later' });
     setState(s);

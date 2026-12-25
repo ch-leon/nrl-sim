@@ -30,7 +30,7 @@ export abstract class LivePenalties extends LiveRestarts {
   // A watched runner pauses here. A worker goes straight to the seeded verdict.
   private incident: { prompt: Scuffle; offender: Player; victim: Player; spot: Vec } | null = null;
   private hadScuffle = false;
-  private lift?: { side: Side; set: number };
+  private lift: { side: Side; set: number } | undefined = undefined;
 
   get pendingScuffle(): Scuffle | null { return this.incident?.prompt ?? null; }
 
@@ -108,7 +108,9 @@ export abstract class LivePenalties extends LiveRestarts {
     const a = this.advantage;
     if (!a) return false;
     this.advantage = null;
+    const first = this.events.length;
     this.awardPenalty(a.mark, a.why, a.offender, 'offside', undefined, undefined, true);
+    this.markCalledBack(a.until - PENALTY.advantageTicks, first);
     return true;
   }
 

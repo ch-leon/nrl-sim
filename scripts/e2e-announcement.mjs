@@ -3,7 +3,8 @@
 // Run: CHROMIUM_PATH=/path/to/chrome node scripts/e2e-announcement.mjs
 //   or node scripts/e2e-announcement.mjs --webkit
 import assert from 'node:assert/strict';
-import { chromium, webkit } from 'playwright-core';
+import { chromium } from 'playwright-core';
+import { webkit } from 'playwright-core-webkit';
 import { createServer } from 'vite';
 import { toGrounds } from './e2e-webkit/common.mjs';
 import { confirmStartingLeague, setupStep } from './e2e-webkit/newClub.mjs';

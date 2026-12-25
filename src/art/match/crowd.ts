@@ -25,7 +25,6 @@ export const CROWD_FH = FAN_H / FAN_PX;
 export const CROWD_BASE = 25;
 
 export type CrowdView = 'front' | 'back';
-export const CROWD_VIEWS: readonly CrowdView[] = ['front', 'back'];
 
 /** Frames per look: seated, arms up, one arm up, hands on head, looking up, clapping. */
 export type CrowdFrame = 0 | 1 | 2 | 3 | 4 | 5;

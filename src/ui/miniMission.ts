@@ -53,7 +53,7 @@ export async function loadMiniMission(open: (module: typeof import('./screens/mi
   try {
     module = await import('./screens/miniMission');
   } catch {
-    if (current()) bus.emit('ui:notify', { text:'Couldn’t load mini missions. Check your connection and try again.', kind:'danger' });
+    if (current()) bus.emit('ui:notify', { text:'Couldn’t load your goals. Check your connection and try again.', kind:'danger' });
   } finally {
     offScreen();
     offDialog();
@@ -68,7 +68,18 @@ export function openMiniMission(runKey: string, from?: MiniMissionOrigin): void 
 export function miniMissionCount(v: MiniMissionView, count = v.earned) {
   if (v.choice?.kind === 'junior') return v.deadline;
   if (v.run.terms.kind === 'rivalUnsettled') return !v.earned ? `${count}/1 beside` : `${count-1}/2 at prop`;
-  return `${count}/${v.target}`;
+  return `${count}/${v.target}${v.votes ? ' votes' : ''}`;
+}
+
+const firstName = (name: string) => name.split(' ')[0];
+/** The swap this week's vote asks for: "Beau in for Reece". */
+export function voteSwap(v: MiniMissionView) {
+  const vote = v.votes?.[v.run.used];
+  return vote && `${firstName(vote.reserve.name)} in for ${firstName(vote.starter.name)}`;
+}
+export function episodeLabel(v: MiniMissionView) {
+  const last = v.episodes[v.episodes.length - 1];
+  return last && `Open ${firstName(last.player.name)}’s episode`;
 }
 
 export function lessonProgress(v: MiniMissionView) {
@@ -86,7 +97,7 @@ export function miniMissionTime(v: MiniMissionView) {
 
 export function miniMissionForecast(v: MiniMissionView) {
   if (v.blocked) return `Paused · ${v.blocked}`;
-  if (v.irreversible) return `Play now and the mission ends at ${miniMissionCount(v)}.`;
+  if (v.irreversible) return `Play now and the goal ends at ${miniMissionCount(v)}.`;
   if (v.spendsSpare) return `Stays at ${miniMissionCount(v)} · Uses the last spare ${v.unit === 'league' ? 'game' : 'week'}`;
   if (v.subject?.fitByKickoff) return `Projected ${miniMissionCount(v,v.projected)} · Fit by kickoff`;
   return `Projected ${miniMissionCount(v,v.projected)} after ${v.unit === 'league' ? 'the game' : v.unit}`;
@@ -98,6 +109,10 @@ function shortNext(v: MiniMissionView) {
     const teacher = v.people[1].name.split(' ')[0];
     const step = v.earned ? `Start ${recruit} at prop` : `${recruit} at second row with ${teacher} at prop`;
     return v.blocked ? `Paused · ${step}` : step;
+  }
+  if (v.votes) {
+    if (v.outcome) return `${v.status} · ${episodeLabel(v) ?? 'View log'}`;
+    return v.blocked ? v.next : `${voteSwap(v)}${v.projected > v.earned ? ' · Ready' : ''}`;
   }
   if (v.choice || v.blocked) return v.next;
   if (v.outcome) return `${v.status} · View log`;
@@ -174,7 +189,7 @@ export function miniMissionHome(v: MiniMissionView, from?: MiniMissionOrigin) {
   const {run} = v;
   const key = run.terms.runKey;
   const active = run.phase === 'active';
-  const when = v.unit === 'training' ? `${xpText(v.forgoneXp)} XP forgone` : v.status === 'Final chance' && v.remaining === 1 ? 'Final chance' : miniMissionTime(v);
+  const when = v.unit === 'training' ? `${xpText(v.forgoneXp)} XP forgone` : v.status === 'Final chance' && v.remaining === 1 ? v.votes ? 'Final vote' : 'Final chance' : miniMissionTime(v);
   const label = [v.title, miniMissionCount(v), v.next, v.subject?.position, active && miniMissionTime(v), active && v.deadline].filter(Boolean).join('. ');
   const task = button('', () => { if (task.isConnected) openMiniMission(key, from); }, {class:'nrl-mini-home'});
   task.setAttribute('data-mini-home','');
@@ -197,7 +212,7 @@ export function miniMissionLink(run: MiniMissionProgress, label: string, attr: s
 
 export function miniMissionHistory(s: GameState, from: MiniMissionOrigin): HTMLElement[] {
   const latest = s.miniMissions?.results[0];
-  return latest && !miniMissionPending() ? [miniMissionLink(latest, 'Mini mission log', 'data-mini-history', from)] : [];
+  return latest && !miniMissionPending() ? [miniMissionLink(latest, 'Goal log', 'data-mini-history', from)] : [];
 }
 
 export function miniMissionRows(s: GameState, from: MiniMissionOrigin): HTMLElement[] {
@@ -240,7 +255,7 @@ export function curfewOmissionButton(v: MiniMissionView) {
 export function markMiniMission(node: HTMLElement, id: string, v: MiniMissionView | null, pickingCover = false) {
   if (!v || (pickingCover ? v.cover?.id !== id : !v.people.some(p => p.id === id && p.relevant))) return;
   node.setAttribute('data-mini-marker', id);
-  node.setAttribute('aria-label', `${node.getAttribute('aria-label') ?? node.textContent}. Mini mission · ${v.title}`);
+  node.setAttribute('aria-label', `${node.getAttribute('aria-label') ?? node.textContent}. Goal · ${v.title}`);
 }
 
 export function miniMissionComparison(v: MiniMissionView, from?: MiniMissionOrigin) {

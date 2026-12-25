@@ -94,6 +94,7 @@ export function squadViewSeg(selected: SquadView): HTMLElement {
 
 /** Opens every player with points on one screen. ◂ there goes back to `from`, or to Squad. */
 export function squadPointsButton(from?: SpendOrigin): HTMLButtonElement {
+  ensureSquadStyles(); // Lineup shows it too, and may open before Squad has
   return button('', () => openSpendPointsScreen(from),
     { class: 'nrl-btn-outline nrl-squad-points-filter' });
 }
@@ -277,11 +278,11 @@ function openSquadRoster(view: 'cards' | 'list'): void {
     const out = s.squad.length - fit;
     // Wages sit on the salary cap, not the cash (as Finance says), so the line is the cap used (#1647).
     const cap = capTotals(s.squad, s.capAccount, careerActionClock(s).season);
-    summary.replaceChildren(`${s.squad.length} players · `,
+    summary.replaceChildren(`${s.squad.length} ${s.squad.length === 1 ? 'player' : 'players'} · `,
       el('span', { class: 'nrl-pos', text: `${fit} fit` }),
       ...(out ? [' · ', el('span', { class: 'nrl-squad-out', text: `${out} out` })] : []),
       ` · ${squadCapText(cap.current, cap.cap)}`);
-    sub.title = `${s.squad.length} players: ${fit} fit, ${out} injured or banned · ${squadCapText(cap.current, cap.cap)}. Wages sit on the salary cap, not your cash.`;
+    sub.title = `${s.squad.length} ${s.squad.length === 1 ? 'player' : 'players'}: ${fit} fit, ${out} injured or banned · ${squadCapText(cap.current, cap.cap)}. Wages sit on the salary cap, not your cash.`;
 
     const players = s.squad;
     if (players.length === 0) {
@@ -405,6 +406,12 @@ function ensureSquadStyles(): void {
   document.head.appendChild(style);
 }
 
+/** The List's header with its summary on a line of its own, so it stays readable beside the view switch. */
+const LIST_WRAPPED_HEAD = `  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-head { flex-wrap: wrap; row-gap: 4px; }
+  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-head > .nrl-screen-titles { display: contents; }
+  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-head > .nrl-screen-tools { margin-inline-start: auto; max-width: 100%; }
+  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-sub { order: 1; flex-basis: 100%; display: block; }`;
+
 export const SQUAD_CSS = `
 .nrl-camp-tools { display: flex; align-items: center; gap: 4px; }
 .nrl-camp-tools .nrl-camp { min-height: 44px; max-width: 7rem; padding: 2px 6px; white-space: normal; line-height: 1.1; }
@@ -438,11 +445,7 @@ export const SQUAD_CSS = `
 .nrl-squad-cards .nrl-screen-sub { order: 1; flex-basis: 100%; display: block; }
 .nrl-squad-cards .nrl-screen-head .nrl-btn { min-width: 44px; min-height: 44px; }
 @media (max-width: 900px) {
-  /* Keep the List summary readable when the third view button takes its room. */
-  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-head { flex-wrap: wrap; row-gap: 4px; }
-  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-head > .nrl-screen-titles { display: contents; }
-  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-head > .nrl-screen-tools { margin-inline-start: auto; max-width: 100%; }
-  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-sub { order: 1; flex-basis: 100%; display: block; }
+${LIST_WRAPPED_HEAD}
   html[data-text-size] .nrl-squad-view-word { display: none; }
   html[data-text-size] .nrl-sq .nrl-squad-view > .nrl-btn { padding-inline: 8px; }
   html[data-text-size] .nrl-squad .nrl-screen-head,
@@ -510,5 +513,36 @@ html[data-text-size] .nrl-squad .nrl-squad-list { --nrl-squad-cols: 30px minmax(
   }
   .nrl-squad-list > .nrl-row, .nrl-squad-group { gap: 3px; }
   .nrl-squad-fit { gap: 3px; }
+}
+/* The rail and the notch leave the sheet far narrower than the screen (an iPhone 17e: 556 of 844), so go by
+   the sheet, in rem so Text size counts. The name gets a line of its own (two, if it must) and his chips
+   and notes the one under it; the stats close up and their heads lose the icons, which ran them together. */
+.nrl-squad { container: nrl-squad / inline-size; }
+@container nrl-squad (max-width: 52rem) {
+${LIST_WRAPPED_HEAD}
+}
+@container nrl-squad (max-width: 44rem) {
+  html:root .nrl-squad .nrl-squad-list { --nrl-squad-cols: 28px minmax(3.25rem, 1fr) 1.7rem 3.8rem repeat(4, 1.7rem) 3.3rem 2.7rem; }
+  .nrl-squad .nrl-squad-list > .nrl-row, .nrl-squad .nrl-squad-group { column-gap: 4px; }
+  .nrl-squad .nrl-squad-list > .nrl-row { flex-shrink: 0; padding-block: 2px; }
+  html:root .nrl-squad .nrl-squad-group { letter-spacing: 0; white-space: nowrap; }
+  .nrl-squad .nrl-squad-group > :first-child { display: none; }
+  .nrl-squad .nrl-squad-group > .nrl-squad-group-name { grid-column: 1 / 3; }
+  .nrl-squad .nrl-squad-stat-head > .nrl-skill-icon { display: none; }
+  .nrl-squad .nrl-squad-fit { gap: 3px; }
+  .nrl-squad .nrl-squad-fit, .nrl-squad .nrl-squad-group > .nrl-squad-stat-head + :not(.nrl-squad-stat-head) { padding-left: 4px; }
+  .nrl-squad .nrl-squad-list > .nrl-row > .nrl-row-who { flex-wrap: wrap; align-content: center; gap: 1px 4px; }
+  .nrl-squad .nrl-squad-list > .nrl-row > .nrl-row-who > .nrl-row-name { order: -1; flex: 1 1 100%; min-width: 0; white-space: normal; line-height: 1.15; }
+}
+/* An iPhone SE at Larger, or 568×320: the name needs the room more. His page and Lineup say where he is in the side. */
+@container nrl-squad (max-width: 26.5rem) {
+  html:root .nrl-squad .nrl-squad-list { --nrl-squad-cols: 28px minmax(3.25rem, 1fr) 1.7rem 3.8rem repeat(4, 1.7rem) 3.3rem; }
+  .nrl-squad .nrl-squad-list > .nrl-row > .nrl-squad-inside, .nrl-squad .nrl-squad-group > :last-child { display: none; }
+}
+/* 568×320 above Normal: his face goes too. */
+@container nrl-squad (max-width: 22.5rem) {
+  html:root .nrl-squad .nrl-squad-list { --nrl-squad-cols: minmax(3.25rem, 1fr) 1.7rem 3.8rem repeat(4, 1.7rem) 3.3rem; }
+  .nrl-squad .nrl-squad-list > .nrl-row > .nrl-squad-face { display: none; }
+  .nrl-squad .nrl-squad-group > .nrl-squad-group-name { grid-column: 1 / 2; font-size: 0.75rem; letter-spacing: 0.02em; }
 }
 `;

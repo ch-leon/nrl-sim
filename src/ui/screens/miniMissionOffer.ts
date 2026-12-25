@@ -13,9 +13,10 @@ import { currentMiniMissionPeople, miniMissionGoal, miniMissionView } from '../.
 import type { MiniMissionPreview } from '../../systems/miniMissions/preview';
 import { effectiveRating, LINEUP_SLOTS, playerFit } from '../../systems/lineup';
 import { fmtMoney } from '../../utils/money';
+import { SQUAD_CAP } from '../../config';
 import { button, closeModal, el, onDialogChange } from '../dom';
 import { miniMissionOwner } from '../miniMission';
-import { benchXp, curfewComparison, miniDates, miniHeader, miniPerson } from './miniMissionParts';
+import { benchXp, curfewComparison, miniDates, miniHeader, miniPerson, miniVotes } from './miniMissionParts';
 
 function optionLabel(s: GameState, t: MiniMissionTerms) {
   if (t.kind === 'missedCurfew') {
@@ -41,7 +42,7 @@ function previewPeople(terms: MiniMissionTerms, people: MiniMissionPerson[], pre
     const p = quoted?.before ?? miniMissionRoster(s, terms, i)?.find(p => p.id === who.id);
     const slot = preview?.starters.findIndex(p => p?.id === who.id) ?? -1;
     const current = slot >= 0 ? `Starting at ${LINEUP_SLOTS[slot]}` : preview?.bench.some(p => p.id === who.id) ? 'Bench'
-      : terms.kind === 'rivalUnsettled' && i === 0 ? 'Joining' : preview ? 'Reserve' : undefined;
+      : terms.kind === 'rivalUnsettled' && i === 0 || terms.kind === 'twinTrial' && i === 1 ? 'Joining' : preview ? 'Reserve' : undefined;
     const gear = quoted?.gear?.item.name;
     const after = quoted?.after;
     const change = after && p && after.morale !== p.morale ? `Morale ${p.morale} → ${after.morale}` : undefined;
@@ -88,7 +89,7 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
     const terms = options[index];
     const {title, unit} = MINI_MISSIONS[terms.kind];
     const notice = el('p',{class:'nrl-mini-alert', text:message, attrs:{role:'status'}});
-    const go = preview ? button(terms.kind === 'unhappyTalk' ? 'Start mission' : `Start · ${preview.cost ? fmtMoney(preview.cost) : 'Free'}`, () => {
+    const go = preview ? button(terms.kind === 'unhappyTalk' ? 'Start goal' : `Start · ${preview.cost ? fmtMoney(preview.cost) : 'Free'}`, () => {
       if (!current() || !go?.isConnected) return;
       committing = true;
       const answer = confirmMiniMission(preview);
@@ -117,7 +118,7 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
       ? el('div',{attrs:{'data-mini-teachers':''}},el('h3',{text:`Choose 1 of ${choices.length} starters to teach prop`}),...choices) : null;
     const termsPanel = el('section',{class:'nrl-mini-panel'},
       ...(teachers ? [teachers] : []), el('p',{text:miniMissionGoal(terms,people)}),
-      ...(teachers ? [] : choices), ...previewPeople(terms,people,preview));
+      ...(teachers ? [] : choices), ...(terms.kind === 'tvFeature' ? [] : previewPeople(terms,people,preview)));
     const details = el('section',{class:'nrl-mini-panel'});
     if (preview) {
       const view = miniMissionView(s, { phase:'active', terms, acceptedAt:s.competitions!.calendar!.elapsedIntervals, won:0, used:0, log:[] });
@@ -127,10 +128,18 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
           el('p',{text:'He can come on later. Starting or leaving him out uses a game. Forced absences pause the count.'}));
         details.append(el('h3',{text:`${fmtMoney(preview.cost)} once · ${fmtMoney(preview.balanceAfter)} left`}),
           el('p',{text:`Book the coach · Workhorse I now. Weekly XP ${xpText(weekly)} → ${xpText(paid)}. No bench commitment.`}),
-          el('strong',{class:'nrl-mini-reward',text:`Start mission · Same booking plus Workhorse II on completion. ${xpText(finished)} XP per fit week and +6 Stamina.`}),
+          el('strong',{class:'nrl-mini-reward',text:`Start goal · Same booking plus Workhorse II on completion. ${xpText(finished)} XP per fit week and +6 Stamina.`}),
           el('strong',{attrs:{'data-mini-deadline':''},text:`By Week ${preview.dates[preview.dates.length-1].week} · ${preview.dates.length === 2
             ? 'Both games must count.' : 'One spare game.'} If it ends early he keeps Workhorse I.`}),
           miniDates(s,preview.dates,unit));
+      } else if (view.votes) {
+        termsPanel.append(...miniVotes(s,view.votes));
+        details.append(el('h3',{text:'Follow the votes · No cash cost'}),
+          el('p',{class:'nrl-mini-reward',text:view.reward!}),
+          el('p',{text:'Each voted start is filmed and kept in History. You can veto one, no paperwork.'}),
+          el('p',{text:'If a pick can’t play, his vote waits for the next League game he can.'}),
+          el('strong',{attrs:{'data-mini-deadline':''},text:`By Week ${preview.dates[preview.dates.length-1].week} · A second veto ends it with no payment.`}),
+          el('p',{text:'This replaces the usual one-game TV spot. Go back if you’d rather take that.'}));
       } else if (terms.kind === 'missedCurfew' && preview.cover && preview.curfew) {
         const {slot, starter, reserve, short, fewer} = preview.cover;
         const cover = starter ? `${starter.name} covers ${LINEUP_SLOTS[slot]}.` : `No cover at ${LINEUP_SLOTS[slot]}.`;
@@ -171,13 +180,26 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
           text:`Prop ${effectiveRating(recruit,'prop')} · ${fit}% fit v ${current('prop')}. Second row ${effectiveRating(recruit,'second-row')} v ${current('second-row')}.`}),
           el('p',{text:`${teacher.name} only needs to start beside him once. An early start at prop uses a game. ${recruit.name} keeps ${recruit.position}. If you stop, he stays signed and the fee stays spent.`}));
         details.append(el('h3',{text:`Fee ${fmtMoney(preview.cost)} · ${fmtMoney(preview.balanceAfter)} left`}),
-          ...(preview.cost === invitation.terms.cost ? [] : [el('p',{class:'nrl-mini-alert',text:`Mission fee updated from ${fmtMoney(invitation.terms.cost)}.`})]),
+          ...(preview.cost === invitation.terms.cost ? [] : [el('p',{class:'nrl-mini-alert',text:`Fee updated from ${fmtMoney(invitation.terms.cost)}.`})]),
           el('strong',{attrs:{'data-mini-deal':''},text:`${fmtMoney(deal.salary)}/season through S${deal.endSeason}`}),
           ...(renewal ? [el('p',{text:`Renewal · ${fmtMoney(renewal.salary)}/season S${renewal.startSeason}–${renewal.endSeason}`})] : []),
           ...preview.transfer!.map(row => el('p',{attrs:{'data-mini-cap':String(row.season)},
             text:`Cap S${row.season} · ${fmtMoney(row.before)} → ${fmtMoney(row.used)} of ${fmtMoney(row.cap)}`})),
           el('strong',{attrs:{'data-mini-deadline':''},text:`By Week ${preview.dates[preview.dates.length-1].week} · ${preview.dates.length === 3
             ? 'Only three games left. He must start all three.' : 'A second missed start ends it.'}`}),
+          miniDates(s,preview.dates,unit));
+      } else if (terms.kind === 'twinTrial' && preview.signing) {
+        const {salary,squad,committed} = preview.signing;
+        const [brother,twin] = people;
+        termsPanel.prepend(el('strong',{class:'nrl-mini-reward',text:view.reward!}));
+        termsPanel.append(el('p',{text:'Leave one out, lose him to injury or sell him, and the boost goes quiet.'}));
+        details.append(el('h3',{text:`Fee ${fmtMoney(preview.cost)} · ${fmtMoney(preview.balanceAfter)} left`}),
+          ...(preview.cost === invitation.terms.cost ? [] : [el('p',{class:'nrl-mini-alert',text:`Signing fee updated from ${fmtMoney(invitation.terms.cost)}.`})]),
+          el('strong',{attrs:{'data-mini-deal':''},text:`${fmtMoney(salary)} for the rest of the season · Squad ${squad} of ${SQUAD_CAP}`}),
+          el('p',{attrs:{'data-mini-cap':''},text:`Cap ${fmtMoney(committed)} → ${fmtMoney(preview.committed)} of ${fmtMoney(preview.cap)}`}),
+          el('strong',{attrs:{'data-mini-deadline':''},text:`By Week ${preview.dates[preview.dates.length-1].week} · ${preview.dates.length === 2
+            ? 'Only two games left. They must start both.' : 'One spare game.'} Forced absences pause it.`}),
+          el('p',{text:`If it doesn’t come off, ${twin.name} stays signed and the fee stays spent. ${brother.name} will hear about it at home.`}),
           miniDates(s,preview.dates,unit));
       } else if (terms.kind === 'unhappyTalk') {
         const [kid,starter] = preview.people;

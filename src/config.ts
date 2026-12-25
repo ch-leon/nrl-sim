@@ -115,6 +115,38 @@ export const MORALE = {
   EXPIRING_PENALTY: -1,
 } as const;
 
+/** What moves a renewal's signing-on fee off the usual rate (systems/renewalReasons.ts), as shares of that fee. */
+export const RENEWAL_REASONS = {
+  MIN: -0.3, MAX: 0.4,         // all the reasons together stay between these
+  MORALE: 0.15,                // at MORALE_SPAN points from neutral: cheaper when happy, dearer when not
+  MORALE_SPAN: 30,
+  MORALE_MIN: 0.03,            // under this he says nothing about it
+  REGULAR: -0.1,               // started at least REGULAR_SHARE of the games he was fit for
+  REGULAR_SHARE: 0.6,
+  FORGOTTEN: 0.15,             // one of the best 13, picked for under FORGOTTEN_SHARE of them
+  FORGOTTEN_SHARE: 0.4,
+  MIN_GAMES: 5,                // too early in the season to have a view before this many
+  PROMISE_KEPT: -0.1, PROMISE_BROKEN: 0.15, // Give me three games (#1777)
+  LONG_SERVICE: -0.05, LONG_SEASONS: 3,
+  TITLE: -0.05,                // a premiership since he joined
+  LOYAL: -0.1, LOYAL_SHARE: 20, // attitude: how many players in 100 have it
+  MONEY: 0.1, MONEY_SHARE: 20,
+} as const;
+
+/** A Big Three club's bid for one of your stars (#1872, systems/starBid.ts). At most one a season. */
+export const STAR_BID = {
+  TOP: 2,                      // a strong year: this high on the top league's ladder, or its grand final
+  BEST: 5,                     // he is one of the club's best this many
+  MAX_AGE: 30,
+  WEEKS: 5,                    // the bid can start in this many weeks from halfway, then keeps trying as long again
+  ANSWER_WEEKS: 2,
+  FEE: 2,                      // the fee, in years of his market pay; an ordinary sale brings 0.6
+  RAISE: 0.25,                 // what matching the bid adds to his usual ask
+  SEASONS: 2,                  // the new deal when you match
+  RISK: 0.45, RISK_MIN: 0.15, RISK_MAX: 0.85, // the chance he goes after a no, moved by his own reasons
+  MAX_CUTS: 4,                 // players the bidder may release to fit him
+} as const;
+
 /** Random events deck (GitHub #75, systems/events.ts). With a 2-week gap and a
  *  40% weekly chance after it, a card turns up about every 3.5 weeks. */
 export const EVENTS = {
@@ -164,7 +196,6 @@ export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
 export const DEFAULT_DIFFICULTY: Difficulty = 'normal';
 
 export interface DifficultyMultipliers {
-  startingMoney: number;
   wages: number;
   injuryRate: number;
   /**
@@ -175,20 +206,16 @@ export interface DifficultyMultipliers {
   rivalEdge: number;
   /** Rating points added to the starting squad's targets (new games only). */
   startRating: number;
-  /** × ECON.OVERHEAD_WEEKLY in the legacy running-cost estimate. */
-  overhead: number;
   /**
    * × Classic finals payouts and board grant quotes (board.ts).
    */
   prize: number;
-  /** Legacy gate multiplier. League venue payments use matchCashQuote. */
-  gate: number;
 }
 
 export const DIFFICULTY: Record<Difficulty, DifficultyMultipliers> = {
-  easy: { startingMoney: 1.5, wages: 0.9, injuryRate: 0.7, rivalEdge: -2, startRating: 4, overhead: 0.8, prize: 0.85, gate: 0.96 },
-  normal: { startingMoney: 1, wages: 1, injuryRate: 1, rivalEdge: 0, startRating: 0, overhead: 1, prize: 1, gate: 1 },
-  hard: { startingMoney: 0.75, wages: 1.15, injuryRate: 1.4, rivalEdge: 0.5, startRating: -4, overhead: 1.2, prize: 1.2, gate: 1 },
+  easy: { wages: 0.9, injuryRate: 0.7, rivalEdge: -2, startRating: 4, prize: 0.85 },
+  normal: { wages: 1, injuryRate: 1, rivalEdge: 0, startRating: 0, prize: 1 },
+  hard: { wages: 1.15, injuryRate: 1.4, rivalEdge: 0.5, startRating: -4, prize: 1.2 },
 };
 
 /** Whole dollars after a difficulty factor. ×1 leaves an integer amount unchanged. */

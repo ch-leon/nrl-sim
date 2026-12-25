@@ -16,7 +16,7 @@ and carry the same `app_env`, `platform` and `app_build`. Filter Error Tracking 
 | Dev web, https://nrl-sim-dev.pages.dev | `dev` | yes: the tester build, where reports are verified first |
 | github.io play-test | `pages` | yes, unchanged (same guard as its events) |
 | Play Store app | `android-play` | the JavaScript in the WebView, as for events; not yet verified there (see "Not covered") |
-| Local work, `npm run dev`, vitest, CI, the match lab, Labs, `?e2e`, automated browsers, Do Not Track / GPC, a build with no or a non-public token | — | nothing: no SDK fetch, no request |
+| A player who has not answered, or said no to, "Share your play stats?" (#455), local work, `npm run dev`, vitest, CI, the match lab, Labs, `?e2e`, automated browsers, Do Not Track / GPC, a build with no or a non-public token | — | nothing: no SDK fetch, no request |
 
 Alerts: one PostHog issue per stable fingerprint. For production, alert on new issues and spikes
 with `app_env = prod` (and `android-play` once verified) and send repeat low-severity issues to
@@ -27,6 +27,8 @@ without notifying on every event. Use `app_build` and `platform` to compare rele
 
 - The guard (`src/analytics/config.ts`) is the same as for the events; nothing new can turn
   reporting on.
+- Nothing starts until the player says yes to sharing play stats (#455). A failure met before the
+  answer is never sent, so a new player's first title screen is not covered.
 - Once the title screen is up, `startErrorReporting()` fetches the SDK chunk when the page goes
   idle, so errors and handled failures on the title and slot screens arrive before a career is
   chosen. No curated event goes before the title is done: `startAnalytics()` then reads the guard
@@ -69,7 +71,7 @@ per page in all. A tester whose storage is full sends one `save_write_quota`, no
 
 Open the build with `?analytics-probe=handled`, for example
 `https://nrl-sim-dev.pages.dev/?analytics-probe=handled`, in a normal browser (no Do Not Track or
-GPC, Labs off, not automated). Once the title is up and the page idles, it sends one handled report
+GPC, Labs off, not automated) and choose **Share stats** when the title asks (#455). Once the title is up and the page idles, it sends one handled report
 `probe_synthetic_probe`, tagged with that build's `app_env` and `app_build`. The flag passes no
 guard: on a page where analytics is off it does nothing. There is no unhandled probe; to check the
 #548 path, throw from the browser console on the title, e.g.

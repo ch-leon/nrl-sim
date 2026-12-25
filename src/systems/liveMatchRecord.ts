@@ -19,6 +19,7 @@ import { careerReplacedInSlot, getActiveSlot } from '../core/save';
 import { browserStorage, careerNamespace, inCareerNamespace, type StorageLike } from '../core/storage/local';
 import { canWriteSlot } from '../core/storage/writerSession';
 import { liveMatchKey } from '../core/storageKeys';
+import { saveJson } from '../core/storage/saveJson';
 import { TICK_S } from '../match/core/engine';
 import { callIsKickoff, isCoachCall, isSpecialsHold } from '../match/league/calls';
 import { isSpecialId } from '../data/specials';
@@ -131,6 +132,7 @@ function isRosterEntry(x: unknown): boolean {
     && (x.injuryRisk === undefined || numberIn(x.injuryRisk, 0))
     && (x.startingEnergy === undefined || numberIn(x.startingEnergy, 0, 1))
     && (x.morale === undefined || numberIn(x.morale, 1, 100))
+    && (x.boost === undefined || numberIn(x.boost, 1, 100))
     && (x.stats === undefined || object(x.stats)
       && ['speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'].every(k => numberIn((x.stats as Record<string, unknown>)[k], 1, 100)))
     && (x.traits === undefined || Array.isArray(x.traits) && x.traits.every(t =>
@@ -253,7 +255,7 @@ export function writeLiveMatch(r: LiveMatchRecord, slot: number = getActiveSlot(
   try {
     const s = store();
     if (!s) return false;
-    s.setItem(liveMatchKey(slot), JSON.stringify(optionalControls(r)));
+    s.setItem(liveMatchKey(slot), saveJson(optionalControls(r)));
     return true;
   } catch {
     // Storage full or blocked: the match can still be played, just not resumed.

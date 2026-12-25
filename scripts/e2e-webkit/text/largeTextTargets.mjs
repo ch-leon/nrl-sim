@@ -14,10 +14,14 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
  *   - #415, #420: on the player page no line is cut short, each column fits or scrolls,
  *     the potential line can be scrolled into view, ◂ back and the
  *     deals are tappable; after a renewal the greyed Renew carries no price;
+ *   - #1809: at Larger text, a non-starter's whole contract reads by scrolling, and his deals take a tap;
+ *   - #1859: at Normal text too, with as much room for it on an iPhone Air or Pro Max as at 844×390;
  *   - #422: every pitch and bench tile on Lineup is tapped over a 44px band (a tap 21px
  *     above, below and either side of its middle still lands on it), with no page scroll;
  *   - #418: the decisions chip's Review is tapped over the chip's 44px height, and the
  *     chip is clear of the board chip and the dock;
+ *   - the 24 Dec 2026 emulator play-test: SEASON's segments, the ladder's first clubs, Recruit's two-row
+ *     header, Contracts, Coach calls, CLUB's tiles and the resource strip (league-sheet, words-whole);
  *   - #1379: "The board wants" atop SEASON ▸ Ladder: 44px goal rows, words whole, the
  *     detail opening and closing in place.
  * The text size goes on the root the way Settings puts it there (textSize.ts
@@ -33,11 +37,19 @@ const HEADER_SCREENS = ['squad', 'lineup', 'recruit', 'build', 'contracts', 'his
  * Problems with each `sel` as a finger finds it: on screen and out of the unsafe bands,
  * what a tap at its middle hits, and (`band`) what taps 21px above, below and to each side
  * of the middle hit too, which a 44px hit area round the middle takes. Each is scrolled
- * into view inside its own panel first. Runs in the page.
+ * into view inside its own panel first. Runs in the page. A `band` check first lets the
+ * sheet finish sliding in: partway, a card at a fraction of a pixel gives its edge to its
+ * neighbour, and a slow runner can still be there after a fixed wait.
  */
 function targetProblems(page, sel, safe, band = true) {
-  return page.evaluate(([sel, safe, band]) => {
+  return page.evaluate(async ([sel, safe, band]) => {
     const out = [];
+    if (band) {
+      const all = [...document.querySelectorAll(sel)];
+      await Promise.all(document.getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity && all.some((e) => a.effect?.target?.contains(e)))
+        .map((a) => a.finished.catch(() => {})));
+    }
     const els = [...document.querySelectorAll(sel)].filter((e) => e.getBoundingClientRect().width > 0);
     if (!els.length) return [`${sel} not shown`];
     for (const e of els) {
@@ -49,7 +61,10 @@ function targetProblems(page, sel, safe, band = true) {
         continue;
       }
       const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
-      const pts = band ? [[0, 0], [0, -21], [0, 21], [-21, 0], [21, 0]] : [[0, 0]];
+      // A hair inside 21px: WebKit gives a tap to a touching neighbour from 1px before the shared edge, so on a
+      // target exactly 44px tall ±21 is a tie that a card at a fraction of a pixel can lose. 43.9px still fails.
+      const reach = 20.98;
+      const pts = band ? [[0, 0], [0, -reach], [0, reach], [-reach, 0], [reach, 0]] : [[0, 0]];
       const miss = pts.filter(([dx, dy]) => { const h = document.elementFromPoint(cx + dx, cy + dy); return !h || !e.contains(h); });
       if (miss.length) {
         out.push(`${name} ${Math.round(r.width)}×${Math.round(r.height)}: taps at ${miss.map(([dx, dy]) => `${dx},${dy} hit ${document.elementFromPoint(cx + dx, cy + dy)?.className || '?'}`).join('; ')}`);
@@ -305,7 +320,7 @@ export async function runLargeTextTargets(browser) {
             if (c.scrollHeight > c.clientHeight + 1 && oy !== 'auto' && oy !== 'scroll') out.push(`${c.className}: ${c.scrollHeight - c.clientHeight}px cut off, no scroll`);
           }
           const potential = document.querySelector('[data-potential]');
-          if (!potential || !/^Potential: ★*(?:½)?$/.test(potential.textContent)) {
+          if (!potential || !/^Potential: ★*½?(?: to ★*½? · .+)?$/.test(potential.textContent)) {
             out.push('missing plain Potential star line');
           } else {
             potential.scrollIntoView({ block: 'nearest' });
@@ -325,17 +340,18 @@ export async function runLargeTextTargets(browser) {
           const selector = '[data-player-page] .nrl-player-why .nrl-attn';
           const reasons = await page.locator(selector).allTextContents();
           if (reasons.length !== 2 || !reasons.some((reason) => reason.startsWith('Roles: starters only')) ||
-              !reasons.some((reason) => reason.startsWith('Renew: A renewal can be queued in season '))) {
+              !reasons.some((reason) => reason.startsWith('Renew: He can sign a new deal in season '))) {
             out.push(`expected the reserve and renewal explanations, got ${JSON.stringify(reasons)}`);
           }
           out.push(...await targetProblems(page, selector, safe, false));
           if (!(await page.locator('[data-player-action="release"]').isEnabled())) out.push('Release should be available');
         }
         out.push(...await targetProblems(page, '[data-player-page] :is(.nrl-back, [data-player-tab], [data-player-action])', safe, false));
-        // #420: renew him (to a full-length deal); the greyed Renew then carries no price.
+        // #420: sign him for a season; the greyed Renew then carries no price.
         const renew = page.locator('[data-player-action="renew"]');
         if (await renew.isEnabled()) {
           await renew.tap();
+          await page.locator('[data-renewal-confirm]').tap();
           await page.waitForTimeout(200);
         }
         const label = (await renew.textContent()).trim();
@@ -344,6 +360,76 @@ export async function runLargeTextTargets(browser) {
         rec.notes.push(`greyed Renew reads "${label}"`);
         await page.locator('[data-player-page] .nrl-back').tap();
         await clearToasts();
+        return out;
+      });
+      // #1809: the Deal tab of a man outside the nine, his renewal open and shut. Every line of his contract is read
+      // by scrolling, and Release asks its second question where the first tap was. The iPhone Air and Pro Max
+      // sizes are here too: just over 400px tall, where the header used to squeeze the contract out.
+      // #1859: at Normal text only the tab scrolls, so those two must give it the room 844×390 does, a long name or not.
+      if (W === 844 ? size !== 'large' : W === 667 && size === 'larger') await step('deal-non-starter', async (rec) => {
+        await home();
+        const { id, name: own } = await page.evaluate(() => {
+          const s = window.__nrlState();
+          s.money = 100_000;
+          const { id, name } = s.squad.find((p) => !s.lineup.starters.includes(p.id));
+          return { id, name };
+        });
+        const names = size === 'normal' ? [own, 'Bartholomew Featherstone'] : [own];
+        const roomAt = {}; // Normal text: the room at 844×390, the first size, by name and renewal.
+        const at = (w, h, insets) => page.evaluate((s) => {
+          for (const [k, v] of Object.entries(s)) document.documentElement.style.setProperty(`--nrl-safe-${k}`, `${v}px`);
+        }, insets).then(() => page.setViewportSize({ width: w, height: h }));
+        const out = [];
+        const sizes = [[W, H, safe], ...(W === 844 ? [[912, 420, { l: 68, t: 0, r: 68, b: 20 }], [956, 440, { l: 62, t: 0, r: 62, b: 20 }]] : [])];
+        try {
+          for (const [w, h, insets] of sizes) for (const name of names) for (const renewal of ['open', 'shut']) {
+            await at(w, h, insets);
+            await page.evaluate(([id, name, seasons]) => {
+              const s = window.__nrlState();
+              Object.assign(s.squad.find((p) => p.id === id), { name, deal: { salary: 13_300, startSeason: s.season, endSeason: s.season + seasons } });
+            }, [id, name, renewal === 'shut' ? 2 : 0]);
+            await openNav(page, 'squad');
+            await page.locator(`[data-player-open="${id}"] .nrl-row-name`).tap();
+            await page.locator('[data-player-tab="deal"]').tap();
+            await page.waitForTimeout(150);
+            const what = `${w}x${h}, ${name === own ? '' : 'long name, '}renewal ${renewal}`;
+            const { cut: lines, room } = await page.evaluate(() => {
+              const sheet = document.querySelector('.nrl-player'), panel = sheet.querySelector('.nrl-player-panel');
+              const cut = [];
+              const room = Math.min(sheet.clientHeight, getComputedStyle(sheet).overflowY === 'auto' ? Infinity : panel.clientHeight);
+              for (const line of sheet.querySelectorAll('.nrl-player-contract-ends, .nrl-player-deal, .nrl-player-why > div')) {
+                line.scrollIntoView({ block: 'center' });
+                const r = line.getBoundingClientRect(), p = panel.getBoundingClientRect(), s = sheet.getBoundingClientRect();
+                const inPanel = panel.contains(line);
+                const top = Math.max(s.top, inPanel ? p.top : 0), bottom = Math.min(s.bottom, inPanel ? p.bottom : innerHeight);
+                const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+                if (r.top < top - 1 || r.bottom > bottom + 1 || !line.contains(hit)) cut.push(`"${line.textContent.slice(0, 30)}" cannot be read whole`);
+              }
+              return { cut, room };
+            });
+            out.push(...lines.map((p) => `${what}: ${p}`));
+            // A scroller under two lines tall is no way to read it, even when each line can be reached.
+            const want = size === 'normal' ? (roomAt[`${name} ${renewal}`] ??= room) : 100;
+            if (room < want) out.push(`${what}: only ${room}px to read the contract in, want ${want}`);
+            out.push(...(await targetProblems(page, '[data-player-action]', insets, false)).map((p) => `${what}: ${p}`));
+            const renew = await page.locator('[data-player-action="renew"]').isEnabled();
+            if (renew !== (renewal === 'open')) out.push(`${what}: Renew is ${renew ? 'open' : 'shut'}`);
+            await page.screenshot({ path: join(OUT, `${size}-deal-non-starter-${w}x${h}-${name === own ? '' : 'long-'}${renewal}.png`) });
+            const release = page.locator('[data-player-action="release"]');
+            await release.tap();
+            const asked = await release.evaluate((b) => {
+              const r = b.getBoundingClientRect();
+              return /Really release/.test(b.textContent) && b.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2));
+            });
+            if (!asked) out.push(`${what}: Release moved from under its second tap`);
+            await page.locator('[data-player-page] .nrl-back').tap();
+            await home();
+          }
+        } finally {
+          await at(W, H, safe);
+          await page.evaluate(([id, name]) => { window.__nrlState().squad.find((p) => p.id === id).name = name; }, [id, own]);
+        }
+        rec.notes.push(sizes.map(([w, h]) => `${w}x${h}`).join(', '));
         return out;
       });
       // #422: every card on the Squad pitch (the Lineup, SuperCOOKED 30) over a 44px band, the first-visit hint up and then gone.
@@ -419,6 +505,60 @@ export async function runLargeTextTargets(browser) {
         rec.notes.push(`block ${closed.size} closed, ${opened.size} open; ${await page.locator(`${block} .nrl-board-goal`).count()} goals`);
         return out;
       });
+      // The emulator play-test, 24 Dec 2026: SEASON's segments clear of the next-opponent card (it sat on History
+      // and took its tap), and the ladder's clubs on show before a scroll.
+      await step('league-sheet', async (rec) => {
+        await home();
+        await openNav(page, 'ladder');
+        // The board's block (board-wants, above) stays open between visits: close it, for the ladder's room.
+        const board = page.locator('[data-league-chip="board"]');
+        if (await board.getAttribute('aria-expanded') === 'true') await board.tap();
+        await page.waitForTimeout(250);
+        const out = await targetProblems(page, '.nrl-league [data-dock-seg]', safe, false);
+        const clubs = await page.evaluate(() => {
+          const col = document.querySelector('.nrl-league-ladder');
+          col.scrollTop = 0;
+          const foot = Math.min(col.getBoundingClientRect().bottom, document.querySelector('.nrl-league').getBoundingClientRect().bottom);
+          return [...document.querySelectorAll('.nrl-ladder-table tbody tr')].filter((r) => r.getBoundingClientRect().bottom <= foot + 1).length;
+        });
+        const want = H < 340 ? 2 : 3;
+        if (clubs < want) out.push(`${clubs} whole clubs on the ladder (want ${want})`);
+        rec.notes.push(`${clubs} whole clubs`);
+        await page.screenshot({ path: join(OUT, `league-${size}.png`) });
+        return out;
+      });
+      // The same play-test: Recruit's filters in two rows (568 wide wraps still), Contracts' buttons and
+      // CLUB's tiles with their words whole, and Coach calls' back button clear of its title.
+      await step('words-whole', async (rec) => {
+        const out = [];
+        /** Each `sel` whose text runs out of the box it is drawn in. */
+        const cut = (sel) => page.locator(sel).evaluateAll((els) => els.filter((e) => e.getClientRects().length).flatMap((e) => {
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          const t = range.getBoundingClientRect(), r = (e.closest('.nrl-btn') ?? e).getBoundingClientRect();
+          return t.left < r.left - 0.5 || t.right > r.right + 0.5 ? [`"${e.textContent.trim()}" is cut (${Math.round(t.width)} in ${Math.round(r.width)}px)`] : [];
+        }));
+        await home();
+        await openNav(page, 'recruit');
+        await page.waitForTimeout(250);
+        const head = await page.locator('.nrl-recruit-head').evaluate((e) => e.getBoundingClientRect().height);
+        rec.notes.push(`Recruit's header ${Math.round(head)}px`);
+        if (W > 600 && head > 104) out.push(`Recruit's header is ${Math.round(head)}px, over two rows`);
+        await home();
+        await openNav(page, 'contracts');
+        await page.waitForTimeout(250);
+        out.push(...await cut('.nrl-contract-actions .nrl-btn'));
+        await home();
+        await openNav(page, 'calls');
+        await page.waitForTimeout(250);
+        out.push(...await cut('.nrl-calls .nrl-back'));
+        await home();
+        await openNav(page, 'office');
+        await page.waitForTimeout(250);
+        out.push(...await cut('.nrl-nav-sheet .nrl-office-name'));
+        await page.locator('.nrl-nav [data-nav-more]').tap();
+        return out;
+      });
       // #418, #1378: with a card due, the grounds have no chip; the ✉ is the red pill beside ⚙ and
       // PLAY WEEK reads ANSWER 1 FIRST. Both take a tap and keep their words whole at large text.
       await step('decisions-due', async (rec) => {
@@ -431,6 +571,9 @@ export async function runLargeTextTargets(browser) {
         const out = await topRightProblems(page);
         out.push(...await targetProblems(page, '[data-nav-inbox]', safe, false)); // a 32px chip padded to 44 by ::after, like ⚙
         out.push(...await targetProblems(page, red, safe));
+        // The money and the currencies stay on one line beside the red pill (568 wide has no room for it at Larger).
+        const lines = await page.locator('.nrl-resource-slot:not([hidden])').evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
+        if (W > 600 && lines > 1) out.push(`the resource strip is on ${lines} lines`);
         const label = await page.locator(`${red} .nrl-dock-advance-label`).evaluate((e) => ({ text: e.textContent.trim(), clipped: e.scrollWidth > e.clientWidth + 1 }));
         if (label.clipped) out.push(`"${label.text}" is cut off`);
         if (await page.locator('.nrl-hub-chips, [data-decisions-chip]').count()) out.push('a chip is mounted on the grounds');

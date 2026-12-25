@@ -142,6 +142,34 @@ const RIVAL_CSS = `
   .nrl-rival-head h2 { flex-basis: 8rem; font-size: 1rem; }
 }
 .nrl-rival-squad > .nrl-lineup-body { flex: 1 1 auto; }
+/* Beside the rail and a notch the sheet is that narrow on every phone, so go by the sheet, as Lineup does: a starter's
+   name was cut to its first letter ("M…"). The lane labels and the wide switch give the cards and the lines their room. */
+.nrl-rival-squad { container: nrl-rival / inline-size; }
+@container nrl-rival (max-width: 48rem) {
+  .nrl-rival-view-word { display: none; }
+  .nrl-rival-view > .nrl-btn { min-width: 44px; padding: 0 8px; font-size: 1rem; }
+  .nrl-rival-head h2 { flex-basis: 8rem; font-size: 1rem; }
+  .nrl-rival-squad > .nrl-lineup-body { grid-template-columns: minmax(0, 1fr) clamp(8rem, 29cqw, 10rem); gap: 6px; }
+  .nrl-rival-squad .nrl-pitch-lane-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nrl-rival-squad .nrl-pitch-cards { gap: 4px; }
+  .nrl-rival-squad .nrl-pcard-body { padding-inline: 5px; }
+  .nrl-rival-squad .nrl-pcard .nrl-pcard-body > .nrl-pcard-name { white-space: normal; padding-right: 8px; letter-spacing: 0; }
+  .nrl-rival-squad .nrl-pcard-foot { flex-wrap: wrap; gap: 0 4px; }
+  .nrl-rival-squad .nrl-lineup-side > .nrl-seg > .nrl-btn { flex: 1 1 auto; padding: 0 3px; font-size: 0.8125rem; letter-spacing: 0; }
+}
+/* Larger text, or a small phone: three cards a lane have no room for a face as well. */
+@container nrl-rival (max-width: 30.5rem) {
+  .nrl-rival-squad .nrl-pcard-face { display: none; }
+  /* The club's name over its lines and the buttons: beside them it broke mid-word. */
+  .nrl-rival-head { flex-wrap: wrap; row-gap: 2px; padding-right: 0; }
+  .nrl-rival-head h2 { flex: 1 1 100%; min-height: 36px; padding-right: 48px; align-content: center; }
+  .nrl-rival-lines { flex-basis: 10rem; }
+}
+@container nrl-rival (max-width: 24rem) {
+  .nrl-rival-lines { flex-basis: 100%; }
+  .nrl-rival-squad > .nrl-lineup-body { min-height: 120px; }
+}
+@media (max-height: 340px) { .nrl-rival-squad { overflow-y: auto; overscroll-behavior: contain; } }
 /* Read-only: a card is only a way to his page, with no ring or dimming from a swap. */
 .nrl-rival-squad .nrl-pcard[data-out] { opacity: 0.7; }
 /* 956×330: the club's lines tighter so five rows show. */

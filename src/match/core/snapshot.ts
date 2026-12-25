@@ -101,6 +101,9 @@ export interface PlayerSnap {
   /** Unit heading x component: faces screen-left or -right from this. */
   headX: number;
   headY?: number;
+  /** The heading eased for the picture (look.ts), so he doesn't twitch on the spot. Presentation only; the view faces him along it when it is there. */
+  lookX?: number;
+  lookY?: number;
   /** Ground speed m/s. */
   speed: number;
   /** Metres run so far (#630): the view takes the stride from it, so feet advance with distance. Presentation only; the sim never reads it back. */
@@ -163,7 +166,7 @@ export interface BallFlightSnap {
   spill?: { player: ContactPlayer; x: number; y: number; headX: number; headY: number; contested: boolean };
   receiver?: ContactPlayer;
   /** Written only for an actual pass launch, never used by match decisions. */
-  source?: { player: ContactPlayer; headX: number; headY: number; speed: number; odometer: number; legs: number; blown: boolean };
+  source?: { player: ContactPlayer; headX: number; headY: number; lookX?: number; lookY?: number; speed: number; odometer: number; legs: number; blown: boolean };
 }
 
 export interface BallSnap {
@@ -180,6 +183,9 @@ export interface BallSnap {
 export const BOMB_PLANT_TICKS = 4;
 export const BOMB_TAKEOFF_LEAD = 3;
 export const BOMB_RECOVERY_TICKS = 5;
+
+/** What a view reads a man's facing from: his eased look, or the plain heading. */
+export type HeadingSnap = Pick<PlayerSnap, 'headX' | 'headY' | 'lookX' | 'lookY'>;
 
 export type PlantedPlayer = ContactPlayer & {
   x: number; y: number;
@@ -249,6 +255,8 @@ export interface SimEvent {
   /** Resolved at the contest or actual catch, before a substitute can take the slot. */
   missionPlay?: import('../../sim/events').MissionPlay;
   cardWeekPlay?: import('../league/cardWeekPlay').CardWeekPlay;
+  /** Who an offload was thrown to, on a side with a mission to film. Evidence only; the sim never reads it. */
+  receiverId?: string;
   tick: number;
   kind: string;
   /** Commentary line. */
@@ -261,10 +269,12 @@ export interface SimEvent {
   trait?: string;
   /** Flavour of the kind (a kick's type: long, bomb, grubber, chip, cross-field). */
   detail?: string;
-  /** The receiver's slot, when a cut-out names the man it was thrown to (N15.4). The view draws the line; the sim does not read it. */
+  /** The receiver's slot, when a cut-out names the man it was thrown to (N15.4), or their man's when a botched kick play goes to him (#1818). For the view and the commentary; the sim does not read it. */
   toSlot?: number;
   /** A penalty called back to the original mark after advantage. */
   recalled?: true;
+  /** On the whistle that calls play back (a scrum, a penalty or the end of the half), when a side has a mission to film: the tick the advantage began. Evidence only; the sim never reads it. */
+  calledBackFrom?: number;
   /** Read-only animation context for this contact outcome. */
   contact?: ContactSnap;
   /** The two actual players in a one-on-one result, for match presentation. */

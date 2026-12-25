@@ -8,7 +8,7 @@ import { callerCEnabled, commentaryMode, setCommentaryMode, devSettingsBuildOn, 
 import { DEFAULT_FIELD_LENGTH, FIELD_LENGTHS, isFieldLength, type FieldLength } from './fieldLength';
 import { applyFieldLength, resetFieldSelection } from './fieldSelection';
 import { withCareerSwitch } from './coordinateSwitch';
-import { currentProbe, enterTestCareer, returnToNormalCareer, transitionRefusal } from './devCareer';
+import { currentProbe, enterTestCareer, returnToNormalCareer, transitionRefusal, type SwitchResult } from './devCareer';
 import { syncDevMarker } from './marker';
 import { COMMERCIAL_AVAILABLE } from '../commercial/flags';
 import { applyPrologueMode, prologueModeModel, prologueModeOn, resetPrologueAndPurchase } from './prologueMode';
@@ -45,6 +45,12 @@ export function overridesModel(on: (id: string) => boolean) {
     on: on(CSS_PIXELS),
     smallPrint: 'Reload the page to apply it.',
   }];
+}
+
+/** The rough short Roguelite run: a playtest career of its own, so it takes the same way in and out. */
+export function shortRunModel(wait: string | null) {
+  return { action: 'short-run' as const, label: 'Play the short run', wait,
+    note: 'Rough and unfinished: nine matches, three lives and one stop between matches. Your career is saved and put away untouched until you leave the run.' };
 }
 
 /** The playtest career's block (#519): its button, what it does, and why it must wait (null when it needn't). */
@@ -160,6 +166,30 @@ function prologueSection(): HTMLElement | null {
   return section('nrl-dev-prologue', model.title, row, el('small', { text: model.reset.note }), reset, status);
 }
 
+/** A career switch: one button, then a confirm. Refused, with the reason, mid-match. */
+function switchRow(model: { action: string; label: string; wait: string | null }, confirm: string, run: () => SwitchResult): [HTMLElement, HTMLElement] {
+  const status = el('small', { class: 'nrl-dev-wait', attrs: { role: 'status', 'aria-live': 'polite' } });
+  const row = el('div', { class: 'nrl-dev-row' });
+  const idle = (): void => {
+    const act = button(model.label, ask, { class: `nrl-dev-${model.action}` });
+    act.setAttribute('data-dev-action', model.action);
+    if (model.wait) { act.disabled = true; status.id = model.action === 'short-run' ? 'nrl-dev-why-run' : 'nrl-dev-why'; act.setAttribute('aria-describedby', status.id); status.textContent = model.wait; }
+    row.replaceChildren(act);
+  };
+  const ask = (): void => {
+    const go = button(confirm, async () => {
+      go.disabled = true;
+      const res = await withCareerSwitch(run, () => go.isConnected);
+      if (!res.ok && go.isConnected) { status.textContent = res.why; idle(); }
+    }, { class: 'nrl-dev-confirm' });
+    go.setAttribute('data-dev-confirm', '');
+    row.replaceChildren(go, button('Cancel', idle, { class: 'nrl-dev-cancel' }));
+    go.focus();
+  };
+  idle();
+  return [row, status];
+}
+
 export function openLabsPanel(onRemove?: () => void): void {
   if (releaseBuild()) return;
   ensurePanelStyles();
@@ -176,29 +206,14 @@ export function openLabsPanel(onRemove?: () => void): void {
 
   // The playtest career (#519): one button, with a confirm, refused mid-match.
   const model = playtestModel(inTest, transitionRefusal(currentProbe()));
-  const status = el('small', { class: 'nrl-dev-wait', attrs: { role: 'status', 'aria-live': 'polite' } });
-  const row = el('div', { class: 'nrl-dev-row' });
-  const idle = (): void => {
-    const act = button(model.label, ask, { class: `nrl-dev-${model.action}` });
-    act.setAttribute('data-dev-action', model.action);
-    if (model.wait) { act.disabled = true; act.setAttribute('aria-describedby', 'nrl-dev-why'); status.id = 'nrl-dev-why'; status.textContent = model.wait; }
-    row.replaceChildren(act);
-  };
-  const ask = (): void => {
-    const go = button(model.action === 'enter' ? 'Switch to playtest' : 'Return now', async () => {
-      go.disabled = true;
-      const res = await withCareerSwitch(
-        () => model.action === 'enter' ? enterTestCareer() : returnToNormalCareer(),
-        () => go.isConnected,
-      );
-      if (!res.ok && go.isConnected) { status.textContent = res.why; idle(); }
-    }, { class: 'nrl-dev-confirm' });
-    go.setAttribute('data-dev-confirm', '');
-    row.replaceChildren(go, button('Cancel', idle, { class: 'nrl-dev-cancel' }));
-    go.focus();
-  };
-  idle();
-  content.append(section('nrl-dev-playtest', 'Playtest career', el('small', { text: model.note }), row, status));
+  const playtest = switchRow(model, model.action === 'enter' ? 'Switch to playtest' : 'Return now',
+    () => model.action === 'enter' ? enterTestCareer() : returnToNormalCareer());
+  content.append(section('nrl-dev-playtest', 'Playtest career', el('small', { text: model.note }), ...playtest));
+  if (!inTest) {
+    const run = shortRunModel(model.wait);
+    content.append(section('nrl-dev-short-run', 'Short Roguelite run', el('small', { text: run.note }),
+      ...switchRow(run, 'Start the run', () => enterTestCareer(undefined, 'short-run'))));
+  }
 
   const experiments = labsPanelModel(experimentOn).map((e) => toggleRow('data-experiment', e.id, e.label, e.note, e.smallPrint, e.on,
     (on) => { setExperiment(e.id, on); syncDevMarker(); }));

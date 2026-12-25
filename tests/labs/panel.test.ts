@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { fieldSelectionModel, labsPanelModel, overridesModel, playtestModel } from '../../src/labs/panel';
+import { fieldSelectionModel, labsPanelModel, overridesModel, playtestModel, shortRunModel } from '../../src/labs/panel';
 it('describes every switch, its effect and when it applies', () => {
   expect(labsPanelModel(() => false)).toEqual([{
     id: 'match-controls', label: 'Match controls',
@@ -29,6 +29,11 @@ it('offers one playtest action at a time, with the reason it must wait', () => {
   expect(playtestModel(true, 'Finish the match first, then come back here.')).toMatchObject({ action: 'return', label: 'Return to my career', wait: 'Finish the match first, then come back here.' });
 });
 
+it('offers the short run, says it is rough, and gives the reason it must wait', () => {
+  expect(shortRunModel(null)).toMatchObject({ action: 'short-run', label: 'Play the short run', wait: null });
+  expect(shortRunModel(null).note).toMatch(/Rough and unfinished/);
+  expect(shortRunModel('Finish the match first.').wait).toBe('Finish the match first.');
+});
 it('offers the default 60m field and the two other lengths with explicit reload wording', () => {
   expect(fieldSelectionModel()).toMatchObject({
     selected: 60, label: 'Field length', applyLabel: 'Apply', wait: null,

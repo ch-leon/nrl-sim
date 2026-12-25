@@ -2,9 +2,9 @@
 // §11 phase 1): the catalogue's shape, the odds table, when each play can be
 // run, the half's own pick, a rival's plays, and the fit line that names the
 // man furthest short.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, onTestFinished } from 'vitest';
 import { PLAY_IDS, PLAY_LIST, PLAYS_BY_ID, isPlayId, playsOfFamily, type Play, type PlayId } from '../../../src/data/plays';
-import { NO_AUTO_USED, PLAYS, STYLE_FAMILY, pickAutoPlay, playBonus, playFit, playOdds, playOfDetail, playOutcome, playShortTitle, playTitle, playWhen, rivalPlays, roleSlot, sheetPlays, stylePlays, type PlayFacts, type PlayMan } from '../../../src/match/league/plays';
+import { NO_AUTO_USED, PLAYS, STYLE_FAMILY, pickAutoPlay, playBonus, playFit, playOdds, playOfDetail, playOutcome, playShortTitle, playTitle, playWhen, rivalPlays, roleSlot, sheetPlays, stylePlays, type AutoUsed, type PlayFacts, type PlayMan } from '../../../src/match/league/plays';
 import { applyTuning } from '../../../src/match/league/tuning';
 
 const nine = (iq: number, over: Record<number, number> = {}): PlayMan[] => Array.from({ length: 9 }, (_, slot) => ({ name: `Man ${slot}`, footyIQ: over[slot] ?? iq }));
@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 describe('the catalogue (plan §2.1)', () => {
-  it('has ten plays, two or three a style, every family, needs 48–70, flat one-off prices', () => {
+  it('has ten plays, two or three a style, every family, needs 42–70, flat one-off prices', () => {
     expect(PLAY_LIST).toHaveLength(10);
     expect(new Set(PLAY_IDS).size).toBe(10);
     for (const style of ['grind', 'expansive', 'kick-chase', 'all-out'] as const) {
@@ -40,7 +40,7 @@ describe('the catalogue (plan §2.1)', () => {
     expect(playsOfFamily('razzle').map((p) => p.id)).toEqual(['tap-rambo', 'long-ball']);
     for (const p of PLAY_LIST) {
       for (const r of p.roles) {
-        expect(r.iq, `${p.id} ${r.job}`).toBeGreaterThanOrEqual(48);
+        expect(r.iq, `${p.id} ${r.job}`).toBeGreaterThanOrEqual(42);
         expect(r.iq, `${p.id} ${r.job}`).toBeLessThanOrEqual(70);
       }
       expect(p.price).toBeGreaterThan(0);
@@ -90,10 +90,13 @@ describe('playOdds (plan §3.1)', () => {
   });
   it('the intercept band grows with the shortfall from the play’s own base, capped', () => {
     expect(playOdds(block, 0, 'balanced', 'rush').intercept).toBeCloseTo(PLAYS.interceptBase);
-    expect(playOdds(block, 20, 'balanced', 'rush').intercept).toBeCloseTo(PLAYS.interceptBase + 20 * PLAYS.interceptPerPoint);
+    expect(playOdds(block, 10, 'balanced', 'rush').intercept).toBeCloseTo(PLAYS.interceptBase + 10 * PLAYS.interceptPerPoint);
     expect(playOdds(PLAYS_BY_ID['tap-rambo'], 0, 'balanced', 'rush').intercept).toBeCloseTo(0.08);
     expect(playOdds(PLAYS_BY_ID['long-ball'], 0, 'balanced', 'rush').intercept).toBeCloseTo(0.1);
     expect(playOdds(block, 500, 'balanced', 'rush').intercept).toBe(PLAYS.interceptCap);
+  });
+  it('a kick play’s botches go straight to a defender at their own flat share', () => {
+    for (const short of [0, 30]) expect(playOdds(PLAYS_BY_ID['chip-chase'], short, 'balanced', 'rush').intercept).toBe(PLAYS.kickMishit);
   });
   it('one roll decides: under fail × intercept an intercept, under fail a breakdown, else it comes off', () => {
     const odds = { fail: 0.4, intercept: 0.25 };
@@ -138,7 +141,7 @@ describe('playWhen: every catalogue entry (plan §3.2)', () => {
     // The short side needs the ball near touch; every other side does not.
     expect(playWhen(play, { ...ok, touchM: PLAYS.shortSideM + 1 })).toBe(play.when.side === 'short' ? 'not from here' : null);
   });
-  it('reads as the table: the block play from your half to theirs on tackles 1–3; the long ball on tackle 1 only', () => {
+  it('reads as the table: the block play from your half to theirs on tackles 1–3; the long ball on tackles 1–2', () => {
     const block = PLAYS_BY_ID['block-play'];
     expect(playWhen(block, { from: 'ptb', tackle: 2, toLine: 35, touchM: 30, last: false, kickAway: false })).toBeNull();
     expect(playWhen(block, { from: 'ptb', tackle: 2, toLine: 15, touchM: 30, last: false, kickAway: false })).toBe('not from here');
@@ -146,15 +149,19 @@ describe('playWhen: every catalogue entry (plan §3.2)', () => {
     const long = PLAYS_BY_ID['long-ball'];
     expect(playWhen(long, { from: 'tap', tackle: 1, toLine: 50, touchM: 30, last: false, kickAway: false })).toBeNull();
     expect(playWhen(long, { from: 'ptb', tackle: 1, toLine: 50, touchM: 30, last: false, kickAway: false })).toBeNull();
-    expect(playWhen(long, { from: 'ptb', tackle: 2, toLine: 50, touchM: 30, last: false, kickAway: false })).toBe('not from here');
-    expect(playWhen(PLAYS_BY_ID['kick-pass'], { from: 'ptb', tackle: 5, toLine: 25, touchM: 30, last: true, kickAway: false })).toBeNull();
+    expect(playWhen(long, { from: 'ptb', tackle: 2, toLine: 50, touchM: 30, last: false, kickAway: false })).toBeNull();
+    expect(playWhen(long, { from: 'ptb', tackle: 3, toLine: 50, touchM: 30, last: false, kickAway: false })).toBe('not from here');
+    expect(playWhen(PLAYS_BY_ID['kick-pass'], { from: 'ptb', tackle: 5, toLine: 20, touchM: 30, last: true, kickAway: false })).toBeNull();
+    // The kick-pass goes on tackle 5 only, inside 20 m (#1816).
+    expect(playWhen(PLAYS_BY_ID['kick-pass'], { from: 'ptb', tackle: 5, toLine: 21, touchM: 30, last: false, kickAway: false })).toBe('not from here');
+    expect(playWhen(PLAYS_BY_ID['kick-pass'], { from: 'ptb', tackle: 4, toLine: 20, touchM: 30, last: false, kickAway: false })).toBe('not from here');
   });
 });
 
 describe('pickAutoPlay: the half’s own call (plan §3.1)', () => {
   const list: PlayId[] = ['block-play', 'second-man', 'inside-ball'];
   const facts: PlayFacts = { from: 'ptb', tackle: 2, toLine: 35, touchM: 30, last: false, kickAway: false };
-  it('the first in the list that can be run from here', () => {
+  it('list order breaks a tie, among the plays that can be run from here', () => {
     expect(pickAutoPlay(list, facts, NO_AUTO_USED, 0)).toBe('block-play');
     expect(pickAutoPlay(list, { ...facts, toLine: 15 }, NO_AUTO_USED, 0)).toBe('second-man');
     expect(pickAutoPlay(['kick-pass'], facts, NO_AUTO_USED, 0)).toBeNull();
@@ -163,7 +170,24 @@ describe('pickAutoPlay: the half’s own call (plan §3.1)', () => {
     const used = { half: 1, launched: 1, lastSet: { 'block-play': 4 } };
     expect(pickAutoPlay(list, facts, used, 4)).toBe('second-man');
     expect(pickAutoPlay(list, facts, used, 4 + PLAYS.auto.cooldownSets - 1)).toBe('second-man');
-    expect(pickAutoPlay(list, facts, used, 4 + PLAYS.auto.cooldownSets)).toBe('block-play');
+    expect(pickAutoPlay(['block-play'], facts, used, 4 + PLAYS.auto.cooldownSets - 1)).toBeNull();
+    expect(pickAutoPlay(['block-play'], facts, used, 4 + PLAYS.auto.cooldownSets)).toBe('block-play');
+  });
+  it('the one run least recently, one not run yet before any that has', () => {
+    const used = (lastSet: AutoUsed['lastSet']) => ({ half: 1, launched: 2, lastSet });
+    expect(pickAutoPlay(list, facts, used({ 'block-play': 1, 'second-man': 3 }), 9)).toBe('inside-ball');
+    expect(pickAutoPlay(list, facts, used({ 'block-play': 5, 'second-man': 3, 'inside-ball': 4 }), 9)).toBe('second-man');
+    // The longest since it ran wins, however risky it is.
+    expect(pickAutoPlay(list, facts, used({ 'block-play': 5, 'second-man': 3, 'inside-ball': 4 }), 9, (id) => (id === 'second-man' ? 0.6 : 0.1))).toBe('second-man');
+  });
+  it('then the one least likely to break down', () => {
+    const risk = (id: PlayId) => ({ 'block-play': 0.3, 'second-man': 0.1, 'inside-ball': 0.2 } as Partial<Record<PlayId, number>>)[id] ?? 0;
+    expect(pickAutoPlay(list, facts, NO_AUTO_USED, 0, risk)).toBe('second-man');
+    expect(pickAutoPlay(list, facts, { half: 1, launched: 1, lastSet: { 'second-man': 0 } }, 4, risk)).toBe('inside-ball');
+  });
+  it('auto.suits 0 is the old rule: the first that can be run', () => {
+    onTestFinished(applyTuning({ 'plays.auto.suits': 0 }));
+    expect(pickAutoPlay(list, facts, { half: 1, launched: 1, lastSet: { 'block-play': 2 } }, 9, () => 0.5)).toBe('block-play');
   });
   it('at most auto.perHalf a half', () => {
     expect(pickAutoPlay(list, facts, { half: 1, launched: PLAYS.auto.perHalf - 1, lastSet: {} }, 0)).toBe('block-play');
@@ -173,8 +197,8 @@ describe('pickAutoPlay: the half’s own call (plan §3.1)', () => {
 
 describe('playFit: the fit line', () => {
   it('names each man against his need, sums the shortfall, and names the worst', () => {
-    const fit = playFit(PLAYS_BY_ID['block-play'], nine(60, { 5: 48, 7: 49 }));
-    expect(fit.roles.map((r) => [r.slot, r.iq, r.need, r.short])).toEqual([[5, 48, 58, 10], [7, 49, 50, 1], [8, 60, 52, 0]]);
+    const fit = playFit(PLAYS_BY_ID['block-play'], nine(60, { 5: 40, 7: 41 }));
+    expect(fit.roles.map((r) => [r.slot, r.iq, r.need, r.short])).toEqual([[5, 40, 50, 10], [7, 41, 42, 1], [8, 60, 44, 0]]);
     expect(fit.shortfall).toBe(11);
     expect(fit.worst.name).toBe('Man 5');
     const met = playFit(PLAYS_BY_ID['block-play'], nine(70));

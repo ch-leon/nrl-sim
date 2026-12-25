@@ -15,6 +15,8 @@ installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
 const repFor = (count: number): number => (count - 300) / 30;
 const DIM_SIM = 'The Wandering Dim Sim will take a sit-down now, coach. Club ▸ Sponsors, and bring a tray of snags.';
+const DIM_SIM_NO_BOARD = "The Wandering Dim Sim wants a sit-down, coach. Put up a Sponsor Board first, so there's somewhere to hang the sign.";
+const BOARD = { id: 'notice-board', defId: 'sponsorBoard', level: 1, x: 0, y: 14 } as const;
 
 describe('the unlock notice', () => {
   it('names each sponsor newly unlocked between two states, in list order, and nothing twice', async () => {
@@ -25,7 +27,8 @@ describe('the unlock notice', () => {
       supporters: { ...loop.supporters, reached: ['regulars', 'standingRoom', 'gotASong'] },
       sponsors: { ...loop.sponsors, quests: { ...loop.sponsors.quests, outreachDays: 3 } } } } as GameState;
     expect(sponsorsNewlyUnlocked(before, after).map(d => d.id)).toEqual(['wanderingDimSim', 'shedsFm', 'studsAndDuds']);
-    expect(sponsorUnlockNotices(before, after)[0]).toEqual({ text: DIM_SIM, kind: 'success', from: 'coach' });
+    expect(sponsorUnlockNotices(before, after)[0]).toEqual({ text: DIM_SIM_NO_BOARD, kind: 'success', from: 'coach' });
+    expect(sponsorUnlockNotices(before, { ...after, facilities: [BOARD] })[0]).toEqual({ text: DIM_SIM, kind: 'success', from: 'coach' });
     expect(sponsorUnlockText(SPONSORS.shedsFm)).toContain('Sheds FM will take a sit-down');
     expect(sponsorUnlockNotices(after, after)).toEqual([]);
     expect(sponsorUnlockNotices(before, before)).toEqual([]);
@@ -33,7 +36,7 @@ describe('the unlock notice', () => {
 
   it('posts the Dim Sim once, from the slot that marks The Hill Has Regulars', async () => {
     await leagueCareer(42);
-    setState({ reputation: repFor(1380) });
+    setState({ reputation: repFor(1380), facilities: [...getState().facilities, BOARD] });
     const notices: string[] = [];
     bus.on('ui:notify', n => { notices.push(n.text); });
     playSlot();
@@ -52,7 +55,7 @@ describe('the unlock notice', () => {
     setState({ facilities: [...getState().facilities, { id: 'notice-physio', defId: 'physioCentre', level: 1, x: 0, y: 14 }] });
     playSlot();
     playSlot();
-    expect(notices.filter(t => t.includes('Crackin\' Backs Physio'))).toEqual([sponsorUnlockText(SPONSORS.crackinBacks)]);
+    expect(notices.filter(t => t.includes('Crackin\' Backs Physio'))).toEqual([sponsorUnlockText(SPONSORS.crackinBacks, false)]);
   });
 });
 

@@ -29,7 +29,7 @@ import { deckCardById, expansionAllowed, openingIdFor, validDeckVersion } from '
 import { isPreparation } from '../data/roguelitePreparations';
 import { needsNominee, validLeagueBench } from '../data/rogueliteDecrees';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture } from '../data/roguelite';
-import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_DECK_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_DECK_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
 import { OUTREACH_DAY_IDS } from '../data/outreach';
 import { GEAR_IDS, GEAR_SOURCES, WHITE_BOOTS_PAYS_A_SEASON } from '../data/gear';
@@ -92,7 +92,8 @@ export function isPlayer(v: unknown, version = SAVE_VERSION): v is Player {
   if (['junior', 'departed'].some(k => v[k] !== undefined && typeof v[k] !== 'boolean')) return false;
   if (v.joinedSeason !== undefined && !integer(v.joinedSeason, 1)) return false;
   if (v.career !== undefined && !tally(v.career)) return false;
-  if (v.seasonStats !== undefined && (!tally(v.seasonStats) || !record(v.seasonStats) || !integer(v.seasonStats.season, 1))) return false;
+  if (v.seasonStats !== undefined && (!tally(v.seasonStats) || !record(v.seasonStats) || !integer(v.seasonStats.season, 1)
+    || [v.seasonStats.benched, v.seasonStats.leftOut].some(n => n !== undefined && !integer(n)))) return false;
   if (!Array.isArray(v.traits)) return false;
   if (version <= 5) return v.traits.every(t => typeof t === 'string' || (record(t) && knownTrait(t.id) && integer(t.level, 1, 3)));
   return v.traits.every(t => record(t) && typeof t.id === 'string' && knownTrait(t.id) && integer(t.level, 1, 3)) && unique(v.traits.map(t => (t as Record<string, unknown>).id));
@@ -499,6 +500,11 @@ export function hasLeagueTitlePrizeFields(v: Record<string, unknown>): boolean {
       record(row) && record(row.league) && 'titlePrize' in row.league));
 }
 
+/** A season's record holding the squad that won its League title (#578). */
+export function hasTitleSquadFields(v: Record<string, unknown>): boolean {
+  return Array.isArray(v.history) && v.history.some(row => record(row) && record(row.league) && 'titleSquad' in row.league);
+}
+
 /** A club loop holding Stage 3a's missions or the scouts' count (#992). */
 export function hasMissionFields(v: Record<string, unknown>): boolean {
   return record(v.clubLoop) && ('missions' in v.clubLoop || 'recruitRefresh' in v.clubLoop);
@@ -857,6 +863,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   if (!finiteTree(v)) return fail('non-finite number');
   if (version < COMPETITION_CAP_REWARD_SAVE_VERSION && hasCompetitionCapRewardFields(v)) return fail('competition cap rewards');
   if (version < LEAGUE_TITLE_PRIZE_SAVE_VERSION && hasLeagueTitlePrizeFields(v)) return fail('league title prize format');
+  if (version < TITLE_SQUAD_SAVE_VERSION && hasTitleSquadFields(v)) return fail('league title squad format');
   if (hasWeeklyChallenge(v.roguelite)) return WEEKLY_IMPORT_NOTICE;
   if (v.roguelite !== undefined && !validRoguelite(v.roguelite, v, version)) return fail('roguelite opening');
   if (version < CLUB_LOOP_SAVE_VERSION ? 'clubLoop' in v : !validClubLoop(v.clubLoop, v.season, version)) return fail('club loop');
@@ -973,6 +980,10 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   if (version >= 10 && (!Array.isArray(v.finance) || !v.finance.every(e => isSeasonFinance(e, version)))) return fail('finance');
   if (version >= 21 && record(v.eventDeck) && !strings(v.eventDeck.flags)) return fail('eventDeck.flags');
   if (record(v.eventDeck) && v.eventDeck.drawnSeason !== undefined && (!record(v.eventDeck.drawnSeason) || !Object.values(v.eventDeck.drawnSeason).every(n => integer(n, 1)))) return fail('eventDeck.drawnSeason');
+  if (record(v.eventDeck) && v.eventDeck.refusedBid !== undefined) {
+    const bid = v.eventDeck.refusedBid;
+    if (!record(bid) || !integer(bid.season, 1) || !text(bid.playerId) || !text(bid.clubId) || !integer(bid.fee, 0) || typeof bid.leaves !== 'boolean') return fail('eventDeck.refusedBid');
+  }
   if (v.lineup !== undefined && !record(v.lineup)) return fail('lineup');
   if (version >= 16 && (!record(v.training) || !oneOf(v.training.focus, ['balanced', ...stats]))) return fail('training');
   if (version >= 18 && (!record(v.boardLoan) || !range(v.boardLoan.owed, 0))) return fail('boardLoan');

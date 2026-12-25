@@ -3,12 +3,12 @@
 // does, so the season, ladder, player stats and overlay can take it as is.
 // Event minutes are Nines minutes (0–14) off the match clock.
 import { type ControlInput } from './controls';
-import type { MatchEvent, MatchResult, TeamSheet, WeatherKind, MissionFixture, MissionEvidence, WhatWon } from '../../sim/events';
+import type { MatchEvent, MatchResult, TeamSheet, WeatherKind, MissionFixture, MissionEvidence, FeaturedPlay, WhatWon } from '../../sim/events';
 import { applyMomentumEvent, decayMomentum } from '../../sim/weather';
 import { MAX_MATCH_TICKS } from '../core/engine';
 import type { Side, SimEvent, Snapshot } from '../core/snapshot';
 import type { CallInput } from './calls';
-import { recordMissionPlay, toMatchEvent, type MatchEventFrame } from './events';
+import { featuredPlay, recordMissionPlay, toMatchEvent, type MatchEventFrame } from './events';
 import { WhatWonTally } from './whatWon';
 import type { PlanChange } from './breaks';
 import { LiveSim, type PlanInput } from './live';
@@ -43,6 +43,8 @@ export interface RunMatchOptions {
   aiRival?: { side: 'home' | 'away'; difficulty: import('../../config').Difficulty };
   /** The difficulty's edge to the player's rival, after the spread (N12.2); absent on Normal. */
   difficultyEdge?: DifficultyEdge;
+  /** Share of the rating gap this match keeps; absent: RATING.spread. */
+  ratingSpread?: number;
   /** Live Skip asks for the final display clock alongside its recorded result. */
   includeFinalClock?: true;
   /**
@@ -76,6 +78,7 @@ export class MatchRecorder {
   private readonly tally: WhatWonTally;
 
   readonly missionEvidence: MissionEvidence[] = [];
+  private featured?: FeaturedPlay;
   constructor(private readonly ids: Record<Side, string>, private readonly mission?: MissionFixture,
     sheets?: Readonly<Record<Side, TeamSheet>>) {
     this.tally = new WhatWonTally(sheets);
@@ -89,6 +92,12 @@ export class MatchRecorder {
       // Snapshot seconds restart each period. The live clock includes the length of every previous half.
       if (e.missionPlay && this.mission && e.side && matchSeconds !== undefined)
         recordMissionPlay(this.missionEvidence, this.mission, this.ids[e.side], e, matchSeconds);
+      // Called back for an earlier infringement, so it never happened. His own knock-on at that moment did.
+      if (e.calledBackFrom !== undefined && this.featured && this.featured.tick > e.calledBackFrom) delete this.featured;
+      if (!this.featured && this.mission?.featuredId && e.side && matchSeconds !== undefined) {
+        const play = featuredPlay(this.mission, this.ids[e.side], e, matchSeconds);
+        if (play) this.featured = play;
+      }
       const ev = toMatchEvent(e, snap, this.ids);
       if (!ev) continue;
       out.push(ev);
@@ -121,6 +130,7 @@ export class MatchRecorder {
       awayScore: sim.points.away,
       events: this.events,
       ...(this.missionEvidence.length ? {missionEvidence:this.missionEvidence} : {}),
+      ...(this.featured ? {featuredPlay:this.featured} : {}),
       stats: tallyStats(this.events, this.ids.home),
       weather: sim.weather,
       momentumTimeline: this.momentumTimeline,
@@ -139,6 +149,7 @@ export class MatchRecorder {
 /** Play a match to full time and report it. Same sheets and seed, same result. */
 export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions): MatchRunReply {
   const sim = new LiveSim(home, away, opts.seed, {
+    unseen: true,
     ...(opts.scuffles ? { scuffles:opts.scuffles } : {}),
     ...(opts.length ? { length: opts.length } : {}),
     ...(opts.weather ? { weather: opts.weather } : {}),
@@ -151,6 +162,7 @@ export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions
     ...(opts.aiRival ? { aiRival: opts.aiRival } : {}),
     ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}),
     ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}),
+    ...(opts.ratingSpread !== undefined ? { ratingSpread: opts.ratingSpread } : {}),
   });
   const rec = new MatchRecorder({ home: home.clubId, away: away.clubId }, home.mission ?? away.mission, { home, away });
   while (!sim.finished) {

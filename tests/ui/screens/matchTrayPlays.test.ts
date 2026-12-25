@@ -15,7 +15,10 @@ import {
   renderCoachBadge,
   scrumChoiceTray,
   trayHidden,
+  bannerText,
   calledBanner,
+  playHitBanner,
+  withPlayCredit,
   pressPlayTile,
   trayPlayEls,
   trayPlays,
@@ -109,7 +112,7 @@ describe('the tray’s Plays section (#326)', () => {
   });
 
   it('the called banner names the play over the next play-the-ball (#825)', () => {
-    expect(calledBanner('Block play')).toEqual({ head: 'CALLED', who: 'Block play', sub: 'Next play-the-ball', tone: 'score' });
+    expect(calledBanner('Block play')).toEqual({ head: 'CALLED', who: 'Block play', sub: 'Next play-the-ball', tone: 'play' });
   });
 
   it('offers the scrum moves and a separate halfback decision', () => {
@@ -269,6 +272,13 @@ describe('the commentary for a play (#326)', () => {
     expect(said('call-paid', cold, { ...fill, call: 'set play' })).toBe(true);
   });
 
+  it('the pay-off banner names the play and who did it, and a try carries the credit (#825)', () => {
+    expect(playHitBanner('bust', 'Block play', 'Stampton')).toEqual({ head: 'PLAY CALLED', who: 'Block play', sub: 'Stampton busts the tackle', tone: 'play' });
+    expect(playHitBanner('break', 'Cut-out', 'Stampton').sub).toBe('Stampton breaks the line');
+    const b = { headline: 'TRY!', scorer: 'Deakin Stampton', team: 'Zone Test FC', points: 4, side: 0 } as unknown as Parameters<typeof bannerText>[0];
+    expect(withPlayCredit(bannerText(b), b.team, 'Block play').sub).toBe('Block play called · +4');
+  });
+
   it('credits PLAY CALLED on a bust, a break or a try, and a breakdown is a miss (#825)', () => {
     const c = new Commentator(3, { home: 'Shellharbour Scorpions', away: 'Zone Test FC' });
     const arm = (): void => {
@@ -278,7 +288,18 @@ describe('the commentary for a play (#326)', () => {
     arm();
     const bust = c.said(ev('break-tackle', { tick: 20 }));
     expect(bust.some((s) => s.text === 'PLAY CALLED: the block play' && s.playHit === 'bust')).toBe(true);
-    expect(c.said(ev('line-break', { tick: 28 })).some((s) => s.playHit)).toBe(false);
+    // The same run getting better lands again; the same thing twice does not.
+    expect(c.said(ev('break-tackle', { tick: 24 })).some((s) => s.playHit)).toBe(false);
+    expect(c.said(ev('line-break', { tick: 28 })).some((s) => s.playHit === 'break' && s.play === 'Block play')).toBe(true);
+    // The run it opened is still the play's past the script, until somebody ends it.
+    expect(c.said(ev('try', { tick: 170 })).some((s) => s.playHit === 'try')).toBe(true);
+    // A half break counts for the coach's play: his call is judged a line break either way.
+    const hb = new Commentator(3, { home: 'Shellharbour Scorpions', away: 'Zone Test FC' });
+    hb.line(ev('coach-call', { detail: 'set-play:block-play', tick: 2 }));
+    hb.line(ev('set-play', { detail: 'block-play', tick: 10 }));
+    expect(hb.said(ev('line-break', { detail: 'half', tick: 30 })).some((s) => s.playHit === 'break')).toBe(true);
+    hb.line(ev('tackle', { side: 'away', tick: 40 }));
+    expect(hb.said(ev('try', { tick: 50 })).some((s) => s.playHit)).toBe(false);
     // The half's own launch is not the coach's play.
     const half = new Commentator(3, { home: 'Shellharbour Scorpions', away: 'Zone Test FC' });
     half.line(ev('set-play', { detail: 'block-play', tick: 10 }));
@@ -296,7 +317,7 @@ describe('the commentary for a play (#326)', () => {
     const late = new Commentator(3, { home: 'Shellharbour Scorpions', away: 'Zone Test FC' });
     late.line(ev('coach-call', { detail: 'set-play:block-play', tick: 2 }));
     late.line(ev('set-play', { detail: 'block-play', tick: 10 }));
-    expect(late.said(ev('break-tackle', { tick: 71 })).some((s) => s.playHit)).toBe(false);
+    expect(late.said(ev('break-tackle', { tick: 131 })).some((s) => s.playHit)).toBe(false);
     const down = new Commentator(3, { home: 'Shellharbour Scorpions', away: 'Zone Test FC' });
     down.line(ev('coach-call', { detail: 'set-play:block-play', tick: 2 }));
     down.line(ev('set-play', { detail: 'block-play', tick: 10 }));

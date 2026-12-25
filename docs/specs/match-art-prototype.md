@@ -143,6 +143,13 @@ and big-moment animation work follow that release and phone play-test.
   sprite. The player picture, the contact layer and the held ball's hand all use it.
   Within 0.2 of an axis (`FACING_BAND`, about 12°) the previous snapshot's heading
   decides, so a run along a boundary holds its view; no view state is stored.
+- He is drawn along an eased look, not the raw heading (`src/match/core/look.ts`, `lookX`/`lookY`
+  on the snapshot). A man shuffling for position turned back and forth several times a second.
+  The look eases over half a second standing and 0.05 s from 4 m/s, and ignores a wobble of
+  about 40° standing and 10° at a run. A defender under 4 m/s and 3 to 24 m from the ball keeps
+  his eyes on it while his feet point elsewhere. Contact and placements take the heading at once.
+  The sim writes the look and never reads it, so results don't change. Quick flicks back to the view
+  just left fall from about 710 to 105 a match (four test matches, 25 Dec 2026).
 - The run cycle follows ground covered, not time (#630). `LiveSim` keeps an odometer
   (metres each player has run under his own steering) and puts it on `PlayerSnap`;
   only the view reads it. `strideFor` takes one six-frame cycle per `STRIDE_METRES`

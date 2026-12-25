@@ -48,9 +48,9 @@ export function weeklyUpkeep(state: GameState): number {
   }, 0);
 }
 
-/** Legacy running-cost estimate for Finance and QA, including staff wages. */
+/** Legacy running-cost estimate for Finance and QA, including staff wages. Nothing pays it. */
 export function weeklyOverhead(state: GameState): number {
-  return Math.round(ECON.OVERHEAD_WEEKLY * difficultyMultipliers(state.settings.difficulty).overhead) + staffWages(state);
+  return ECON.OVERHEAD_WEEKLY + staffWages(state);
 }
 
 /** Sponsor Board return per eligible played match. Reputation never changes this quote. */
@@ -268,15 +268,16 @@ export function applyEconomy(state: GameState): GameState {
   return getState();
 }
 
-/** Candidate-only expiry owner. The legacy structural-calendar skip stays in the hook. */
-export function expirePlayerDeals(state: GameState, seasonWeeks = WEEKS_PER_SEASON): { state: GameState; notices: Events['ui:notify'][] } {
+/** Candidate-only expiry owner. `known` is a player whose own news says where he went. The legacy structural-calendar skip stays in the hook. */
+export function expirePlayerDeals(state: GameState, seasonWeeks = WEEKS_PER_SEASON, known?: string): { state: GameState; notices: Events['ui:notify'][] } {
   const next = expireEndedDeals(state.squad, state.freeAgents, state.capAccount, state.season, seasonWeeks);
   if (next.squad.length === state.squad.length && next.squad.every((p, i) => p === state.squad[i]) && next.capAccount === state.capAccount) return { state, notices: [] };
   const left = state.squad.filter(player => !next.squad.some(kept => kept.id === player.id));
   const returned = returnDepartingGear(reconcileMiniMissionRoster({ ...state, ...next }), left);
-  if (left.length) returned.notices.push({
-    text: left.length === 1 ? `${left[0]!.name} is unsigned. The deal ended with last season.`
-      : `${left.length} players are unsigned. Their deals ended with last season.`, kind: 'info',
+  const unsigned = left.filter(player => player.id !== known);
+  if (unsigned.length) returned.notices.push({
+    text: unsigned.length === 1 ? `${unsigned[0]!.name} is unsigned. The deal ended with last season.`
+      : `${unsigned.length} players are unsigned. Their deals ended with last season.`, kind: 'info',
   });
   return returned;
 }

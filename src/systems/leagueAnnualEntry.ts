@@ -4,14 +4,16 @@ import { careerActionClock } from '../core/season';
 import type { LeagueEntryReceipt } from '../data/leagueCareer';
 import type { LeagueFields } from '../data/divisions';
 import { buildSavedLeagueSchedule } from '../data/leagueSchedule';
+import { bigThreeReport, nextBigThree } from './bigThreeChase';
 import { reconcileMatchEffects } from './matchIncome';
 import { competitionLadder } from './competitionCalendar';
 import { leagueEntryAccount } from './leagueSelection';
 import { entryQuote } from './leagueEntryQuote';
 import { expirePlayerDeals } from './economy';
+import { refusedBid, settleRefusedBid } from './starBid';
 import { agePlayerPopulation } from './aging';
 import { applyAnnualYouth } from './youth';
-import { rolloverRivalPopulationChecked } from './rivals';
+import { chasePreseason, rolloverRivalPopulationChecked } from './rivals';
 import { applyTenure, buildAnnualReviewAdditions, snapshotBeforeRollover } from './stats';
 import { normaliseContractForAction, reconcileClubProtection } from './cap';
 import { resolveLineup } from './lineup';
@@ -22,6 +24,8 @@ export function annualLeagueEntry(source: GameState, fields: LeagueFields, recei
   const c = source.competitions!;
   const progress = c.leagueCareer!;
   const draw = buildSavedLeagueSchedule(c, season, fields, progress.scheduleSeed, source.league.clubs.map(club => club.id));
+  const levels = nextBigThree(source);
+  const world = levels.length ? { ...draw.world, bigThree: Object.fromEntries(levels.map(l => [l.clubId, l.to])) } : draw.world;
   const ranks = new Map(draw.world.divisions.flatMap(d => fields[d.id]!.map(id => [id, d.rank] as const)));
   const clubs = source.league.clubs.map(club => club.id === source.clubId ? club :
     { ...club, capAccount: leagueEntryAccount(club.capAccount!, ranks.get(club.id)!) });
@@ -32,6 +36,7 @@ export function annualLeagueEntry(source: GameState, fields: LeagueFields, recei
     ...rolled, season, week: 1, preseason: 0, capAccount: leagueEntryAccount(source.capAccount, ranks.get(source.clubId)!),
     miniMissions: { ...openMiniMissions(season), results: rolled.miniMissions.results,
       ...(rolled.miniMissions.conditioning ? { conditioning:rolled.miniMissions.conditioning } : {}),
+      ...(rolled.miniMissions.episodes ? { episodes:rolled.miniMissions.episodes } : {}),
       ...(rolled.miniMissions.exchanges ? { exchanges:rolled.miniMissions.exchanges } : {}),
       ...(rolled.miniMissions.lessons ? { lessons:rolled.miniMissions.lessons } : {}),
       ...(rolled.miniMissions.discoveries ? { discoveries: rolled.miniMissions.discoveries } : {}) },
@@ -41,18 +46,22 @@ export function annualLeagueEntry(source: GameState, fields: LeagueFields, recei
     finance: source.finance.some(f => f.season === season) ? source.finance : [...source.finance, emptyFinance(season)],
     matchIncome: source.matchIncome.filter(r => r.season >= source.season),
     competitions: {
-      ...c, world: draw.world, instances: [...c.instances.filter(i => i.season === source.season), ...draw.instances],
+      ...c, world, instances: [...c.instances.filter(i => i.season === source.season), ...draw.instances],
       calendar: { ...c.calendar!, season, status: 'active', slots: draw.slots }, leagueCareer: { ...progress, phase: 'active', accepted: receipt }
     }
   };
   const clock = careerActionClock(next);
-  const expiry = expirePlayerDeals(next, clock.duration);
-  const aging = agePlayerPopulation(expiry.state);
+  const refused = refusedBid(source);
+  const expiry = expirePlayerDeals(next, clock.duration, refused?.bid.leaves ? refused.player.id : undefined);
+  const poached = settleRefusedBid(source, expiry.state, clock);
+  const aging = agePlayerPopulation(poached.state);
   const youth = applyAnnualYouth(aging.state);
   if (!youth.ok) throw new Error(youth.error);
   const rivals = rolloverRivalPopulationChecked(youth.state);
   if (!rivals.ok) throw new Error(rivals.error);
-  const settled = rivals.state;
+  const raised = new Map(levels.filter(l => l.to > l.from).map(l => [l.clubId, l.to] as const));
+  const settled = raised.size === 0 ? rivals.state : { ...rivals.state, league: { ...rivals.state.league,
+    clubs: chasePreseason(rivals.state.league.clubs, raised, season, rivals.rngSeed) } };
   next = reconcileClubProtection({
     ...settled, rngSeed: rivals.rngSeed,
     freeAgents: settled.freeAgents.map(p => normaliseContractForAction(p, clock)),
@@ -77,11 +86,12 @@ export function annualLeagueEntry(source: GameState, fields: LeagueFields, recei
     }).length ?? 0);
   }, 0);
   const annualChanges = {
+    ...(levels.length ? { bigThree: bigThreeReport(source, next) } : {}),
     opponents: after.opponents, commitments: after.commitments,
     retirements: next.playerPopulation.retired.filter(p => p.retiredAt.season === season).length,
     academyBirths: youth.state.freeAgents.length - aging.state.freeAgents.length + youth.state.squad.length - aging.state.squad.length,
     marketBirths: next.freeAgents.filter(p => !preMarketIds.has(p.id)).length, rivalRenewals
   };
   next = { ...next, competitions: { ...next.competitions!, leagueCareer: { ...next.competitions!.leagueCareer!, accepted: { ...receipt, annualChanges } } } };
-  return { state: reconcileMatchEffects(next), notices: [...expiry.notices, ...aging.notices, ...youth.notices, ...rivals.notices] };
+  return { state: reconcileMatchEffects(next), notices: [...expiry.notices, ...poached.notices, ...aging.notices, ...youth.notices, ...rivals.notices] };
 }

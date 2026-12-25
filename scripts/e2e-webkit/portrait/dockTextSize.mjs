@@ -1,13 +1,14 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, NO_INSETS, setupStep, toGrounds } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, NO_INSETS, setupStep, toGrounds, holdDate } from '../common.mjs';
 
 // ── The dock at every text size (#344) ──────────────────────────────────────
 /**
  * The sizes the dock phase runs at: #344's three (844×390 with an iPhone 14's insets, 667×375,
  * 956×330); a 956×440 iPhone with browser bars tucked away and simulated safe areas;
  * an iPhone SE on its side (568×320, where Settings scrolls to Coach calls), a small Android (640×360) and
- * an SE with Safari's bars (667×331), where PLAY WEEK sat on Club (#1832), a landscape tablet and three
+ * an SE with Safari's bars (667×331), where PLAY WEEK sat on Club (#1832), a common Android (800×360), an iPhone 13 mini
+ * with its insets (812×375), a landscape tablet and three
  * narrow upright windows with a mouse (375×667, 320×568, 390×844: fine pointers stay below the
  * rotate prompt), where the dock stacks into two rows.
  */
@@ -19,6 +20,8 @@ const DOCK_RUNS = [
   { w: 568, h: 320, safe: NO_INSETS, settingsScroll: true },
   { w: 640, h: 360, safe: NO_INSETS, settingsScroll: true },
   { w: 667, h: 331, safe: NO_INSETS, settingsScroll: true },
+  { w: 800, h: 360, safe: NO_INSETS },
+  { w: 812, h: 375, safe: { l: 44, t: 0, r: 44, b: 21 } },
   { w: 1024, h: 768, safe: NO_INSETS },
   { w: 375, h: 667, safe: NO_INSETS, mouse: true },
   { w: 320, h: 568, safe: NO_INSETS, mouse: true },
@@ -209,7 +212,7 @@ export async function runDockTextSize(browser) {
     const tabNames = () => page.locator('.nrl-nav').ariaSnapshot();
 
     await step('setup', async (rec) => {
-      await page.clock.setFixedTime(new Date('2026-11-18T00:00:00Z'));
+      await holdDate(page, Date.parse('2026-11-18T00:00:00Z'));
       await page.goto(BASE);
       await page.waitForSelector('[data-nrl-clubname]');
       await page.evaluate((s) => {
@@ -274,8 +277,8 @@ export async function runDockTextSize(browser) {
         const reach = await reachProblems(page, '.nrl-settings-modal', ['.nrl-switch[aria-label="Coach calls"]']);
         const out = size === 'normal' && !settingsScroll ? reach : [];
         // 568×320 and 640×360 squeezed Settings until the sizes were cut and Volume's number sat on the next switch's label.
-        // Two columns below 655px wide (audio.ts); from there up, 667×331 included, the four still trim a little.
-        if (settingsScroll && W < 655) out.push(...await page.evaluate(() => {
+        // 667×331 cut them too (#1846). Two columns or four, by the room the card has (audio.ts), so check every size.
+        out.push(...await page.evaluate(() => {
           const bad = [...document.querySelectorAll('.nrl-settings-textsize [data-seg]')].filter((b) => {
             const text = document.createRange();
             text.selectNodeContents(b);
@@ -365,6 +368,9 @@ export async function runDockTextSize(browser) {
     // Drawn the way hud.ts draws them; the next state change puts the real one back.
     for (const [name, label, sub, stop, cut, staff = false] of [
       ['larger-long-opponent', 'PLAY WEEK<span class="nrl-dock-advance-arrow" aria-hidden="true"> ▸</span>', 'v Woolloomooloo · away', false, false],
+      // A week with no match: the line leads with the week, and must get as far as naming the opponent.
+      // Measured without ▾, which only this build has (VITE_E2E_ADVANCE_PROBE).
+      ['larger-no-match-week', 'PLAY WEEK<span class="nrl-dock-advance-arrow" aria-hidden="true"> ▸</span>', 'Wk 6: v Broken Hill · away', false, false],
       ['larger-resume', 'RESUME MATCH<span class="nrl-dock-advance-arrow" aria-hidden="true"> ▸</span><span class="nrl-hud-alert">3</span>', 'v Wentworthville Wanderers · away', false, true],
       ['larger-advancing', 'WEEK 27 OF 27…', '', true, true],
       // #738 also failed with Staff & Board selected. Keep the same narrow viewport and
@@ -403,6 +409,22 @@ export async function runDockTextSize(browser) {
         await page.waitForTimeout(300);
         await page.evaluate(() => document.fonts.ready);
         const d = await dockProblems(page, 'office', safe, cut, !mouse);
+        if (name === 'larger-no-match-week' && !mouse && W > 620) {
+          const shown = await page.locator('.nrl-dock-advance-sub').evaluate((s) => {
+            const menu = document.querySelector('.nrl-hud-menu-toggle');
+            menu.hidden = true;
+            const css = getComputedStyle(s), box = s.getBoundingClientRect(), text = document.createRange();
+            const at = s.textContent.indexOf('Broken');
+            text.setStart(s.firstChild, at);
+            text.setEnd(s.firstChild, at + 'Bro'.length);
+            const r = text.getBoundingClientRect();
+            menu.hidden = false;
+            // One line keeps an em for its "…".
+            const room = css.whiteSpace === 'nowrap' && s.scrollWidth > s.clientWidth ? parseFloat(css.fontSize) : 0;
+            return r.right <= box.right - room + 0.5 && r.bottom <= box.bottom + 0.5;
+          });
+          if (!shown) d.problems.push('the line under PLAY WEEK is cut before it names the opponent');
+        }
         if (name.startsWith('larger-long-opponent') && W === 667 && H === 375) {
           if (staff && await page.locator('.nrl-nav-sheet [data-screen="staff"]').getAttribute('aria-current') !== 'page') {
             d.problems.push("Staff & Board's tile isn't marked");

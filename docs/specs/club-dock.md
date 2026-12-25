@@ -43,7 +43,7 @@ OFFICE's other tiles leave it: Coach calls and Playbook go behind their MATCHDAY
 
 Top right:
 
-- **✉ Inbox** opens News with the decisions waiting at its top ("Needs you", then the news list). It replaces the News tile. While a decision is pending, the button becomes a red pill reading `✉ 1 TO ANSWER`; otherwise it is a plain ✉. Unread news alone shows no badge.
+- **✉ Inbox** opens News with the decisions waiting at its top ("Needs you", then the news list). It replaces the News tile. While a decision is pending, the button becomes a red pill reading `✉ 1 TO ANSWER` (at Larger text on a phone up to 740px wide, `✉ 1`, so the bank stays on one line; its spoken name is the same); otherwise it is a plain ✉. Unread news alone shows no badge.
 - **⚙** opens a small menu: Guide, Settings, Save & quit. Save & quit returns to the title after the current career
   is safely stored. If saving is blocked or fails, the career stays open with **Retry save & quit**
   and **Keep playing**. A held week must finish before it can be saved. If a failed interval can
@@ -153,9 +153,22 @@ None of these block the build, and each is easy to change after a play-test:
 - **#1379: patience is in the block as pips, with Card Week's strikes under it** ("1 strike this season · last: lost by 24", or "No strikes this season") and the Roguelite academy goal last.
 - **#1379: the Ladder links to Staff & Board ("Staff & Board ▸") only once it is open.** While it is locked the tile keeps its lock reason and the Ladder is the place for the goals, so there is no door to a locked screen. Staff & Board still opens on its Staff segment.
 - **#1651: on the Ladder the block opens from a chip.** A line over the ladder holds the league's name and a chip each for the board ("On track", "1 at risk" or "1 off track", then patience as pips, red at two or less), the career path, and the season's cups and camps. A tap opens that block under the line and another closes it; one is open at a time and it stays open between visits. At 914×411 the ladder's rows now show without scrolling. A league still to choose keeps its heading and Choose button in view.
+- **24 Dec 2026: a narrow League sheet.** An emulator play-test found the next-opponent card over the History segment, and one or two clubs showing. Where the sheet is 36.5rem wide or less (most phones on their side, sooner at a larger text size), SEASON's segments take the whole top row, the next-opponent card goes (the list's NEXT row opens the same preview), and the chips shrink to one word each on one line, without the league's name or the patience pips. At 600px or less (a notch leaves an 844px phone about that) the ladder drops its form column too, so names stay whole; the preview still has it.
 - **#1379: the tile's wording.** The worst goal at risk or worse reads "Top 4 · at risk" (also "Rival", "Cash", "Build") in the attention style. With every goal on track it reads "Top 8 · on track" for one goal or "All goals on track", and with no goals yet it keeps "Board patience 3/5".
 - **#1378: the career path and the mini mission each have one home.** The career path was the grounds' finals card before the season ended; it is already on SEASON's league sheet beside the ladder (`buildCareerPath`), so the card goes without a copy. The mini mission on the go (the grounds' mission card) heads SEASON ▸ Events, in the club loop and Card Week, above the event list; its detail's Back returns there.
 - **#1378: the finals card heads SEASON ▸ Fixtures only once the regular season is over,** as the grounds card did (finals, missed finals, eliminated, or minor premiers). SEASON's dot lights for finals only while a final is still to play.
 - **#1378: SEASON's dot also lights for a mini mission on the go,** since its card moved there; its spoken label names what is open ("Season, 1 event open, 2 missions on offer").
 - **#1378: in the decisions popup opened from the red PLAY WEEK, "Take the default(s) and advance" stands where "Later" was** on each card, and the cards due this advance come first. If a mini mission's last chance is also at risk, the old combined "A decision is waiting" dialog still shows, so both warnings are read together.
 - **#1378: the inbox is titled "Inbox".** Its header reads Inbox (with the news filters), then the "Needs you" row (or "Nothing waiting."), then the news feed. The screen key stays `news`.
+
+## Mick's weekly line
+
+Added 25 December 2026. In a Management career the weekly payout (`src/ui/weekStart.ts`) ends with one line from Mick and one button. The rules are in `src/ui/coachTips.ts`; nothing is saved and no dice are rolled.
+
+- A league still to choose, an empty starting spot or a starter who can't play always comes first. Fitness is read as Lineup and kick-off read it, so a man due back by the match is left alone.
+- Everything else takes turns by the week: the game plan, stat points, a drill, a short position, a sponsor, a building, spare cash and the board's worst goal. Only lines the club can act on now are in the turn.
+- Stat points are left out when the payout already offers this week's.
+- A building is suggested only at half the bank or less. Spare cash is mentioned from $100,000, with at least 5% of the cap free.
+- Turning the weekly summary off in Settings turns this off too. Card Week and Roguelite careers keep their own summary.
+
+Game plan marks each plan ▲ Good or ▼ Risky from the same counter matrix the match uses (`planEdge`, `src/ui/matchupRead.ts`). A plan either side can't play earns no mark.

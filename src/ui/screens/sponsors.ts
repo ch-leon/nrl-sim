@@ -21,6 +21,7 @@ import {
   renewalPrice, renewalsDue, signSpaces, sitDownUsed, sponsorBoardLevel, sponsorOptions, sponsorPayAmount, sponsorPerkOn, sponsorSeasonPaid, sponsorWeekly,
   type SignDownPreview, type SitDownPreview, type SponsorMissing, type SponsorOption,
 } from '../../systems/sponsors';
+import { revealReward, rewardMomentEl } from '../rewardMoment';
 import { fmtSupporters } from '../../systems/supporters';
 import { fmtMoney } from '../../utils/money';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardCurrencyAmount } from '../cards';
@@ -49,11 +50,11 @@ function sitDownPrice(def: SponsorDef): CardCurrencyAmount {
 
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
-/** The Office tile's line: "1 of 3 signs up · 14 Snags", or "No Sponsor Board · 14 Snags". */
+/** The Office tile's line: "1 of 3 signs up · 14 Snags", or "No board · 14 Snags" (the tile cut the longer name). */
 export function sponsorsStatus(state: Pick<GameState, 'clubLoop' | 'facilities'>): string {
   const spaces = signSpaces(state);
   const signed = state.clubLoop.sponsors.signed.length;
-  return `${spaces ? `${Math.min(signed, spaces)} of ${plural(spaces, 'sign')} up` : 'No Sponsor Board'} · ${state.clubLoop.snags} Snags`;
+  return `${spaces ? `${Math.min(signed, spaces)} of ${plural(spaces, 'sign')} up` : 'No board'} · ${state.clubLoop.snags} Snags`;
 }
 
 /** The match base of the league the club is in: what the sponsors' percentages are of. */
@@ -499,11 +500,13 @@ export function openSponsorsScreen(): HTMLElement | null {
     done.setAttribute('data-sitdown-done', '');
     const modal = preview.signs?.gear ? 'nrl-drills-modal nrl-spon-gear-receipt' : 'nrl-drills-modal';
     const title = preview.signs ? `${def.name}: signed` : `${def.name}: ${preview.stepsAfter} of ${preview.sitDowns}`;
+    // What they pay and give is itemised right below, so the card carries only the news.
+    const signed = preview.signs && rewardMomentEl({ id: `sponsor:${def.id}`, outcome: 'won', kicker: 'New sponsor', title, why: SPONSOR_SIGNED_LINES[def.id], prizes: [] });
     openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': title, 'data-sitdown-applied': preview.signs ? 'signed' : 'step' } },
-      el('h2', { text: title }),
-      el('p', { class: 'nrl-drills-status', text: preview.signs ? SPONSOR_SIGNED_LINES[def.id] : STEP_LINE }),
+      ...(signed ? [signed] : [el('h2', { text: title }), el('p', { class: 'nrl-drills-status', text: STEP_LINE })]),
       el('div', { class: 'nrl-drills-dlist' }, ...previewLines(preview, true)),
       el('div', { class: 'nrl-drills-actions' }, done)), { region: true, class: modal });
+    if (signed) revealReward(signed);
     done.focus();
   }
 

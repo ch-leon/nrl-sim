@@ -7,9 +7,9 @@ const complete = () => EDGE_RACE_RANGES.map((range) => ({
 }));
 
 describe('the pooled edge-race sample', () => {
-  it('covers seeds 1 to 400 in order, once each', () => {
+  it('covers seeds 1 to 1200 in order, once each', () => {
     const seeds = EDGE_RACE_RANGES.flatMap(range => Array.from({ length: range.seeds }, (_, i) => range.seedStart + i));
-    expect(seeds).toEqual(Array.from({ length: 400 }, (_, i) => i + 1));
+    expect(seeds).toEqual(Array.from({ length: 1200 }, (_, i) => i + 1));
   });
 
   it('weights the off and on match means independently', () => {

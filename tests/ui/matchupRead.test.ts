@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fitStars, fitRead, matchupRead, counterRead, halfTimeNumbers } from '../../src/ui/matchupRead';
+import { attacksThatSuit, fitStars, fitRead, matchupRead, counterRead, halfTimeNumbers, planEdge } from '../../src/ui/matchupRead';
 import { renderPlanFit } from '../../src/ui/planFit';
 import { stubDocument, type StubNode } from './stubDom';
 import { createNewGame, getState, setState, type RivalClub } from '../../src/core/state';
@@ -13,6 +13,7 @@ import { initLeague } from '../../src/systems/fixtures';
 import { openNextMatch } from '../../src/ui/screens/fixtures';
 import { openRivalSquad } from '../../src/ui/screens/rivalSquad';
 import { showPlanCard } from '../../src/ui/screens/matchOverlay';
+import { PLAYS_BY_ID } from '../../src/data/plays';
 import type { RosterEntry, MatchEvent } from '../../src/sim/events';
 const nine = (n: number): RosterEntry[] => ['prop', 'winger', 'halfback'].map(position => ({ name: 'Kai Jones', position: position as RosterEntry['position'], stats: { speed:n, strength:n, handling:n, kicking:n, stamina:n, footyIQ:n } }));
 
@@ -34,6 +35,9 @@ function expectScoutingMatchesKickoff(rival: RivalClub) {
   const fixture = openNextMatch() as unknown as StubNode;
   expect(fixture.querySelector('[data-preview-line="They play"]')?.textContent).toBe(`They play${styleLine(style)} · ${stars}`);
   expect(fixture.querySelector('[data-preview-line="Matchup"]')?.textContent).toBe(`Matchup${read}`);
+  // The set plays he brings (#1821), one on Normal.
+  expect(kickoff.plays).toHaveLength(1);
+  expect(fixture.querySelector('[data-preview-line="Plays"]')?.textContent).toBe(`Plays${PLAYS_BY_ID[kickoff.plays![0]!].short}`);
   openRivalSquad(rival);
   const body = document.body as unknown as StubNode;
   expect(body.querySelector('[data-usual-fit]')?.textContent).toContain(stars.replace(' / ', '/'));
@@ -42,6 +46,25 @@ function expectScoutingMatchesKickoff(rival: RivalClub) {
 }
 afterEach(() => vi.unstubAllGlobals());
 describe('strategy readouts #467', () => {
+  it('marks each plan against theirs, reading the matrix from both ends', () => {
+    const them = { attack: 'grind', defence: 'slide' } as const;
+    const edge = (plan: Parameters<typeof planEdge>[2]) => planEdge(nine(80), nine(80), plan, them);
+    expect([edge('grind'), edge('all-out')]).toEqual(['good', 'good']);
+    expect(edge('expansive')).toBe('risky');
+    expect(edge('balanced')).toBeNull();
+    // Tight has room against Slide and runs into Compressed.
+    expect([edge('compressed'), edge('slide')]).toEqual(['good', 'risky']);
+    expect(attacksThatSuit(nine(80), nine(80), them).sort()).toEqual(['all-out', 'grind']);
+  });
+  it('writes the mark in words on the plan button, and nothing without an opponent', () => {
+    stubDocument();
+    const b = document.createElement('button') as HTMLButtonElement;
+    renderPlanFit(b, nine(80), 'grind', 'good');
+    expect((b as unknown as StubNode).textContent).toContain('▲ Good');
+    expect((b as unknown as StubNode).getAttribute('aria-label')).toContain('Good against them');
+    renderPlanFit(b, nine(80), 'grind');
+    expect((b as unknown as StubNode).textContent).not.toContain('▲');
+  });
   it('displays the six-stat mean for the Balanced contributor', () => {
     const roster = nine(80);
     expect(fitRead(roster, 'balanced').reason).toBe('Jones 80');
@@ -122,7 +145,7 @@ describe('strategy readouts #467', () => {
     const kickoff = expectScoutingMatchesKickoff(rival);
     if (mode === 'unavailable starters') {
       for (const id of excluded) expect(kickoff.roster!.some(p => p.id === id)).toBe(false);
-    } else expect(kickoff).toEqual({ ...teamSheetFromRival(rival, playerRivalContext(getState())), scrumPlays: ['tap-rambo', 'long-ball'] });
+    } else expect(kickoff).toEqual({ ...teamSheetFromRival(rival, playerRivalContext(getState())), plays: kickoff.plays, scrumPlays: ['tap-rambo', 'long-ball'] });
   });
   it('renders eight fitted plan buttons and three half-time counts', () => {
     stubDocument();

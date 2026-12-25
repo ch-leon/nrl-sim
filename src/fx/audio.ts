@@ -38,6 +38,7 @@ import { startTutorial } from '../ui/tutorial';
 import { leagueSeasonView } from '../systems/leagueSeasonView';
 import { canInstall, promptInstall } from './pwa';
 import { privacyLink } from '../ui/privacyLink';
+import { shareStatsRow } from '../ui/shareStats';
 import { careerNamespace } from '../core/storage/local';
 import { currentCareerMode } from '../labs/coordinateSwitch';
 import { withSlotWriter } from '../core/storage/writerSession';
@@ -949,7 +950,11 @@ export class AudioEngine {
     this.unsubs.push(bus.on('match:play-called', () => this.playSfx('playCalled')));
     this.unsubs.push(bus.on('match:play-hit', ({ how }) => {
       if (how === 'miss') this.playSfx('miss', { gain: 0.35 });
-      else this.setCrowdBase(crowdLevel(this.ballX, this.momentum), playHitSwell(how));
+      else {
+        this.setCrowdBase(crowdLevel(this.ballX, this.momentum), playHitSwell(how));
+        // A clean break sends the same whoosh this tick: SFX_GAP plays it once. A try has its own roar.
+        if (how !== 'try') this.playSfx('whoosh');
+      }
     }));
     this.unsubs.push(bus.on('ui:notify', () => this.playSfx('click')));
     this.unsubs.push(
@@ -1168,6 +1173,8 @@ export function initAudioUi(): () => void {
   // The segmented group is named "Text size" for a screen reader; the label above it is the visible one.
   const textSizeRow = el('div', { class: 'nrl-audio-row nrl-settings-textsize' }, textSize.el);
 
+  const shareStats = shareStatsRow(); // #455: none on a build that never sends stats
+
   const installBtn = button('Install app', () => {
     void promptInstall().then((outcome) => {
       if (outcome !== 'unavailable') syncInstallVisibility();
@@ -1291,7 +1298,7 @@ export function initAudioUi(): () => void {
         // The launch demo's club is not a career to take away or swap out (#1321).
         ...(inFinalsTrial() ? [] : [label('Your save', 'nrl-settings-save-label'),
           el('div', { class: 'nrl-audio-row nrl-audio-btnrow nrl-settings-pair' }, exportBtn, replayBtn), importRow]),
-        installRow, openAllRow, changesRow(), privacyLink()),
+        installRow, openAllRow, changesRow(), ...(shareStats ? [shareStats.row] : []), privacyLink()),
     ),
     // #398: text only, so it costs the popup no row; under the right column, as in the mockup.
     el('p', { class: 'nrl-settings-disclaimer', text: BRAND.disclaimer }),
@@ -1307,7 +1314,7 @@ export function initAudioUi(): () => void {
     labs.remove();
     if (devSettingsEntryVisible()) content.querySelector('.nrl-settings-col:last-child')?.append(labs);
     syncInstallVisibility();
-    for (const t of [mute, coachCalls, keyMoments, liveRivals, weekSummary, teamLetters, spendPoints, ...(vibration ? [vibration] : [])]) t.sync();
+    for (const t of [mute, coachCalls, keyMoments, liveRivals, weekSummary, teamLetters, spendPoints, ...(vibration ? [vibration] : []), ...(shareStats ? [shareStats] : [])]) t.sync();
     textSize.set(textSizeOf(getState().settings.textSize));
     slider.value = String(Math.round(clampVolume(getState().settings.volume) * 100));
     showVolume();
@@ -1393,7 +1400,8 @@ export function openTitleSettings(onRemove?: () => void, onArchiveDelete?: () =>
   }
   const retiredSaves = el('section', { class: 'nrl-retired-saves' });
   renderRetiredSaves(retiredSaves, onArchiveDelete);
-  content.append(changesRow(), retiredSaves, privacyLink());
+  const shareStats = shareStatsRow();
+  content.append(changesRow(), retiredSaves, ...(shareStats ? [shareStats.row] : []), privacyLink());
   openModal(content, { ...SETTINGS_MODAL, ...(onRemove ? { onRemove } : {}) });
 }
 
@@ -1480,25 +1488,32 @@ function ensureAudioStyles(): void {
   .nrl-settings-label { display: none; }
   .nrl-settings-textsize { padding: 0; }
   .nrl-settings-pair > .nrl-btn { padding: 0 4px; letter-spacing: 0.02em; white-space: normal; line-height: 1.05; }
-  .nrl-settings-col > .nrl-labs-open, .nrl-unlocks-row > .nrl-btn { white-space: normal; }
+  .nrl-settings-col > .nrl-labs-open, .nrl-unlocks-row > .nrl-btn, .nrl-settings-col .nrl-all-changes { white-space: normal; }
   .nrl-unlocks-row { flex-wrap: wrap; }
 }
-@media (max-height: 400px) and (min-width: 655px) {
-  .nrl-settings-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, auto); grid-auto-flow: column; align-items: start; gap: 0 12px; }
-  .nrl-settings-col { display: contents; }
-  .nrl-settings-import { grid-row: span 2; align-self: start; }
-  .nrl-settings-col:first-child > :nth-child(-n+2), .nrl-settings-col:last-child > :nth-child(2) { grid-column: 1; }
-  .nrl-settings-col:first-child > :nth-child(n+3):nth-child(-n+5) { grid-column: 2; }
-  .nrl-settings-col:first-child > :nth-child(n+6), .nrl-settings-col:last-child > :nth-child(3) { grid-column: 3; }
-  .nrl-settings-col:last-child > :nth-child(n+4) { grid-column: 4; }
-  /* Back beside the heading, as it was, so it costs no row. */
-  .nrl-audio-settings { position: relative; }
-  .nrl-settings-disclaimer { position: absolute; top: 0; left: 9.5rem; right: 3rem; height: 32px; margin: 0; display: flex; align-items: center; }
-}
-/* 568x320, 640x360: four columns cut the text sizes and ran the switches' labels together, so two, and it scrolls. */
-@media (max-height: 400px) and (max-width: 654px) {
+/* Two columns that scroll, or four where the card has room for them at this text size (#1830, #1846). In rem, and
+   of the card, not the screen: the side menu, a notch and larger text all take room. 30rem is 667x375 at Normal. */
+.nrl-audio-settings { container: nrl-settings / inline-size; position: relative; }
+@media (max-height: 400px) {
   .nrl-settings-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
   .nrl-settings-disclaimer { margin-left: 0; }
+}
+@container nrl-settings (min-width: 30rem) {
+  @media (max-height: 400px) {
+    .nrl-settings-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, auto); grid-auto-flow: column; align-items: start; }
+    /* Each text size as wide as its word: equal thirds cut Normal while Large had room. */
+    .nrl-settings-seg > .nrl-btn { flex: 1 1 auto; padding: 0 2px; letter-spacing: 0; }
+    .nrl-settings-col { display: contents; }
+    .nrl-settings-import { grid-row: span 2; align-self: start; }
+    .nrl-settings-col:first-child > :nth-child(-n+2), .nrl-settings-col:last-child > :nth-child(2) { grid-column: 1; }
+    .nrl-settings-col:first-child > :nth-child(n+3):nth-child(-n+5) { grid-column: 2; }
+    .nrl-settings-col:first-child > :nth-child(n+6), .nrl-settings-col:last-child > :nth-child(3) { grid-column: 3; }
+    .nrl-settings-col:last-child > :nth-child(n+4) { grid-column: 4; }
+    /* Under the text sizes, where there is room: in column 4 it pushed the privacy link off screen. */
+    .nrl-settings-col:last-child > .nrl-share-toggle { grid-column: 1; }
+    /* Back beside the heading, as it was, so it costs no row. */
+    .nrl-settings-disclaimer { position: absolute; top: 0; left: 9.5rem; right: 3rem; height: 32px; margin: 0; display: flex; align-items: center; }
+  }
 }
 @media (max-height: 400px) and (max-width: 760px) {
   .nrl-audio-row > b, .nrl-settings-text b { font-size: 0.75rem; }

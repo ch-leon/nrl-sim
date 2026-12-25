@@ -37,6 +37,7 @@ import { SET_TACKLES } from '../../config';
 import type { TeamSheet } from '../../sim/events';
 import { TICK_S, type MatchSim } from '../core/engine';
 import { speedOf } from '../core/body';
+import { stepLook } from '../core/look';
 import { CARRY_LIFT, flightAt, landed } from '../core/ball';
 import { BENCH } from './bench';
 import { GROUND_PICKUP_TICKS, INTERCEPT_TICKS, INTERCHANGE_EXIT_TICKS, QUICK_TAP_PICTURE_TICKS, REACT_SNAP_TICKS, type ClockSnap, type GroundPickupSnap, type PlayerSnap, type Snapshot } from '../core/snapshot';
@@ -62,12 +63,15 @@ export class LiveSim extends LivePositioning implements MatchSim {
   private phaseSeen: Phase | null = null;
   private phaseSince = 0;
   /** Retain the real call for the referee picture, including on a seek into the signal. */
-  private sixAgainTick: number | undefined;
-  private groundPickup?: GroundPickupSnap;
-  private touchJudges?: ReturnType<typeof startingTouchJudges>;
+  private sixAgainTick: number | undefined = undefined;
+  private groundPickup: GroundPickupSnap | undefined = undefined;
+  /** Players' looks stay as set at the kick-off: no snapshot of this match is drawn. */
+  private readonly unseen: boolean;
+  private touchJudges: ReturnType<typeof startingTouchJudges> | undefined = undefined;
 
   constructor(home: TeamSheet, away: TeamSheet, seed: number, opts: LiveOptions = {}) {
     super(home, away, seed, opts);
+    this.unseen = opts.unseen === true;
     if (opts.touchJudges) this.touchJudges = startingTouchJudges();
   }
 
@@ -207,6 +211,19 @@ export class LiveSim extends LivePositioning implements MatchSim {
     }
     this.resolvePairings();
     if (this.touchJudges) this.moveTouchJudges(this.touchJudges);
+    if (!this.unseen) this.moveLooks();
+  }
+
+  /** Each man's eased look, for the picture only. The defence keeps its eyes on a ball in hand or at the ruck. */
+  private moveLooks(): void {
+    const h = this.holder();
+    const b = this.ball;
+    const live = this.phase.kind === 'play' || this.phase.kind === 'tackle' || this.phase.kind === 'ruck';
+    const ball = !live || (b.kind === 'flight' && b.via === 'kick') ? null
+      : h ? h.body.pos : b.kind === 'flight' ? flightAt(b, this.tick).pos : b.kind === 'loose' ? b.pos : null;
+    for (const p of this.players) {
+      stepLook(p.look, p.body.pos, p.body.heading, speedOf(p.body), this.locked(p), p.side === this.attacking ? null : ball);
+    }
   }
 
   private moveTouchJudges(judges: ReturnType<typeof startingTouchJudges>): void {
@@ -277,6 +294,8 @@ export class LiveSim extends LivePositioning implements MatchSim {
         pose: p.pose,
         headX: p.body.heading.x,
         headY: p.body.heading.y,
+        lookX: p.look.x,
+        lookY: p.look.y,
         speed: speedOf(p.body),
         odometer: p.odometer,
         // As things stand after the tick: the tick he runs dry he is blown, not sprinting.
@@ -325,7 +344,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
         ...(spill ? { spill: { player: { ...spill.player }, x: spill.x, y: spill.y,
           headX: spill.headX, headY: spill.headY, contested: spill.contested } } : {}),
         ...(receiver ? { receiver: { side: receiver.side, slot: receiver.slot, who: receiver.key } } : {}),
-        ...(source && launch ? { source: { player: { ...launch.player }, headX: launch.headX, headY: launch.headY, speed: launch.speed, odometer: launch.odometer, legs: launch.legs, blown: launch.blown } } : {}),
+        ...(source && launch ? { source: { player: { ...launch.player }, headX: launch.headX, headY: launch.headY, ...(launch.lookX === undefined ? {} : { lookX: launch.lookX, lookY: launch.lookY }), speed: launch.speed, odometer: launch.odometer, legs: launch.legs, blown: launch.blown } } : {}),
       } };
     } else {
       ball = { x: b.pos.x, y: b.pos.y, lift: 0, holder: null };

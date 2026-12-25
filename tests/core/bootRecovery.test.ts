@@ -35,7 +35,7 @@ it('the actual boot Continue loop returns to recovery when a selected save becom
   const main = readFileSync(new URL('../../src/main.ts', import.meta.url), 'utf8');
   const section = main.slice(main.indexOf('  const firstTitle = playtest'), main.indexOf('  if (getState().league.clubs.length === 0)'));
   const js = ts.transpileModule(section, { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext } }).outputText;
-  const dependencies = { showTitleFlow, showLeagueLoading, nextFrame: vi.fn(), document: { hidden: false },
+  const dependencies = { canAskToShare: () => false, askToShareStats: vi.fn(), showTitleFlow, showLeagueLoading, nextFrame: vi.fn(), document: { hidden: false },
     warmInitialGroundsArt, startErrorReporting, loadCareer, createNewGame: defaults,
     clearLiveMatch, loadState, preparePack, releaseSlotWriterSession };
   const run = new Function(...Object.keys(dependencies), `return (async () => { const playtest = null; const uiRoot = {}; ${js} })();`);

@@ -55,6 +55,7 @@ export const EVENT_COMMENTS: Readonly<Record<string, string>> = {
   shortsSponsor: 'We get paid when we win. Either way, we\'ve still got pizza on our backsides.',
   unhappyTalk: 'He\'s still here. Usual bloke who\'s first out when it\'s his turn to lock up.',
   foodTruck: 'The canteen had a look at their menu. It\'s already crossed out the word fusion.',
+  starBid: 'Big club, big cheque, tiny little card. Read all three before you answer.',
   rivalUnsettled: 'Know where he fits in our side before you pay to get him out of theirs.',
   nightOut: 'One song each. Tell the captain a medley counts as three.',
   pressSpray: 'He\'s picked a fight with the only part of this club that\'s undefeated.',
@@ -62,18 +63,30 @@ export const EVENT_COMMENTS: Readonly<Record<string, string>> = {
   matchDayStorm: 'Good news. The line marking\'s still above water.',
   captainFuming: 'The bin\'s declined to comment.',
   jetSki: 'He finally took a day off. We\'re about to put it on the club roster.',
+  twinTrial: 'I\'ve told the same bloke to do ten push-ups twice. One of them owes me ten.',
   missedCurfew: 'Ask him who won the meat tray while he\'s here.',
   dodgyTattoo: 'He\'ll be wearing it a fair bit longer than the boys will be laughing.',
   baliTrip: 'I\'ve seen the shirt order. Has anybody booked the way home?',
   baliHangover: 'They asked if the receipt was itemised. I reckon they\'ve seen the video twice.',
+  bestMan: 'He\'s cut it down to nine pages. Two of them are thank-yous.',
+  cursedJersey: 'I put it through the wash twice. The machine\'s stopped working.',
+  luckyBoots: 'I\'d open a window before you open the bag.',
+  seatNumberOne: 'Bev\'s been here longer than the fence. She\'d know. She painted it.',
+  muralMixUp: 'He looks better up there than he ever did at training.',
+  pieTrial: 'Quality control\'s been done. Twice. I\'d do it again.',
+  fenceSigns: 'One of them just says “RUN”. Best coaching we\'ve had all year.',
+  borrowedBoots: 'The bag\'s seeing more of the country than we are.',
+  everybodysTipping: 'My sister\'s tipped us. She only ever tips against me.',
 };
 
 /** His face for a card (#1726). He says the rest of them with a straight one. */
 export const EVENT_MOODS: Readonly<Record<string, CoachMood>> = {
   billboardSponsor: 'pleased', fanDay: 'pleased', veteranMentor: 'pleased', merchDeal: 'pleased',
   councilClinics: 'pleased', shortsSponsor: 'pleased', foodTruck: 'pleased',
-  homesick: 'worried', radioGaffe: 'worried', stormDamage: 'worried', unhappyTalk: 'worried', pressSpray: 'worried',
+  seatNumberOne: 'pleased', pieTrial: 'pleased', everybodysTipping: 'pleased',
+  starBid: 'worried', homesick: 'worried', radioGaffe: 'worried', stormDamage: 'worried', unhappyTalk: 'worried', pressSpray: 'worried',
   sponsorJitters: 'worried', captainFuming: 'worried', missedCurfew: 'worried', baliTrip: 'worried', baliHangover: 'worried',
+  cursedJersey: 'worried', borrowedBoots: 'worried',
 };
 
 /** Compact enough for a tutorial bar, with the role available to assistive tools. */

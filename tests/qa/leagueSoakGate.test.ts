@@ -9,7 +9,7 @@ function report(cardWeek = false) {
   return {
     careerMode: 'league', cardWeek, pack: 'au', seasons: 2, seeds: 1, climb: true,
     results: [{
-      careerMode: 'league', cardWeek, pack: 'au', difficulty: 'normal', seed: 7919,
+      careerMode: 'league', cardWeek, pack: 'au', difficulty: 'normal', seed: cardWeek ? 15838 : 7919,
       persona: cardWeek ? 'min-maxer' : 'casual-weekly',
       saves: ['season-1-entry', 'season-1-complete', 'season-2-entry', 'season-2-complete'],
       seasons: [

@@ -4,6 +4,7 @@ import { makeRng, type Rng } from '../../../utils/rng';
 import type { TeamSheet } from '../../../sim/events';
 import { FIELD_LENGTH, FIELD_WIDTH, MID_X, MID_Y, clampToGround, inGoal } from '../../core/field';
 import { makeBody, maxSpeedFor } from '../../core/body';
+import { makeLook } from '../../core/look';
 import { flightAt, type BallState } from '../../core/ball';
 import type { InterchangeExit, Side, SimEvent } from '../../core/snapshot';
 import type { Vec } from '../../core/vec';
@@ -21,6 +22,7 @@ import { BENCH, DEFAULT_ROTATION, type Rotation } from '../bench';
 import type { CaptainRead, PenaltyChoice } from '../penalties';
 import type { TapOrigin } from '../touch';
 import { edgeSheets, spreadSheets } from '../spread';
+import { boostSheets } from '../boost';
 import { moraleSheets } from '../morale';
 import { CallJudge, callDefence, withAttackCall, withDefenceCall, type CallInput, type CallVerdict, type CoachCall } from '../calls';
 import type { KickoffCall, RestartLane } from '../kickoff';
@@ -28,7 +30,7 @@ import { DEFAULT_INJURY_RISK, weatherEffect, windDirection, type WeatherEffect, 
 import type { MatchInjury, WeatherKind } from '../../../sim/events';
 import { styleFit, type StyleFit } from '../fit';
 import { compressedCounter, fitEdge, rushCounter, slideCounter } from '../counters';
-import { NO_AUTO_USED, sheetPlays, type AutoUsed, type LivePlayId, type PlayEnding, type PlayTally } from '../plays';
+import { NO_AUTO_USED, livePlay, playTitle, sheetPlays, type AutoUsed, type LivePlayId, type PlayEnding, type PlayTally } from '../plays';
 import { GOAL_LINE_STAND, type StandOutcome } from '../goalLineStand';
 import { isScrumPlayId, type PlayId } from '../../../data/plays';
 import type { AttackingShape } from '../attackingShapes';
@@ -37,6 +39,11 @@ import { TICK_S } from '../../core/engine';
 import { LIVE } from './knobs';
 import { other, STAND_INS, captainOf, benchOf, statsOf, type Player, type BenchMan, type Phase, type PendingKick, type LiveOptions, type PlanInput, type ScriptedPlay } from './types';
 
+/**
+ * The sim's state. Give every field a value where it is declared (`= undefined` for an empty one), here and in each
+ * class above this one, and never `delete` one: a field first set partway through a match gives that match its own
+ * object shape, the JS engine stops recognising the sim, and every match plays slower (tests/match/league/shape.test.ts).
+ */
 export abstract class LiveBase {
   tick = 0;
   finished = false;
@@ -299,11 +306,11 @@ export abstract class LiveBase {
   protected offloadReceiver: number | null = null;
   protected offloadUntil = -1;
   /** The trait to credit when the pass in the air is picked off. */
-  protected interceptTrait: string | undefined;
+  protected interceptTrait: string | undefined = undefined;
   protected events: SimEvent[] = [];
   protected readonly observing: Side | undefined;
   /** The exact flight must reach this teammate before an offload counts. */
-  protected lessonPass?: {ball:BallState; actorId:string; receiverId:string; side:Side};
+  protected lessonPass: {ball:BallState; actorId:string; receiverId:string; side:Side} | undefined = undefined;
   readonly tries: Record<Side, number> = { home: 0, away: 0 };
   readonly points: Record<Side, number> = { home: 0, away: 0 };
   /** Interchanges (2b): each side's bench and how hard its coach rotates it. */
@@ -369,9 +376,9 @@ export abstract class LiveBase {
     this.scrumPlays = { home: scrumPlays('home', home), away: scrumPlays('away', away) };
     this.cardWeekPairings = { home: home.cardWeekPairings === true, away: away.cardWeekPairings === true };
     // How much the rating gap between the sides counts (Phase 3): stats drawn toward the match average;
-    // then each man's morale, and the difficulty's edge to the player's rival (N12.2): the spread would
-    // mostly cancel either.
-    [home, away] = edgeSheets(...moraleSheets(...spreadSheets(home, away)), opts.difficultyEdge);
+    // then a man's own boost, each man's morale, and the difficulty's edge to the player's rival (N12.2): the spread would
+    // mostly cancel any of them.
+    [home, away] = edgeSheets(...moraleSheets(...boostSheets(...spreadSheets(home, away, opts.ratingSpread))), opts.difficultyEdge);
     this.matchSeed = seed;
     this.scuffles = opts.scuffles ?? (SCUFFLE.on ? {mode:'occasional'} : undefined);
     this.rng = makeRng(seed);
@@ -492,12 +499,13 @@ export abstract class LiveBase {
       const traits = entry?.traits ? [...entry.traits] : [];
       const stamina = entry?.stats?.stamina ?? 50;
       const name = entry?.name ?? `${sheet.name} #${slot + 1}`;
+      // Every field is set here, even the empty ones, so all players keep one shape (see LiveBase).
       return {
         side,
         slot,
         name,
         key: entry?.id ?? name,
-        ...(entry?.id ? { id: entry.id } : {}),
+        id: entry?.id || undefined,
         injuryRisk: entry?.injuryRisk ?? DEFAULT_INJURY_RISK,
         hurt: false,
         stats,
@@ -508,7 +516,8 @@ export abstract class LiveBase {
         gassed: energy < FATIGUE.spentAt,
         body: makeBody(absent ? { x: MID_X + (slot - 4) * 2, y: slot % 2 === 0 ? 1 : FIELD_WIDTH - 1 } : { x: MID_X, y: MID_Y }, maxSpeedFor(stats.speed), { x: this.dirOf(side), y: 0 }),
         odometer: 0,
-        react: null, // set at build so every player has one shape: added later it slowed the whole sim by a third
+        look: makeLook({ x: MID_X, y: MID_Y }, { x: this.dirOf(side), y: 0 }),
+        react: null,
         pose: 'idle',
         poseUntil: 0,
         lockUntil: 0,
@@ -525,6 +534,7 @@ export abstract class LiveBase {
         wantsSprint: false,
         sprinting: false,
         catchTick: 0,
+        aerialCatchTick: undefined,
         decided: false,
         steppedOn: -1,
         jink: null,
@@ -641,6 +651,12 @@ export abstract class LiveBase {
     return this.lapse !== null && this.lapse.defender === d && this.lapseHolds();
   }
 
+  /** A set play's lead man has him (`plays.holdTicks`): he stays with the runner and makes no tackle on the ball. */
+  protected playHolds(d: Player): Player | null {
+    const held = this.scripted?.held;
+    return held && this.tick < held.until && this.players[held.defender] === d ? this.players[held.runner]! : null;
+  }
+
   /** The men who can actually make the tackle: `committed` without the man ball-watching (the same array when nobody is). */
   protected realTacklers(committed: Player[]): Player[] {
     const l = this.lapse;
@@ -711,7 +727,7 @@ export abstract class LiveBase {
   protected locked(p: Player): boolean {
     return this.tick < p.lockUntil;
   }
-  protected emit(kind: string, text: string, p?: Pick<Player, 'side' | 'slot' | 'name' | 'id'>, trait?: string): void {
+  protected emit(kind: string, text: string, p?: Pick<Player, 'side' | 'slot' | 'name'> & { id?: string | undefined }, trait?: string): void {
     this.events.push({ tick: this.tick, kind, text,
       ...(p ? { side: p.side, slot: p.slot, player: p.name } : {}),
       ...(trait ? { trait } : {}),
@@ -916,6 +932,16 @@ export abstract class LiveBase {
   protected abstract startDropOut(side: Side): void;
   protected abstract startScrum(side: Side, mark: Vec, cause: import('../scrum').ScrumCause): void;
   protected abstract penalize(spot: Vec, why: string, culprit: Player, kind: 'offside' | 'high' | 'kickoff', trait?: string): boolean;
+  /** Tell the cameras where the wiped passage began, on the whistle that ended it. */
+  protected markCalledBack(from: number, first: number): void {
+    if (!this.observing) return;
+    // After the siren there's no scrum: the recall ends the half.
+    const whistle = this.events.slice(first).find(e => e.kind === 'scrum' || e.kind === 'penalty' && e.recalled
+      || e.kind === 'half-time' || e.kind === 'golden-point' || e.kind === 'full-time');
+    // A scrum recall can turn into an offside one, which has already marked its own start.
+    if (whistle) whistle.calledBackFrom ??= from;
+  }
+
   protected abstract recallAdvantage(): boolean;
   protected abstract settleTackleAdvantage(carrier: Player): boolean;
   protected abstract takePenalty(award: Side, mark: Vec, choice: PenaltyChoice): void;
@@ -925,7 +951,7 @@ export abstract class LiveBase {
   protected abstract fieldGoalOn(h: Player): boolean;
   protected abstract resolveGoal(): void;
   protected abstract pass(from: Player, to: Player, spillExtra?: number, read?: number): void;
-  protected abstract interceptThrow(from: Player, toward: Player): boolean;
+  protected abstract interceptThrow(from: Player, toward: Player, reach?: boolean): boolean;
   protected abstract overlapSide(passer: Player): 0 | 1 | -1;
   protected abstract flatChatEdge(passer: Player): 0 | 1 | -1;
   /** The Big Boot the side's last-tackle kick will have (live/setPlays.ts, The big one). */
@@ -936,7 +962,7 @@ export abstract class LiveBase {
   protected abstract callSpecial(side: Side, id: import('../../../data/specials').SpecialId | undefined, slot: number | undefined): string | null;
   protected abstract aiCallPlay(side: Side): boolean;
   protected abstract expirePlays(newSet: boolean, atBreak?: boolean): void;
-  protected abstract breakDown(h: Player): void;
+  protected abstract breakDown(h: Player, kickedTo?: Player): void;
   protected abstract contest(c: Player, t: Player, committed: readonly Player[]): void;
   protected abstract cornerCover(c: Player, defenders: readonly Player[]): Player | null;
   protected abstract diveForCorner(c: Player, t: Player): boolean;
@@ -958,11 +984,32 @@ export abstract class LiveBase {
     tally.launched++;
   }
 
-  /** Count how a play ended. The first ending stands. */
+  /** Count how a play ended, and say so when nothing else does (#1819). The first ending stands. */
   protected countEnding(s: ScriptedPlay, how: PlayEnding): void {
     if (s.ended) return;
     s.ended = how;
     this.playsRun[s.side][s.id]![how]++;
+    if (how === 'cameOff' || how === 'fellApart') this.sayEnding(s, how);
+  }
+
+  /**
+   * A play that came off or fell apart, over the man on the ball (else the play's last to have it).
+   * The others already show: a breakdown, an intercept and a tackle are events of their own.
+   * A special has its own verdict. Every club runs plays off a scrum, so those speak only when
+   * the coach called them or took them into the match, and a match without a playbook stays as it was.
+   */
+  private sayEnding(s: ScriptedPlay, how: 'cameOff' | 'fellApart'): void {
+    if (s.by === 'star' || (s.fromScrum && s.by !== 'coach' && !this.sheetPlays[s.side].some((id) => id === s.id))) return;
+    // He scored before the play got to its last man: the try is the whole story.
+    if (how === 'fellApart' && this.phase.kind === 'try' && this.attacking === s.side) return;
+    const by = this.ball.kind === 'held' ? this.ball.by : -1;
+    const held = by >= 0 && this.players[by]!.side === s.side ? by : s.men[Math.max(0, Math.min(s.step, s.men.length) - 1)]!;
+    const title = playTitle(livePlay(s.id));
+    const said = `${title.charAt(0).toUpperCase()}${title.slice(1)}`;
+    const p = this.players[held]!;
+    if (how === 'cameOff') this.emit('play-comes-off', `${said} comes off for ${p.name}`, p);
+    else this.emit('play-falls-apart', `${said} falls apart around ${p.name}`, p);
+    this.events[this.events.length - 1]!.detail = s.id;
   }
 
   /** The play is over: with no ending yet, it fell apart. */

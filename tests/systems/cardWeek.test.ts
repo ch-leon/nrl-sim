@@ -1155,13 +1155,19 @@ describe('a League week with the card week on', () => {
     // Revision 48 (dummy-half cover, #1762) changes both again (577 was 7938edb5…, 911 was 8f8ef823…).
     // Revision 50 (morale on match day) puts morale on his sheet and moves his results (577 was 1d02cd32…, 911 was 459913b0…).
     // Revision 51 (kick-off and drop-out chase) moves the matches in both careers (577 was c4d12b6e…, 911 was 740ee61e…).
-    [577, '5603af5bfdc9add224b5af93e5b721a3be0329ec5cafe05edd74bcbe399fa94b'],
+    // Revision 57 (meet the pass near the line, #1629) moves both again (577 was 5603af5b…, 911 was 702a27bf…).
+    // The first nine club stories (#942) deal both careers different decisions (577 was 5e6928fa…, 911 was c3b60657…);
+    // without those nine, both still give the old fingerprints.
+    // The twins (#1890) deal them different decisions again (577 was 23e0476f…, 911 was 4118952d…); with that card
+    // rested, both still give those.
+    [577, '7c24c13c9a504c25aab6065f1a4f3b078d03a35f7f25d05342899c20524137a5'],
     // With #1625's specials off, seed 911's goal-line fingerprint is a16137af… (3bc813f0… was measured with specials on).
-    [911, '702a27bfa8ed5fe4b6ee5c46d66b7a0b75400fb38b200e2ff911e81d0fbd7b2a'],
+    [911, '5e4d39df1fec0629e7b798ebe86c0d62355d60e4a07bb4a00e99d20c0f64f56e'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     // The big one and Line him up (#1582, revision 43) move rival kickers' and hookers' matches; with
     // specials off both careers hold their fingerprints, so the pin plays with specials off.
-    onTestFinished(applyTuning({ 'specials.on': 0 }));
+    // Rivals' own set plays (#1821, revision 59) are off here for the same reason.
+    onTestFinished(applyTuning({ 'specials.on': 0, 'plays.aiPlays.normal': 0 }));
     let fingerprint = '';
     const run = (hook: boolean): string[] => {
       clearTickHooks(); clearSeasonHooks(); bus.clear();

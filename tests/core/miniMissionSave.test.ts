@@ -185,7 +185,7 @@ describe('mini mission save boundary (#1353)', () => {
     const played = await career();
     expect(played.miniMissions.sheets.map(sheet => sheet.fixtureId)).toEqual(games(played).slice(-2).map(f => f.id));
     expect({ ...played.miniMissions, sheets: [] }).toEqual(empty());
-    expect(SAVE_VERSION).toBe(65);
+    expect(SAVE_VERSION).toBe(66);
     expect(MIGRATIONS.find(m => m.from === 62)?.to).toBe(63);
     expect(MIGRATIONS.find(m => m.from === 63)?.to).toBe(64);
     expect(MIGRATIONS.find(m => m.from === 64)?.to).toBe(65);
@@ -197,7 +197,7 @@ describe('mini mission save boundary (#1353)', () => {
     const raw = JSON.stringify({ ...withoutMiniMissions(current), version });
     const installed = installImportedSave(raw, 2);
     if (!installed.ok) throw Error(installed.message);
-    expect(installed.state).toEqual({ ...prior, version: 65, miniMissions: empty() });
+    expect(installed.state).toEqual({ ...prior, version: SAVE_VERSION, miniMissions: empty() });
     expect(exportRecoverySaves(2)).toContain(raw);
     roundTrip(installed.state);
   });
@@ -206,7 +206,7 @@ describe('mini mission save boundary (#1353)', () => {
     const prior = withoutMiniMissions(createNewGame('Old', 10));
     const old = { ...prior, season: 4, version };
     const bytes = JSON.stringify(old);
-    expect(migrateState(old)).toMatchObject({ ok: true, state: { version: 65, miniMissions: empty(4) } });
+    expect(migrateState(old)).toMatchObject({ ok: true, state: { version: SAVE_VERSION, miniMissions: empty(4) } });
     expect(JSON.stringify(old)).toBe(bytes);
   });
 
@@ -429,17 +429,16 @@ describe('mini mission save boundary (#1353)', () => {
     const s = await career();
     s.squad = finisherSquad(s);
     const [a, b] = s.squad.map(person);
-    const vote = { reserveId: a!.id, starterId: b!.id, slot: 8 };
     const header = { ruleVersion: 1 as const, clubId: s.clubId, season: s.season, cost: 0, eventId: '', runKey: '' };
     const cases: MiniMissionTerms[] = [
       { ...header, kind: 'veteranMentor', people: [a!, b!], skill: 'finisher', teacherLevel: 2, cost: 3000 },
       { ...header, kind: 'preseasonCamp', people: [a!, b!], slots: [7, 8], cost: 7000 },
-      { ...header, kind: 'tvFeature', people: [a!, b!], votes: [vote, vote, vote] },
       { ...header, kind: 'homesick', people: [a!, b!], cost: 2000 },
       { ...header, kind: 'stormDamage', people: [a!], cost: 3000 },
       { ...header, kind: 'captainFuming', people: [a!] },
     ];
-    expect(Object.keys(MINI_MISSIONS).sort()).toEqual([...cases.map(t => t.kind), 'unhappyTalk', 'rivalUnsettled', 'missedCurfew', 'specialistCoach', 'councilClinics'].sort());
+    // The fan votes need two real team sheets and their own fixtures (miniMissionTelevision.test.ts), and the twins a real brother (miniMissionTwins.test.ts).
+    expect(Object.keys(MINI_MISSIONS).sort()).toEqual([...cases.map(t => t.kind), 'tvFeature', 'twinTrial', 'unhappyTalk', 'rivalUnsettled', 'missedCurfew', 'specialistCoach', 'councilClinics'].sort());
     for (const id of Object.keys(MINI_MISSIONS)) expect(cardById(id)?.id).toBe(id);
     for (const t of cases) {
       t.eventId = `${t.kind}-s1w8`;

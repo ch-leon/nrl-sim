@@ -146,7 +146,7 @@ it.each(['warning','detail','reserve'])('opens the real cover vacancy from %s wh
     tap('[data-mini-swap]');
   }
   expect(getState().lineup.bench).toEqual(bench);
-  expect(q('[data-mini-comparison]')?.textContent).toMatch(/mission ends at 1\/3/);
+  expect(q('[data-mini-comparison]')?.textContent).toMatch(/goal ends at 1\/3/);
   const row = q(`[data-mini-cover="${cover.id}"]`);
   expect(row).toBeTruthy();
   expect(q('[data-mini-comparison]')?.textContent).toContain(position);
@@ -251,8 +251,8 @@ it('reviews a timed choice before advancing and saves Keep without starting the 
 });
 
 it('replays the same team tackle after a restart and credits both men in the report and player record',async () => {
-    // The kick-off chase (engine revision 51) changed who joins Lachie's team tackle; the test is about the credit.
-    onTestFinished(applyTuning({ 'live.restartChaseOn': 0 }));
+    // The kick-off chase (engine revision 51) and rivals' set plays (59) changed who joins Lachie's team tackle; the test is about the credit.
+    onTestFinished(applyTuning({ 'live.restartChaseOn': 0, 'plays.aiPlays.normal': 0 }));
   const s = await earnCurfew();
   expect(chooseCurfewTrait(s.miniMissions.choices[0].runKey,'swap')).toBeNull();
   nextRegular();

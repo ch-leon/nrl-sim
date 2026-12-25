@@ -6,6 +6,7 @@ import { missionFinds } from '../../systems/playerCareer';
 // Built on the DOM UI kit (src/ui/dom.ts). No Phaser imports.
 
 import { el, button, closeModal, guardDoubleTap, hintScroll, openModal, openScreen, RAIL_QUERY, segmented } from '../dom';
+import { settledRender } from '../settledRender';
 import { getState, stateInstallation, type GameState, type Player } from '../../core/state';
 import { headlineTrait, traitLabel } from '../../data/traits';
 import { bus } from '../../core/events';
@@ -109,20 +110,37 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
   .nrl-recruit-tools > .nrl-btn { padding: 0 8px; }
   .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { max-width: 8.5rem; padding: 2px 6px; white-space: normal; text-align: center; }
 }
-@container recruit-head (max-width: 550px) {
+@container recruit-head (max-width: 37.5rem) {
   .nrl-recruit-row { gap: 2px 4px; }
   .nrl-recruit-gauges { gap: 4px; }
-  .nrl-recruit-gauge { min-width: 3.7rem; }
+  /* Two lines of text, one over the other, with no bars: a header of two rows leaves the cards most of the sheet. */
+  .nrl-recruit-gauges { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px; }
+  .nrl-recruit-gauge { min-width: 0; }
+  .nrl-recruit-gauge-label { flex-direction: row; align-items: baseline; gap: 6px; }
+  .nrl-recruit-gauge-bar { display: none; }
   .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { padding-inline: 4px; letter-spacing: 0.02em; }
   .nrl-recruit-tools { gap: 4px; }
   .nrl-recruit-tools > .nrl-btn { padding-inline: 4px; }
   .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { max-width: 6.5rem; }
 }
-@media ${RAIL_QUERY} and (max-width: 740px) {
-  html:root .nrl-recruit { --nrl-recruit-cols: 28px minmax(0, 1fr) 36px 3.7rem 3.15rem 3.35rem 5rem; }
-  .nrl-recruit .nrl-grid-head, .nrl-recruit .nrl-row { column-gap: 4px; }
+/* The list goes by the room beside the rail and a notch, not the screen: names were cut to "Blak…". */
+.nrl-recruit-browser { container: nrl-recruit-list / inline-size; }
+@container nrl-recruit-list (max-width: 40rem) {
+  html:root .nrl-recruit :is(.nrl-grid-head, .nrl-row) { --nrl-recruit-cols: 28px minmax(0, 1fr) 36px 3.7rem 3.15rem 3.35rem 5rem; column-gap: 4px; }
   .nrl-recruit-name { gap: 3px; }
   .nrl-recruit-name > .nrl-row-name { min-width: min(3em, 100%); }
+}
+/* A small phone, or a bigger text size: who he is gets a line of his own over the numbers, which then say what they are. */
+@container nrl-recruit-list (max-width: 30rem) {
+  .nrl-recruit .nrl-grid-head { display: none; }
+  html:root .nrl-recruit .nrl-row { grid-template-columns: 28px 2.25rem 4.25rem auto minmax(0, 1fr) 5rem; column-gap: 6px; row-gap: 2px; padding-block: 3px; }
+  .nrl-recruit .nrl-row > .nrl-recruit-face { grid-row: 1 / 3; }
+  .nrl-recruit .nrl-row > .nrl-recruit-who { grid-column: 2 / 6; }
+  .nrl-recruit .nrl-row > .nrl-row-pos { grid-column: 2; grid-row: 2; }
+  .nrl-recruit .nrl-row > .nrl-row-action { grid-column: 6; grid-row: 1 / 3; }
+  .nrl-recruit .nrl-row > .nrl-num { white-space: nowrap; }
+  .nrl-recruit .nrl-row > .nrl-recruit-fee::before { content: 'Fee '; font-weight: 400; color: var(--nrl-muted); }
+  .nrl-recruit .nrl-row > .nrl-row-dim::before { content: 'Cap '; color: var(--nrl-muted); }
 }
 /* The fit line (§3): green when he'd start, gold when he grows, plain for depth, muted when he adds nothing. */
 .nrl-recruit-fit { font-size: 0.6875rem; line-height: 1.25; font-weight: 600; color: var(--nrl-text-2); }
@@ -142,19 +160,35 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit-groups > .nrl-btn { padding: 0 11px; font-size: 0.875rem; white-space: nowrap; }
 @media (max-width: 760px) { .nrl-recruit-groups > .nrl-btn { padding: 0 8px; font-size: 0.8125rem; } }
 .nrl-recruit-scouts-help { font: 600 0.625rem/1.1 var(--nrl-f-body); color: var(--nrl-text-2); letter-spacing: 0; text-transform: none; }
-.nrl-recruit-scouts-help[hidden] { display: none; }
+.nrl-recruit-scouts-help[hidden], .nrl-recruit-scouts-short { display: none; }
 /* SEND THE SCOUTS (#994), beside Sort: its label, then the price, or why it can't go (.nrl-btn-why). */
 .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 2px 10px; line-height: 1.1; }
 .nrl-recruit-scouts-price { display: inline-flex; font-family: var(--nrl-f-body); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .nrl-recruit-scouts-price[hidden] { display: none; }
-@container recruit-head (max-width: 550px) {
+@container recruit-head (max-width: 37.5rem) {
   .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { padding-inline: 4px; max-width: 5.25rem; }
+  /* "SCOUTS" over one line: its price, what it is short of, or when the Scout Office opens. The title has it all. */
+  .nrl-recruit-scouts-short { display: inline; }
+  .nrl-recruit-scouts-send, .nrl-recruit-scouts-help:not([data-opens]), .nrl-recruit-scouts:has([data-opens]:not([hidden])) > .nrl-btn-why { display: none; }
   .nrl-recruit-scouts-price { min-width: 0; max-width: 100%; }
   .nrl-recruit-scouts-price .nrl-loop-amount { flex-wrap: wrap; justify-content: center; gap: 1px 3px; max-width: 100%; }
   .nrl-recruit-scouts-price .nrl-loop-label { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .nrl-recruit-tools > [data-sort-menu] { min-width: 44px; font-size: 0.75rem; }
   .nrl-recruit .nrl-recruit-layout > .nrl-btn { padding-inline: 4px; }
   .nrl-recruit-which > .nrl-btn { font-size: 0.75rem; }
+  /* Larger text: the header's controls stop at about Large, so they keep to their two rows. */
+  html[data-text-size="larger"] .nrl-recruit .nrl-recruit-head :is(.nrl-seg > .nrl-btn, .nrl-recruit-tools > .nrl-btn) { font-size: 0.7rem; }
+}
+/* The smallest phones (640 and 667 wide): no smaller than Normal's, and still two rows. */
+@container recruit-head (max-width: 530px) {
+  html[data-text-size="large"] .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { font-size: 0.72rem; }
+  html[data-text-size="large"] .nrl-recruit-gauge-label { font-size: 0.55rem; gap: 4px; letter-spacing: 0.02em; }
+  html[data-text-size="large"] .nrl-recruit-gauge-label > b { font-size: 0.65rem; }
+  html[data-text-size="larger"] .nrl-recruit .nrl-recruit-head :is(.nrl-seg > .nrl-btn, .nrl-recruit-tools > .nrl-btn) { font-size: 0.65rem; }
+  html[data-text-size="larger"] .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { padding-inline: 2px; max-width: 4.25rem; }
+  html[data-text-size="larger"] .nrl-recruit-scouts :is(.nrl-btn-why, .nrl-recruit-scouts-help) { font-size: 0.5rem; }
+  html[data-text-size="larger"] .nrl-recruit-gauge-label { font-size: 0.5rem; gap: 4px; letter-spacing: 0.02em; }
+  html[data-text-size="larger"] .nrl-recruit-gauge-label > b { font-size: 0.575rem; }
 }
 /* A face the scouts just brought: marked until the screen closes. */
 .nrl-chip-new { color: var(--nrl-pos); }
@@ -205,7 +239,7 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
   min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .nrl-recruit-more-go > strong { font: 700 0.875rem/1.1 var(--nrl-f-label); letter-spacing: 0.04em; text-transform: uppercase; color: var(--nrl-text); }
 .nrl-recruit-more-all { color: var(--nrl-muted); }
-.nrl-recruit-list-wrap .nrl-recruit-more, .nrl-recruit:not(.nrl-recruit-cards) .nrl-recruit-more { flex-direction: row; flex-wrap: wrap; min-height: 0; margin-top: 6px; }
+.nrl-recruit:not(.nrl-recruit-cards) .nrl-recruit-more { flex-direction: row; flex-wrap: wrap; min-height: 0; margin-top: 6px; }
 .nrl-recruit-gap { justify-self: center; }
 /* The sign bar takes the dock's place while a card is picked (§5), and gives it back. */
 .nrl-recruit-signbar {
@@ -428,7 +462,7 @@ interface SigningMotion { id: string; hold: SigningHold | null; stop?: () => voi
  * line (recruitFit). In Cards a tap on a card puts the sign bar where the dock was: the
  * fee from cash, the wage on the cap and the cap room after, who he'd start ahead of, and
  * Sign ▸, which plays the signing (the card stamps SIGNED and flies into the Squad tab). The
- * List keeps its rows and SIGN inline. Re-renders on every 'state:changed', so a signing or
+ * List keeps its rows and SIGN inline. Re-renders on 'state:changed' (settledRender), so a signing or
  * its Undo shows live. Idempotent: reopening replaces the open instance. A Bush Bus recruit
  * (#998) and the scouts' new faces (#994) are pinned first wherever they are listed.
  */
@@ -512,7 +546,7 @@ export function openRecruitScreen(): void {
   const scoutsWhy = el('span', { class: 'nrl-btn-why', attrs: { 'data-scouts-why': '' } });
   const scouts = button('', () => sendScouts(), { class: 'nrl-btn-outline nrl-recruit-scouts' });
   const scoutsHelp = el('span', { class: 'nrl-recruit-scouts-help', attrs: { id: 'nrl-recruit-scouts-help' } });
-  scouts.append(el('span', { text: 'Send the scouts' }), scoutsPrice, scoutsWhy, scoutsHelp);
+  scouts.append(el('span', { class: 'nrl-recruit-scouts-send', text: 'Send the scouts' }), el('span', { class: 'nrl-recruit-scouts-short', text: 'Scouts' }), scoutsPrice, scoutsWhy, scoutsHelp);
   scouts.setAttribute('data-recruit-scouts', '');
 
   /** Preview the refresh, then ask (as RUN DRILL does). */
@@ -717,6 +751,8 @@ export function openRecruitScreen(): void {
     scouts.style.display = scouting ? '' : 'none';
     scoutsHelp.hidden = !scouting?.officeHelp;
     scoutsHelp.textContent = scouting?.officeHelp ?? '';
+    // Not open yet: when it opens is the line a narrow header keeps.
+    scoutsHelp.toggleAttribute('data-opens', !!scouting?.officeHelp && !isFacilityOpen(s, 'scoutOffice'));
     const { season, structural } = careerActionClock(s);
     if (scouting) {
       scoutsPrice.replaceChildren(currencyAmount('smarts', scouting.price));
@@ -955,9 +991,10 @@ export function openRecruitScreen(): void {
     onRecruitClosed();
   }, 'recruit');
   render();
-  const off = bus.on('state:changed', render);
+  const { flush, stop } = settledRender(screen, render);
+  const offSigned = bus.on('player:signed', flush); // the signing's own motion reads the redrawn cards
   turned?.observe(list);
-  unsub = () => { off(); turned?.disconnect(); cancelSigningMotion(); };
+  unsub = () => { stop(); offSigned(); turned?.disconnect(); cancelSigningMotion(); };
 }
 
 /** Map a signPlayer failure reason to player-facing copy. */

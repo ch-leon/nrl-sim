@@ -7,7 +7,7 @@ import { pendingMiniMissionKey } from '../core/time';
 import { conditioningTrainingText } from '../systems/miniMissions/conditioning';
 import { findMiniMission, miniMissionView, type MiniMissionProgress } from '../systems/miniMissions/view';
 import { button, el } from './dom';
-import { lessonProgress, miniMissionCount, miniMissionLink, miniMissionOwner, miniMissionTime, openMiniMission, type MiniMissionOrigin } from './miniMission';
+import { episodeLabel, lessonProgress, miniMissionCount, miniMissionLink, miniMissionOwner, miniMissionTime, openMiniMission, voteSwap, type MiniMissionOrigin } from './miniMission';
 
 export interface MissionFixture { runKey: string; key: string; owns: () => boolean }
 export function miniMissionFixture(s: GameState, f: Fixture): MissionFixture | undefined {
@@ -20,7 +20,7 @@ export function miniMissionFixture(s: GameState, f: Fixture): MissionFixture | u
 export function miniMissionReport(fixture: MissionFixture | undefined, route: MiniMissionOrigin | ((then: () => void) => void)) {
   if (!fixture || !fixture.owns()) return;
   const {runKey, key, owns} = fixture;
-  const row = el('div',{attrs:{'data-mini-report':'', role:'status'}, text:'Mini mission · Pending save'});
+  const row = el('div',{attrs:{'data-mini-report':'', role:'status'}, text:'Goal · Pending save'});
   const refresh = (settled = false) => {
     if (!owns()) { row.remove(); return; }
     if (pendingLeagueSaveProblem()) return;
@@ -81,6 +81,13 @@ function runUpdate(s: GameState, run: MiniMissionProgress): MiniMissionUpdate {
     const next = v.remaining === 1 ? 'He must be on the bench next game.'
       : v.status === 'Final chance' ? 'He needs both bench games.' : `${miniMissionTime(v)}.`;
     return {key:run.terms.runKey,text:`${progress} bench games · ${v.outcome ?? `${v.last?.reason ?? ''} ${next}`}`};
+  }
+  if (v.votes) {
+    const {votes,remaining} = v;
+    const text = run.phase === 'complete' ? [episodeLabel(v),v.outcome] : v.outcome ? ['Ended',v.outcome,episodeLabel(v)]
+      : v.last?.proof === 'pause' ? [`Paused. ${v.last.reason}`,`${voteSwap(v)} ${votes[run.used].movedFrom ? 'now ' : 'in '}${votes[run.used].when}.`]
+      : [`${remaining === 1 ? 'Final vote' : miniMissionTime(v)}. ${voteSwap(v)}.`];
+    return {key:run.terms.runKey,text:[progress,...text].filter(Boolean).join(' · ')};
   }
   if (run.terms.kind === 'missedCurfew') {
     const note = v.outcome ?? `${v.last?.reason ?? ''} ${v.instruction}.`;

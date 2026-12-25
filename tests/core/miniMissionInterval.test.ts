@@ -540,12 +540,13 @@ const paths: Record<MiniMissionKind, [string, string]> = {
   homesick: ['leave leave pause homeStart', 'leave leave pause miss'],
   stormDamage: ['crew crew', 'crew miss'],
   captainFuming: ['miss filmAndCaptain filmAndCaptain', 'miss miss'],
+  twinTrial: ['pair miss pair', 'miss miss'],
   councilClinics: ['clinic miss clinic', 'clinic miss miss'],
 };
 
 const a = { id: 'a', name: 'Ezra' }, b = { id: 'b', name: 'Mick' };
 function run(kind: MiniMissionKind): MiniMissionRun {
-  const vote = {reserveId: a.id, starterId: b.id, slot: 8};
+  const vote = {reserveId: a.id, starterId: b.id, slot: 8, week: 3};
   const h = header(kind, {season:1, clubId:'player', week:2});
   const terms: Record<MiniMissionKind, MiniMissionTerms> = {
     unhappyTalk: {...h, kind:'unhappyTalk', people:[a,b], profile:'forwards', slot:8},
@@ -555,6 +556,8 @@ function run(kind: MiniMissionKind): MiniMissionRun {
     missedCurfew: {...h, kind:'missedCurfew', people:[a], from:'hothead', to:'brickWall', level:1},
     preseasonCamp: {...h, kind:'preseasonCamp', people:[a,b], slots:[8,7]},
     specialistCoach: {...h, kind:'specialistCoach', cost:8000, stamina:42, ceiling:68, people:[a]},
+    twinTrial: {...h, kind:'twinTrial', cost:9000, people:[a,b], twin:{age:22,position:'prop',ceilings:{},
+      stats:{speed:40,strength:40,stamina:40,handling:20,kicking:20,footyIQ:40}}},
     tvFeature: {...h, kind:'tvFeature', people:[a,b], votes:[vote, {...vote, slot:7}, vote]},
     homesick: {...h, kind:'homesick', people:[a,b]},
     stormDamage: {...h, kind:'stormDamage', people:[a,b]},

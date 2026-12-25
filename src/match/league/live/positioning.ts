@@ -29,8 +29,8 @@ import { LiveScrums } from './scrums';
 import { SHAPES, chooseShape, shapeEdge, shapeTarget, packetSlots, backDoorTarget, openSideLine, openSideOf, type AttackingShape, type ShapeKind } from '../attackingShapes';
 
 /** Each scripted receiver trails the preceding runner and takes the play's lateral offset. */
-function receiverLine(from: Vec, dir: 1 | -1, ySign: 1 | -1, lateral: number): Vec {
-  return clampToGround({ x: from.x - dir * 2.5, y: from.y + ySign * lateral }, 1);
+function receiverLine(from: Vec, dir: 1 | -1, ySign: 1 | -1, lateral: number, deep = 2.5): Vec {
+  return clampToGround({ x: from.x - dir * deep, y: from.y + ySign * lateral }, 1);
 }
 
 export abstract class LivePositioning extends LiveScrums {
@@ -636,7 +636,9 @@ export abstract class LivePositioning extends LiveScrums {
         } else {
           // A pass thrown in front of him is run onto, through the catch point;
           // one at or behind him (or a kick) he checks and gets under.
-          const onto = flight!.via === 'pass' && (flight!.to.x - p.body.pos.x) * this.dir > 0.5;
+          const early = this.scripted?.side === p.side && !this.scripted.fromScrum && flight!.via === 'pass' && dist(flight!.from, flight!.to) >= PLAYS.timeRunM
+            && dist(p.body.pos, flight!.to) < speedOf(p.body) * (flight!.t0 + flight!.ticks - this.tick) * TICK_S;
+          const onto = !early && flight!.via === 'pass' && (flight!.to.x - p.body.pos.x) * this.dir > 0.5;
           p.target = onto ? clampToGround(add(flight!.to, { x: this.dir * LIVE.runOnM, y: 0 }), 1) : { ...flight!.to };
           p.through = onto;
           p.wantsSprint = flight!.via === 'kick';
@@ -722,12 +724,16 @@ export abstract class LivePositioning extends LiveScrums {
     // A wrestle on: the free defenders close by come in to help finish it.
     const w = ph.kind === 'tackle' ? ph.wrestle : null;
     const wrestling = w && ph.kind === 'tackle' ? this.players[ph.carrier]! : null;
+    // Close to their own line, the nearest defender goes to meet the man a pass is for while it is in the air (#1629).
+    const meeting = LIVE.meetPassM > 0 && ph.kind === 'play' && !carrier && flight?.via === 'pass' && receiver && receiver.side === atk
+      && this.toLineFor(atk, flight.to) <= LIVE.meetPassM ? receiver : null;
     const committed = ph.kind === 'play' && carrier
       ? this.committed(carrier, defenders)
+      : meeting ? this.committed(meeting, defenders).slice(0, 1)
       : w && wrestling
         ? this.committed(wrestling, defenders).filter((d) => dist(d.body.pos, wrestling.body.pos) < LIVE.joinM).slice(0, WRESTLE.maxMen - w.men.length)
         : [];
-    const target = carrier ?? wrestling;
+    const target = carrier ?? wrestling ?? meeting;
     const dummy = carrier && this.activeDummy(carrier);
     // Markers stand over the mark through the ruck and hold there until released.
     const markers: Player[] = inRuck
@@ -770,6 +776,9 @@ export abstract class LivePositioning extends LiveScrums {
       } else if (dummy?.snap.bit && p === dummy.defender && !this.locked(p)) {
         // Follow the runner for a beat. He can still tackle if the carrier is within reach.
         p.target = dummy.target;
+        p.wantsSprint = false;
+      } else if (this.playHolds(p) && !this.locked(p)) {
+        p.target = { ...this.playHolds(p)!.body.pos };
         p.wantsSprint = false;
       } else if ((p === corner || committed.includes(p)) && target && !(watching && p === watching.defender)) {
         // Cut the angle: meet him where he's going, not where he is (in a wrestle, straight in to help).
@@ -818,20 +827,37 @@ export abstract class LivePositioning extends LiveScrums {
       }
     }
     if (this.scripted && ph.kind === 'play') this.scriptTargets();
-    else if (this.cardWeekPairings[atk] && (ph.kind === 'tackle' || (ph.kind === 'ruck' && !ph.handover))
-      && this.pendingPlay[atk]?.startsWith('cut-out-winger')) {
-      this.prepareCalledCutOut(ph.carrier, ph.kind === 'tackle' ? 1 : 0);
+    else if (this.sheetPlays[atk].length > 0 && (ph.kind === 'tackle' || (ph.kind === 'ruck' && !ph.handover))) {
+      const ahead = ph.kind === 'tackle' ? 1 : 0;
+      const pair = this.cardWeekPairings[atk] && this.pendingPlay[atk]?.startsWith('cut-out-winger');
+      const set = pair && this.prepareCalledCutOut(ph.carrier, ahead);
+      if (!set && PLAYS.closeUp > 0) this.preparePlay(ph.carrier, ahead);
     }
   }
 
-  /** The named pair read the coach's call while the ball is being settled at the ruck. */
-  private prepareCalledCutOut(carrier: number, ahead: 0 | 1): void {
+  /** A play is coming at this ruck: a runner the ball could not reach closes on the man before him. Everyone else holds his line. */
+  private preparePlay(carrier: number, ahead: 0 | 1): void {
     const dummy = this.dummyHalf(this.attacking);
-    const next = this.playAtLaunch('ptb', dummy, ahead);
+    const next = this.playAtLaunch('ptb', dummy, ahead, false);
     if (!next) return;
+    for (let k = 1; k < next.men.length; k++) {
+      const from = next.men[k - 1]!, p = next.men[k]!;
+      if (dist(p.body.pos, from.body.pos) <= (next.play.reachM ?? PLAYS.reachM)
+        || p === dummy || this.indexOf(p) === carrier || p.subFor !== null || this.tick < p.busyUntil) continue;
+      p.target = receiverLine(from.body.pos, this.dir, next.ySign, next.play.script[k]!.latM);
+      p.through = false;
+      p.wantsSprint = true;
+    }
+  }
+
+  /** The named pair read the coach's call while the ball is being settled at the ruck. False when they are not the pair, or can't set up. */
+  private prepareCalledCutOut(carrier: number, ahead: 0 | 1): boolean {
+    const dummy = this.dummyHalf(this.attacking);
+    const next = this.playAtLaunch('ptb', dummy, ahead, false);
+    if (!next) return false;
     const [half, wing] = next.men;
     if (!half || !wing || !traitLevel(half.traits, 'playmaker') || !hasWingFinish(wing.traits)
-      || next.men.some(p => p === dummy || this.indexOf(p) === carrier || p.subFor !== null || this.tick < p.busyUntil)) return;
+      || next.men.some(p => p === dummy || this.indexOf(p) === carrier || p.subFor !== null || this.tick < p.busyUntil)) return false;
     // Set up through ordinary steering and gas. Launch and release still resolve from actual positions.
     const heel = this.behindRuck(this.players[carrier]!.body.pos);
     half.target = receiverLine(heel, this.dir, next.ySign, next.play.script[0]!.latM);
@@ -840,6 +866,7 @@ export abstract class LivePositioning extends LiveScrums {
     wing.target = receiverLine(half.body.pos, this.dir, next.ySign, next.play.script[1]!.latM);
     wing.through = false;
     wing.wantsSprint = dist(half.body.pos, wing.body.pos) > (next.play.reachM ?? PLAYS.reachM);
+    return true;
   }
 
   /** Legs of the onside men advancing in the line, excluding the ruck, cover and tacklers. */
@@ -874,7 +901,8 @@ export abstract class LivePositioning extends LiveScrums {
     let from = anchor;
     for (let k = s.step; k < s.men.length; k++) {
       const p = this.players[s.men[k]!]!;
-      const to = receiverLine(from, this.dir, s.ySign, play.script[k]!.latM);
+      const onto = play.holds !== undefined && !s.fromScrum && k === s.men.length - 1;
+      const to = receiverLine(from, this.dir, s.ySign, play.script[k]!.latM, onto ? PLAYS.runOnM : undefined);
       if (free(p)) {
         p.target = to;
         p.through = true;

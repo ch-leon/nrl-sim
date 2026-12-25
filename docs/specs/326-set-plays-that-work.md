@@ -73,10 +73,10 @@ The comparison has to be like for like. A plain average misleads, because some p
 
 These apply to plays launched from the play-the-ball or a tap:
 
-- A play has **120 ticks** instead of 60.
-- It launches only if each man is within his pass's reach, plus **4 m**, of the man before him.
-- During the ruck, a runner who is out of reach closes the gap until the ball can reach him. Everyone else holds his normal line.
-- If the coach has called a play and a man is out of reach, the call waits for the next play-the-ball in the set. If the set ends first, it lapses as it does now.
+- A play has **120 ticks** instead of 60 (`plays.scriptTicks`).
+- It launches only if each man after the caller is within his pass's reach, plus **4 m** (`plays.launchSlackM`), of the man before him. When the half's first choice can't reach, he runs the next play in the list that can.
+- During the ruck, a runner who is out of reach closes the gap until the ball can reach him. Everyone else holds his normal line (`plays.closeUp`).
+- If the coach has called a play, it goes with each man up to **30 m** from the man before him (`plays.callReachM`), because a lapsed call costs the set its play. If a man is further out than that, the call waits for the next play-the-ball in the set. If the set ends first, it lapses as it does now.
 
 **Not changed:** plays launched from a scrum, Posts charge and the other specials. They keep 60 ticks and get no reach check. Scrum plays already finish (the long ball came off 78% of the time), and the reach check broke their tests in the trial.
 
@@ -90,22 +90,26 @@ From the plays that fit the field position and tackle, and are off cooldown, he 
 2. then the one least likely to break down
 3. then the one highest in the coach's list
 
+`plays.auto.suits` 0 puts the old rule back (the first in the list). The Hard rival coach and scrums use the same rule; a scrum still looks for a shift before a solo move.
+
 No dice are rolled for this. The cap of four plays a half and the two-set cooldown stay. Lineup, the Playbook and the guide page say that the half picks the one that suits and that the order breaks ties.
 
 ### R4. Each family of plays is worth buying
 
 Every family lands in the 52–56% band when the side has the IQ for it.
 
-- **Kicking comes down.** The first thing to try is limiting the kick-pass to tackle 5, which gave 54.5% in a trial.
-- **Direct plays go up.** Like for like, block play gains about a metre less than an ordinary run (6.7 m against 7.7 m) and the inside ball gains nothing (5.9 m against 6.2 m). Taking both means more such runs: 5.7 a match instead of about 3.6. In a trial that pair won only 44.0%.
-- **Razzle is checked** once the rules above are in.
+- **Kicking comes down.** The kick-pass goes on tackle 5 only, inside 20 m of the line. It was tackles 4 and 5 inside 25 m.
+- **Direct plays go up.** Like for like, block play gained about a metre less than an ordinary run (6.7 m against 7.7 m) and the inside ball gained nothing (5.9 m against 6.2 m). Nobody held the defender the lead runner is there to hold, and the last man took the ball too deep. So as the last pass goes, the defender nearest the lead runner stays with him for 40 ticks (`plays.holdTicks`) and makes no tackle on the ball, and the last man takes it 1 m behind him instead of 2.5 m (`plays.runOnM`). The bust bonus goes up too: 0.16 on the block play, 0.14 on the inside ball, 0.12 on the short-side raid.
+- **Razzle goes up.** On a long throw the winger ran past the ball and it went to ground, so a man who is early now checks at the catch point on throws of 16 m or more (`plays.timeRunM`). The long ball can go on tackles 1 and 2. The tap Rambo's runner holds a defender as well.
+- **Plays off a scrum are left as they were.** Every club carries those, so changing them would change every match.
 - **Ordinary attacking shapes stay switched off for a side that carries plays**, as now. Two trials that switched them back on lowered three of the four families tested.
 
 ### R5. Low footy IQ costs you
 
 - With the needs met, a play breaks down about as often as now.
 - With every man ten points short, taking plays is a small loss (46–50%).
-- An intercept that is rolled becomes a real intercept when any defender can reach the pass, not only one already in the lane.
+- An intercept that is rolled becomes a real intercept when any defender can reach the pass, not only one already in the lane. While nobody can, the passer holds on and throws it late. The share is capped at 12% of botches (`plays.interceptCap`, 30% before), because now nearly every one costs the ball. Plays off a scrum are left as they were.
+- **A kick play has no pass to pick off**, so half its botches are kicked straight to a defender (`plays.kickMishit`).
 - **Block play needs 8 less IQ and inside ball 6 less**, so a new club can start with one. On Normal, the share of new clubs that meet block play's needs goes from 10% to 66%, and inside ball's from 29% to 74%.
 
 Card levels II and III are built from the same base needs, so Card Week and Roguelite have to be measured in the same change.
@@ -120,7 +124,7 @@ Card levels II and III are built from the same base needs, so Card Week and Rogu
 | Fell apart | A muted pop-up, a commentary line and a tag on the tray tile |
 | Tackled first | Commentary line only |
 
-It has to be readable at ×1 and ×2. The feel of the tap and the pay-off belongs to [#825](https://github.com/ch-leon/nrl-sim/issues/825).
+It has to be readable at ×1 and ×2. The feel of the tap and the pay-off belongs to [#825](https://github.com/ch-leon/nrl-sim/issues/825): the moment a coach-called play busts a tackle, breaks the line (a half break counts) or scores, it slows the match, pulls the camera in and shows a PLAY CALLED banner, or a credit on the try's banner. A verdict of a line break or a try then drops the COACH'S CALL! pop-up, which would say it twice; a play that comes off on ground alone keeps it.
 
 ### R7. Full time says what the plays did
 
@@ -130,7 +134,7 @@ It has to be readable at ×1 and ×2. The feel of the tap and the pay-off belong
 
 Easy rivals carry none, Normal rivals one and Hard rivals up to three, from the family that matches their attack style. The kicking and razzle families only have two plays each. They use the same picking rule and the same IQ odds as the player's side. The pre-match read names what they carry. Matches between two rivals carry no plays, so their results don't move.
 
-**Still open:** whether rivals in Card Week and Roguelite careers get plays. The default is no, until the soak shows the effect.
+**Decided 25 December 2026:** rivals in Card Week and Roguelite careers get none. The maintainer chose normal careers only, with the soak figures below in front of them.
 
 ## What must not change
 
@@ -143,7 +147,137 @@ Easy rivals carry none, Normal rivals one and Hard rivals up to three, from the 
 
 ## Evidence
 
-All numbers come from flat 60-rated squads on both sides, Slide defence, home and away swapped. The fix was tried in a throwaway copy that is not in the repo. Step 1 ([#1813](https://github.com/ch-leon/nrl-sim/issues/1813)) reproduces the baseline with the harness: `balance/plans/plays.json`, with the runs on the `balance-log` branch. Read those before these figures.
+### What shipped in step 2 ([#1814](https://github.com/ch-leon/nrl-sim/issues/1814))
+
+Measured with the harness on flat 60-rated squads, home and away swapped. "Before" is the step 1 baseline ([report](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261224-021434-plays/report.md)). Each play is on its own, everyone at footy IQ 70, over 1,000 matches a row.
+
+| Play | Came off before | After | Metres a launch before | After | Launches a match before | After |
+|---|---|---|---|---|---|---|
+| Cut-out | 20.2% | 58.6% | 9.3 | 11.8 | 4.17 | 3.48 |
+| Second-man | 12.1% | 47.6% | 7.5 | 7.7 | 4.16 | 3.93 |
+| Block shift | 9.7% | 48.2% | 6.5 | 8.1 | 3.17 | 1.32 |
+
+- **Points share:** Expansive with its three wide plays, against the same side without them, takes 53.8% at IQ 60 and 56.6% at IQ 70 (2,000 matches each, ±1.1). Before, it was 53.1% and 49.3% (1,000 each, ±1.5).
+- **In the full Expansive list the block shift is rare,** 0.08 to 0.09 launches a match, because the half takes the first play that reaches. Step 3 (R3) looks at which play he picks.
+- **Card Week pair (160 matches a row):** with the cut-out called each set, the Playmaker and wing-finish pair makes 7.3 m an opportunity on the left and 7.7 m on the right. The unpaired side makes 6.3 m and 5.5 m, and the pair with the partner out makes 4.3 m and 5.2 m. The pair's lead is now in metres: the side without the partner gets a useful carry about as often or more often (41% and 47%, against 44% and 39%), because every winger now closes up.
+- **Plays the coach calls (100 matches a row, IQ 70, called at the first chance each set):** the launch check on its own cut a called Block shift from about 58% of calls run to 16%. With `plays.callReachM`, Block shift runs on 52 to 53% of calls (57 to 58% before) and the Cut-out on 57 to 61% (70 to 71% before). More of the calls come off: Block shift 24 to 25% (5 to 6% before), Cut-out 32 to 37% (13 to 15% before).
+- **Matches with no plays are unchanged:** 32 matches across four attack styles gave the same state at every one-second check as `main`. Match time is within 3% of `main`.
+
+### What shipped in step 3 ([#1815](https://github.com/ch-leon/nrl-sim/issues/1815))
+
+Flat 60-rated squads, home and away swapped. The old pick is the same code with `plays.auto.suits` 0. Expansive with its three wide plays, over 1,500 matches a cell:
+
+| Launches a match | IQ 60, old pick | New pick | IQ 70, old pick | New pick |
+|---|---|---|---|---|
+| Cut-out | 2.95 | 2.20 | 3.02 | 2.50 |
+| Second-man | 2.62 | 2.82 | 2.68 | 2.61 |
+| Block shift | 0.09 | 0.55 | 0.08 | 0.59 |
+
+- **Each wide play now runs at least once every two matches.** The block shift comes off 45 to 46% of the time and makes 7.5 to 7.6 m a launch, against 32 to 37% and about 3.5 m for the few the old pick ran.
+- **It costs a clever Expansive side some points.** Over 3,000 matches a cell (these runs pooled with the reviewer's on fresh seeds), the points share at IQ 70 goes from 56.3% to 52.9%, a drop of 3.4 ± 1.25, which is more than luck. At IQ 60 it goes from 54.3% to 53.0%, a drop of 1.3 ± 1.25, which could still be luck. The half now shares launches with plays that make fewer metres than the cut-out. Both stay above the 51% target.
+- **Direct plays (1,000 matches a row):** the short-side raid goes from 0.46 to 0.86 launches a match in Balanced and from 0.45 to 0.84 in Tight. Points share is 47.2% in Balanced (47.0% before) and 46.4% in Tight (48.0% before), ±1.5. That is still below what the plays should be worth, and steps 4 and 5 look at it.
+
+### What step 4 measured ([#1816](https://github.com/ch-leon/nrl-sim/issues/1816))
+
+Kick-chase against the same side without plays, flat 60-rated squads, home and away swapped, on top of step 3. Points share:
+
+| | Tackles 4–5, inside 25 m (before) | Tackle 5, inside 25 m | Tackle 5, inside 20 m (now) |
+|---|---|---|---|
+| Both kicking plays, IQ 60 | 55.1% ±1.1 | 53.0% ±1.1 | 53.0% ±0.8 |
+| Both kicking plays, IQ 70 | 56.6% ±1.1 | 54.3% ±1.1 | 54.0% ±1.1 |
+| Kick-pass alone, IQ 60 | 56.5% ±1.1 | 56.1% ±0.8 | 54.3% ±0.8 |
+| Chip and chase alone, IQ 60 | 50.0% ±1.1 | not affected | not affected |
+
+- ±1.1 is 2,000 matches and ±0.8 is 4,000.
+- Tackle 5 on its own left the kick-pass alone on the 56% limit, so it also has to be closer to the line. Taking away the winger's chance under the ball (`plays.kickPassChase` 0) made no difference: 56.0% against 56.1% on the same 2,000 matches.
+- The kick-pass goes 0.77 times a match beside the chip (1.69 before) and 0.97 times on its own (1.91 before).
+
+### What step 5 measured ([#1817](https://github.com/ch-leon/nrl-sim/issues/1817))
+
+**Why block play lost ground.** Nobody held the defender, so a block play that came off made 4.1–4.5 m before contact against about 5.7 m for an ordinary carry, and its last man took the ball too deep. Which way the block play runs made no difference. On long throws the winger ran past the ball: 73 of 258 long balls went loose, against 9 of 249 with his run timed, and 30 of 251 cut-outs against 5 of 244.
+
+Each style with its own plays against the same side without them, flat 60-rated squads, home and away swapped, 2,000 matches a row (±1.1), on top of step 4. Points share:
+
+| | IQ 60 | IQ 70 |
+|---|---|---|
+| Balanced, direct plays | 53.0% | 55.0% |
+| Tight, direct plays | 55.3% | not run |
+| Expansive, wide plays | 53.8% | 52.7% |
+| Kick-chase, kicking plays | 55.5% | not run |
+| All-out, razzle plays | 51.7% | 54.1% |
+| Block play alone | 53.7% | not run |
+| Inside ball alone | 52.2% | not run |
+| Short-side raid alone | 52.3% | not run |
+| Cut-out alone | 53.9% | 55.2% |
+| Long ball alone | 51.8% | not run |
+
+Metres a launch at IQ 60, against the other side's ordinary plays from the same restart, tackle and field position:
+
+| | Balanced | Tight |
+|---|---|---|
+| Block play | 10.7 against 8.6 | 10.7 against 8.0 |
+| Inside ball | 8.4 against 7.4 | 8.8 against 6.9 |
+| Short-side raid | 9.6 against 7.6 | 9.6 against 7.1 |
+
+- **Razzle is only a small lift.** All-out at IQ 60 took 51.7% here and 50.2% ±1.7 in the reviewer's 800 matches on fresh seeds, about 51.3% together, so it is not shown to be worth buying until IQ 70. The Rambo still gains less than an ordinary run (7.1 m against 7.7 m here).
+- The same review had Tight's direct plays at 51.2% ±1.7 at IQ 70, which was not run here.
+- The three direct plays together do no worse than block play or the inside ball alone, within luck.
+- Timing the run on short passes as well lifted All-out but cost Expansive (54.0% to 51.4% at IQ 70), so only throws of 16 m or more are timed.
+- The long ball off a scrum still has the overrun. Fixing it would change every match, so it is left alone.
+
+### What step 6 measured ([#1818](https://github.com/ch-leon/nrl-sim/issues/1818))
+
+Each position on both sides about ten points under what the family's plays ask of it, 2,000 matches a row (±1.1). These rows are in `plays.json` as 'ten short'.
+
+| | Points share |
+|---|---|
+| Balanced, direct plays | 48.8% |
+| Expansive, wide plays | 48.9% |
+| All-out, razzle plays | 46.0% |
+| Kick-chase, kicking plays | 50.6% |
+
+- The target is 46–50%. Kicking is 0.6 over it, inside the ±1.1.
+- A forced intercept roll became a real one in 86 of 89 launches (97%), at footy IQ 50.
+- With the old 30% cap, razzle fell to 44.5% ±1.5. Sending every botched kick to a defender instead of half made no difference (50.6% against 50.7%).
+
+### What shipped in step 7 ([#1819](https://github.com/ch-leon/nrl-sim/issues/1819))
+
+- Two events: `play-comes-off` (IT'S ON! over the carrier) and `play-falls-apart` (a muted FELL APART, and "fell apart" on the tray tile). A try, a kick or a lost ball in the same tick shows its own pop-up instead.
+- A coach-called play that falls apart is a miss in "Calls paid off". The ground still decides one that comes off.
+- The tackle or intercept that stops a play names it. The commentary strip has left the match screen, so these lines are heard in the voice commentary, where it is on, and seen in the lab.
+- A half's own play off a scrum stays quiet when the side brought no plays. Every club runs those, and matches without plays must not change.
+- No dice and no scores move: with the two events left out, both plays-on pins are the step 6 matches.
+
+### What shipped in step 8 ([#1820](https://github.com/ch-leon/nrl-sim/issues/1820))
+
+- What won it gets a set play row between the special and the trait: "Cut-out to the winger · Came off 3 of 4 · 1 try", over the man who scored off it, else the man who broke the line.
+- A try or a line break (a half break counts) is the play's until the next tackle, turnover, stoppage or kick. A kicking play runs on through its own kick. One called back for a penalty doesn't count.
+- One row, for the play with the most tries, then the most line breaks. Only the player's side, and only plays it brought: every club runs the ones off a scrum.
+- With the special and the trait that makes three rows, so all three can show. A lent-gear row would have to compete.
+- Nothing new is saved, and the result, the pins and the engine revision stay as they were.
+
+### What shipped in step 9 ([#1821](https://github.com/ch-leon/nrl-sim/issues/1821))
+
+- `withRivalPlays` puts `plays.aiPlays` plays (0 / 1 / 3) on a rival's sheet when he faces the player's club. They follow his attack style, and from Normal up he picks that to beat the defence the coach usually runs. So the plays follow the coach's defence too: direct plays against Slide (the default), kicking plays against Rush and width plays against Compressed. Next match lists them.
+- Card Week and Roguelite rivals bring none, and neither does either side of a match between two rivals.
+- Engine revision 59. Older pinned seasons keep their results with `plays.aiPlays.normal` at 0.
+
+20 managed careers of two seasons for each row, the same seeds with rivals' plays off and on (`npm run soak -- --managed-only`, `--set-plays` for a Balanced club with the width coach and his plays, which suit its style, `--tune plays.aiPlays.normal=0 --tune plays.aiPlays.hard=0` for off):
+
+| Difficulty | The club | Win rate, off | On | Change | Ladder finish, off to on |
+|---|---|---|---|---|---|
+| Normal | no plays | 59.9% | 57.3% | −2.6 ± 2.5 | 5.2 to 5.8 |
+| Normal | plays that suit its style | 62.0% | 62.1% | +0.1 ± 2.2 | 4.8 to 4.3 |
+| Normal | direct plays, which don't | 62.8% | 57.9% | −4.8 ± 2.8 | 4.2 to 5.8 |
+| Hard | no plays | 51.5% | 49.9% | −1.6 ± 2.8 | 8.3 to 8.6 |
+| Hard | plays that suit its style | 51.7% | 50.4% | −1.2 ± 2.2 | 7.8 to 8.8 |
+| Hard | direct plays, which don't | 48.5% | 49.7% | +1.1 ± 2.6 | 8.6 to 8.7 |
+
+The ± is one standard error, so each row on its own is within about two of no change. Easy rivals bring none, so Easy is unchanged.
+
+### The trial before the build
+
+These numbers come from flat 60-rated squads on both sides, Slide defence, home and away swapped. The fix was tried in a throwaway copy that is not in the repo. Step 1 ([#1813](https://github.com/ch-leon/nrl-sim/issues/1813)) reproduces the baseline with the harness: `balance/plans/plays.json`, with the runs on the `balance-log` branch. Read those before these figures.
 
 **Share of points with plays against without (1,000 matches, ±1.5)**
 

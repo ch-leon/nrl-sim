@@ -1,4 +1,4 @@
-import type { GameState } from '../core/state';
+import type { GameState, StatTally } from '../core/state';
 import type { PlayerCareerHistory } from '../data/playerCareer';
 import { fmtMoney } from '../utils/money';
 import { el } from './dom';
@@ -25,6 +25,14 @@ export function playerHistory(person: PersonHistory, state: GameState): HTMLElem
     ...(lines.length ? [] : [el('p', { class: 'nrl-player-line', text: 'No recorded club spells.' })]));
 }
 
+/** "1 try", "5 tries". */
+export const fmtCount = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+/** "12 games · 5 tries · 140 tackles · 3 line breaks". */
+export function fmtTally(t: StatTally): string {
+  return [fmtCount(t.games, 'game'), fmtCount(t.tries, 'try', 'tries'), fmtCount(t.tackles, 'tackle'), fmtCount(t.lineBreaks, 'line break')].join(' · ');
+}
+
 /** Compact archive is readable from History, with no selection or deal controls. */
 export function retiredPlayerRecords(state: GameState): HTMLElement {
   const records = [...state.playerPopulation.retired].sort((a, b) => b.retiredAt.season - a.retiredAt.season || b.retiredAt.week - a.retiredAt.week || a.name.localeCompare(b.name));
@@ -33,7 +41,7 @@ export function retiredPlayerRecords(state: GameState): HTMLElement {
     return el('article', { class: 'nrl-history-retired', attrs: { 'data-retired-player': p.id } },
       el('h3', { text: p.name }),
       el('p', { text: `Retired · age ${p.age} · ${p.position} · season ${p.retiredAt.season}, week ${p.retiredAt.week}` }),
-      ...(tally ? [el('p', { text: `Career: ${tally.games} games · ${tally.tries} tries · ${tally.tackles} tackles · ${tally.lineBreaks} line breaks` })] : []),
+      ...(tally ? [el('p', { text: `Career: ${fmtTally(tally)}` })] : []),
       playerHistory(p, state));
   });
   return el('div', { class: 'nrl-history-records', attrs: { 'data-retired-records': '' } },

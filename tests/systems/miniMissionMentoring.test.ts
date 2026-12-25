@@ -20,6 +20,7 @@ import { closeMiniMission } from '../../src/systems/miniMissions/participants';
 import { miniMissionVariant } from '../../src/systems/miniMissions/variants';
 import { limitMissionDraws } from '../helpers/miniMissionDraw';
 import { miniMissionView } from '../../src/systems/miniMissions/view';
+import { settledMoments } from '../../src/systems/rewardMoments';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { drawLesson, eventId, previewLesson, pupil, reload, startLesson, teacher } from '../helpers/miniMissionMentoring';
@@ -56,6 +57,9 @@ describe('Pass it on (#1359)', () => {
       runKey:preview.terms.runKey,season:1,week:3,skill:'offloadKing',teacher:preview.terms.people[0],
       pupil:preview.terms.people[1],xp:30,
     }]);
+    expect(settledMoments(one,saved)).toEqual([expect.objectContaining({outcome:'won',title:'Goal reached!',
+      prizes:[{art:{kind:'skill'},value:'Offload King I',label:`for ${preview.terms.people[1]!.name}`}]})]);
+    expect(settledMoments(one,{...saved,miniMissions:{...saved.miniMissions,lessons:[]}})[0]?.prizes).toEqual([]);
     expect(pupil()).toMatchObject({xp:75,level:1,unspentPoints:0});
     expect(traitLevel(pupil().traits,'offloadKing')).toBe(1);
     expect(traitLevel(teacher().traits,'offloadKing')).toBe(2);
@@ -198,7 +202,7 @@ describe('Pass it on (#1359)', () => {
   it('rejects impostors, dates and sidecar claims, and accepts a real play after the source leaves the log', async () => {
     // Revision 41's gas moved Toby's seeded offload in this trial; the test is about the evidence, so it plays on
     // the original gas and defensive line (no goal-line hold, no quick play-the-ball edge).
-    onTestFinished(applyTuning({ 'live.holdGoalLine': 0, 'live.shortLineBust': 0, 'gas.tankBase': 0.5, 'gas.breakRefill': 0, 'live.restartChaseOn': 0 }));
+    onTestFinished(applyTuning({ 'live.holdGoalLine': 0, 'live.meetPassM': 0, 'live.shortLineBust': 0, 'gas.tankBase': 0.5, 'gas.breakRefill': 0, 'live.restartChaseOn': 0 }));
     await drawLesson();
     startLesson();
     playSlot();

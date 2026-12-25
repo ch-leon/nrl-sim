@@ -39,7 +39,10 @@
    [self-hosted fonts](../src/ui/fonts.css) are Oswald for labels, Inter for
    text, JetBrains Mono for figures and Archivo Black for display type.
    The [dock](../src/ui/nav.ts) holds Club, Squad, League, Build and Office.
-   [Touch phones](../src/ui/orientation.ts) use landscape throughout. The
+   [Touch phones](../src/ui/orientation.ts) use landscape throughout, where the
+   dock (a rail down the left) and the notch can leave a sheet 250px narrower than
+   the screen: lay a sheet out by its own width, with an `@container` query in rem
+   so Text size counts, not by the screen's. The
    world's art stays pixel art (`image-rendering: pixelated`). Tokens and helpers
    in `src/ui/dom.ts`.
 
@@ -689,7 +692,8 @@ CI (`.github/workflows/`):
 | Job | When | What |
 |---|---|---|
 | `check` | every PR, `main` | verdict over `check (typecheck, build)` (tsc, build, bundle size) and `check (unit qa / edge race / 1/3 / 2/3 / 3/3)` (vitest, sharded) |
-| `webkit (<group>)`, `webkit` | every PR, `main` | `npm run e2e:webkit -- --group <group>` for match, text, screens, portrait; `webkit` is their verdict. Screenshots: the `e2e-webkit-<group>` artifact, 7 days |
+| `webkit (<group>)`, `webkit` | every PR, `main` | `npm run e2e:webkit -- --group <group> --lanes 2` (two sections at a time) for match, text, screens, portrait; `webkit` is their verdict. Screenshots: the `e2e-webkit-<group>` artifact, 7 days |
+| `save the WebKit packages` | daily on `main`, and when `package-lock.json` changes there | keeps the Ubuntu packages the `webkit` jobs install (`webkit-packages.yml`), so they don't wait on the Ubuntu mirror |
 | `apk` | PRs touching the Android side only (`android/**`, `capacitor.config.ts`, the two Android workflows), `main` | Android test APK (`android-apk.yml`), plus an unsigned Play bundle check on PRs; publishes the release only from `main` or a manual run |
 | `aab` | manual run or a `vX.Y.Z` tag only | signed Play Store bundle (`android-aab.yml`), the `nrl-sim-play-aab` artifact |
 | [QA](../.github/workflows/qa.yml) `qa`, `career-agency`, `perf` | nightly and on demand | simulations and browser playthroughs, paired career checks and the [phone budget](../scripts/perf-budget.json) (the web build, then the native app build's match playback) |

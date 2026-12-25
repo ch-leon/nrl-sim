@@ -4,7 +4,7 @@ import { migrateState } from '../../src/core/save';
 import { applyBoardReview } from '../../src/systems/board';
 import { bus } from '../../src/core/events';
 import { registerFinanceSystem, tickContracts } from '../../src/systems/economy';
-import { boardLoanRoom, takeBoardLoan, clubWageFactor, repayBoardLoan, renewEarly, renewsOnLoan, renewalFee, renewalWage, renewalWeeklyCost, sellPlayer, transferFee, marketWage } from '../../src/systems/contracts';
+import { boardLoanRoom, renewalQuote, takeBoardLoan, clubWageFactor, repayBoardLoan, renewEarly, renewsOnLoan, renewalFee, renewalWage, renewalWeeklyCost, sellPlayer, transferFee, marketWage } from '../../src/systems/contracts';
 import { marketWage as playerMarketWage, wageForOverall } from '../../src/data/player';
 import { BOARD, CONTRACTS } from '../../src/config';
 import { marketWage as rivalMarketWage } from '../../src/systems/rivals';
@@ -81,23 +81,25 @@ describe('renewal asks track the club (N6, #167)', () => {
     const held = getState().squad[0]!;
     expect(renewalWage(held, getState())).toBe(Math.round(marketWage(held) * factor));
     expect(renewalWeeklyCost(getState(), held)).toBe(renewalWage(held, getState()));
+    const { fee } = renewalQuote(getState(), held);
     expect(renewEarly(getState(), 'a').ok).toBe(true);
     expect(getState().squad[0]!.wage).toBe(held.wage);
     expect(getState().squad[0]!.deal!.salary).toBe(20_000);
-    expect(getState().money).toBe(1_000_000);
+    expect(getState().money).toBe(1_000_000 - fee);
   });
 });
 
 describe('early renewal', () => {
-  it('queues the next season at the ability ask, leaves this deal and the weeks, and charges nothing', () => {
+  it('queues the next season at the ability ask, leaves this deal and the weeks, and charges the fee once', () => {
     const deal = { salary: 20_000, startSeason: 1, endSeason: 1 };
     setup([mk('a', { deal, contractWeeks: 40 })]);
     const before = getState();
     const p = before.squad[0]!;
     expect(renewalFee(before, p)).toBe(2 * renewalWeeklyCost(before, p));
+    const { fee } = renewalQuote(before, p);
     expect(renewEarly(before, 'a').ok).toBe(true);
     const queued = getState().squad[0]!;
-    expect(getState().money).toBe(before.money);
+    expect(getState().money).toBe(before.money - fee);
     expect(queued.wage).toBe(p.wage);
     expect(queued.contractWeeks).toBe(40);
     expect(queued.deal!.salary).toBe(20_000);
@@ -106,7 +108,7 @@ describe('early renewal', () => {
     const again = renewEarly(getState(), 'a');
     expect(again.ok).toBe(false);
     expect(again.reason).toBe('already-renewed');
-    expect(getState().money).toBe(before.money);
+    expect(getState().money).toBe(before.money - fee);
     expect(getState().squad[0]!.deal).toEqual(queued.deal);
     expect(getState().squad[0]!.contractWeeks).toBe(40);
   });
@@ -128,10 +130,11 @@ describe('early renewal', () => {
     loadState({ ...getState(), settings: { ...getState().settings, difficulty: 'hard' } });
     expect(renewalFee(getState(), a)).toBeGreaterThan(normal);
   });
-  it('a broke club still queues the renewal and does not borrow', () => {
+  it('a broke club is refused, and does not borrow', () => {
     setup([mk('a', { deal: { salary: 20_000, startSeason: 1, endSeason: 1 } })], 10);
     loadState({ ...getState(), boardLoan: { owed: BOARD.LOAN_CAP } });
-    expect(renewEarly(getState(), 'a').ok).toBe(true);
+    expect(renewEarly(getState(), 'a').reason).toBe('insufficient-funds');
+    expect(getState().squad[0]!.deal!.renewal).toBeUndefined();
     expect(getState().money).toBe(10);
     expect(getState().boardLoan.owed).toBe(BOARD.LOAN_CAP);
     expect(getState().squad[0]!.contractWeeks).toBe(20);
@@ -139,10 +142,10 @@ describe('early renewal', () => {
 });
 
 describe('the board loan', () => {
-  it('a renewal the club cannot pay is still free, and does not borrow', () => {
+  it('a club in debt cannot pay a signing-on fee, and does not borrow', () => {
     setup([mk('a', { deal: { salary: 20_000, startSeason: 1, endSeason: 1 } })], -20_000);
     expect(takeBoardLoan(5_000)).toBe(false);
-    expect(renewEarly(getState(), 'a').ok).toBe(true);
+    expect(renewEarly(getState(), 'a').reason).toBe('insufficient-funds');
     expect(getState().money).toBe(-20_000);
     expect(getState().boardLoan.owed).toBe(0);
     expect(getState().squad[0]!.contractWeeks).toBe(20);
@@ -167,7 +170,7 @@ describe('the board loan', () => {
     setup([mk('a')], -1_000_000);
     loadState({ ...getState(), boardLoan: { owed: BOARD.LOAN_CAP - 1 } });
     expect(boardLoanRoom(getState())).toBe(1);
-    expect(renewEarly(getState(), 'a').ok).toBe(true);
+    expect(renewEarly(getState(), 'a').reason).toBe('insufficient-funds');
     expect(getState().boardLoan.owed).toBe(BOARD.LOAN_CAP - 1);
     const before = getState().money;
     expect(repayBoardLoan()).toBe(BOARD.LOAN_CAP - 1);

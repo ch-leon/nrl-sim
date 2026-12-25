@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 
+// This is a plumbing check on one career each, so it needs seeds whose coach keeps his job. About 1 in 16 Card Week
+// careers is sacked in season 2, and 7919 became one when the Big Three's recruiting reshuffled the seeds (#1871).
 const cases = [
-  { label: 'Standard', persona: 'casual-weekly', cardWeek: false },
-  { label: 'Card Week', persona: 'min-maxer', cardWeek: true },
+  { label: 'Standard', persona: 'casual-weekly', cardWeek: false, seed: 7919 },
+  { label: 'Card Week', persona: 'min-maxer', cardWeek: true, seed: 15838 },
 ];
 const paths = process.argv.slice(2);
 if (paths.length !== cases.length) {
@@ -10,7 +12,7 @@ if (paths.length !== cases.length) {
   process.exit(1);
 }
 
-function check(path, { label, persona, cardWeek }) {
+function check(path, { label, persona, cardWeek, seed }) {
   const report = JSON.parse(readFileSync(path, 'utf8'));
   if (report?.careerMode !== 'league' || report.cardWeek !== cardWeek || report.pack !== 'au'
     || report.seasons !== 2 || report.seeds !== 1 || report.climb !== true) {
@@ -21,8 +23,8 @@ function check(path, { label, persona, cardWeek }) {
   }
   const [run] = report.results;
   if (run?.careerMode !== 'league' || run.cardWeek !== cardWeek || run.pack !== 'au'
-    || run.persona !== persona || run.difficulty !== 'normal' || run.seed !== 7919) {
-    throw new Error(`Expected the ${label} career for ${persona}, AU Normal, seed 7919.`);
+    || run.persona !== persona || run.difficulty !== 'normal' || run.seed !== seed) {
+    throw new Error(`Expected the ${label} career for ${persona}, AU Normal, seed ${seed}.`);
   }
   if (!Array.isArray(run.problems)) throw new Error('Missing career problems list.');
   if (run.problems.length) throw new Error(run.problems.join('\n'));
@@ -52,7 +54,7 @@ for (const [index, cohort] of cases.entries()) {
   console.log(`## ${cohort.label}`);
   try {
     const summary = check(paths[index], cohort);
-    console.log(`PASS — ${cohort.persona}, AU Normal, seed 7919. Seasons 1 and 2 complete with season-two admission and no problems. ${summary}.\n`);
+    console.log(`PASS — ${cohort.persona}, AU Normal, seed ${cohort.seed}. Seasons 1 and 2 complete with season-two admission and no problems. ${summary}.\n`);
   } catch (error) {
     console.log(`FAIL — ${paths[index]}\n\n${error.message}\n`);
     process.exitCode = 1;

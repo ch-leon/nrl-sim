@@ -335,6 +335,90 @@ After the normal rollover, play Game 1 at home in Week 1, Game 2 away in Week 3 
 
 Played Games 1 and 2 earn the normal trial payment for both clubs, in Weeks 1 and 4 respectively. Game 2's kickoff promise and result persist while payment is deferred to Week 4 settlement. The decider pays zero, adds no match XP and leaves the usual injury rules in play. Forfeits and cancellations pay zero. The title adds the Champions Series banner in History. The result is available immediately from the Series instance and remains in Season Review after old fixtures are pruned. There is no additional cash, reputation, capacity or recruitment award.
 
+### The Big Three's chase
+
+Agreed 24 December 2026, part of [#832](https://github.com/ch-leon/nrl-sim/issues/832), built in [#1871](https://github.com/ch-leon/nrl-sim/issues/1871). A club that keeps winning the top league should be chased, and should see it coming.
+
+**Recruiting.** At each new season rivals sign one player each at a time, so a club's place in the list no longer decides who gets anybody. The Big Three go first until they have 18 players. Then the other clubs take turns, shortest squad first. Every signing is a real unsigned player, paid for in cash and inside the club's cap. A Big Three club picks on rating and potential together, and keeps cap room for each seat it still has to fill, so a dear reserve goes to the market before a seat goes empty. If the old market runs dry on them, the season's intake grows by the seats they have open and they sign from it, so the coach still finds a full market.
+
+**Cover.** A rival with fewer than 13 fit players forfeits, and squads thin out over a career. So any other club left short is topped up to 15 with one-season emergency juniors, not 13. They rate in the 30s, so they cover for the injured and leave the club's rating alone.
+
+**The chase.** Each top-league finals title the player's club wins lifts all three clubs' levels by 3 for the next season, up to 84. That applies even if the club steps down a league afterwards. After a rise each club trains toward the new level before the season starts, never past a player's potential. The limit is what an 18-man squad can cost under their $750k cap. Levels do not fall again.
+
+**Shown, never silent.** The league chooser names the new levels before the coach confirms. Once the season is confirmed, a card says how each club's rating moved, who it signed and what it is aiming for. It opens when the club is in their league, or whenever a title has lifted them, and again on Continue until Week 1 is played.
+
+**Saved.** The raised levels are the saved world's `bigThree` list. The card reads the season's entry receipt (`annualChanges.bigThree`). A save from before this has no report, shows no card, and starts its chase from the next title. A career with no Big Three only gets the fairer recruiting.
+
+| Knob | File | Value | What it does |
+| --- | --- | --- | --- |
+| `BIG_THREE_CHASE.STEP` | `content/career/bigThree.ts` | 3 | Rating points added to each level per title |
+| `BIG_THREE_CHASE.LIMIT` | `content/career/bigThree.ts` | 84 | No title lifts a level past this. At 86, squads no longer fit the cap |
+| `BIG_THREE_SEAT_RESERVE` | `content/career/bigThree.ts` | $25,000 | Cap kept for each seat still open, about a 64-rated player's pay |
+| `RIVAL_COVER` | `systems/rivals.ts` | 2 | Players a rival is topped up to beyond a full side of 13 |
+| `PRESEASON_CHANCE` / `PRESEASON_PASSES` | `systems/rivals.ts` | 0.25 / 16 | How fast, and how far at most, a chasing club trains up before the season |
+
+**Measured, 24 December 2026.** The same 24 test careers before and after (four ways of spending, six seeds each), ten seasons, Australian clubs, Normal, always moving up. Whether these numbers are right waits on a play-test.
+
+| | Before | After |
+| --- | --- | --- |
+| Top-league seasons that ended in a title | 52 of 143 (36%) | 35 of 129 (27%) |
+| The same, seasons 6 to 10 | 45 of 112 (40%) | 26 of 100 (26%) |
+| Player's club ahead of the best Big Three club, seasons 6 to 10 (median) | 8 points | 5 points |
+| The same, season 10 | 12 points | 6 points |
+| Big Three squad at the start of a season | Falls from 18, all at 13 by season 9 | 18 nearly always, 16 at worst |
+| Coaches sacked | 1 of 24 | 3 of 24 |
+| Other top-league clubs' squads, season 10 (average) | 14.9, 13 at the thinnest | 15.1, 15 at the thinnest |
+| Matches between other clubs forfeited for lack of 13 fit players, season 10: rival matches played out | about 10% (estimate) | none expected |
+
+Two of the three sackings came before any title, so they come from the fuller Big Three squads and not from the chase. The sample is small, but an earlier version of these rules also sacked 3 of 24, so expect a few more sackings than before.
+
+The forfeits matter mostly with **Play out rival matches** on (off by default), where rival matches injure players. The estimate uses 66 injuries counted in 401 rival matches, drawn over the season-10 squads of four careers. With the setting off, a few careers lost under one match a season to forfeits before, and none after.
+
+**With paid renewals.** The table predates [signing-on fees for keeping a player](finance-prototype.md) (#1876). With both, 16 careers before and after the chase: titles in 39 of 93 top-league seasons (42%) before and 31 of 93 (33%) after, the median lead in seasons 6 to 10 down from 9 points to 4, and 3 coaches sacked before against 1 after. The two changes do not pile up on each other.
+
+### Rival bids for your star
+
+Agreed 24 December 2026 (sell, match, or say no and risk it), part of [#832](https://github.com/ch-leon/nrl-sim/issues/832), built in [#1872](https://github.com/ch-leon/nrl-sim/issues/1872). The numbers wait on a play-test.
+
+**When.** At most one bid a season. It needs a strong year behind it: a title, a grand final or a top-two finish in the region's top league last season. It comes in the second half of the season, once a player kept last summer [can be sold again](finance-prototype.md#keeping-a-player), and takes that week's place in the [decision deck](club-decisions.md). It rolls no dice of its own.
+
+**Who.** One of the club's best five, aged 30 or under, fit, at the club since before this season, in the last season of his deal with no new one signed. So keeping a star early, or for two or three seasons, keeps the big clubs away. The bidder is a Big Three club he would walk into the nine of, and it must really be able to pay: the fee in cash, his salary under its cap. It may release up to four of its weakest players, and pay them out, to fit him. If nobody can, there is no bid that week.
+
+**The answers.** The card shows what each one costs before the coach picks.
+
+| Answer | What happens |
+| --- | --- |
+| Sell him | He goes today for two years of his market pay. An ordinary sale brings 0.6 of a year. |
+| Match the pay | He signs for the two seasons after this one at 25% above his usual ask, with no signing-on fee. It is refused, and says why, when either season has no cap room. |
+| Say no and risk it (the default) | He plays out the season, and may leave for nothing when it ends. The chance is 45%, moved by the reasons that move [his signing-on fee](finance-prototype.md#keeping-a-player), and stays between 15% and 85%. The card shows the number and his reasons. |
+
+He never leaves without the coach choosing to sell or to take the risk. Not answering for three weeks counts as saying no, and Play Week asks first.
+
+**After a no.** His mind is made up, once, when the coach answers, and saved (`eventDeck.refusedBid`). A reload changes neither the bid nor the outcome. He won't sign a new deal until the season ends, then News says what he decided. If he stays, he is kept or let go in **Who stays?** like anyone else. If he goes, that screen names his new club, and he joins it in the new season before it recruits: it pays the usual signing fee and his market salary. If it can no longer pay, another of the Big Three takes him, or he goes to the open market. A [win or miss card](reward-moments.md) says where he went and why.
+
+| Knob (`STAR_BID`, `config.ts`) | Value | What it does |
+| --- | --- | --- |
+| `TOP` | 2 | Ladder finish that counts as a strong year |
+| `BEST` / `MAX_AGE` | 5 / 30 | Who they want |
+| `WEEKS` | 5 | Spread of the bid's first week from halfway. It keeps trying as long again |
+| `ANSWER_WEEKS` | 2 | Weeks the card waits, after the one it arrives in |
+| `FEE` | 2 | The fee, in years of his market pay |
+| `RAISE` / `SEASONS` | 0.25 / 2 | What matching costs, and for how long |
+| `RISK`, `RISK_MIN`, `RISK_MAX` | 0.45, 0.15, 0.85 | The chance he goes after a no, and its limits |
+| `MAX_CUTS` | 4 | Players the bidder may release to fit him |
+
+**Measured, 25 December 2026.** Sixteen test careers (four ways of spending, four seeds each), ten seasons, Australian clubs, Normal, always moving up. Each was played four times: with no bids, then with a coach who gives every bid the same answer, which no real coach would.
+
+| | No bids | Always match | Always say no | Always sell |
+| --- | --- | --- | --- | --- |
+| Bids over the careers | none | 74 | 74 | 61 |
+| Stars who left | 0 | 0 | 17 (23%, against average odds of 25%) | 61 |
+| Top-league titles | 35 of 105 (33%) | 38 of 101 (38%) | 39 of 105 (37%) | 30 of 105 (29%) |
+| Wins a season in the top league | 9.6 | 9.7 | 9.5 | 9.1 |
+| Coaches sacked | 0 of 16 | 1 of 16 | 0 of 16 | 1 of 16 |
+
+Two of 48 careers with bids ended in the sack against none of 16 without. One of them had matched its only bid and kept the star, so that isn't from losing him. The other sold a star nearly every year. The sample can't rule out a small rise, but it is nothing like the forced sale in the trial (2 of 8). The cap never stopped a match for these test coaches, who run small squads late on, so matching may prove too safe. `RAISE` is the lever.
+
 ### Career completion and score
 
 Approved 12 December 2026 in [#823](https://github.com/ch-leon/nrl-sim/issues/823). The first official Series win completes the scored career. Save the opponent, Series result, season, week and score breakdown in the same verified write as the winning week's settlement. Show the result once after full time and stop a multi-week advance at that week. The earliest finish is Season 4, Week 3. A Series loss leaves the club free to qualify again.
@@ -395,6 +479,16 @@ selected competition rank and the club's retained finance tier are distinct.
 Club shows the next career action and opens the existing League screen. League shows the current tier, permanent access and the finals title required for each locked tier. It reads the current title prize and named reward from the existing award rules. The Open Cup remains an optional event alongside the league calendar.
 
 In standard careers, the last step is the Champions Series. Season Review sends the coach to the existing annual chooser. Confirming Premier accepts the named invitation. Confirming a lower league passes up that preseason's Series and preserves Premier access. The live Series shows the opponent, series tally and next game. Game 3 needs a 1–1 split. A Series loss points to winning Premier again. The path links to the first Series banner in History, where #823 supplies the saved score. Recruitment, prizes, trial payments and fixture schedules use their existing rules. [#578](https://github.com/ch-leon/nrl-sim/issues/578)
+
+### The season calendar and old players
+
+"Your fixtures" lists every remaining week of a League season. Between the club's matches it adds rest weeks, Open Cup dates, finals the club can still reach, and entry weeks and booked trips for Skills Camp, Big Mick's contests and the Open Cup. A cup or final the club is out of reads as a free week. These lines read the saved calendar, offers and bookings (`src/systems/seasonCalendar.ts`). They book nothing. Entry stays in the existing dialogs.
+
+History's "Former players" view lists former players still in the game, latest departure first, with each one's present club or free agency, how he left and any fee (`src/systems/formerPlayers.ts`). A row opens his player page. Retired players follow. The next-match preview names old players at that opponent.
+
+News follows them too (`src/systems/formerPlayerNews.ts`). Each line reads something the career recorded: a try against the club, a title won at another club, a new club or a retirement. There is at most one line a match and one for a settled week or new season, straight to the inbox with no toast. Nothing rolls dice or is saved.
+
+History's Trophies view lists every League title, newest first, with the squad that won it. The season close records that squad from save v66 as `[id, name]` pairs in `history[].league.titleSquad`, about 45 bytes a player. The title is decided in the calendar's last week, so the squad at the close is the squad on the day. A title won before v66 says that no squad is on record; loading never guesses one.
 
 ## 7. Integrated rollover
 

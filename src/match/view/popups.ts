@@ -19,7 +19,7 @@ export interface Popup {
   ms: number;
   /** Third line: the special skill that fired ("DANCING FEET II"), in the trait colour. */
   trait?: string;
-  /** A set play just called (#825): the word snaps in. The layer drops the snap under reduced motion. */
+  /** A set play just called, or coming off (#825): the word snaps in. The layer drops the snap under reduced motion. */
   punch?: boolean;
   /** A play that broke down (#825): the same word, drawn quieter. */
   muted?: boolean;
@@ -112,6 +112,9 @@ const WORDS: Readonly<Record<string, { word: string; tone: PopupTone; big?: bool
   'special:line-him-up': { word: 'LINE HIM UP!', tone: 'defence' },
   'special:line-him-up:coach': { word: 'LINE HIM UP!', tone: 'defence' },
   'play-breaks-down': { word: 'BROKE DOWN', tone: 'neutral' },
+  // How a play ended when nothing else says so (#1819): over the man with the ball.
+  'play-comes-off': { word: "IT'S ON!", tone: 'attack' },
+  'play-falls-apart': { word: 'FELL APART', tone: 'neutral' },
   // Chasing late (#651): over the half of the side that has to chase it.
   chase: { word: 'CHASING!', tone: 'attack' },
 };
@@ -142,11 +145,24 @@ export function callPaidPopup(result: string): Popup {
   return { word: "COACH'S CALL!", sub: result.toUpperCase(), tone: 'attack', big: false, ms: POPUP_BIG_MS };
 }
 
+/**
+ * A half break (#638) has no shout of its own. Off the play the coach called it is the moment
+ * he called it for (#825), so it gets the clean break's word.
+ */
+export function playBreakPopup(player: string | undefined): Popup {
+  return { word: WORDS['line-break']!.word, sub: surnameOf(player).toUpperCase(), tone: 'attack', big: true, ms: POPUP_BIG_MS, punch: true };
+}
+
 export function surnameOf(name: string | undefined): string {
   if (!name) return '';
   const parts = name.trim().split(/\s+/);
   return parts[parts.length - 1] ?? '';
 }
+
+/** Moments that speak over a play ending in the same tick (#1819). */
+const LOUDER_THAN_PLAY: ReadonlySet<string> = new Set([
+  'try', 'kick', 'error', 'drop', 'loose', 'strip', 'intercept', 'penalty', 'held-up', 'line-break', 'break-tackle',
+]);
 
 /**
  * The pop-up for an event, or null for routine events (tackles, set starts).
@@ -159,6 +175,8 @@ export function popupFor(e: SimEvent, sameTick?: readonly SimEvent[]): Popup | n
   if (e.kind === 'line-break' && e.detail === 'half') return null;
   if (e.kind === 'goal-line-stand') return { word: 'REPEAT SET', sub: 'ON THE LINE', tone: 'attack', big: true, ms: 2400 };
   if (e.kind === 'dead-ball' && (e.detail === 'drop-out' || e.detail === 'held')) return { word: 'DROP-OUT!', sub: 'FORCED IN-GOAL', tone: 'attack', big: true, ms: POPUP_BIG_MS };
+  // A try, a kick or a lost ball in the same tick is the bigger news: the play's ending keeps its line and tag.
+  if ((e.kind === 'play-comes-off' || e.kind === 'play-falls-apart') && sameTick?.some((a) => LOUDER_THAN_PLAY.has(a.kind))) return null;
   const w = WORDS[`${e.kind}:${e.detail}`] ?? WORDS[e.kind] ?? (e.trait && e.kind === 'tackle' ? { word: 'DRIVE!', tone: 'attack' as const } : undefined);
   if (!w) return null;
   // A kick at goal that misses reads as a miss, whichever kind it was.
@@ -198,7 +216,7 @@ export function popupFor(e: SimEvent, sameTick?: readonly SimEvent[]): Popup | n
   if (e.trait) p.trait = e.trait.toUpperCase();
   // The launch snaps; a breakdown stays the small neutral word, drawn quieter (#825).
   if (e.kind === 'set-play') p.punch = true;
-  if (e.kind === 'play-breaks-down') p.muted = true;
+  if (e.kind === 'play-breaks-down' || e.kind === 'play-falls-apart') p.muted = true;
   return p;
 }
 

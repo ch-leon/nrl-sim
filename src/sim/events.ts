@@ -34,6 +34,8 @@ export interface RosterEntry {
   startingEnergy?: number;
   /** His morale at kick-off (1–100), absent when neutral: the live sim moves his Handling and Footy IQ by it (match/league/morale.ts). */
   morale?: number;
+  /** Points on the four stats his position shows, for this match only: the twins (match/league/boost.ts). */
+  boost?: number;
   /** Levelled traits (BAK-208 §3): the live sim fires them; the event-log engine nudges on a few. */
   traits?: TraitInstance[];
 }
@@ -51,6 +53,8 @@ export interface MatchInjury {
 export interface MissionFixture {
   /** Observe the actual starter only for a youngster's bench step. */
   coverId?: string;
+  /** The fans' pick starting today. Film the first thing he does (#1363). */
+  featuredId?: string;
   walls?: {actorId:string; name:string; label:string}[];
   competitionId: string; fixtureId: string; season: number; week: number; teamId: string;
   lessons: { actorId: string; skill: LessonSkill; teacher: string; pupil: string }[];
@@ -61,7 +65,17 @@ export type MissionPlay = { actorId: string } & (
   | { skill: 'finisher'; kind: 'step' | 'break-tackle' | 'fend'; defenderId: string }
   | { skill: 'brickWall'; kind: 'team-tackle'; teammateId: string; teammate: string }
 );
-export type MissionEvidence = MissionPlay & Omit<MissionFixture,'lessons'|'coverId'|'walls'> & { tick: number; minute: number; second: number };
+export type MissionEvidence = MissionPlay & Omit<MissionFixture,'lessons'|'coverId'|'featuredId'|'walls'> & { tick: number; minute: number; second: number };
+
+/** What the cameras can say about the fans' pick. A kick at goal keeps its result. */
+export const FEATURED_KINDS = ['tackle','big-hit','held-up','run-down','strip','intercept','charge-down','dart','step','fend',
+  'break-tackle','line-break','offload','kick','40-20','regather','try','conversion','conversion-missed','penalty-goal',
+  'penalty-goal-missed','field-goal','field-goal-missed','error','forward-pass','drop','penalty'] as const;
+export type FeaturedKind = typeof FEATURED_KINDS[number];
+/** His first recorded involvement, resolved by ID as it happened. */
+export interface FeaturedPlay extends Omit<MissionFixture,'lessons'|'coverId'|'featuredId'|'walls'> {
+  actorId: string; kind: FeaturedKind; receiverId?: string; tick: number; minute: number; second: number;
+}
 
 /** Aggregate team profile a match is played from (built from squad or rival, src/match/league/sheets.ts). */
 export interface TeamSheet {
@@ -148,6 +162,8 @@ export interface MatchEvent {
 export interface MatchResult {
   /** Independent of stat folds. One first play per eligible actor and skill. */
   missionEvidence?: MissionEvidence[];
+  /** The first thing the fans' pick did, when the match recorded one. */
+  featuredPlay?: FeaturedPlay;
   homeScore: number;
   awayScore: number;
   events: MatchEvent[];
@@ -201,9 +217,24 @@ export interface SpecialRecord {
   cameOff: boolean;
 }
 
+/** A set play that led to a try or a line break (#1820): how often it ran and came off, and the man who finished it best. */
+export interface PlayCredit {
+  side: 'home' | 'away';
+  play: import('../data/plays').PlayId;
+  launched: number;
+  cameOff: number;
+  tries: number;
+  breaks: number;
+  /** Who scored off it, else who broke the line. */
+  player: string;
+  playerId?: string;
+}
+
 export interface WhatWon {
   traits: TraitCredit[];
   specials: SpecialRecord[];
+  /** Only the plays that led to something; absent with none. */
+  plays?: PlayCredit[];
 }
 
 /**

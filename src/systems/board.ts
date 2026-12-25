@@ -187,9 +187,10 @@ export interface BoardReview {
 /**
  * Pure season review: mark objectives, move patience/reputation, decide the sack.
  * Patience stays a five-point scale: one off per miss, one back for a clean sweep.
- * A premiership (Classic, or a League career's finals title) is never a sacking,
- * even when another goal is missed and patience lands on zero. The next season
- * starts from that patience.
+ * The ladder finish comes first: a season that meets it loses no patience over a rival
+ * or building goal and is never a sacking. A missed side goal still pays no grant and
+ * costs the clean sweep. A premiership (Classic, or a League career's finals title)
+ * always meets the ladder finish.
  */
 export function reviewObjectives(state: GameState, outcome: SeasonOutcome): BoardReview {
   // Old saves can already ask for a thirteenth building. Keep any legacy duplicates
@@ -199,7 +200,8 @@ export function reviewObjectives(state: GameState, outcome: SeasonOutcome): Boar
     .map((o): Objective => ({ ...o, status: evaluateObjective(o, state, outcome) ? 'met' : 'missed' }));
   const met = objectives.filter((o) => o.status === 'met').length;
   const missed = objectives.length - met;
-  let patience = state.boardPatience - missed;
+  const ladderMet = objectives.some((o) => o.kind === 'finals' && o.status === 'met');
+  let patience = state.boardPatience - (ladderMet ? 0 : missed);
   if (objectives.length > 0 && missed === 0) patience += 1;
   patience = Math.max(0, Math.min(BOARD.MAX_PATIENCE, patience));
   return {
@@ -207,13 +209,18 @@ export function reviewObjectives(state: GameState, outcome: SeasonOutcome): Boar
     reputation: Math.min(100, state.reputation + met * BOARD.REP_PER_MET),
     // The cash grant scales with difficulty; the reputation for meeting one does not.
     grant: scaledMoney(met * BOARD.GRANT_PER_MET, difficultyMultipliers(state.settings.difficulty).prize),
-    sacked: !outcome.premiership && patience <= 0,
+    sacked: !outcome.premiership && !ladderMet && patience <= 0,
   };
+}
+
+/** Did a saved review meet its ladder finish? Read from the goal's wording, which is all the review keeps. */
+function metLadderGoal(objectives: readonly { text: string; met: boolean }[]): boolean {
+  return objectives.some((o) => o.met && /^Finish in the top \d+/.test(o.text));
 }
 
 /** Why the board pulled the trigger, for the game-over summary. */
 export function sackingReason(review: Pick<BoardReview, 'objectives'>): string {
-  const missed = review.objectives.filter((o) => o.status === 'missed').map((o) => o.text.toLowerCase());
+  const missed = review.objectives.filter((o) => o.status === 'missed').map((o) => `${o.text.charAt(0).toLowerCase()}${o.text.slice(1)}`); // the rest may name a club
   return missed.length > 0
     ? `The board's patience ran out after you failed to: ${missed.join('; ')}.`
     : 'The board has lost patience with your results.';
@@ -240,8 +247,9 @@ function missedGoal(text: string, ladderPosition: number): string {
 /**
  * Why the board feels the way it does, in one sentence for the season review (#1776).
  * Built only from that season's saved record, so History never reads today's club.
- * Every miss costs one patience, so every miss is named, the same goals
- * `sackingReason` lists. '' when the board set no goals.
+ * Every miss is named, the same goals `sackingReason` lists. A miss beside a met ladder
+ * finish makes no claim about patience: it costs none now, but it did in seasons saved
+ * before that rule. '' when the board set no goals.
  */
 export function boardVerdictReason(entry: Pick<SeasonRecord, 'ladderPosition' | 'premiership' | 'review'>): string {
   const board = entry.review?.board;
@@ -254,6 +262,7 @@ export function boardVerdictReason(entry: Pick<SeasonRecord, 'ladderPosition' | 
   // Says what is so, not what would have happened: the #837 trip repair can lower a closed
   // review to 0, so 0 with a title does not prove the title is what stopped a sacking.
   if (entry.premiership && board.patience === 0) return `You ${what} and the board has no patience left, but nobody sacks a premiership coach.`;
+  if (metLadderGoal(board.objectives)) return `You ${what}, but the ladder finish is what the board cares about most.`;
   return `You ${what}, which cost you ${missed.length === 1 ? 'a point' : `${missed.length} points`} of patience.`;
 }
 

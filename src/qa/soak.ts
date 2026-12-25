@@ -12,13 +12,15 @@ import { createNewGame, FINANCE_LINES, getState, loadState, setState, type Finan
 import { advanceWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../core/time';
 import { bus, type Events } from '../core/events';
 import { migrateState, MIGRATIONS } from '../core/save';
-import { CAREER_SCORE_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION } from '../core/saveVersions';
+import { CAREER_SCORE_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION } from '../core/saveVersions';
 import { EVENTS, ON_FIELD, SEASON_ROUNDS, SQUAD_CAP, WEEKS_PER_SEASON, type Difficulty } from '../config';
 import { finalsSeeds, initLeague, isFinalsRound } from '../systems/fixtures';
 import { registerGameSystems } from '../systems/registerGameSystems';
 import { isFacilityOpen } from '../systems/unlocks';
 import { isTrainingFocus, setSpendMode, setTrainingFocus, weakestStat } from '../systems/training';
-import { hasStaff, hireStaff, type HireRole } from '../systems/staff';
+import { attackCoach, hasStaff, hireAttackCoach, hireStaff, type HireRole } from '../systems/staff';
+import { buyPlay, ownsPlay, takePlay } from '../systems/playbook';
+import { playsOfFamily } from '../data/plays';
 import { STAFF_APPOINTMENT_PRICES } from '../data/financeRules';
 import { classifyReason, homeGate, weeklyIncome, weeklyOverhead, weeklyUpkeep, weeklyWages } from '../systems/economy';
 import { signPlayer, signingFee } from '../systems/freeagency';
@@ -94,6 +96,8 @@ export interface SoakOptions {
    * uses. No Worker in Node: the round plays in place, about 2 s a week.
    */
   liveRivals?: boolean;
+  /** The managed club hires the attack coach of its style, buys his plays and takes them in (#1821). */
+  setPlays?: boolean;
 }
 
 /**
@@ -401,6 +405,8 @@ export function checkState(s: GameState): string[] {
 export function asOldSave(s: GameState, version: number): Record<string, unknown> {
   const raw = JSON.parse(JSON.stringify(s)) as Record<string, unknown> & GameState;
   const out: Record<string, unknown> = raw;
+  // The squad behind each League title arrives in v66 (#578).
+  if (version < TITLE_SQUAD_SAVE_VERSION) for (const row of raw.history) if (row.league) delete row.league.titleSquad;
   if (version < MINI_MISSIONS_SAVE_VERSION) delete out.miniMissions;
   if (version < ECONOMY_SINKS_SAVE_VERSION && raw.clubLoop?.sponsors) {
     // Sponsor renewals and the Skills Camp record arrive in v65 (#1308).
@@ -543,6 +549,7 @@ export function managedEventChoice(state: GameState, event: PendingEvent): numbe
     let cashCost = 0, wageRise = 0;
     let signs = false;
     for (const effect of choice.effects) {
+      if (effect.kind === 'sellToBidder') return false; // the managed club keeps its stars
       if (effect.kind === 'money') {
         cashCost += Math.max(0, -effect.amount);
         candidate = { ...candidate, money: candidate.money + effect.amount };
@@ -606,6 +613,21 @@ function trySign(p: Player): number | null {
   return r.ok ? before - getState().money : null;
 }
 
+/** The attack coach whose plays suit the club's style, then his plays as the money allows, all taken in (#1821). */
+function managePlays(): void {
+  const s = getState();
+  // It never changes from Balanced, whose plays are the width ones (STYLE_FAMILY).
+  const family = 'width';
+  if (!attackCoach(s)) {
+    if (s.money - STAFF_APPOINTMENT_PRICES[family] < MANAGED.STAFF_RESERVE) return;
+    hireAttackCoach(family);
+  }
+  for (const p of playsOfFamily(family)) {
+    if (!ownsPlay(getState(), p.id) && getState().money - p.price >= MANAGED.BUILD_RESERVE) buyPlay(p.id);
+    if (ownsPlay(getState(), p.id) && !getState().lineup.plays.includes(p.id)) takePlay(p.id);
+  }
+}
+
 /**
  * A plain, sensible manager: takes the first budget-safe card choice; builds a Training
  * Paddock then a Team Gym once it can keep a reserve; seats a sold-out crowd
@@ -616,7 +638,7 @@ function trySign(p: Player): number | null {
  * above −BURN_ALLOWED. Signing fees are read off the balance, so the tally
  * follows whatever the fee formula is.
  */
-function manage(): Signed {
+function manage(setPlays = false): Signed {
   const out: Signed = { count: 0, fees: 0, overall: 0 };
   const record = (p: Player, fee: number): void => {
     out.count++;
@@ -649,6 +671,7 @@ function manage(): Signed {
     if (st.money - STAFF_APPOINTMENT_PRICES[role] < MANAGED.STAFF_RESERVE) continue;
     hireStaff(role);
   }
+  if (setPlays) managePlays();
   let st = getState();
   while (st.squad.length < MANAGED.SQUAD_FLOOR) {
     const fits = discoveredFreeAgents(st)
@@ -838,7 +861,7 @@ export function runSoak(opts: SoakOptions): SoakResult {
       try {
         observer?.openWeek();
         if (opts.mode === 'managed' || manager) {
-          const w = manager ? manager.weekly() : manage();
+          const w = manager ? manager.weekly() : manage(opts.setPlays);
           signed = { count: signed.count + w.count, fees: signed.fees + w.fees, overall: signed.overall + w.overall };
         }
         manager?.prepareMatch();

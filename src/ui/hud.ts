@@ -15,6 +15,7 @@ import type { AdvanceTarget } from '../core/advanceRules';
 import { leagueIntervalInProgress, weekHeld } from '../core/time';
 import { advanceInProgress, stopAdvance } from '../core/advance';
 import { playerMatchPending, resumePlayerMatch } from '../systems/matchday';
+import { isOpenCupInstance } from '../systems/openCup';
 import { leagueFinalsRound, leagueSeasonView, leagueChoiceRequired, nextSeasonFixture } from '../systems/leagueSeasonView';
 import { ECON, WEEKS_PER_SEASON } from '../config';
 import { fmtMoney, fmtMoneyShort } from '../utils/money';
@@ -170,22 +171,28 @@ export function advanceFromClub(onAdvanceWeek?: () => void, onChooseLeague?: () 
   onAdvanceWeek?.();
 }
 
-/** PLAY WEEK's sub-line: "v Darwin · away", empty with no match left this season. Pure. */
+/** PLAY WEEK's sub-line: "v Darwin · away", or "Wk 6: v Darwin · away" in a week with no match, empty with no match left this season. Pure. */
 export function playWeekSub(s: DockMatchState): string {
   return playWeekText(s);
 }
 
 function playWeekText(s: DockMatchState, next?: ReturnType<typeof nextDockMatch>): string {
   if (trialOver(s as GameState)) return 'Season over';
-  if (leagueChoiceRequired(s)) return 'Choose a league before playing';
+  if (leagueChoiceRequired(s)) return 'Before round 1'; // The button says CHOOSE LEAGUE, and the rail has one short line.
   const { view, clubId, fixture: f, dated } = next ?? nextDockMatch(s);
   if (!f) return view ? view.currentLabel : '';
   const home = f.homeId === clubId;
   const opp = s.league.clubs.find((c) => c.id === (home ? f.awayId : f.homeId));
   const venue = dated?.fixture.neutral ? 'neutral' : home ? 'home' : 'away';
-  const date = dated && dated.slot !== s.week ? `${view!.currentLabel} · Week ${dated.slot}: ` : '';
-  const final = dated && leagueFinalsRound(dated.instance, dated.fixture);
-  return opp ? `${date}${final ? `${final.name} · ` : ''}v ${placeName(opp.name)} · ${venue}` : '';
+  const cup = dated && isOpenCupInstance(dated.instance);
+  const final = dated && (cup ? { name: 'Cup knockout' } : leagueFinalsRound(dated.instance, dated.fixture));
+  if (!opp) return '';
+  const match = `v ${placeName(opp.name)}`;
+  // No match this week: the dock cuts what doesn't fit, so the week and the opponent lead. The button's title says why.
+  if (dated && dated.slot !== s.week) return `Wk ${dated.slot}: ${match} · ${final ? `${final.name} · ` : ''}${venue}`;
+  // The rail has one short line, and the coach must know a loss ends the cup run.
+  if (cup) return `Cup knockout · ${venue}`;
+  return `${final ? `${final.name} · ` : ''}${match} · ${venue}`;
 }
 
 /** The PLAY WEEK button's label: the week, a parked match to resume, or the run's progress. */
@@ -449,12 +456,12 @@ export function createHud(opts: HudOpts = {}): Hud {
   /** PLAY WEEK's sub-line: the decision to answer, a mini mission's risk, or who is next. */
   function renderSub(s: GameState, answer = answerFirst(s)): void {
     const mission = advanceInProgress() ? undefined : trackedMiniMissionView(s);
-    const risk = mission?.irreversible ? 'Mission ends' : mission?.spendsSpare ? 'Uses last spare' : '';
+    const risk = mission?.irreversible ? 'Goal ends' : mission?.spendsSpare ? 'Uses last spare' : '';
     const next = answer ? undefined : nextDockMatch(s);
     advanceSub.textContent = answer ? answer.title : risk || playWeekText(s, next);
     advanceSub.toggleAttribute('data-mini-risk', !answer && !!risk);
     advanceSub.toggleAttribute('data-rail-fixture', !answer && !risk && !!next?.fixture && !playerMatchPending() && !leagueChoiceRequired(s));
-    advanceBtn.title = answer ? answerFirstTitle(answer) : [next && matchChipText(s, next)?.label, risk && mission?.title, risk].filter(Boolean).join(' · ');
+    advanceBtn.title = answer ? answerFirstTitle(answer) : [next?.dated && next.dated.slot !== s.week && next.view?.currentLabel, next && matchChipText(s, next)?.label, risk && mission?.title, risk].filter(Boolean).join(' · ');
   }
 
   /** Progress and Stop while a multi-week advance runs; the usual controls after it. */

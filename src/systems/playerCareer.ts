@@ -152,10 +152,10 @@ export function archiveRetirees(state: GameState, players: readonly Player[], da
 }
 
 /** Annual births are separate from discovery; the lifecycle owner calls this once. */
-export function intakeUnsignedMarket(state: GameState): GameState {
+export function intakeUnsignedMarket(state: GameState, extra = 0): GameState {
   if (state.playerPopulation.lastMarketIntakeSeason >= state.season) return state;
   // Discovery pinning does not create a population deficit: alumni are ordinary unsigned people.
-  const deficit = Math.max(0, MARKET_SHORTLIST_SIZE - state.freeAgents.filter(p => !p.junior).length);
+  const deficit = Math.max(0, MARKET_SHORTLIST_SIZE + extra - state.freeAgents.filter(p => !p.junior).length);
   const rng = makeRng(marketSeed({ ...state, week: 1 }) ^ 0x572a11);
   const target = poolTarget(state);
   const batch = admitRecruitIntake(state, Array.from({ length: deficit }, () => sampleMarketIntake(rng, target)));
@@ -203,7 +203,8 @@ function validRetired(p: unknown): p is RetiredPlayerRecord {
     && (p.xp === undefined || range(p.xp, 0)) && (p.level === undefined || integer(p.level, 1))
     && (p.unspentPoints === undefined || integer(p.unspentPoints)) && (p.joinedSeason === undefined || integer(p.joinedSeason, 1))
     && (p.career === undefined || tally(p.career))
-    && (p.seasonStats === undefined || tally(p.seasonStats) && record(p.seasonStats) && integer(p.seasonStats.season, 1));
+    && (p.seasonStats === undefined || tally(p.seasonStats) && record(p.seasonStats) && integer(p.seasonStats.season, 1)
+      && [p.seasonStats.benched, p.seasonStats.leftOut].every(n => n === undefined || integer(n)));
 }
 
 /** Strict boundary validation; metadata is never inferred or repaired on current saves. */

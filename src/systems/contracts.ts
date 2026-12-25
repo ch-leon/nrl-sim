@@ -5,14 +5,18 @@ import { careerActionClock } from '../core/season';
 // economy.tickContracts (a contract passes each threshold exactly once), so no
 // extra state is needed.
 
-import { getState, setState, type GameState, type Player } from '../core/state';
+import { getState, setState, stateInstallation, type GameState, type Player } from '../core/state';
 import { bus } from '../core/events';
 import { earnMoney } from '../data/club';
-import { activeSalary, commitment, publishedCap, renewalAsk, renewedAgreement, contractActionView, normaliseContractForAction, reconcileProtection } from './cap';
+import { activeSalary, commitment, publishedCap, renewalAsk, renewedAgreement, contractActionView, normaliseContractForAction, reconcileProtection, type RenewalLength, type SignedDeal } from './cap';
+import { renewalFeeQuote } from '../data/financeRules';
+import { bookPlayerMovement } from './playerCareer';
 import { marketWage, overallRating } from '../data/player';
 import { BOARD, CONTRACTS, MORALE, difficultyMultipliers } from '../config';
 import { fmtMoney } from '../utils/money';
 import { REP_BASELINE, REP_MAX } from './league';
+import { feeReasons, feeSwing, type FeeReason } from './renewalReasons';
+import { bidRenewalRefusal } from './starBid';
 import type { SignResult } from './freeagency';
 import { hasStaff, WELFARE_RENEWAL_CUT } from './staff';
 import { confirmPlayerSale, type SaleOffer } from './playerTransfers';
@@ -106,67 +110,139 @@ export function repayBoardLoan(): number {
   return owed;
 }
 
-/** Renewals cost nothing, and the board does not lend for them. */
+/** The board does not lend for a signing-on fee. */
 export function renewsOnLoan(_state: GameState, _p: Player): boolean {
   return false;
 }
 
+/** The terms on the table for a new deal of `seasons`: his pay, the fee today, and the seasons it covers. */
+export interface RenewalQuote { seasons: RenewalLength; salary: number; fee: number; startSeason: number; endSeason: number; why: string;
+  /** The fee before his own reasons, and those reasons. Together they make `swing`, which has limits. */
+  usualFee: number; reasons: FeeReason[]; swing: number }
+export function renewalQuote(state: GameState, p: Player, seasons: RenewalLength = 1): RenewalQuote {
+  p = contractActionView(state, p);
+  const season = careerActionClock(state).season;
+  const { salary, why } = renewalAsk(p, hasStaff(state, 'welfare'));
+  const startSeason = p.deal && p.deal.endSeason >= season ? p.deal.endSeason + 1 : season;
+  const reasons = feeReasons(state, p);
+  const swing = feeSwing(reasons);
+  return { seasons, salary, fee: renewalFeeQuote(salary, seasons, swing), usualFee: renewalFeeQuote(salary, seasons), reasons, swing, startSeason, endSeason: startSeason + seasons - 1, why };
+}
+
 /**
- * Why a renewal cannot be queued, or null when it can. A renewal is a new
- * promise: only in the last season of the current deal, and only when that
- * season's cap can hold the new salary.
+ * Why a renewal of `seasons` cannot be signed, or null when it can. A renewal is
+ * a new promise: only in the last season of the current deal, only when the cap
+ * can hold the new salary in every season it covers, and only when the bank
+ * holds the signing-on fee.
  */
-export function renewalRefusal(state: GameState, p: Player): { reason: string; message: string } | null {
+export function renewalRefusal(state: GameState, p: Player, seasons: RenewalLength = 1): { reason: string; message: string } | null {
   p = contractActionView(state, p);
   const clock = careerActionClock(state);
   if (p.deal?.renewal) {
     return {
       reason: 'already-renewed',
-      message: `A renewal is already queued from season ${p.deal.renewal.startSeason}. Nothing was charged.`,
+      message: `A new deal is already signed from season ${p.deal.renewal.startSeason}. Nothing was charged.`,
     };
   }
   if (p.deal && clock.season < p.deal.endSeason) {
     return {
       reason: 'not-final-season',
-      message: `A renewal can be queued in season ${p.deal.endSeason}, the last season of his deal.`,
+      message: `He can sign a new deal in season ${p.deal.endSeason}, the last season of this one.`,
     };
   }
-  const ask = renewalAsk(p, hasStaff(state, 'welfare'));
-  const start = p.deal && p.deal.endSeason >= clock.season ? p.deal.endSeason + 1 : clock.season;
-  const used = commitment(state.squad, start) - activeSalary(p, start);
+  const bid = bidRenewalRefusal(state, p.id);
+  if (bid) return bid;
+  const quote = renewalQuote(state, p, seasons);
   const cap = publishedCap(state.capAccount);
-  if (used + ask.salary > cap) {
-    const room = Math.max(0, cap - used);
-    return {
+  for (let season = quote.startSeason; season <= quote.endSeason; season++) {
+    const used = commitment(state.squad, season) - activeSalary(p, season);
+    if (used + quote.salary > cap) return {
       reason: 'over-cap',
-      message: `Not enough salary-cap room. From season ${start} he costs ${fmtMoney(ask.salary)} and ${fmtMoney(room)} is free.`,
+      message: `Not enough salary-cap room. In season ${season} he costs ${fmtMoney(quote.salary)} and ${fmtMoney(Math.max(0, cap - used))} is free.`,
     };
   }
+  if (state.money < quote.fee) return {
+    reason: 'insufficient-funds',
+    message: `Not enough cash. His signing-on fee is ${fmtMoney(quote.fee)}.`,
+  };
   return null;
 }
 
+/** What a renewal changed, so the coach can change their mind before the club moves on. */
+export interface RenewalReceipt {
+  playerId: string;
+  fee: number;
+  seasons: RenewalLength;
+  /** The new promise exactly as signed. Any later change to it voids the receipt. */
+  signed: SignedDeal;
+  before: Pick<Player, 'deal' | 'contractWeeks' | 'emergencyDealEndSeason' | 'emergencyForPlayerId'>;
+  clockKey: string;
+  installation: number;
+}
+
+const receiptClock = (state: GameState): string => {
+  const clock = careerActionClock(state);
+  return `${state.season}:${state.week}:${clock.season}:${clock.week}`;
+};
+
 /**
- * Queue one new season at his ability now. It starts the season after the
- * current promise, costs no cash, and does not change this deal's salary or
- * the weeks left on it. A second call in the same season changes nothing.
- * Reasons: 'not-found', 'already-renewed', 'not-final-season', 'over-cap'.
+ * Sign a new deal of one to three seasons at his ability now, and pay the
+ * signing-on fee. It starts the season after the current promise and does not
+ * change this deal's salary or the weeks left on it. Both the fee and the deal
+ * happen, or neither. A second call in the same season changes nothing.
+ * Reasons: 'not-found', 'already-renewed', 'not-final-season', 'over-cap', 'insufficient-funds',
+ * or a rival's bid for him: 'bid-open', 'bid-refused', 'signed-elsewhere'.
  */
-export function renewEarly(state: GameState, playerId: string): SignResult {
+export function renewEarly(state: GameState, playerId: string, seasons: RenewalLength = 1): SignResult & { receipt?: RenewalReceipt } {
   if (awaitingCampReplay(getState())) return {ok:false,reason:'match-active',message:'Resume the saved match before changing contracts.'};
   const p = state.squad.find((x) => x.id === playerId);
   if (!p) return { ok: false, reason: 'not-found', message: 'Player not found.' };
-  const blocked = renewalRefusal(state, p);
+  const blocked = renewalRefusal(state, p, seasons);
   if (blocked) return { ok: false, reason: blocked.reason, message: blocked.message };
-  const ask = renewalAsk(p, hasStaff(state, 'welfare'));
-  const view = contractActionView(state, p);
-  const deal = renewedAgreement(view.deal, careerActionClock(state).season, ask.salary);
-  const start = deal.renewal?.startSeason ?? deal.startSeason;
-  const changed = p.deal !== undefined && ask.salary !== p.deal.salary;
+  const quote = renewalQuote(state, p, seasons);
   const clock = careerActionClock(state);
-  const squad = state.squad.map((x) => x.id === playerId ? normaliseContractForAction({ ...view, deal }, clock) : x);
-  setState({ squad, ...(clock.structural ? { capAccount: reconcileProtection(squad, state.capAccount, clock.season) } : {}) });
-  const text = `Renewal queued for ${p.name} from season ${start} at ${fmtMoney(ask.salary)} a season. No fee.${changed ? ` ${ask.why}.` : ''}`;
+  const view = contractActionView(state, p);
+  const deal = renewedAgreement(view.deal, clock.season, quote.salary, seasons);
+  const signed = normaliseContractForAction({ ...view, deal }, clock);
+  const squad = state.squad.map((x) => x.id === playerId ? signed : x);
+  const next = bookPlayerMovement(state, -quote.fee, 'contracts', clock);
+  setState({ squad, money: next.money, finance: next.finance,
+    ...(clock.structural ? { capAccount: reconcileProtection(squad, state.capAccount, clock.season) } : {}) });
+  bus.emit('money:changed', { delta: -quote.fee, reason: `renew:${playerId}`, balance: next.money, booked: true, stamp: { season: clock.season, week: clock.week } });
+  const run = seasons === 1 ? `for season ${quote.startSeason}` : `for seasons ${quote.startSeason} to ${quote.endSeason}`;
+  const text = `${p.name} signs ${run} at ${fmtMoney(quote.salary)} a season. Signing-on fee ${fmtMoney(quote.fee)}.`;
   bus.emit('ui:notify', { text, kind: 'success' });
+  const { deal: was, contractWeeks, emergencyDealEndSeason, emergencyForPlayerId } = p;
+  return { ok: true, receipt: { playerId, fee: quote.fee, seasons, signed: signed.deal!, clockKey: receiptClock(state), installation: stateInstallation(),
+    before: { contractWeeks, ...(was ? { deal: was } : {}), ...(emergencyDealEndSeason !== undefined ? { emergencyDealEndSeason } : {}),
+      ...(emergencyForPlayerId !== undefined ? { emergencyForPlayerId } : {}) } } };
+}
+
+/** True while the coach can still take a renewal back: same club, same week, and the deal is as it was signed. */
+export function canTakeBackRenewal(state: GameState, receipt: RenewalReceipt): boolean {
+  const p = state.squad.find(x => x.id === receipt.playerId);
+  return !!p && receipt.installation === stateInstallation() && receipt.clockKey === receiptClock(state)
+    && !awaitingCampReplay(state) && JSON.stringify(p.deal) === JSON.stringify(receipt.signed);
+}
+
+/** The career as it would be without that renewal: his old terms and the whole fee return together. Pure. */
+export function withoutRenewal(state: GameState, receipt: RenewalReceipt): GameState {
+  const squad = state.squad.map(p => {
+    if (p.id !== receipt.playerId) return p;
+    const { deal: _deal, emergencyDealEndSeason: _end, emergencyForPlayerId: _vacancy, ...rest } = p;
+    return { ...rest, ...receipt.before };
+  });
+  return { ...bookPlayerMovement(state, receipt.fee, 'contracts', careerActionClock(state)), squad };
+}
+
+/** Take a renewal back in the week it was signed. */
+export function takeBackRenewal(receipt: RenewalReceipt): SignResult {
+  const state = getState();
+  if (!canTakeBackRenewal(state, receipt)) return { ok: false, reason: 'stale', message: 'That deal is locked in now.' };
+  const clock = careerActionClock(state);
+  const next = withoutRenewal(state, receipt);
+  setState({ squad: next.squad, money: next.money, finance: next.finance });
+  bus.emit('money:changed', { delta: receipt.fee, reason: `renew:${receipt.playerId}`, balance: next.money, booked: true, stamp: { season: clock.season, week: clock.week } });
   return { ok: true };
 }
 

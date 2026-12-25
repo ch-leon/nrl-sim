@@ -5,6 +5,7 @@ import type { ControlInput } from '../controls';
 import type { RosterEntry, TeamSheet } from '../../../sim/events';
 import type { Position } from '../../../core/state';
 import type { Body } from '../../core/body';
+import type { Look } from '../../core/look';
 import type { ContactPlayer, Side, StepSnap, MissSnap, FallSnap } from '../../core/snapshot';
 import type { Vec } from '../../core/vec';
 import { AVERAGE, type ContestStats } from '../contest';
@@ -34,7 +35,7 @@ export interface Player {
   /** Squad id or name: the look he wears on screen. */
   key: string;
   /** Squad id (when the sheet came from a real squad) and injury risk 1–100 (2f). */
-  id?: string;
+  id: string | undefined;
   injuryRisk: number;
   /** Hurt in a big hit (2f): slower until he comes off at the next stoppage. */
   hurt: boolean;
@@ -50,6 +51,8 @@ export interface Player {
   body: Body;
   /** Metres run under his own steering since kick-off: presentation only (#630), the view's stride; nothing in the sim reads it. */
   odometer: number;
+  /** The heading eased for the picture: presentation only (look.ts); nothing in the sim reads it. */
+  look: Look;
   pose: string;
   /** Hold `pose` until then (overrides run/idle). */
   poseUntil: number;
@@ -77,11 +80,10 @@ export interface Player {
   /** Tick he last gained the ball. */
   catchTick: number;
   /** Last successful airborne kick reception, for the renderer only. */
-  aerialCatchTick?: number;
+  aerialCatchTick: number | undefined;
   /**
    * His last error, missed goal or sin bin and its tick (#667), for the renderer only: nothing in the sim reads it.
-   * Null until he has one, and set when the player is built: as an optional field added on his first error it gave
-   * the players two shapes, and a headless match took a third longer.
+   * Null until he has one.
    */
   react: { tick: number; kind: 'error' | 'miss' | 'bin' } | null;
   /** Already chose pass-or-carry for this possession (decided once, at engagement). */
@@ -203,6 +205,8 @@ export interface ScriptedPlay {
   fromScrum?: boolean;
   signatureCredited?: boolean;
   until: number;
+  /** The defender the play's lead man took with him, and till when. */
+  held?: { defender: number; runner: number; until: number };
   /** How it ended, once that is known: a play that came off stays scripted while its last man runs. */
   ended?: PlayEnding;
   /** A special (specials.md): which, whether the coach called it (else the player himself), and whether its verdict is in. */
@@ -237,6 +241,8 @@ export interface LiveOptions {
   controls?: ControlInput[] | undefined;
   /** Track the touch judges' presentation positions for a watched match or replay. */
   touchJudges?: boolean;
+  /** Nobody will see this match (Skip, a rival round, the balance harness): leave out the picture-only work. Same match. */
+  unseen?: boolean;
   /** Lab and tests: start everyone on these legs (1 = a kick-off). */
   energy?: number;
   /** Two Nines halves unless told otherwise (the balance harness plays single stretches). */
@@ -266,6 +272,8 @@ export interface LiveOptions {
   aiRival?: { side: 'home' | 'away'; difficulty: import('../../../config').Difficulty };
   /** The difficulty (N12.2): rating points the player's rival plays with on every stat, after the spread (spread.ts). Absent on Normal. */
   difficultyEdge?: DifficultyEdge;
+  /** Share of the rating gap this match keeps (spread.ts). Absent: RATING.spread. The short run (labs) sets it. */
+  ratingSpread?: number;
 }
 
 /** A change of plan at a break (N11): the side's presets from the next restart. A match is { seed, sheets, calls[], plans[] }. */

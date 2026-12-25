@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, confirmStartingLeague, openNav, reachProblems, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, confirmStartingLeague, openNav, reachProblems, setupStep, holdDate } from '../common.mjs';
 
 const squad = '.nrl-screen-region[data-screen-key="squad"]';
 const view = (id) => `.nrl-screen-region [data-squad-view="${id}"]`;
@@ -13,7 +13,7 @@ const controls = [
 ];
 
 async function startClub(page, cardWeek = false) {
-  await page.clock.setFixedTime(new Date(cardWeek ? 573 * 4294967296 + 7 : 552321272));
+  await holdDate(page, cardWeek ? 573 * 4294967296 + 7 : 552321272);
   await page.goto(BASE);
   await setupStep(page);
   if (cardWeek) await page.locator('[data-nrl-card-week]').check();

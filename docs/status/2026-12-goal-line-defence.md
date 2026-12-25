@@ -36,3 +36,36 @@ The sim moves them back into shape without snapping their positions.
 
 On the phone, watch a ruck a few metres out in each half. Check that the line
 holds at goal and comes forward as the ball is heeled.
+
+## Meeting the pass
+
+25 December 2026 · Engine revision 57 · Leon picked this option after seeing the numbers and a clip
+
+After the line held, close range was still too easy to score from. In 240 matches
+on revision 52, most tries from a play-the-ball inside 5 m were runners who
+reached the line with no defender within 2 m. While a pass was in the air nobody
+reacted: the line stood still and every defender kept his lane until the catch.
+
+Now, when a pass is coming down inside the last 10 m (`live.meetPassM`), the
+nearest free defender goes to the receiver while the ball is in the air. Markers
+still held at the ruck and men who still owe their retreat don't go.
+
+400 matches per version, seeds 1–400, 60 m field, equal 60-rated sides, no set
+plays. Tries are counted as in the table above.
+
+| Measure | Before | One man goes (shipped) | Two men go |
+| --- | ---: | ---: | ---: |
+| Try from inside 5 m | 346/1042 (33.2%) | 208/993 (20.9%) | 17.2% |
+| Try from inside 10 m | 24.7% | 17.5% | 14.5% |
+| Try from 10–20 m | 12.0% | 10.7% | 10.7% |
+| Tries per match (target 4–7) | 4.52 | 4.19 | 4.05 |
+| Points per match | 23.1 | 21.5 | 20.8 |
+
+`balance/plans/meet-the-pass.json` (400 seeds a row, both ways round, before the
+direct set plays of #1817) covers attack and defence styles, sides with set plays
+and uneven sides: [report](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261224-222616-meet-the-pass/report.md).
+Every row stays between 4.2 and 5.0 tries. No style's or side's win share moves by
+more than about 3 points, which is within luck for these runs.
+
+On the phone, watch a set a few metres out. A defender should step up to the
+runner as the ball leaves the passer's hands.

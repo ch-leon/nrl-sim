@@ -532,7 +532,15 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   const tally = career.potmTally;
   const counts = { ...tally?.counts };
   for (const { name, count } of Object.values(tally?.byPlayer ?? {})) counts[name] = (counts[name] ?? 0) + count;
-  const legacyCareer = { ...career, settings: legacySettings,
+  // Being benched or left out is remembered since paid renewals; it changes no match.
+  const squad = career.squad.map((p) => {
+    if (!p.seasonStats) return p;
+    const { benched: _benched, leftOut: _leftOut, ...seasonStats } = p.seasonStats;
+    if (seasonStats.games || seasonStats.tackles || seasonStats.tries || seasonStats.lineBreaks || seasonStats.sinBins) return { ...p, seasonStats };
+    const { seasonStats: _onlyLeftOut, ...unused } = p;
+    return unused;
+  });
+  const legacyCareer = { ...career, squad, settings: legacySettings,
     ...(tally ? { potmTally: { season: tally.season, counts } } : {}),
   };
   const events = result.events.map(({ playerId: _actorId, ...event }) => event);
@@ -545,6 +553,8 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   // Revision 48 (dummy-half cover, #1762) changes both careers and their opening matches.
   // Revision 50 (morale on match day) changes both: his sheet carries morale and its ratings are ability alone.
   // Revision 51 (kick-off and drop-out chase) changes both careers and their opening matches.
+  // Revision 57 (meet the pass near the line, #1629) changes both careers; the opening matches hold.
+  // Revision 59 (rivals bring set plays, #1821) changes both; with plays.aiPlays.normal at 0 the old snapshots hold.
   expect({ career: gameplayDigest(legacyCareer), match: gameplayDigest(legacyMatch) }).toMatchSnapshot('no cards');
 
   clearMatch();

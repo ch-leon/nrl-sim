@@ -6,7 +6,7 @@ import { coachAddress } from './coachName';
 export const EXPANSION_COPY = {
   title: "You're in the league",
   admitted: (club: string): string => `${club} is in the league. You've got the first crack at coaching them.`,
-  bank: (money: number): string => `There's ${fmtMoney(money)} in the tin. Cover the weekly bills before anyone starts talking about a Friday shout.`,
+  bank: (money: number): string => `There's ${fmtMoney(money)} in the tin. Spend it on players and a paddock before anyone starts talking about a Friday shout.`,
   objectives: (goals: readonly Objective[], address?: string): string => `${address ? `${address}, here's` : "Here's"} what the board wants in our first season in the league. ${goals.map((o) => o.text).join(' · ')}.`,
   work: "Righto, let's get to work",
   skip: 'Skip intro',

@@ -101,17 +101,20 @@ it('rollover does not manufacture a replacement for a preexisting voluntary shor
 });
 
 import { commitment, publishedCap, salaryDemand } from '../../src/systems/cap';
-import { rolloverRivals } from '../../src/systems/rivals';
+import { SQUAD_MIN } from '../../src/config';
+import { RIVAL_COVER, rolloverRivals } from '../../src/systems/rivals';
 it('reserves every queued rival promise before making discretionary renewals', () => {
   const s = getState(), club = s.league.clubs.find(c => c.squad)!;
   const cap = publishedCap(club.capAccount!);
   const queuedSalary = 100_000;
   const currentTotal = cap - queuedSalary - 1_000;
-  const current = club.squad!.slice(0, 13).map((p, i) => ({ ...p, age: 25,
-    deal: { salary: Math.floor(currentTotal / 13) + (i === 0 ? currentTotal % 13 : 0), startSeason: 1, endSeason: 3 } }));
-  const higher = { ...club.squad![13]!, age: 25, stats: { speed: 70, strength: 70, stamina: 70, handling: 70, kicking: 70, footyIQ: 70 },
+  // With the queued man, a full side and its cover: no emergency deal joins the sum.
+  const held = SQUAD_MIN + RIVAL_COVER - 1;
+  const current = club.squad!.slice(0, held).map((p, i) => ({ ...p, age: 25,
+    deal: { salary: Math.floor(currentTotal / held) + (i === 0 ? currentTotal % held : 0), startSeason: 1, endSeason: 3 } }));
+  const higher = { ...club.squad![held]!, age: 25, stats: { speed: 70, strength: 70, stamina: 70, handling: 70, kicking: 70, footyIQ: 70 },
     deal: { salary: 1_000, startSeason: 1, endSeason: 1 } };
-  const queued = { ...club.squad![14]!, age: 25, stats: { speed: 10, strength: 10, stamina: 10, handling: 10, kicking: 10, footyIQ: 10 },
+  const queued = { ...club.squad![held + 1]!, age: 25, stats: { speed: 10, strength: 10, stamina: 10, handling: 10, kicking: 10, footyIQ: 10 },
     deal: { salary: 1_000, startSeason: 1, endSeason: 1, renewal: { salary: queuedSalary, startSeason: 2, endSeason: 2 } } };
   expect(salaryDemand(higher)).toBeGreaterThan(1_000);
   for (const endings of [[higher, queued], [queued, higher]]) {

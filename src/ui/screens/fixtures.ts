@@ -30,11 +30,13 @@ import { CONVENTIONAL_FINALS_SIZE, PLAYER_ID } from '../../systems/fixtures';
 import { seasonFormGuide, matchStage, nextFixture, nextMatchPreview, type ClubResult, type FormResult, type PreviewSide } from '../../systems/league';
 import { SEASON_ROUNDS } from '../../config';
 import { openRivalSquad } from './rivalSquad';
+import { PLAYS_BY_ID } from '../../data/plays';
 import { kickoffRoster, playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
 import { hasStaff } from '../../systems/staff';
 import { styleLine, whenBehindLine } from '../tacticsBlurbs';
 import { shortName } from '../../match/view/commentary';
 import { buildOpenCupCard } from './openCupEntry';
+import { cupStakes } from '../../systems/rewardMoments';
 import { starsForOverall } from '../../data/player';
 import { ensurePartsStyles, starsEl } from '../parts';
 import { buildIndividualChallengeCards } from './individualChallenges';
@@ -42,6 +44,8 @@ import { buildSkillsCampCard } from './playerAssignments';
 import { ordinal } from '../../utils/ordinal';
 import { fmtMoney } from '../../utils/money';
 import { careerPath } from '../../systems/careerPath';
+import { seasonCalendarNotes, type CalendarNote } from '../../systems/seasonCalendar';
+import { formerPlayers } from '../../systems/formerPlayers';
 import { leagueTitleRewardPreview } from '../../systems/leagueTitleRewards';
 import { openHistoryScreen } from './history';
 import { finalsStatusRow, SEASON_STATUS_CSS } from '../seasonStatus';
@@ -229,6 +233,15 @@ function calendarFixtureRow(f: LeagueFixtureView, view: LeagueSeasonView, names:
     home, neutral: f.fixture.neutral, tone, res };
 }
 
+/** A week without a club match, or an event's entry or trip, as one quiet line. */
+function calendarNote(n: CalendarNote): HTMLElement {
+  return el('div', { class: `nrl-calendar-note nrl-calendar-${n.kind}`, attrs: { 'data-calendar-note': n.kind, 'data-slot': String(n.slot) } },
+    el('span', { class: 'nrl-fixture-rd', text: `W${n.slot}` }),
+    el('span', { class: 'nrl-calendar-note-text' },
+      el('span', { class: 'nrl-calendar-note-title', text: n.title }),
+      el('span', { class: 'nrl-calendar-note-detail', text: n.detail })));
+}
+
 function buildCalendarFixtures(state: GameState, view: LeagueSeasonView): LeagueColumn {
   const col = el('div', { class: 'nrl-league-col nrl-league-fixtures nrl-league-calendar-fixtures' });
   const label = el('span', { class: 'nrl-label nrl-league-label' });
@@ -242,8 +255,12 @@ function buildCalendarFixtures(state: GameState, view: LeagueSeasonView): League
     toggle.textContent = fixturesView === 'mine' ? 'All games ▸' : '◂ Yours';
     toggle.setAttribute('data-fixtures-view', fixturesView === 'mine' ? 'all' : 'mine');
     if (fixturesView === 'mine') {
+      // The weeks between the club's matches (#578), each before the first match of a later week.
+      const notes = seasonCalendarNotes(state, view);
+      const notesBefore = (slot: number): void => { while (notes.length && notes[0]!.slot < slot) list.append(calendarNote(notes.shift()!)); };
       for (const f of view.fixtures.filter(f => f.fixture.homeId === view.clubId || f.fixture.awayId === view.clubId)) {
         const r = calendarFixtureRow(f, view, names, view.clubId);
+        notesBefore(f.slot ?? Infinity);
         const attrs = { 'data-fixture-id': f.fixture.id, 'data-slot': f.slot === null ? 'undated' : String(f.slot), 'data-player': 'true',
           'aria-label': `${r.label} · ${r.opponent} · ${r.neutral ? 'Neutral' : r.home ? 'Home' : 'Away'} · ${r.res}` };
         const row = r.tone === 'next'
@@ -254,6 +271,7 @@ function buildCalendarFixtures(state: GameState, view: LeagueSeasonView): League
         if (r.tone === 'next') current = item;
         list.append(item);
       }
+      notesBefore(Infinity);
     } else {
       let dateGroup = '';
       let header: HTMLElement | undefined;
@@ -452,8 +470,10 @@ function leagueStrip(name: string | null, items: StripItem[]): HTMLElement | nul
   if (!items.some((i) => i.id === leaguePanel)) leaguePanel = null;
   const bodies = items.map((item) => el('div', { class: 'nrl-league-panel', attrs: { id: `nrl-league-panel-${item.id}`, 'data-league-panel': item.id } }, ...item.body));
   const chips = items.map((item) => {
+    const [first, ...rest] = item.label.split(' ');
     const chip = el('button', { class: 'nrl-league-chip', attrs: { type: 'button', 'aria-controls': `nrl-league-panel-${item.id}`, 'data-league-chip': item.id } },
-      el('span', { class: 'nrl-league-chip-label', text: item.label }),
+      // "Career path": a narrow sheet shows its first word, and the rest is still read out.
+      el('span', { class: 'nrl-league-chip-label' }, first!, ...(rest.length ? [el('span', { class: 'nrl-league-chip-rest', text: ` ${rest.join(' ')}` })] : [])),
       ...(item.sub ? [el('span', { class: `nrl-league-chip-sub nrl-league-tone-${item.sub.tone}`, text: item.sub.text })] : []),
       // Board patience as the board block's pips, small: red at two or less.
       ...(item.sub?.max ? [el('span', { class: `nrl-league-chip-pips${(item.sub.patience ?? 0) <= 2 ? ' nrl-league-chip-pips-low' : ''}`,
@@ -582,7 +602,7 @@ function buildLadder(state: GameState): LeagueColumn {
   const head = el('tr', {},
     el('th', { attrs: { 'aria-label': 'Position' } }),
     el('th', { class: 'nrl-ladder-club-head', text: 'Club' }),
-    ...['P', 'W', ...(draws ? ['D'] : []), 'L', '+/−', 'Pts'].map((h) => el('th', { class: 'nrl-num', text: h })),
+    ...['P', 'W', ...(draws ? ['D'] : []), 'L', '+/−', 'Pts'].map((h) => el('th', { class: `nrl-num${h === '+/−' ? ' nrl-ladder-diff-head' : ''}`, text: h })),
     el('th', { class: 'nrl-ladder-form', text: 'Form' }),
   );
   table.append(el('thead', {}, head));
@@ -805,13 +825,17 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   const line = (label: string, text: string): void => {
     lines.append(el('div', { class: 'nrl-next-line', attrs: { 'data-preview-line': label } }, el('span', { class: 'nrl-label', text: label }), el('span', { text })));
   };
+  const stakes = cupStakes(state, leagueSeasonView(state)?.next?.bridge);
+  if (stakes) line('On the line', `Open Cup knockout. ${stakes.line}`);
   // How they play (N11): the style of the nine they would field today; the Guide's Tactics page explains the words.
   if (oppClub) {
     const ours = kickoffRoster(state);
     const context = playerRivalContext(state, ours);
     const style = rivalStyle(oppClub, context);
-    const theirs = rivalSheet(oppClub, context).roster ?? [];
+    const sheet = rivalSheet(oppClub, context);
+    const theirs = sheet.roster ?? [];
     line('They play', `${styleLine(style)} · ${fitRead(theirs, style.attack).stars} / ${fitRead(theirs, style.defence).stars}`);
+    if (sheet.plays?.length) line('Plays', sheet.plays.map(id => PLAYS_BY_ID[id].short).join(' · '));
     line('Matchup', matchupRead(ours, theirs, validTactics(state.lineup.tactics), style));
     line('Counters', counterRead(ours, style.defence));
     // The Analyst (N14): what they step to when they go more open. Everyone else just sees how they play.
@@ -823,7 +847,10 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   if (p.bestThree.length > 0) {
     line('Their best', p.bestThree.map((b) => `${b.name} (${b.position} ${Math.round(b.overall)})`).join(' · '));
   }
-  line('Head to head', fmtHeadToHead(p.headToHead));
+  const old = formerPlayers(state).filter(f => f.club?.id === p.opponent.id);
+  if (old.length) line('Old faces', `${old.slice(0, 3).map(f => `${f.player.name} (left Season ${f.left.end.season})`).join(' · ')}${old.length > 3 ? ` · and ${old.length - 3} more` : ''}`);
+  // Nothing to say before they have met, and the card is full at Larger text (#1821).
+  if (p.headToHead.length) line('Head to head', fmtHeadToHead(p.headToHead));
   if (p.weather) line('Conditions', fmtWeather(p.weather));
   card.append(lines);
   const fatigue = fatigueBonusMatchNote(previewWeeklyFatigue(state, undefined, weekHeld()), state.squad);
@@ -1049,6 +1076,13 @@ button.nrl-fixture-row:focus-visible { outline: 2px solid var(--nrl-accent); out
 .nrl-fixture-D { color: var(--nrl-text-2); }
 .nrl-fixture-next { color: var(--nrl-accent); font-family: var(--nrl-f-label); font-size: 0.875rem; font-weight: 700; letter-spacing: 0.06em; }
 .nrl-fixture-later { color: var(--nrl-muted); }
+/* The weeks between the club's matches (#578): a quiet line, events marked in the accent. */
+.nrl-calendar-note { flex: 0 0 auto; display: flex; align-items: baseline; gap: 10px; padding: 5px 10px; border-radius: 8px; border: 1px dashed var(--nrl-line); font-size: 0.75rem; line-height: 1.35; color: var(--nrl-text-2); }
+.nrl-calendar-note-text { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; }
+.nrl-calendar-note-title { overflow-wrap: anywhere; }
+.nrl-calendar-note-detail { color: var(--nrl-muted); overflow-wrap: anywhere; }
+.nrl-calendar-event { border-style: solid; border-left: 3px solid var(--nrl-accent); }
+.nrl-calendar-event .nrl-calendar-note-title { color: var(--nrl-text); font-weight: 600; }
 /* Every game: a round's label, then its games. */
 .nrl-fixtures-round { margin-top: 6px; flex: 0 0 auto; }
 .nrl-fixtures-round[data-current] { color: var(--nrl-accent); }
@@ -1058,6 +1092,42 @@ button.nrl-fixture-row:focus-visible { outline: 2px solid var(--nrl-accent); out
 @media (max-width: 700px) { .nrl-screen.nrl-league { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 6px 12px; } }
 /* Beside the rail (#1633) the sheet is a narrow phone's width too: the ladder's names need the same room. */
 @media ${RAIL_QUERY} { .nrl-screen.nrl-league { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 6px 12px; } }
+/* A sheet too narrow for the segments to fit over the ladder's column (most phones on their side, more
+   of them at Larger text): History ran under the next-opponent card, which took its tap. The segments
+   have the row to themselves there, and the NEXT row in the list opens the same preview as the card.
+   In rem, so a larger Text size takes it sooner. */
+.nrl-screen.nrl-league { container: league / inline-size; }
+@container league (max-width: 36.5rem) {
+  .nrl-league > .nrl-screen-head { grid-column: 1 / -1; }
+  .nrl-league > .nrl-league-fixtures { grid-row: 2; }
+  .nrl-league .nrl-next-card { display: none; }
+  /* The chips on one line, so four or so clubs show under them: a word each, no pips (the board's
+     own block has them), and the league's name left to the career path. */
+  .nrl-league-strip-name, .nrl-league-chip-rest { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .nrl-league-chip-pips { display: none; }
+  .nrl-league-chips { max-width: 100%; gap: 4px; }
+  .nrl-league-chip { gap: 4px; padding: 0 8px; }
+}
+/* A notch's insets leave an 844px phone no more than a small one: the form column (px at every text
+   size) gives its room to the names, and the preview has both sides' form. */
+@container league (max-width: 600px) {
+  .nrl-ladder-col-form, .nrl-ladder-table .nrl-ladder-form { display: none; }
+}
+/* The line over a match says its week, so on a narrow sheet the row's own W14 gives its room to the opponent. */
+@container league (max-width: 33rem) {
+  .nrl-calendar-fixture .nrl-fixture-rd { display: none; }
+  .nrl-calendar-fixture .nrl-fixture-row { gap: 6px; padding: 0 8px; }
+}
+/* 568px and 667px at Larger: the points difference goes too, or a club was "★…". */
+@container league (max-width: 26rem) {
+  .nrl-ladder-col-diff, .nrl-ladder-table .nrl-ladder-diff, .nrl-ladder-table .nrl-ladder-diff-head { display: none; }
+  .nrl-ladder-table .nrl-ladder-col-n { width: 24px; }
+  /* The title beside what the top four do, and an opponent beside his result, were cut to a few letters. */
+  .nrl-league .nrl-ladder-top { flex-wrap: wrap; gap: 0 10px; }
+  .nrl-calendar-fixture .nrl-fixture-row { height: auto; flex-wrap: wrap; justify-content: flex-end; gap: 0 6px; padding-block: 3px; }
+  .nrl-calendar-fixture .nrl-fixture-opp { flex: 1 0 100%; }
+  .nrl-league-calendar-fixtures .nrl-fixture-res { max-width: 80%; }
+}
 
 /* The next-match preview: a dialog over the League sheet. */
 .nrl-dialog-region .nrl-modal.nrl-next-modal { width: min(100%, 640px); background: var(--nrl-navy); }

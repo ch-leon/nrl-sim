@@ -14,6 +14,7 @@ import { hashString } from '../rivals';
 import { discovered } from './discovery';
 import { miniMissionRoster, requiredMiniMissionPeople } from './participants';
 import { miniMissionBookedDate, miniMissionDates } from './settle';
+import { signTwin } from './twins';
 import { miniMissionVariant, type MiniMissionVariant } from './variants';
 
 export { miniMissionDiscoveryCandidate, miniMissionDiscoveryRoll } from './discovery';
@@ -57,6 +58,11 @@ export function miniMissionSelection(s: GameState, terms: MiniMissionTerms, vari
     const star = rivalStar(s,s.league.clubs.find(c => c.id === terms.rivalId));
     if (!star || star.player.id !== terms.people[0].id || star.fee !== terms.cost) return 'The transfer terms have changed.';
     roster = star.after;
+  }
+  if (terms.kind === 'twinTrial') {
+    const signed = signTwin(s,terms);
+    if (typeof signed === 'string') return signed;
+    roster = signed;
   }
   const run: MiniMissionRun = { terms, acceptedAt: s.competitions!.calendar!.elapsedIntervals + fromWeek - s.week,
     phase: 'active', won: 0, used: 0, log: [] };

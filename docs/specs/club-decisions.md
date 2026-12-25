@@ -32,7 +32,7 @@ Standard League careers use bookable outreach and named sponsor deals in place o
 | --- | --- | --- |
 | Car yard on the hill · `billboardSponsor` · **Card Week** | Take the $5k. +$5,000 and −30 supporters. | Keep the view. +90 supporters. |
 | The star wants a bonus · `starPayRise` | Hold firm. −7 player morale. | Pay the bonus. −$3,000 and +15 player morale. The existing deal continues. |
-| Cameras in the sheds · `tvFeature` | Keep the doors shut. | Let the crew in. At the next match a win adds 120 supporters, a loss costs 30 and a draw leaves the count unchanged. |
+| Cameras in the sheds · `tvFeature` | Keep the doors shut. | Let the crew in. At the next match a win adds 120 supporters, a loss costs 30 and a draw leaves the count unchanged. In standard League, [The fans pick](club-mini-missions.md#the-fans-pick) can offer a longer route instead. |
 | Put the snags on · `fanDay` · **Card Week** | Sign jumpers at the gate. +2 squad morale and +30 supporters. | Fire up the barbecue. −$5,000, +6 squad morale and +120 supporters. |
 | A night for the hospital · `charityGala` | Send a signed jumper. +4 squad morale and +30 supporters. | Send him along. +5 player morale and +90 supporters. |
 | A long way from home · `homesick` | Set up a regular call. +6 player morale. | Book the flights. −$2,000 and +15 player morale. |
@@ -58,4 +58,26 @@ Standard League careers use bookable outreach and named sponsor deals in place o
 | Bali with the boys / Weekend with the lads · `baliTrip` | Have a club send-off. +3 squad morale. | Give them the trip. +8 squad morale and a 20% risk of missed transport home. An incident can cost −$2,500, −60 supporters and a one-fixture ban, and can prompt a sponsor call. |
 | The sponsor got the video · `baliHangover` | Front up in person. +30 supporters. | Put on an open session. −$3,000, +90 supporters and +2 squad morale. Follows the trip's missed-transport incident. |
 
-The deck and Mick's reactions are authored in the game data. The regression tests cover fees and live quotes, precise fixture closure, saved stories, clean and incident outcomes, and unavailable or retired offers. [Deck](../../src/data/events.ts) · [Mick's lines](../../src/ui/coachVoice.ts) · [Resolver tests](../../tests/systems/events.test.ts) · [Incident tests](../../tests/systems/wildcards.test.ts) · [Choice UI tests](../../tests/ui/decisions.test.ts)
+**They want your star** (`starBid`) looks like any other decision and isn't in the deck: a Big Three club's bid decides when it comes, and its terms are its own. [Rival bids for your star](career-competitions.md#rival-bids-for-your-star) · [#1872](https://github.com/ch-leon/nrl-sim/issues/1872)
+
+## Club stories, first batch
+
+**25 December 2026. Approved for both career types.** Nine of the 52 stories in [#942](https://github.com/ch-leon/nrl-sim/issues/942) that the deck's existing effects can represent. Amounts are playtest proposals. They join the same weekly draw, so the number of decisions a season doesn't change. All nine can turn up in every League career, Management or Roguelite.
+
+A story can wait for a building (`facility`) or for the club's last three League results to all be wins or all be losses (`streak`). A story about the very next match gives one week to answer instead of two (`answerWeeks`).
+
+| Card and save ID | When | Default | Other choice |
+| --- | --- | --- | --- |
+| The best man · `bestMan` | Away match next | Let him travel later. +12 player morale and −2 for the rest of the squad. | Keep him on the bus. −8 player morale and +3 for the rest of the squad. |
+| The jersey nobody wants · `cursedJersey` | Three straight losses | Find him another one. +12 player morale. | Make the captain wear it. +3 squad morale. |
+| Boots on the auction block · `luckyBoots` | Any week, about the star | Raffle a signed jumper. +$400 and +30 supporters. | Auction the boots. +$1,800 and −6 player morale. |
+| Grandstand seat number one · `seatNumberOne` | Grandstand built | Give it to Bev. +90 supporters. | Raffle the seat. +$2,500. |
+| The mural mix-up · `muralMixUp` | Any week | Keep it, invite the old boys. +60 supporters. | Repaint the jumper. −$1,200, +4 squad morale and +30 supporters. |
+| The pie trial · `pieTrial` | Canteen built and a player aged 30 or over | Put them on the menu. +$250 a week for eight weeks, $2,000 total. | Give him his own stall. +10 player morale and +30 supporters. |
+| The signs on the fence · `fenceSigns` | $1,500 in the bank | Take them down. −30 supporters. | Pay for the mounts. −$1,500 and +60 supporters. |
+| The borrowed boots · `borrowedBoots` | Away match next | Borrow the spares. −3 squad morale and +60 supporters. | Chase the bag. −$900 and +2 squad morale. |
+| Everybody's tipping us · `everybodysTipping` | Three straight wins and a match next | Send Mick instead. +6 base XP for eligible players. | Put the captain on. At the next match a win adds 120 supporters and a loss costs 60. |
+
+**The twins want a trial** is held back to become a story with a goal: sign the brother, start both, and earn a boost while they play together. It ships separately and is still open. Remembering which stories a coach has seen in earlier careers, and stories that follow an earlier answer, are still to come in #942.
+
+The deck and Mick's reactions are authored in the game data. The regression tests cover fees and live quotes, precise fixture closure, saved stories, clean and incident outcomes, and unavailable or retired offers. [Deck](../../src/data/events.ts) · [Mick's lines](../../src/ui/coachVoice.ts) · [Resolver tests](../../tests/systems/events.test.ts) · [Incident tests](../../tests/systems/wildcards.test.ts) · [Choice UI tests](../../tests/ui/decisions.test.ts) · [Club story tests](../../tests/systems/eventsClubStories.test.ts)

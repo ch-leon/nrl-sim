@@ -42,6 +42,8 @@ const CHAR_LAYER = 2;
 const WALK_SPEED = 80; // px/s — an amble; the manager's tap-to-move is 120
 const DRILL_MUL = 1.7;
 const FRAME_MS = 125; // 8fps walk, as the manager
+/** One throw between the pair on the pitch, from hand to hand (ms). */
+const PASS_MS = 1200;
 const FALLBACK_COLORS = DEFAULT_PLAYER_COLORS;
 const TRAINING_BALL = 'grounds-training-ball';
 
@@ -293,15 +295,21 @@ export class GroundsLife {
   private updatePass(deltaMs: number): void {
     const [left, right] = this.passers;
     if (!left || !right) return;
-    this.passingClock = (this.passingClock + deltaMs) % 2400;
-    const phase = (this.passingClock % 1200) / 1200;
+    this.passingClock = (this.passingClock + deltaMs) % (2 * PASS_MS);
+    const phase = (this.passingClock % PASS_MS) / PASS_MS;
     const flight = Math.max(0, Math.min(1, (phase - 0.22) / 0.64));
-    const t = this.passingClock < 1200 ? flight : 1 - flight;
+    const t = this.passingClock < PASS_MS ? flight : 1 - flight;
     const fromX = left.px + 6, toX = right.px - 6;
     this.passingBall.setVisible(true).setPosition(
       fromX + (toX - fromX) * t,
       left.py + (right.py - left.py) * t - 14 - Math.sin(t * Math.PI) * 13,
     ).setDepth(Math.max(this.depthAt(left), this.depthAt(right)) + 0.2);
+  }
+
+  /** His hands are up to catch and until the ball has left them again; the two take turns, half the clock apart. */
+  private handling(l: Live): boolean {
+    const own = (this.passingClock + (l === this.passers[0] ? 0 : PASS_MS)) % (2 * PASS_MS);
+    return own < PASS_MS * 0.3 || own > PASS_MS * 1.76;
   }
 
   private stop(l: Live): Stop {
@@ -407,10 +415,10 @@ export class GroundsLife {
       const step = Math.floor(l.clock / stepMs) % CHAR_WALK_FRAMES;
       s.setFrame(personFrameName(l.dir, reduced ? null : step));
     } else {
-      const working = stop.kind === 'lift' || stop.kind === 'pass' || stop.kind === 'cheer' ||
+      const working = stop.kind === 'lift' || stop.kind === 'cheer' ||
         (stop.kind === 'drill' && mood.bounce > 0) || role === 'groundskeeper' ||
         ((role === 'coach' || role === 'physio') && stop.kind === 'meet');
-      const frame = idleFigureFrame(l.clock, working, reduced);
+      const frame = stop.kind === 'pass' && !reduced && this.handling(l) ? 'work' : idleFigureFrame(l.clock, working, reduced);
       s.setFrame(personFrameName(l.dir, frame));
       switch (stop.kind) {
         case 'lift':

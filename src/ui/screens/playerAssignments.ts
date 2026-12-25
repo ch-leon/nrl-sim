@@ -124,7 +124,7 @@ function development(state: GameState, camp: CampRecord, player: Player, focus: 
   return el('div', { class: 'nrl-camp-development' },
     el('p', { text: `${camp.rules.baseXp} base XP · ${number(receipt.effectiveXp)} XP expected for ${player.name} at current age and traits, without home-facility XP bonuses.` }),
     el('p', { text: `Replaces ${PROGRESSION.WEEKLY_XP} base club training XP. Staying would also give ${appearance} base appearance XP in this role, before match moments and training bonuses.` }),
-    el('p', { text: `At your current settings, ${receipt.newPoints} new level points and ${receipt.bankedAfter} points remaining after spending are expected. ${spend}` }),
+    el('p', { text: `At your current settings, ${receipt.newPoints} new level ${receipt.newPoints === 1 ? 'point' : 'points'} and ${receipt.bankedAfter} ${receipt.bankedAfter === 1 ? 'point' : 'points'} remaining after spending are expected. ${spend}` }),
     developmentLimits(player));
 }
 

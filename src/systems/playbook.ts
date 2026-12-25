@@ -4,7 +4,7 @@
 // ATTACK_COACHES); a play is bought once, with money, booked as
 // `play: <id>` (the `facilities` line of the books, economy.classifyReason),
 // and kept when the coach leaves. The coach picks up to PLAYS.takeMax of the
-// plays he owns to take into a match (Lineup.plays, in order); the half calls
+// plays he owns to take into a match (Lineup.plays, in order); the half picks
 // them himself at the right moments (match/league/plays.ts pickAutoPlay).
 // Pure rules here, plus the one write each for a purchase and a pick.
 import { commitLineup } from './lineup';

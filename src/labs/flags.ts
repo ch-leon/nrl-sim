@@ -20,9 +20,12 @@ import { DEV_SETTINGS_UNLOCK_KEY, LABS_KEY } from '../core/storageKeys';
 import type { CommentaryMode } from '../fx/voiceCommentary';
 import { DEFAULT_FIELD_LENGTH, isFieldLength, type FieldLength } from './fieldLength';
 
+/** `block-play`: a League career with Block play. `short-run`: the rough short Roguelite run (labs/shortRun). */
+export type PlaytestPreset = 'block-play' | 'short-run';
+
 /** The playtest career in use on this browser (#519): what it was set up as, and the slot of the career put away. */
 export interface TestCareerMarker {
-  preset: 'block-play';
+  preset: PlaytestPreset;
   /** True until the page that builds the preset has saved it. */
   fresh: boolean;
   /** The normal slot that was active, for the return. */
@@ -55,7 +58,7 @@ const flagMap = (x: unknown): x is Record<string, boolean> =>
 function readMarker(x: unknown): TestCareerMarker | undefined {
   if (!x || typeof x !== 'object') return undefined;
   const m = x as Partial<TestCareerMarker>;
-  if (m.preset !== 'block-play' || typeof m.fresh !== 'boolean' || typeof m.from !== 'number' || !Number.isInteger(m.from)) return undefined;
+  if ((m.preset !== 'block-play' && m.preset !== 'short-run') || typeof m.fresh !== 'boolean' || typeof m.from !== 'number' || !Number.isInteger(m.from)) return undefined;
   return { preset: m.preset, fresh: m.fresh, from: m.from };
 }
 export function readLabs(raw: unknown): LabsState {

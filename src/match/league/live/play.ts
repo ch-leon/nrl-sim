@@ -12,6 +12,7 @@ import { zoneOf, type AttackPlan } from '../presets';
 import { LAST_TACKLE, chooseLastPlay, earlyKickChance, lastTackleWeights, protectOnLast, type LastTackleRead } from '../lastTackle';
 import { CHASE, chaseLastWeights } from '../chase';
 import { FINISHER_M, TRAIT_PTS, announce, bootMult, stepTraits } from '../traits';
+import type { RoleRef } from '../../../data/plays';
 import { traitBoost, type TraitInstance } from '../../../data/traits';
 import { tiredness } from '../fatigue';
 import { HELD_UP, WRESTLE, ruckTicks } from '../wrestle';
@@ -21,7 +22,7 @@ import { CALLS } from '../calls';
 import { bombPeak } from '../kickContest';
 import { FORTY_TWENTY_ENABLED, FORTY_TWENTY_FROM_M, FORTY_TWENTY_INTO_M, TOUCH, inOwnInGoal } from '../touch';
 import { BIN } from '../sinbin';
-import { PLAYS, livePlay } from '../plays';
+import { PLAYS, livePlay, roleSlot } from '../plays';
 import { WEATHER, puntCarry } from '../weather';
 import { SHAPES, openSideOf, type AttackingShape } from '../attackingShapes';
 import { LIVE } from './knobs';
@@ -311,7 +312,8 @@ export abstract class LivePlay extends LiveKicks {
    * the script: the caller, then each man after him. The launch's one roll
    * is played out at the caller's moment (engaged, once, as any carrier
    * decides): a breakdown and he tucks it (the wasted tackle); an intercept
-   * and the pass flies to the lane defender (none there: a breakdown). When
+   * and the pass flies to the lane defender, or the nearest who can reach it
+   * (nobody yet: he holds on and throws it late; off a scrum, a breakdown). When
    * it comes off, the pass goes to the next man with no roll of the passer's
    * own (unread, or read at `plays.cutOutRead` for a cut-out), a kick play's
    * kick is struck, and the last man takes the line on with the play's bonus.
@@ -341,6 +343,7 @@ export abstract class LivePlay extends LiveKicks {
         s.bonusFor = i;
         this.countEnding(s, 'cameOff');
         h.decided = true;
+        if (s.men.length === 1 && play.holds !== undefined) this.holdDefender(s, play.holds);
         this.burst(h);
       }
       return 'carry';
@@ -350,12 +353,21 @@ export abstract class LivePlay extends LiveKicks {
     if (h.decided || (!scrumRelease && (nearD >= LIVE.engageM || this.tick - h.catchTick < LIVE.passCooldown))) return 'carry';
     h.decided = true;
     if (s.outcome !== 'ok') {
+      if (s.outcome === 'intercept' && play.kick) {
+        this.mishitKick(h, play.kick);
+        return 'done';
+      }
       const toward = this.playTarget(s);
-      if (s.outcome === 'intercept' && toward && this.interceptThrow(h, toward)) {
+      if (s.outcome === 'intercept' && toward && this.interceptThrow(h, toward, !s.fromScrum)) {
         this.recordWingRelease(h, toward);
         // A penalty or scrum called back before the throw stops the play instead.
         this.dropPlay(this.thrownToDefence(s) ? 'intercepted' : 'fellApart');
         return 'done';
+      }
+      // Nobody can get to it yet: he holds on and throws it late, into the line.
+      if (s.outcome === 'intercept' && toward && !s.fromScrum) {
+        h.decided = false;
+        return 'carry';
       }
       this.breakDown(h);
       return 'carry';
@@ -375,9 +387,37 @@ export abstract class LivePlay extends LiveKicks {
     this.pass(h, next, 0, play.cutOut ? PLAYS.cutOutRead : 0);
     this.recordWingRelease(h, next);
     s.step++;
+    if (s.step >= s.men.length && play.holds !== undefined) this.holdDefender(s, play.holds);
     // A cut-out the lane defender read: the script runs on to his catch, as it always has.
     if (this.thrownToDefence(s)) this.countEnding(s, 'intercepted');
     return 'done';
+  }
+
+  /** A kick play's bad botch: he strikes it, but straight to the defender nearest where it was going, with no chaser's edge. */
+  private mishitKick(h: Player, choice: 'chip' | 'cross-field'): void {
+    this.kickCall = choice;
+    const kick = this.planKick(h, choice);
+    const taker = this.side(other(h.side))
+      .filter((d) => this.onField(d) && !this.locked(d))
+      .sort((a, b) => dist(a.body.pos, kick.to) - dist(b.body.pos, kick.to))[0];
+    if (taker) {
+      kick.to = { ...taker.body.pos };
+      kick.receiver = this.indexOf(taker);
+    }
+    this.pendingKick = kick;
+    this.lock(h, 'kick', LIVE.kickLockTicks);
+    this.breakDown(h, taker);
+  }
+
+  /** The play's lead man takes the nearest free defender in front of him along as the last pass goes. */
+  private holdDefender(s: ScriptedPlay, who: RoleRef): void {
+    const runner = this.at(s.side, roleSlot(who, s.edge));
+    if (s.fromScrum || PLAYS.holdTicks <= 0 || !this.onField(runner) || this.locked(runner)) return;
+    const near = this.side(other(s.side))
+      .filter((d) => this.onField(d) && !this.locked(d) && this.retreatLine(d) === null && this.tick >= d.cooldownUntil
+        && (d.body.pos.x - runner.body.pos.x) * this.dir >= 0 && dist(d.body.pos, runner.body.pos) <= PLAYS.holdReachM)
+      .sort((a, b) => dist(a.body.pos, runner.body.pos) - dist(b.body.pos, runner.body.pos))[0];
+    if (near) s.held = { defender: this.indexOf(near), runner: this.indexOf(runner), until: this.tick + PLAYS.holdTicks };
   }
 
   /** The pass just thrown is on its way to one of theirs. */

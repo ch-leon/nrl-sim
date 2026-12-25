@@ -91,7 +91,7 @@ describe('money in a sentence, in debt and on a German device (#615)', () => {
 
   it('the expansion intro: the bank with commas', () => {
     germanDevice();
-    expect(EXPANSION_COPY.bank(200_000)).toBe("There's $200,000 in the tin. Cover the weekly bills before anyone starts talking about a Friday shout.");
+    expect(EXPANSION_COPY.bank(200_000)).toBe("There's $200,000 in the tin. Spend it on players and a paddock before anyone starts talking about a Friday shout.");
     expect(EXPANSION_COPY.bank(-45_000)).toContain("There's -$45,000 in the tin");
   });
 

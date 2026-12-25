@@ -7,7 +7,7 @@ live gameplay change; work still open below has not shipped.
 
 ## Now
 
-- **[Club mini missions](../specs/club-mini-missions.md).** [Give me three games](https://github.com/ch-leon/nrl-sim/issues/1358) is playable in standard League. Three starts in four available games can uncover a young reserve’s hidden talent. [Pass it on](https://github.com/ch-leon/nrl-sim/issues/1359) lets a veteran teach a match skill over two training weeks. [Make me a prop](https://github.com/ch-leon/nrl-sim/issues/1360) gives a new rival signing four games to learn a second position. [Earn the jumper back](https://github.com/ch-leon/nrl-sim/issues/1361) lets a youngster trade a risky trait after three team selections. [Two weeks on the stairs](https://github.com/ch-leon/nrl-sim/issues/1362) trades two bench appearances for better training and up to six Stamina. [The fans pick](https://github.com/ch-leon/nrl-sim/issues/1363) is next.
+- **[Club mini missions](../specs/club-mini-missions.md).** [Give me three games](https://github.com/ch-leon/nrl-sim/issues/1358) is playable in standard League. Three starts in four available games can uncover a young reserve’s hidden talent. [Pass it on](https://github.com/ch-leon/nrl-sim/issues/1359) lets a veteran teach a match skill over two training weeks. [Make me a prop](https://github.com/ch-leon/nrl-sim/issues/1360) gives a new rival signing four games to learn a second position. [Earn the jumper back](https://github.com/ch-leon/nrl-sim/issues/1361) lets a youngster trade a risky trait after three team selections. [Two weeks on the stairs](https://github.com/ch-leon/nrl-sim/issues/1362) trades two bench appearances for better training and up to six Stamina. [The fans pick](https://github.com/ch-leon/nrl-sim/issues/1363) starts two of three fan-voted reserves for a documentary, $5,000 and 180 supporters. [Two for one](https://github.com/ch-leon/nrl-sim/issues/1890) signs a player’s twin and lifts them both when they start together. [Give a youngster leave and a reason to stay](https://github.com/ch-leon/nrl-sim/issues/1364) is next.
 - **Club dock (shipped).** The dock is SQUAD · TRAINING · MATCHDAY · SEASON · CLUB, with an ✉ inbox and a ⚙ menu in the top bar and nothing pinned to the grounds. A waiting decision turns PLAY WEEK red, and the board's goals sit on the Ladder and under Staff & Board ([spec](../specs/club-dock.md); issues [#1377](https://github.com/ch-leon/nrl-sim/issues/1377) to [#1379](https://github.com/ch-leon/nrl-sim/issues/1379); Leon approved the prototype on 12 December).
 
 - **[Grand Final Week](../specs/demo-prologue.md)** is the launch demo behind the commercial switch. It is now two real club weeks: the semi-final, the final, reload and replay, the club event, BIFF and both endings are built. The first Local decisions follow it, and the one-off unlock is offered only when the coach taps Play Week 1. The Open Cup can bring the Reapers back as early as Week 7. [Check the pacing and controls on a phone](https://github.com/ch-leon/nrl-sim/issues/1328) before launch. [Build order and acceptance](https://github.com/ch-leon/nrl-sim/issues/1321)
@@ -24,6 +24,8 @@ live gameplay change; work still open below has not shipped.
   See the Kairosoft gameplay review (docs/research/kairosoft-gameplay-review.md, being added separately).
 
 - **Roguelite careers.** [New club → Start](../specs/1313-roguelite-start.md) offers Roguelite alongside Management. Local and the unlockable Academy Club share a permanent card library. The 120 definitions include 67 possible opening cards. Regular Card Week and the two Silver City test starts remain in Labs. The [Roguelite catalogue](../specs/1290-roguelite-deck.md) pins new runs to their starting deck. [Expansion #1289](https://github.com/ch-leon/nrl-sim/issues/1289) tracks the new cards. The [draw study](../status/2026-12-roguelite-catalogue.md) compares repeat picks, partnership hints and upgrades across all four deck sizes. A starting club backed by recurring income is a follow-up. Playtest Big Mick’s two derby starts to see whether squad cover changes the coach’s choice or the permanent card outweighs it in both.
+
+- **Short Roguelite run (proposal, rough trial in Developer settings).** A run with an ending: nine matches and three lives, about half an hour. The [spec](../specs/short-roguelite-run.md) says what the trial covers. Captains, unlocks, finished screens and a weekly shared run are not approved and wait on whether the trial is fun.
 
 - **Card week (Labs test).** A League career option, off by default, where you keep cards after each League match. The [Card week rules](../specs/846-card-week.md) cover five-card picks with two keeps, weekly fatigue and its previews, recovery cards, cards from staff, facility blueprints, card faces with family, type, tier and play price, Cap boost, player-card fees, Training cards, one-match Boosters and Sponsor deals. The [Slice 1a balance report](https://github.com/ch-leon/nrl-sim/pull/901) covers the game before blueprints. The [player-fee balance report](https://github.com/ch-leon/nrl-sim/pull/917) measures the priced recruits. The full build order is in [the Card week specs](../specs/card-week-specs-draft.md). Card week gear waits on [club loop Stage 4](../specs/club-loop-stage-4.md#one-gear-concept), which sets one gear concept for every career.
 
@@ -104,10 +106,12 @@ live gameplay change; work still open below has not shipped.
   New careers now keep cash and the annual cap apart ([#557](https://github.com/ch-leon/nrl-sim/issues/557)):
   salaries are a season commitment and do not leave the bank. Signings, renewals
   and releases now follow the cash and cap rules ([#558](https://github.com/ch-leon/nrl-sim/issues/558)):
-  a signing needs the fee and cap room, a renewal is free, only in the last
-  season of the current deal, and must fit the cap in the season it starts.
+  a signing needs the fee and cap room. Keeping a player now costs a signing-on fee
+  for one, two or three seasons, moved by his morale, memory and attitude
+  ([Keeping a player](../specs/finance-prototype.md#keeping-a-player)); it is only open in the last
+  season of the current deal and must fit the cap in every season it covers.
   A release is refused when the cash is short. Choosing two or three seasons
-  at signing is not in this slice; it stays with the finance presentation
+  for a new signing is still to come
   ([#561](https://github.com/ch-leon/nrl-sim/issues/561)). Rival signings now need both cap room and cash.
   Played-match income and investment costs ([PR #695](https://github.com/ch-leon/nrl-sim/pull/695))
   replace passive weekly income with saved, once-only fixture receipts. Staff
@@ -171,8 +175,8 @@ live gameplay change; work still open below has not shipped.
     plays are unchanged; the save stayed at version 22.
   - Phase 2, the club screens: attack coaches, the Office Playbook and a Plays picker
     on Lineup, merged in [PR #516](https://github.com/ch-leon/nrl-sim/pull/516) on
-    7 Nov. A side runs plays only if it took some in, and rivals take none yet. This
-    took the save to version 23.
+    7 Nov. A side runs plays only if it took some in, and since #1821 so do
+    career rivals on Normal and Hard. This took the save to version 23.
   - The issue stays open for the live tray and pop-ups, rival plays and the balance
     pass.
 - **Strategy counters** ([tracker #470](https://github.com/ch-leon/nrl-sim/issues/470), closed):
@@ -223,12 +227,14 @@ live gameplay change; work still open below has not shipped.
 
 ## Later
 
+**Rugby union, Aussie rules and gridiron (parked until rugby league has launched).** Leon chose the formats on 25 December 2026 and asked for a plan only. Each will be a fork, as decided on 16 December. The plan proposes that order, and building each match in a lab before its club. [Plan](../plans/2026-12-three-sport-forks.md) · [Union](../specs/union-live-match.md) · [Aussie rules](../specs/aussie-rules-live-match.md) · [Gridiron](../specs/gridiron-live-match.md) · [#1903](https://github.com/ch-leon/nrl-sim/issues/1903)
+
 Open backlog checked on 7 Nov 2026; these are not newly scheduled:
 
 - Similar kits are hard to tell apart ([issue #340](https://github.com/ch-leon/nrl-sim/issues/340))
 - iOS and Android apps ([issue #335](https://github.com/ch-leon/nrl-sim/issues/335))
 - Judiciary and a club lawyer ([issue #328](https://github.com/ch-leon/nrl-sim/issues/328))
-- Set plays, what is left: plays that finish and are worth buying, telling the coach how each one ended, and rivals running them, in nine steps ([spec](../specs/326-set-plays-that-work.md), proposed; [plan](../plans/2026-12-set-plays.md); [issue #326](https://github.com/ch-leon/nrl-sim/issues/326); phases 1 to 3 merged)
+- Set plays, what is left: plays that finish and are worth buying, and rivals running them, in nine steps, all built: counting how each play ends (#1813), wide plays that finish (#1814), the half picking the play that suits (#1815), a kick-pass that isn't the obvious best buy (#1816), stronger direct plays, with a smaller lift for the razzle ones (#1817), low footy IQ that costs you (#1818), telling the coach how each one ended (#1819), naming them in What won it (#1820), and rivals bringing their own (#1821). Card Week and Roguelite rivals bring none, by the maintainer's choice ([spec](../specs/326-set-plays-that-work.md); [plan](../plans/2026-12-set-plays.md); [issue #326](https://github.com/ch-leon/nrl-sim/issues/326); phases 1 to 3 merged)
 - League progression and seasonal competition choice ([issue #323](https://github.com/ch-leon/nrl-sim/issues/323); expanded approved design in Now)
 - Expansive still under par ([issue #322](https://github.com/ch-leon/nrl-sim/issues/322); in Now)
 - App store builds with Capacitor ([issue #89](https://github.com/ch-leon/nrl-sim/issues/89))

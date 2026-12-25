@@ -115,7 +115,7 @@ export abstract class LiveContact extends LivePenalties {
     from.pose = 'pass';
     from.poseUntil = this.tick + LIVE.passPoseTicks;
     from.catchTick = this.tick;
-    this.visualPass = { tick: this.tick, player: { side: from.side, slot: from.slot, who: from.key }, headX: from.body.heading.x, headY: from.body.heading.y, speed: Math.hypot(from.body.vel.x, from.body.vel.y), odometer: from.odometer, legs: from.energy, blown: from.gas.blown };
+    this.visualPass = { tick: this.tick, player: { side: from.side, slot: from.slot, who: from.key }, headX: from.body.heading.x, headY: from.body.heading.y, lookX: from.look.x, lookY: from.look.y, speed: Math.hypot(from.body.vel.x, from.body.vel.y), odometer: from.odometer, legs: from.energy, blown: from.gas.blown };
     if (forward) this.forwardPass(from);
     this.finishBackDoorPass(from,to);
   }
@@ -158,23 +158,26 @@ export abstract class LiveContact extends LivePenalties {
 
   /**
    * A set play's botched pass picked off (#326): thrown toward `toward` and
-   * read, it flies to the defender in the lane. False, with nothing thrown,
-   * when nobody is in the lane (then it is a breakdown).
+   * read, it flies to the defender in the lane, or, with `reach`, to the
+   * nearest one who can get to it. False, with nothing thrown, when nobody
+   * can (then it is a breakdown).
    */
-  protected interceptThrow(from: Player, toward: Player): boolean {
+  protected interceptThrow(from: Player, toward: Player, reach = false): boolean {
     const lead = this.leadPoint(from, toward, dist(from.body.pos, toward.body.pos) / PASS_SPEED);
-    const thief = this.laneDefender(from.body.pos, lead, from.side);
-    if (!thief) return false;
+    const lane = this.laneDefender(from.body.pos, lead, from.side);
+    const read = lane ? { thief: lane, at: lane.body.pos } : reach ? this.reachDefender(from.body.pos, lead, from.side) : null;
+    if (!read) return false;
+    const { thief, at } = read;
     const forward = this.forwardAtRelease(from, toward);
     if (forward && (this.recallAdvantage() || this.recallErrorAdvantage())) return true;
     this.offloadReceiver = null;
     this.spillExtra = 0;
     this.interceptTrait = undefined;
-    this.ball = passFlight(from.body.pos, { ...thief.body.pos }, this.tick, this.indexOf(thief));
+    this.ball = passFlight(from.body.pos, at, this.tick, this.indexOf(thief));
     from.pose = 'pass';
     from.poseUntil = this.tick + LIVE.passPoseTicks;
     from.catchTick = this.tick;
-    this.visualPass = { tick: this.tick, player: { side: from.side, slot: from.slot, who: from.key }, headX: from.body.heading.x, headY: from.body.heading.y, speed: Math.hypot(from.body.vel.x, from.body.vel.y), odometer: from.odometer, legs: from.energy, blown: from.gas.blown };
+    this.visualPass = { tick: this.tick, player: { side: from.side, slot: from.slot, who: from.key }, headX: from.body.heading.x, headY: from.body.heading.y, lookX: from.look.x, lookY: from.look.y, speed: Math.hypot(from.body.vel.x, from.body.vel.y), odometer: from.odometer, legs: from.energy, blown: from.gas.blown };
     if (forward) this.forwardPass(from);
     return true;
   }
@@ -218,6 +221,28 @@ export abstract class LiveContact extends LivePenalties {
       if (off < bd) {
         bd = off;
         best = d;
+      }
+    }
+    return best;
+  }
+
+  /** The nearest defender who can get to a pass thrown his way off its line, and where he meets it. */
+  private reachDefender(from: Vec, to: Vec, side: Side): { thief: Player; at: Vec } | null {
+    const seg = sub(to, from);
+    const len = Math.hypot(seg.x, seg.y);
+    if (len < 1) return null;
+    let best: { thief: Player; at: Vec } | null = null;
+    let bd = Infinity;
+    for (const d of this.side(other(side))) {
+      if (!this.onField(d) || this.locked(d) || this.retreatLine(d) !== null) continue;
+      const u = clamp(dot(sub(d.body.pos, from), seg) / (len * len), 0.15, 0.95);
+      const onLine = add(from, scale(seg, u));
+      const off = dist(d.body.pos, onLine);
+      const at = add(onLine, scale(sub(d.body.pos, onLine), Math.min(1, LIVE.laneM / off)));
+      const run = runOn(0, d.body.accel, d.body.maxSpeed, dist(from, at) / PASS_SPEED);
+      if (off - LIVE.laneM <= run + LIVE.catchReach && off < bd) {
+        bd = off;
+        best = { thief: d, at };
       }
     }
     return best;
@@ -392,6 +417,8 @@ export abstract class LiveContact extends LivePenalties {
         if (r !== null) {
           this.emit('offload', `${c.name} gets the offload away to ${this.players[r]!.name}`, c, credit);
           const event = this.events[this.events.length - 1]!;
+          const target = this.players[r]!.id;
+          if (this.observing === c.side && target) event.receiverId = target;
           // A Razzle Dazzle offload is the miracle ball — and the one that gets spilled; so is one the coach called for (#396).
           this.pass(c, this.players[r]!, (tr.credit.offload?.id === 'razzleDazzle' ? EDGE_COST.razzleDazzle : 0) + (this.playCall() === 'offload' ? CALLS.offload.spill : 0)
             + this.rushOffloadSpill(c.side));
@@ -779,7 +806,7 @@ export abstract class LiveContact extends LivePenalties {
     // runs at the line, not at the two men standing over the mark.
     const dplan = this.defPlan();
     const held = this.markersHeld(h, dplan.markerHold);
-    const free = defenders.filter((d) => !this.locked(d) && this.retreatLine(d) === null && this.tick >= d.cooldownUntil && !(held && this.markers.includes(this.indexOf(d))));
+    const free = defenders.filter((d) => !this.locked(d) && this.retreatLine(d) === null && this.tick >= d.cooldownUntil && !(held && this.markers.includes(this.indexOf(d))) && !this.playHolds(d));
     // A defender already behind the carrier can only chase; the ones in front
     // of him are the tackle, so they rank first.
     const behind = (d: Player): boolean => (d.body.pos.x - h.body.pos.x) * this.dir < 0;

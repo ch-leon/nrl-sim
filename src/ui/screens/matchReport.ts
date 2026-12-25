@@ -53,6 +53,8 @@ import { supporterChangeText, supportersText } from '../../systems/supporters';
 import { REP_MAX } from '../../systems/league';
 import { honourIcon, honourStage, premiershipArtwork, type HonourCaptain } from '../honoursArt';
 import { revealSeasonMoment } from '../seasonCelebration';
+import { cupMoment, missedTitlePrizes, type RewardMoment, type RewardPrize } from '../../systems/rewardMoments';
+import { revealReward, rewardMomentEl, rewardPrizes } from '../rewardMoment';
 import { setBackLayer } from '../back';
 import { miniMissionFixture, miniMissionReport, type MissionFixture } from '../miniMissionReceipt';
 import { WON_IT_CSS, buildWhatWonIt, whatWonItEl, type WhatWonIt } from './whatWonIt';
@@ -90,7 +92,9 @@ export interface MatchReport {
   whatWon?: WhatWonIt;
   /** Saved stage decides whether this result can move the regular ladder. */
   regularLeagueMatch?: boolean;
-  finals?: { round: string; outcome: string; won: boolean; endsSeason: boolean };
+  finals?: { round: string; outcome: string; won: boolean; endsSeason: boolean; missed?: RewardPrize[] };
+  /** The club's Open Cup tie: through, champions or out, with what it paid or would have. */
+  cup?: RewardMoment;
   premiership?: { season: number; league: string; art: HonourArt; captain?: HonourCaptain };
   title: string;
   payments?: MatchReportIncome;
@@ -637,9 +641,10 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     : undefined;
   back.setAttribute('data-back-to-club', '');
   const finals = r.finals ? finalsReceipt(r.finals, r.premiership) : undefined;
+  const cup = r.cup ? rewardMomentEl(r.cup) : undefined;
   const mission = miniMissionReport(r.miniMission, backToClubThen);
-  const card = el('div', { class: 'nrl-ft-card nrl-potm-modal' }, head, score, ...(finals ? [finals] : []),
-    ...(!finals && line ? [line] : []), chips, ...(mission ? [mission.row] : []), ...(potm ? [potm] : []), el('div', { class: 'nrl-ft-actions' }, report, back));
+  const card = el('div', { class: 'nrl-ft-card nrl-potm-modal' }, head, score, ...(finals ? [finals] : []), ...(cup ? [cup] : []),
+    ...(!finals && !cup && line ? [line] : []), chips, ...(mission ? [mission.row] : []), ...(potm ? [potm] : []), el('div', { class: 'nrl-ft-actions' }, report, back));
   const wrap = el('div', { class: 'nrl-mo-ft', attrs: { role: 'dialog', 'aria-label': `Full time, ${r.round}` } }, card);
   mount(wrap);
 
@@ -686,6 +691,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     endBeat?.();
     countUpScore(pts, first.score, second.score);
     if (finals) revealSeasonMoment(finals);
+    if (cup) revealReward(cup);
     if (!leadsLadder) return;
     scoreLeadTimer = setTimeout(() => {
       scoreLeadTimer = undefined;
@@ -719,6 +725,7 @@ function finalsReceipt(finals: NonNullable<MatchReport['finals']>, win?: MatchRe
       el('div', { class: 'nrl-season-confetti', attrs: { 'data-season-confetti': '' } }))] : []),
     el('p', { class: 'nrl-season-moment-kicker', text: win ? `${win.league} · Season ${win.season}` : finals.round }),
     el('h2', { text: finals.outcome }),
+    ...(finals.missed?.length ? [el('p', { class: 'nrl-reward-why', text: 'It’s a knockout: one loss ends the season.' }), rewardPrizes(finals.missed, 'missed')] : []),
     ...(title ? [honourStage(win?.art ?? 'cup', captain)] : []),
     ...(captain ? [el('p', { class: 'nrl-season-honour-caption' }, el('span', {}, 'Captain ', el('bdi', { text: captain.player.name })))] : []));
 }
@@ -824,6 +831,7 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     sideBlock(r.home, colours.home, r.home.score >= r.away.score, r.home.id === PLAYER_ID),
     sideBlock(r.away, colours.away, r.away.score >= r.home.score, r.away.id === PLAYER_ID),
     ...(r.finals ? [finalsReceipt(r.finals, r.premiership)] : []),
+    ...(r.cup ? [rewardMomentEl(r.cup)] : []),
     ...(r.note ? [el('p', { class: 'nrl-report-note', text: r.note })] : []),
     ...(payments ? paymentSections(payments) : []),
     ...(r.summary.length ? [el('p', { class: 'nrl-report-summary', text: r.summary.join(' ') })] : []),
@@ -950,6 +958,9 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     // The isolated calendar keeps its existing report copy, but its Cup
     // rounds still have a saved stage and must never use the legacy round fallback.
     if (matching && !accepted) report.regularLeagueMatch = regularLeagueResult(matching);
+    const cup = accepted && cupMoment(state, fixture.competitionId, fixture.id);
+    if (cup) report.cup = cup;
+    if (accepted && report.finals && !report.finals.won && !inFinalsTrial()) report.finals.missed = missedTitlePrizes(state, fixture.competitionId);
     if (report.finals?.won && report.finals.round === 'Grand Final') {
       const league = competitions?.world?.divisions.find(division => division.instanceId === fixture.competitionId);
       let captain: HonourCaptain | undefined;
@@ -1057,7 +1068,7 @@ export const REPORT_CSS = `
 .nrl-ft-potm { animation: nrl-ft-slide var(--nrl-dur-sheet) var(--nrl-ease-out) calc(var(--nrl-dur-sheet) * 3) backwards; }
 @keyframes nrl-ft-slide { from { opacity: 0; transform: translateX(var(--nrl-rise)); } to { opacity: 1; transform: none; } }
 /* The actions stay in reach when a short screen makes the card scroll. */
-.nrl-ft-actions { display: flex; justify-content: flex-end; gap: 8px; position: sticky; bottom: 0; background: var(--nrl-navy); }
+.nrl-ft-actions { display: flex; justify-content: flex-end; gap: 8px; position: sticky; bottom: 0; z-index: 1; background: var(--nrl-navy); box-shadow: 0 24px 0 var(--nrl-navy); } /* the shadow covers the card's own padding, where the scrolled text showed under the buttons */
 .nrl-ft-actions .nrl-btn { height: 48px; font-size: 0.9375rem; padding: 0 20px; border-radius: 10px; }
 .nrl-ft-actions .nrl-btn-primary { padding: 0 22px; font-size: 1.0625rem; }
 @media (max-height: 400px) {
@@ -1085,7 +1096,9 @@ export const REPORT_CSS = `
 .nrl-report { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr); gap: 20px; }
 .nrl-rp-left { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
 .nrl-rp-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }
-.nrl-rp-title { font-family: var(--nrl-f-display); font-size: 1.375rem; letter-spacing: -0.02em; text-transform: uppercase; color: var(--nrl-text); }
+/* A narrow sheet: the result goes under the title, not over the numbers beside it. */
+.nrl-rp-head { flex-wrap: wrap; gap: 4px 10px; }
+.nrl-rp-title { white-space: nowrap; font-family: var(--nrl-f-display); font-size: 1.375rem; letter-spacing: -0.02em; text-transform: uppercase; color: var(--nrl-text); }
 .nrl-rp-round { font-size: 0.8125rem; font-weight: 600; color: var(--nrl-text-2); }
 .nrl-rp-team {
   flex: 0 0 auto; display: grid; grid-template-columns: 6px minmax(0, 1fr) auto; column-gap: 12px; align-items: center;

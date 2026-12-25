@@ -2,11 +2,12 @@ import { careerActionClock } from '../../core/season';
 // src/ui/screens/contracts.ts — Contracts screen (GitHub #40, part of #49), under
 // Finance (its "contracts end … VIEW ▸" tile). A sheet in the SuperCOOKED
 // look: "◂ FINANCE", a summary line, and one Recruit-style row a player (face, name,
-// stars, time left, cap a season), soonest to end first, with renew / release / sell. The numbers come from systems/contracts.ts;
-// this file only renders them.
+// stars, time left, cap a season), soonest to end first, with keep / release / sell. The numbers come from systems/contracts.ts;
+// this file only renders them. Opened with deals already over (the end of a season), it is "Who stays?":
+// best players first, each kept for a signing-on fee or let go. KEEP opens renewalReview.ts.
 //
 // No yellow on this screen: it is a list of 20-odd equal choices, and a yellow
-// RENEW on every row would be a column of primaries. RENEW is the plain
+// KEEP on every row would be a column of primaries. KEEP is the plain
 // secondary button; RELEASE uses two taps and SELL opens a separate offer review.
 
 import { bus } from '../../core/events';
@@ -19,12 +20,13 @@ import { POSITION_SHORT } from '../../systems/lineup';
 import { PLAYER_ID } from '../../systems/fixtures';
 import { ensurePartsStyles, starsEl } from '../parts';
 import { releasePlayer } from '../../systems/freeagency';
-import { activeSalary, releaseTerms, renewalAsk } from '../../systems/cap';
+import { activeSalary, commitment, publishedCap, releaseTerms } from '../../systems/cap';
 import { promiseWords, startsPromise } from '../../systems/miniMissions/promises';
-import { contractRows, renewEarly, renewalRefusal } from '../../systems/contracts';
+import { contractRows, renewalQuote, renewalRefusal } from '../../systems/contracts';
+import { bidRenewalRefusal } from '../../systems/starBid';
 import { quotePlayerSale } from '../../systems/playerTransfers';
 import { saleConfirmation } from '../saleConfirmation';
-import { hasStaff } from '../../systems/staff';
+import { dealIsOver, ensureRenewalStyles, openReceipt, renewalReview, seasonsWord } from '../renewalReview';
 import { fmtMoneyShort } from '../../utils/money';
 import { ARMED_CLASS, armGuard, armedTap, el, button, openScreen, screenHead, backButton } from '../dom';
 import { EXPIRY_WINDOW_WEEKS, ensureFinanceStyles, fmtMoney, openFinanceScreen } from './finance';
@@ -33,14 +35,16 @@ import { EXPIRY_WINDOW_WEEKS, ensureFinanceStyles, fmtMoney, openFinanceScreen }
 function whyRenewOff(blocked: { reason: string; message: string }): string {
   if (blocked.reason === 'not-final-season') return 'Renew in his last season';
   if (blocked.reason === 'over-cap') return 'Over the cap';
+  if (blocked.reason === 'insufficient-funds') return 'Not enough cash';
+  if (blocked.reason === 'bid-open') return 'Answer the bid first';
+  if (blocked.reason === 'bid-refused') return 'Decides at season end';
+  if (blocked.reason === 'signed-elsewhere') return blocked.message.split('. ')[0]!; // he has signed with the club that bid
   return blocked.message;
 }
 
 const REASONS: Record<string, string> = {
   'insufficient-funds': 'Not enough cash.',
   'over-cap': 'Not enough salary-cap room.',
-  'already-renewed': 'A renewal is already queued.',
-  'not-final-season': 'A renewal waits until the last season of his deal.',
   'not-found': 'Player not found.',
   'no-buyer': 'No club has bought him. Nothing was changed.',
 };
@@ -103,6 +107,14 @@ export function heldRows(order: readonly string[], rows: readonly Player[], gone
   return out;
 }
 
+/** A button with its price on a second line. */
+function priced(label: string, price: string, onClick: () => void): HTMLButtonElement {
+  const b = button(label, onClick);
+  b.classList.add('nrl-contract-priced');
+  b.append(el('small', { text: price }));
+  return b;
+}
+
 /** "24 players · 3 end within 8 wks · wages $14,200/wk". */
 export function contractsSummary(players: readonly Pick<Player, 'contractWeeks' | 'deal'>[], season = 1): string {
   const soon = players.filter((p) => !p.deal?.renewal && p.contractWeeks <= EXPIRY_WINDOW_WEEKS).length;
@@ -114,17 +126,33 @@ export function contractsSummary(players: readonly Pick<Player, 'contractWeeks' 
     if (next && season >= next.startSeason && season <= next.endSeason) return total + next.salary;
     return total;
   }, 0);
-  return `${players.length} players · ${soon} end within ${EXPIRY_WINDOW_WEEKS} wks · cap ${fmtMoney(cap)} this season`;
+  return `${players.length} ${players.length === 1 ? 'player' : 'players'} · ${soon} end within ${EXPIRY_WINDOW_WEEKS} wks · cap ${fmtMoney(cap)} this season`;
 }
 
-/** This visit's order, renewals and departures; reset when the screen opens. */
+/** The season the club is signing for: the coming one while the coach chooses it, else the season after this. */
+function signingSeason(players: readonly Player[]): number {
+  const { season } = careerActionClock(getState());
+  return players.some(dealIsOver) ? season : season + 1;
+}
+
+/** This visit's order, the players the coach has let go, and departures; reset when the screen opens. */
 let order: string[] = [];
-const renewed = new Set<string>();
+const letGo = new Set<string>();
+/** Opened with deals already over: the end-of-season "Who stays?". It holds for the visit. */
+let whoStays = false;
 const gone = new Map<string, GoneRow>();
+
+/** He told the club he is going, after it turned down a bid for him. There is nothing left to decide. */
+const signedElsewhere = (id: string): boolean => bidRenewalRefusal(getState(), id)?.reason === 'signed-elsewhere';
 
 function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): void {
   const s = getState();
-  sub.textContent = contractsSummary(contractRows(s), careerActionClock(s).season) + (careerActionClock(s).structural ? ` · season ${careerActionClock(s).season}` : '');
+  const season = whoStays ? careerActionClock(s).season : signingSeason(s.squad);
+  const cap = `season ${season} cap ${fmtMoney(commitment(s.squad, season))} of ${fmtMoney(publishedCap(s.capAccount))}`;
+  const undecided = s.squad.filter(p => dealIsOver(p) && !letGo.has(p.id) && !signedElsewhere(p.id)).length;
+  sub.textContent = whoStays
+    ? `${undecided} to decide · ${cap}`
+    : `${contractsSummary(contractRows(s), careerActionClock(s).season)} · ${cap}`;
   const rows: HTMLElement[] = [];
   const rerender = (): void => render(sub, tbody, saleHost);
   atRest = null;
@@ -141,22 +169,23 @@ function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): vo
     }
     const p = row.player;
     const weeks = p.contractWeeks;
-    const ask = renewalAsk(p, hasStaff(s, 'welfare'));
+    const quote = renewalQuote(s, p);
+    const receipt = openReceipt(p.id);
+    const over = dealIsOver(p);
     const queued = p.deal?.renewal;
-    const start = queued?.startSeason ?? (p.deal && p.deal.endSeason >= careerActionClock(s).season ? p.deal.endSeason + 1 : careerActionClock(s).season);
-    const changed = p.deal && ask.salary !== p.deal.salary ? ` ${ask.why}.` : '';
+    const changed = p.deal && quote.salary !== p.deal.salary ? ` ${quote.why}.` : '';
     const blocked = renewalRefusal(s, p);
     const meta = queued
-      ? `age ${p.age} · renewal queued from season ${queued.startSeason} at ${fmtMoney(queued.salary)}/season`
+      ? `age ${p.age} · new deal from season ${queued.startSeason} at ${fmtMoney(queued.salary)}/season`
       : blocked
         ? `age ${p.age} · ${blocked.message}`
-        : `age ${p.age} · morale ${p.morale} · renews from season ${start} at ${fmtMoney(ask.salary)}/season, no fee${changed}`;
+        : `age ${p.age} · morale ${p.morale} · wants ${fmtMoney(quote.salary)}/season from season ${quote.startSeason}, from ${fmtMoney(quote.fee)} to sign.${changed}`;
     // A Renew that is off says why in amber, on a line that stays when the others fold away (§3.2).
-    const metaLine = blocked && !queued
+    const metaLine = blocked && !queued && !receipt
       ? el('span', { class: 'nrl-contract-meta nrl-contract-why', text: whyRenewOff(blocked), attrs: { 'data-contract-why': p.id } })
       : el('span', { class: 'nrl-contract-meta', text: meta });
     // The promise he remembers (#1777) takes the line a shut Renew would use for its reason.
-    const promise = !blocked && startsPromise(s, p.id);
+    const promise = !blocked && !receipt && startsPromise(s, p.id);
     const said = promise && promiseWords(promise);
     const who = el('td', { class: 'nrl-contract-info', attrs: { title: said ? `${said.line} ${meta}` : meta } }, el('div', { class: 'nrl-contract-id' },
       el('img', { class: 'nrl-contract-face', attrs: { src: portraitDataUrl(p, kit), alt: '', width: '28', height: '32' } }),
@@ -169,27 +198,50 @@ function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): vo
           starsEl(playerStars(p), { size: 11, class: 'nrl-contract-stars' })))));
 
     let renew: HTMLButtonElement;
-    if (queued) {
-      renew = button('QUEUED', () => {});
+    const openDeal = (): void => {
+      arm(null);
+      const scroller = tbody.parentElement?.parentElement;
+      const scrolled = scroller?.scrollTop ?? 0;
+      const close = (): void => {
+        saleHost.replaceChildren(); rerender();
+        if (scroller) scroller.scrollTop = scrolled; // the list was hidden: back to the row he is on
+        const mine = (attr: string): HTMLButtonElement | undefined =>
+          Array.from(tbody.querySelectorAll<HTMLButtonElement>(`[${attr}]`)).find(b => b.getAttribute(attr) === p.id && !b.disabled);
+        (mine('data-contract-renew') ?? mine('data-contract-change'))?.focus({ preventScroll: true });
+      };
+      saleHost.replaceChildren(renewalReview(p.id, {
+        face: el('img', { attrs: { src: portraitDataUrl(p, kit), alt: '', width: '35', height: '40' } }),
+        onClose: close,
+        onSigned: () => { letGo.delete(p.id); close(); },
+        onLetGo: () => { letGo.add(p.id); close(); },
+      }));
+      saleHost.querySelector<HTMLButtonElement>('[data-renewal-cancel]')?.focus();
+    };
+    if (receipt) {
+      // Two short lines, like the prices beside it, so the row keeps its height at Larger text (F3).
+      renew = priced('✓ KEPT', seasonsWord(receipt.seasons), () => {});
       renew.disabled = true;
-      renew.title = `A renewal is already queued from season ${queued.startSeason} at ${fmtMoney(queued.salary)} a season.`;
-    } else if (renewed.has(p.id)) {
-      renew = button('RENEWED ✓', () => {});
+      renew.classList.add('nrl-contract-kept');
+      renew.title = `Signed this week for ${seasonsWord(receipt.seasons)}. Fee ${fmtMoney(receipt.fee)}.`;
+    } else if (queued) {
+      renew = button('SIGNED', () => {});
       renew.disabled = true;
-      renew.title = 'Renewed this visit.';
+      renew.title = `His new deal starts in season ${queued.startSeason} at ${fmtMoney(queued.salary)} a season.`;
+    } else if (blocked?.reason === 'signed-elsewhere') {
+      renew = priced('LEAVING', 'signed', () => {});
+      renew.disabled = true;
+      renew.title = blocked.message;
+    } else if (letGo.has(p.id)) {
+      renew = priced('LEAVING', 'no fee', () => {});
+      renew.disabled = true;
+      renew.title = 'He leaves when the new season starts.';
     } else if (blocked) {
-      renew = button('RENEW', () => { act(renewEarly(getState(), p.id)); });
+      renew = button('KEEP', () => {});
       renew.disabled = true;
       renew.title = blocked.message;
     } else {
-      renew = button('RENEW', () => {
-        arm(null);
-        const res = renewEarly(getState(), p.id);
-        if (res.ok) renewed.add(p.id);
-        act(res);
-        rerender();
-      });
-      renew.title = `No fee. From season ${start} at ${fmtMoney(ask.salary)} a season.${changed}`;
+      renew = priced('KEEP', `from ${fmtShort(quote.fee)}`, openDeal);
+      renew.title = `Pick 1, 2 or 3 seasons. ${fmtMoney(quote.salary)} a season from season ${quote.startSeason}, from ${fmtMoney(quote.fee)} to sign.${changed}`;
     }
     renew.setAttribute('data-contract-renew', p.id);
     const terms = releaseTerms(p, careerActionClock(s).season, careerActionClock(s).week, careerActionClock(s).duration);
@@ -212,7 +264,7 @@ function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): vo
     const nextFreed = terms.nextCapFreed > 0 ? ` and ${fmtMoney(terms.nextCapFreed)} next season` : '';
     release.title = `Two taps: pays ${fmtMoney(terms.payout)} and frees ${fmtMoney(terms.capFreed)} of this season's cap${nextFreed}. The signing fee is not refunded.`;
     const offer = quotePlayerSale(s, p.id);
-    const sell = button(offer.ok ? `SELL +${fmtShort(offer.offer.fee)}` : 'NO BUYER', () => {
+    const sell = button(offer.ok ? `SELL +${fmtShort(offer.offer.fee)}` : offer.reason === 'just-kept' ? 'SELL LATER' : 'NO BUYER', () => {
       arm(null);
       saleHost?.replaceChildren(saleConfirmation(p.id, {
         back: backButton(returnTo.label, returnTo.run),
@@ -230,6 +282,17 @@ function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): vo
     }, { class: 'nrl-btn-danger' });
     sell.setAttribute('data-contract-sell', p.id);
     sell.title = offer.ok ? 'Review the buying club, fee and existing contract before confirming.' : offer.message;
+    const change = (): HTMLButtonElement => {
+      const b = button('CHANGE', () => { if (receipt) openDeal(); else { letGo.delete(p.id); rerender(); } });
+      b.setAttribute('data-contract-change', p.id);
+      return b;
+    };
+    const leave = (): HTMLButtonElement => {
+      const b = button('LET GO', () => { arm(null); letGo.add(p.id); rerender(); });
+      b.setAttribute('data-contract-let-go', p.id);
+      b.title = 'He leaves when the new season starts. You keep the cash.';
+      return b;
+    };
     if (releaseArmed) atRest = () => { release.classList.remove(ARMED_CLASS); release.textContent = releaseLabel; };
 
     rows.push(el('tr', { attrs: { 'data-contract': p.id } },
@@ -239,8 +302,12 @@ function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): vo
         starsEl(playerStars(p), { size: 12 }),
         el('span', { class: 'nrl-num nrl-contract-ovr', text: String(Math.round(overallRating(p))) })),
       endsCell(weeks, queued?.endSeason ?? p.deal?.endSeason, !queued),
-      el('td', { class: 'nrl-num', text: fmtMoney(careerActionClock(s).structural ? activeSalary(p, careerActionClock(s).season) : p.deal?.salary ?? 0), attrs: { title: 'Annual salary on the cap' } }),
-      el('td', {}, el('div', { class: 'nrl-contract-actions' }, renew, release, sell)),
+      over
+        ? el('td', { class: 'nrl-num', text: fmtMoney(quote.salary), attrs: { title: 'What he wants a season. It is not on the cap until he signs.' } })
+        : el('td', { class: 'nrl-num', text: fmtMoney(careerActionClock(s).structural ? activeSalary(p, careerActionClock(s).season) : p.deal?.salary ?? 0), attrs: { title: 'Annual salary on the cap' } }),
+      el('td', {}, el('div', { class: 'nrl-contract-actions' }, renew,
+        // Signed this week: the coach can still change their mind. A deal that is over has nothing to release or sell.
+        ...(receipt || letGo.has(p.id) ? [change()] : over ? signedElsewhere(p.id) ? [] : [leave()] : [release, sell]))),
     ));
   }
   tbody.replaceChildren(...rows);
@@ -269,9 +336,13 @@ export function openContractsScreen(back: ContractsReturn = FINANCE_RETURN): HTM
   returnTo = back;
   ensureFinanceStyles();
   ensureContractsStyles();
+  ensureRenewalStyles();
   arm(null);
-  order = contractRows(getState()).map((p) => p.id);
-  renewed.clear();
+  letGo.clear();
+  whoStays = getState().squad.some(dealIsOver);
+  // At the end of the season the best players come first: they are the ones to decide on.
+  const rows = contractRows(getState());
+  order = (whoStays ? [...rows].sort((a, b) => a.contractWeeks - b.contractWeeks || overallRating(b) - overallRating(a)) : rows).map((p) => p.id);
   gone.clear();
   const saleHost = el('div', { class: 'nrl-contracts-sale' });
   const sub = el('span', { class: 'nrl-screen-sub' });
@@ -281,11 +352,11 @@ export function openContractsScreen(back: ContractsReturn = FINANCE_RETURN): HTM
       el('col', { attrs: { style: 'width:64px' } }), el('col', { attrs: { style: 'width:76px' } }), el('col', { class: 'nrl-contracts-col-actions' })),
     el('thead', {}, el('tr', {},
       el('th', { text: 'Player' }), el('th', { text: 'Pos' }), el('th', { text: 'Rating' }),
-      el('th', { class: 'nrl-num', text: 'Ends' }), el('th', { class: 'nrl-num', text: 'Cap' }), el('th'))),
+      el('th', { class: 'nrl-num', text: 'Ends' }), el('th', { class: 'nrl-num', text: whoStays ? 'Pay' : 'Cap' }), el('th'))),
     tbody);
   render(sub, tbody, saleHost);
   const sheet = el('div', { class: 'nrl-screen nrl-finance-sheet nrl-contracts' },
-    screenHead('Contracts', { lead: [backButton(back.label, back.run)], sub }),
+    screenHead(whoStays ? 'Who stays?' : 'Contracts', { lead: [backButton(back.label, back.run)], sub }),
     saleHost,
     el('div', { class: 'nrl-contracts-scroll' }, table));
   const off = bus.on('state:changed', () => {
@@ -309,6 +380,18 @@ function ensureContractsStyles(): void {
   document.head.appendChild(style);
 }
 
+const STACKED_ROWS = `  .nrl-contracts-table :is(colgroup, thead th:last-child) { display: none; }
+  .nrl-contracts-table :is(thead, tbody) { display: block; }
+  .nrl-contracts-table thead { position: sticky; top: 0; z-index: 1; }
+  .nrl-contracts-table tr { display: grid; grid-template-columns: minmax(0, 1fr) 4rem 5rem; align-items: center; }
+  .nrl-contracts-table th { position: static; }
+  .nrl-contracts-table td { height: auto; padding-block: 4px; }
+  .nrl-contracts-table td.nrl-contract-info { max-width: none; width: auto; }
+  .nrl-contracts-table td:last-child { grid-column: 1 / -1; border-top: 0; }
+  .nrl-contracts-table .nrl-contract-gone .nrl-contract-info { grid-column: 1 / -1; }
+  .nrl-contract-actions .nrl-btn { flex: 1 1 0; min-height: 44px; padding: 0 4px; white-space: normal; }
+`;
+
 export const CONTRACTS_CSS = `
 .nrl-contracts-table th { font-size: 0.6875rem; padding: 2px 6px; }
 .nrl-contracts-table td { border-top-color: var(--nrl-button); }
@@ -328,6 +411,10 @@ export const CONTRACTS_CSS = `
 .nrl-contract-meta.nrl-contract-why { color: var(--nrl-neg); font-weight: 600; }
 /* What he says about a promised run of starts (#1777): short, and kept on the narrow sheets. */
 .nrl-contract-promise { font-size: 0.6875rem; line-height: 1.2; white-space: normal; color: var(--nrl-text); }
+/* A price under the label, and the two answers at the end of a season. */
+.nrl-contract-actions .nrl-contract-priced { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.nrl-contract-priced small { font-family: var(--nrl-f-body); font-size: 0.6875rem; font-weight: 500; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.nrl-contract-actions .nrl-btn.nrl-contract-kept:disabled { background: var(--nrl-pos); color: var(--nrl-ink); opacity: 1; }
 @container (max-width: 47.5rem) {
   /* finance.ts's narrow padding again: the head above is later in the page, and a taller sticky
      head covered the middle of a SELL scrolled to the top of a 568×320 Larger sheet. */
@@ -344,22 +431,15 @@ export const CONTRACTS_CSS = `
   .nrl-contract-sub { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
   .nrl-contract-sub > .nrl-contract-pos { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nrl-contract-sub > .nrl-stars { flex: 0 0 auto; }
+  .nrl-contracts-table .nrl-contract-name { white-space: normal; line-height: 1.15; }
 }
 @media (max-height: 340px) {
   .nrl-contracts .nrl-screen-head { margin-bottom: 0; }
   .nrl-contracts-table th { padding-block: 0; line-height: 1.05; }
 }
-/* On upright sheets, keep the player's details above a full-width row of actions. */
+/* On upright sheets, and at 568px and 667px at Larger, where names were cut: the player's details above a full-width row of actions. */
 @media (max-width: 560px) {
-  .nrl-contracts-table :is(colgroup, thead th:last-child) { display: none; }
-  .nrl-contracts-table :is(thead, tbody) { display: block; }
-  .nrl-contracts-table thead { position: sticky; top: 0; z-index: 1; }
-  .nrl-contracts-table tr { display: grid; grid-template-columns: minmax(0, 1fr) 4rem 5rem; align-items: center; }
-  .nrl-contracts-table th { position: static; }
-  .nrl-contracts-table td { height: auto; padding-block: 4px; }
-  .nrl-contracts-table td.nrl-contract-info { max-width: none; width: auto; }
-  .nrl-contracts-table td:last-child { grid-column: 1 / -1; border-top: 0; }
-  .nrl-contracts-table .nrl-contract-gone .nrl-contract-info { grid-column: 1 / -1; }
-  .nrl-contract-actions .nrl-btn { flex: 1 1 0; min-height: 44px; padding: 0 4px; white-space: normal; }
-}
+${STACKED_ROWS}}
+@container (max-width: 27rem) {
+${STACKED_ROWS}}
 `;

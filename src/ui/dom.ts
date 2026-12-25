@@ -62,7 +62,8 @@ export function button(
   opts: { class?: string } = {},
 ): HTMLButtonElement {
   const cls = opts.class ? `nrl-btn ${opts.class}` : 'nrl-btn';
-  return el('button', { class: cls, text: label, onClick, attrs: { type: 'button' } });
+  // Without the click event: a screen's opener takes optional arguments, and would read the event as one of them.
+  return el('button', { class: cls, text: label, onClick: () => onClick(), attrs: { type: 'button' } });
 }
 
 /** Get (or lazily create) the #ui-root overlay container. */
@@ -888,6 +889,16 @@ export function listenForPress(): void {
  */
 export const HOVER_FILL = { raised: '#233050', accent: '#ff8540' } as const;
 
+/** Kit & colours with one view of each kit up and Front / Back to turn them, where there is no room for both. */
+const KIT_ONE_VIEW = `  .nrl-kit-art-trial .nrl-kit-body { gap: 10px; }
+  .nrl-kit-chibi { height: clamp(98px, 33vh, 134px); }
+  .nrl-kit-art-trial .nrl-kit-portrait { width: 58px; }
+  .nrl-kit-art-trial .nrl-kit-facing { display: flex; }
+  .nrl-kit-facing .nrl-btn { flex: 1; min-height: 44px; }
+  .nrl-kit-preview[data-facing="front"] [data-kit-view="back"],
+  .nrl-kit-preview[data-facing="back"] [data-kit-view="front"],
+  .nrl-kit-view-label { display: none; }`;
+
 /** Motion (#597): every entrance and transition in src/ui takes its time, curve and travel from these. */
 const MOTION_TOKENS = `--nrl-dur-press: 120ms;
   --nrl-dur-hit: 40ms;
@@ -1048,12 +1059,12 @@ ${REDUCED_MOTION}
   transform: scale(var(--nrl-press));
   transition: transform var(--nrl-dur-press) var(--nrl-ease-out);
 }
-/* Rows that had no press at all: the players in Drills and the Kit bag, a drill, a board goal. */
-:is(.nrl-drills-drill, .nrl-drills-player, .nrl-kit-player, .nrl-board-goal-row):active:not(:disabled, [aria-disabled="true"]) { background: var(--nrl-raised-hover); }
+/* Rows that had no press at all: the players in Drills and the Kit bag, a board goal. */
+:is(.nrl-drills-player, .nrl-kit-player, .nrl-board-goal-row):active:not(:disabled, [aria-disabled="true"]) { background: var(--nrl-raised-hover); }
 /* A row's fill lets go over --nrl-dur-press, as a button's does, instead of blinking off. Only the
    fill: a scale still snaps back, so a box measured just after a tap is whole. */
 :where(.nrl-lineup-row, .nrl-next-card, button.nrl-fixture-row, .nrl-ladder-rival td, .nrl-rival-row, .nrl-row.nrl-card-open,
-  button.nrl-finance-contracts, .nrl-drills-drill, .nrl-drills-player, .nrl-kit-player, .nrl-board-goal-row) {
+  button.nrl-finance-contracts, .nrl-drills-player, .nrl-kit-player, .nrl-board-goal-row) {
   transition: background-color var(--nrl-dur-press) ease;
 }
 .nrl-btn:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
@@ -1793,7 +1804,6 @@ body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100
 .nrl-screen-tools::-webkit-scrollbar { display: none; }
 .nrl-screen-tools > * { flex: 0 0 auto; }
 .nrl-screen-tools > :first-child { margin-left: auto; }
-.nrl-screen-label { color: var(--nrl-muted); line-height: 1.2; font-family: var(--nrl-f-label); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .nrl-screen-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -1842,7 +1852,7 @@ body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100
 .nrl-table td { padding: 0 6px; height: 30px; border-top: 1px solid var(--nrl-line); white-space: nowrap; }
 .nrl-table td.nrl-num, .nrl-table th.nrl-num { text-align: right; }
 /* Back to the screen this one opened from: "◂ SQUAD". */
-.nrl-btn.nrl-back { min-height: 36px; padding: 0 10px; font-size: 0.875rem; border-radius: 8px; }
+.nrl-btn.nrl-back { flex: 0 0 auto; min-height: 36px; padding: 0 10px; font-size: 0.875rem; border-radius: 8px; }
 @media (pointer: coarse) { .nrl-btn.nrl-back { min-height: 44px; } }
 
 /* ── Toasts (ui:notify, #339): one at a time, in a lane over no control (toasts.ts
@@ -1894,7 +1904,9 @@ body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100
 }
 .nrl-toast:first-child { display: flex; }
 .nrl-toast-text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.nrl-toast-long .nrl-toast-text { -webkit-line-clamp: 4; }
+/* Bigger text takes another line before it is cut: how a decision went is said here. */
+html[data-text-size] .nrl-toast-text { -webkit-line-clamp: 3; }
+.nrl-toast-long .nrl-toast-text, html[data-text-size] .nrl-toast-long .nrl-toast-text { -webkit-line-clamp: 4; }
 .nrl-toast-more { flex: 0 0 auto; padding: 0 6px; border-radius: 6px; background: var(--nrl-raised); color: var(--nrl-text-2); font-family: var(--nrl-f-num); font-size: 0.75rem; }
 .nrl-toast-more:empty { display: none; }
 /* SuperCOOKED §4: every toast is ink; its left bar's colour is its kind (info muted, good green,
@@ -1942,6 +1954,13 @@ body:has(.nrl-release-notes) .nrl-store-update { display: none; }
 .nrl-release-notes li { margin-bottom: 4px; }
 .nrl-release-notes .nrl-btn, .nrl-btn.nrl-all-changes { min-height: 44px; min-width: 44px; }
 .nrl-whats-new .nrl-btn-primary { float: right; }
+/* Share your play stats? (#455): two answers of the same size and weight, neither pushed. */
+.nrl-modal.nrl-share-ask { width: min(calc(100vw - 24px), 460px); max-height: calc(100dvh - 16px); overflow-y: auto; line-height: 1.35; }
+.nrl-share-ask h2 { margin: 0 0 6px; }
+.nrl-share-ask p { margin: 6px 0; }
+.nrl-share-more a { display: inline-block; padding: 10px 0; color: var(--nrl-text-2); text-decoration: underline; }
+.nrl-share-answers { display: flex; gap: 8px; }
+.nrl-share-answers > .nrl-btn { flex: 1 1 0; min-height: 44px; }
 body:has(.nrl-release-notes) .nrl-update-toast,
 body.nrl-match-active .nrl-modal-backdrop:has(.nrl-whats-new),
 body.nrl-match-active .nrl-update-toast { display: none; }
@@ -1999,8 +2018,14 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   html:root .nrl-dock-advance { flex: 1 1 auto; min-width: 44px; max-width: none; padding: 4px 6px; }
   /* The rail takes a bounded slice of the view. Long Play Week labels wrap instead of widening it. */
   html:root .nrl-dock-advance-label { font-size: 1rem; white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; line-height: 1.05; }
+  /* The arrow wraps with the last word, never alone. */
+  html:root .nrl-dock-advance-arrow { white-space: nowrap; }
+  /* The count of decisions waiting takes the arrow's place, so PLAY WEEK stays on one line. */
+  html:root .nrl-dock-advance-label:has(> .nrl-hud-alert) > .nrl-dock-advance-arrow { display: none; }
   /* The sub-line takes PLAY WEEK's width without widening the rail. */
   html:root .nrl-dock-advance-sub { width: 0; min-width: 100%; max-width: none; }
+  /* Cut at the end, not at a word: "Wk 26: v Bundab…" still says who, "Wk 26: v" doesn't. */
+  html:root .nrl-dock-advance-sub[data-rail-fixture] { white-space: nowrap; text-overflow: ellipsis; }
   /* Where the room beside the rail starts (less its 6px gap). With no rail up (the title, a live
      match) it is the usual 12px in from the left inset. */
   html:root { --nrl-rail-x: max(var(--nrl-rail-w), calc(6px + var(--nrl-safe-l))); }
@@ -2035,6 +2060,10 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   }
   html:root .nrl-toast-lane[data-lane="beside"] { left: calc(var(--nrl-rail-x) + 6px); }
 }
+/* Large or Larger text on a wider phone: three tiles across there too, or "STAFF & BOARD" is cut in a quarter of the sheet. */
+@media ${RAIL_QUERY} and (max-width: 1000px) {
+  html:root[data-text-size] .nrl-nav-sheet { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 /* With little height, keep the ordinary Play Week label to two lines. The tabs can scroll
    independently on an exceptionally short viewport without pushing Play Week off screen. */
 @media ${RAIL_QUERY} and (max-height: 340px) {
@@ -2059,9 +2088,9 @@ body.nrl-match-active .nrl-update-toast { display: none; }
     overflow: hidden; clip-path: inset(50%);
   }
 }
-/* 640×360 and 720×360 (#1832): the fixture's two lines under PLAY WEEK need the room at Larger,
-   so the rail closes up as it does at 340 and under, and Club keeps its 44px. */
-@media ${RAIL_QUERY} and (min-width: 621px) and (max-width: 740px) and (max-height: 370px) {
+/* 640×360 and 720×360 (#1832), 800×360 and 812×375 with a home bar: the fixture's two lines, or RESUME MATCH
+   with a count, need the room at Larger, so the rail closes up as it does at 340 and under, and Club keeps its 44px. */
+@media ${RAIL_QUERY} and (min-width: 621px) and (max-height: 380px) {
   html:root .nrl-dock { padding: 2px 4px; gap: 1px; }
   html:root .nrl-dock-tabs { gap: 0; }
   html:root .nrl-dock-statusbox { padding-block: 1px 2px; }
@@ -2147,7 +2176,7 @@ body.nrl-match-active .nrl-update-toast { display: none; }
 /* Nothing waiting: a quiet line, no banner. */
 .nrl-news-decisions[data-news-needs-none] { min-height: 24px; margin-bottom: 2px; background: none; border-color: transparent; padding-left: 2px; }
 .nrl-news-decisions[data-news-needs-none] .nrl-news-decisions-text b { color: var(--nrl-muted); }
-.nrl-news-decisions-text { flex: 1 1 auto; min-width: 0; color: var(--nrl-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nrl-news-decisions-text { flex: 1 1 auto; min-width: 0; color: var(--nrl-text-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .nrl-news-decisions-text b { font-family: var(--nrl-f-label); font-size: 0.875rem; letter-spacing: 0.06em; color: var(--nrl-accent); margin-right: 12px; }
 .nrl-news-answer { flex: 0 0 auto; min-height: 36px; }
 
@@ -2195,6 +2224,14 @@ button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default;
 }
 @media ${RAIL_QUERY} and (max-height: 340px) {
   .nrl-decisions-modal .nrl-event-choice .nrl-cardpart-art { display: none; }
+}
+@media ${RAIL_QUERY} and (max-width: 740px) and (max-height: 340px) {
+  /* The smallest phone at Larger text: room for a whole long word in the title and on a choice,
+     and a whole choice in the frame. */
+  :root[data-text-size="larger"] .nrl-decisions-modal .nrl-event-title { font-size: 0.875rem; }
+  .nrl-decisions-modal .nrl-event-card { grid-template-columns: minmax(0, 1fr) minmax(0, 56%); gap: 8px; }
+  .nrl-decisions-modal .nrl-event-choice .nrl-cardpart-body { padding-inline: 4px; }
+  .nrl-decisions-modal .nrl-event-choice .nrl-cardpart-pill { padding-inline: 3px; }
 }
 .nrl-decisions h2, .nrl-ask h2 { margin: 0 0 8px; padding-right: 44px; min-height: 36px; display: flex; align-items: center; }
 .nrl-decisions-count { font-family: var(--nrl-f-num); font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--nrl-muted); margin: 0 0 6px; min-height: 20px; display: flex; align-items: center; }
@@ -2340,6 +2377,9 @@ button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default;
 /* Each preview its own ringed panel. */
 .nrl-kit-preview { display: flex; gap: 8px; align-items: stretch; }
 .nrl-kit-preview figure { margin: 0; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 8px; border-radius: 14px; background: var(--nrl-panel); border: 1px solid var(--nrl-line); text-align: center; font-family: var(--nrl-f-num); font-size: 0.625rem; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--nrl-muted); }
+/* The whole name shows as it is typed (24 characters at most): with no room beside it, Rename goes under the box. */
+.nrl-kit .nrl-rename-row { flex-wrap: wrap; }
+.nrl-kit .nrl-rename-input { flex-basis: min(100%, 14.5rem); }
 /* Rename is the field's own outlined button; Save kit stays the screen's one primary. */
 .nrl-kit .nrl-rename-row > .nrl-btn { flex: 0 0 auto; padding: 0 14px; }
 .nrl-kit .nrl-btn.nrl-rename-save, .nrl-kit-actions .nrl-btn:not(.nrl-btn-primary) { background: transparent; color: var(--nrl-text); border: 1px solid color-mix(in srgb, var(--nrl-text) 30%, transparent); }
@@ -2381,14 +2421,13 @@ button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default;
 .nrl-kit-card .nrl-kit-portrait { margin-block: auto; }
 .nrl-kit-art-trial .nrl-kit-facing { display: none; }
 @media (max-width: 740px) {
-  .nrl-kit-art-trial .nrl-kit-body { gap: 10px; }
-  .nrl-kit-chibi { height: clamp(98px, 33vh, 134px); }
-  .nrl-kit-art-trial .nrl-kit-portrait { width: 58px; }
-  .nrl-kit-art-trial .nrl-kit-facing { display: flex; }
-  .nrl-kit-facing .nrl-btn { flex: 1; min-height: 44px; }
-  .nrl-kit-preview[data-facing="front"] [data-kit-view="back"],
-  .nrl-kit-preview[data-facing="back"] [data-kit-view="front"],
-  .nrl-kit-view-label { display: none; }
+${KIT_ONE_VIEW}
+}
+/* The rail and the notch leave the sheet far narrower than the screen (an iPhone 17e: 556 of 844), so go
+   by the sheet too: with both views up, the controls were left 80px and the name box none of it. */
+.nrl-kit { container: nrl-kit / inline-size; }
+@container nrl-kit (max-width: 46rem) {
+${KIT_ONE_VIEW}
 }
 @media (max-width: 540px) {
   .nrl-kit-art-trial .nrl-kit-body { flex-direction: column; }
@@ -2432,7 +2471,7 @@ button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default;
 .nrl-guide-tab::after { content: '▸'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--nrl-muted); }
 .nrl-guide-tabs > .nrl-btn.nrl-guide-tab[aria-pressed="true"] { background: var(--nrl-raised); box-shadow: inset 0 0 0 1px var(--nrl-accent); }
 .nrl-guide-tab-name { font-family: var(--nrl-f-label); font-size: 1rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.15; }
-.nrl-guide-tab-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; font-weight: 400; color: var(--nrl-text-2); }
+.nrl-guide-tab-title { max-width: 100%; overflow-wrap: anywhere; white-space: normal; text-align: left; line-height: 1.2; font-size: 0.75rem; font-weight: 400; color: var(--nrl-text-2); }
 .nrl-btn.nrl-guide-back { display: none; align-self: flex-start; margin: 0 0 4px; }
 /* A narrow window (a phone upright, a small desktop pane) shows the topics, or the page once one is picked, with ◂ Topics back. */
 @media (max-width: 560px) {

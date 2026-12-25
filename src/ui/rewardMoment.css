@@ -1,0 +1,84 @@
+/* Won: gold, prizes drop in. Missed: grey, prizes slip away. Everything rests in place without motion. */
+.nrl-reward {
+  position: relative; isolation: isolate; flex-shrink: 0; overflow: hidden;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: center;
+  padding: 8px 14px; border: 1px solid var(--nrl-line); border-radius: 12px;
+  color: var(--nrl-text); background: var(--nrl-panel); overflow-wrap: anywhere;
+}
+.nrl-reward[data-outcome="won"] { border-color: #e6a945; background: radial-gradient(ellipse at 50% 0, #52402a, var(--nrl-panel) 72%); }
+.nrl-reward p, .nrl-reward h2 { margin: 0; }
+.nrl-reward-kicker, .nrl-reward-label { color: var(--nrl-text-2); font: 700 .6875rem var(--nrl-f-num); text-transform: uppercase; letter-spacing: .075em; }
+.nrl-reward h2 { margin-block: 3px; font: 700 1.35rem / 1.1 var(--nrl-f-label); }
+.nrl-reward[data-outcome="won"] h2 { color: #ffe1a0; }
+.nrl-reward-why { font-size: .8125rem; line-height: 1.35; color: var(--nrl-text); }
+.nrl-reward-next { grid-column: 1 / -1; font-size: .8125rem; line-height: 1.35; color: var(--nrl-text-2); }
+.nrl-reward > .nrl-honour-stage { grid-column: 1 / -1; }
+
+.nrl-reward-prizes ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 5px 0 0; padding: 0; list-style: none; }
+.nrl-reward-prizes li {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 4.5rem; max-width: 100%; box-sizing: border-box;
+  padding: 7px 9px; border: 1px solid color-mix(in srgb, #e6a945 55%, transparent); border-radius: 10px; background: var(--nrl-navy); text-align: center;
+}
+.nrl-reward-art { display: grid; place-items: center; height: 28px; }
+.nrl-reward-art img { height: 28px; width: auto; image-rendering: pixelated; }
+.nrl-reward-art .nrl-loop-icon, .nrl-reward-art .nrl-loop-icon svg { display: block; width: auto; min-width: 22px; height: 28px; }
+.nrl-reward-text strong { display: block; color: #ffe1a0; font: 700 .9375rem / 1.15 var(--nrl-f-label); }
+.nrl-reward-text small { color: var(--nrl-text-2); font-size: .6875rem; }
+[data-reward-prizes="missed"] li { border-style: dashed; border-color: var(--nrl-line); }
+[data-reward-prizes="missed"] .nrl-reward-art { filter: grayscale(1); opacity: .55; }
+[data-reward-prizes="missed"] strong { color: var(--nrl-text-2); text-decoration: line-through; }
+.nrl-season-moment .nrl-reward-prizes { margin-top: 4px; }
+.nrl-season-moment .nrl-reward-prizes ul { justify-content: center; }
+
+.nrl-modal.nrl-reward-modal {
+  width: min(560px, 92vw); max-width: none; max-height: calc(100dvh - 16px - var(--nrl-safe-t) - var(--nrl-safe-b));
+  padding: 12px; overflow: hidden; display: flex;
+}
+.nrl-reward-card { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.nrl-reward-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
+.nrl-reward-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.nrl-reward-actions .nrl-btn { min-height: 44px; }
+.nrl-reward-modal .nrl-reward { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
+.nrl-reward-modal .nrl-reward:has(.nrl-reward-prizes li:only-child) { grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; }
+.nrl-reward-modal .nrl-reward h2 { font: 400 clamp(1.4rem, 5vw, 2rem) / 1.05 var(--nrl-f-display); }
+.nrl-reward-list:has(> :nth-child(2)) .nrl-reward h2 { font-size: 1.35rem; }
+.nrl-reward-modal .nrl-reward-why { font-size: .9375rem; }
+#ui-root:has(> .nrl-modal-backdrop .nrl-reward-card) > .nrl-toast-lane { visibility: hidden; }
+@media (max-width: 560px) { .nrl-reward, .nrl-reward-modal .nrl-reward:has(.nrl-reward-prizes li:only-child) { grid-template-columns: minmax(0, 1fr); } }
+html[data-text-size="larger"] .nrl-reward, html[data-text-size="larger"] .nrl-reward-modal .nrl-reward:has(.nrl-reward-prizes li:only-child) { grid-template-columns: minmax(0, 1fr); }
+
+/* The full-time card already names the cup and round above the score. */
+.nrl-ft-card .nrl-reward-kicker { display: none; }
+/* Larger text, and the tall finals block: picture beside the words, so the prizes stay above the buttons. */
+html[data-text-size="larger"] .nrl-ft-card .nrl-reward { gap: 4px; padding-block: 6px; }
+:is(html[data-text-size="larger"], .nrl-season-moment) .nrl-reward-prizes li { flex-direction: row; gap: 6px; min-width: 0; padding: 4px 8px; }
+:is(html[data-text-size="larger"], .nrl-season-moment) .nrl-reward-art { height: 22px; }
+:is(html[data-text-size="larger"], .nrl-season-moment) .nrl-reward-art :is(img, .nrl-loop-icon, .nrl-loop-icon svg) { height: 22px; min-width: 0; }
+:is(html[data-text-size="larger"], .nrl-season-moment) .nrl-reward-text { text-align: left; }
+
+/* A signing: the pay, perk and gear lines under it are the prize. */
+.nrl-drills-dialog > .nrl-reward { grid-template-columns: minmax(0, 1fr); }
+@media (max-height: 400px) {
+  .nrl-drills-dialog > .nrl-reward { padding: 4px 10px; }
+  .nrl-drills-dialog > .nrl-reward .nrl-reward-kicker { display: none; }
+  .nrl-drills-dialog > .nrl-reward h2 { margin-block: 0; }
+}
+
+.nrl-reward-burst { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.nrl-reward-burst i {
+  position: absolute; top: -10px; left: calc(var(--i) * 7.4% + 1%); width: 5px; height: 8px; opacity: 0; background: #fdda86;
+}
+.nrl-reward-burst i:nth-child(3n) { background: #ed9474; }
+.nrl-reward-burst i:nth-child(3n + 1) { background: #a2e3db; }
+
+@keyframes nrl-reward-title { 0% { opacity: 0; transform: scale(1.35); } 60% { opacity: 1; transform: scale(.97); } 100% { opacity: 1; transform: none; } }
+@keyframes nrl-reward-drop { 0% { opacity: 0; transform: translateY(-26px) scale(.7); } 60% { opacity: 1; transform: translateY(3px) scale(1.06); } 100% { opacity: 1; transform: none; } }
+/* Seen in full colour first, so the coach knows what it was, then gone. */
+@keyframes nrl-reward-slip { 0%, 35% { transform: none; filter: none; opacity: 1; } 60% { transform: translateY(5px) rotate(-5deg); } 100% { transform: none; filter: grayscale(1); opacity: .55; } }
+@keyframes nrl-reward-fall { 0% { opacity: 0; transform: none; } 12% { opacity: 1; } 100% { opacity: 0; transform: translateY(150px) rotate(320deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  .nrl-reward[data-revealed][data-outcome="won"] h2 { transform-origin: 0 50%; animation: nrl-reward-title 380ms ease-out both; }
+  .nrl-reward[data-revealed] [data-reward-prizes="won"] li { animation: nrl-reward-drop 420ms cubic-bezier(.2, .8, .2, 1) calc(300ms + var(--i) * 170ms) both; }
+  .nrl-reward[data-revealed] [data-reward-prizes="missed"] .nrl-reward-art { animation: nrl-reward-slip 1100ms ease-in-out calc(250ms + var(--i) * 150ms) both; }
+  .nrl-reward[data-revealed] .nrl-reward-burst i { animation: nrl-reward-fall 1300ms ease-in var(--d) both; }
+}

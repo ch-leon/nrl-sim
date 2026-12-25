@@ -89,7 +89,7 @@ const SAMPLES: SimEvent[] = [
   ev('chase', { detail: '6' }),
   // Set plays (#326): a coach's call, the launch, the breakdown, and one paying off.
   ev('coach-call', { detail: 'set-play:block-play' }), ev('set-play', { detail: 'block-play' }), ev('set-play', { detail: 'tap-rambo' }),
-  ev('play-breaks-down', { detail: 'cut-out-winger' }), nobody('call-paid', { detail: 'set-play', side: 'home' }),
+  ev('play-breaks-down', { detail: 'cut-out-winger' }), ev('play-breaks-down', { detail: 'chip-chase', toSlot: 0 }), ev('play-comes-off', { detail: 'cut-out-winger' }), ev('play-falls-apart', { detail: 'block-shift' }), nobody('call-paid', { detail: 'set-play', side: 'home' }),
   ...['signature-play', 'signature-breakdown', 'signature-success'].map(kind => ev(kind, { detail: 'posts-charge' })),
   // Flat chat (#1581): fired (the coach's or his own) and came off.
   ev('special', { detail: 'flat-chat' }), ev('special', { detail: 'flat-chat:coach' }), ev('special-success', { detail: 'flat-chat' }),
@@ -108,6 +108,12 @@ it('keeps a called prop carry without a named pair out of the ticker', () => {
 });
 
 describe('the lines', () => {
+  it('says a botched kick play was kicked to them, not tucked (#1818)', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const c = new Commentator(seed, { home: 'Lions', away: 'Roos' });
+      expect(c.line(ev('play-breaks-down', { detail: 'chip-chase', toSlot: 0 }))).not.toMatch(/tucks|breaks down|Nobody there/);
+    }
+  });
   it('gives handling advantage to the recovering side and distinguishes a forward pass, tackle zero and a stolen feed', () => {
     for (let seed = 1; seed <= 12; seed++) {
       const c = new Commentator(seed, { home: 'Lions', away: 'Roos' });

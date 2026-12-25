@@ -30,10 +30,11 @@ import { BENCH, ROTATIONS, type Rotation } from '../../match/league/bench';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL, type AttackPreset, type DefencePreset } from '../../match/league/presets';
 import { PLAN_SHEET_CSS } from '../planSheet';
 import { renderPlanFit, PLAN_FIT_CSS } from '../planFit';
+import { planEdge } from '../matchupRead';
 import { TACTIC_BLURB, styleLine } from '../tacticsBlurbs';
 import { nextFixture } from '../../systems/league';
 import { PLAYER_ID } from '../../systems/fixtures';
-import { playerRivalContext, rivalStyle } from '../../systems/rivalRound';
+import { playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
 import { kickerAndCaptain } from '../../match/league/sheets';
 import {
   LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, setRotation, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, playerFit,
@@ -54,6 +55,7 @@ import { kitFromColors, type Kit } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import { traitsWithGear, wornGear } from '../../systems/gear';
 import { gearDef } from '../../data/gear';
+import { TWIN_BOOST, twinBond } from '../../systems/miniMissions/twinBond';
 import { ROMAN, TRAITS, playerTraitTier } from '../../data/traits';
 import { gearIcon } from '../clubLoop';
 import { ensurePartsStyles, fitnessTone, playerCard, skillIcon, starsEl, statusPill } from '../parts';
@@ -84,6 +86,16 @@ export function ensureLineupStyles(): void {
   document.head.appendChild(style);
 }
 
+/** The header on two rows: the controls beside the tabs, then the line with Roles at its right. */
+const TWO_ROW_HEAD = `  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 2px 6px; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) > .nrl-screen-titles { display: contents; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) .nrl-screen-titles .nrl-screen-sub { grid-row: 2; grid-column: 1 / 3; min-width: 0; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) > .nrl-screen-tools { grid-row: 1; grid-column: 2 / -1; }
+  .nrl-sq.nrl-lineup .nrl-screen-tools { max-width: none; } /* the shared player table caps it at 60%, which would leave a gap in the grid area */
+  .nrl-lineup .nrl-screen-head .nrl-lineup-extras { grid-row: 2; grid-column: 3; justify-self: end; align-self: center; }
+  .nrl-lineup .nrl-lineup-extras > .nrl-btn { min-height: 36px; height: 36px; position: relative; }
+  .nrl-lineup .nrl-lineup-extras > .nrl-btn::after { content: ''; position: absolute; inset: -4px -2px; }`;
+
 const LINEUP_CSS = `
 /* SuperCOOKED 30: the pitch (four lanes of cards) and, beside it, the bench and the reserves, or
    while a man is being swapped (32), who can go there. */
@@ -107,8 +119,8 @@ const LINEUP_CSS = `
 .nrl-pitch-lane { position: relative; flex: 1 0 48px; display: flex; align-items: center; gap: 8px; }
 .nrl-pitch-lane-label { flex: 0 0 4.5rem; font-family: var(--nrl-f-label); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); }
 .nrl-pitch-cards { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; gap: 8px; }
-.nrl-pitch-cards > .nrl-pcard { flex: 0 1 7.5rem; min-width: 0; width: auto; box-shadow: inset 0 0 0 1px var(--nrl-line-2), 0 4px 12px rgba(0, 0, 0, 0.35); }
-.nrl-btn.nrl-pitch-empty { flex: 0 1 7.5rem; min-width: 0; min-height: 52px; border-radius: 10px; background: rgba(11, 18, 32, 0.6); border: 1px dashed var(--nrl-outline); font-size: 0.8125rem; }
+.nrl-pitch-cards > .nrl-pcard { flex: 0 1 10rem; min-width: 0; width: auto; box-shadow: inset 0 0 0 1px var(--nrl-line-2), 0 4px 12px rgba(0, 0, 0, 0.35); }
+.nrl-btn.nrl-pitch-empty { flex: 0 1 10rem; min-width: 0; min-height: 52px; border-radius: 10px; background: rgba(11, 18, 32, 0.6); border: 1px dashed var(--nrl-outline); font-size: 0.8125rem; }
 /* A swap under way (32): the picked card wears the accent ring, the rest dim. */
 .nrl-pcard[data-selected], .nrl-btn.nrl-pitch-empty[data-selected] { box-shadow: 0 0 0 2px var(--nrl-accent), 0 4px 12px rgba(0, 0, 0, 0.35); }
 .nrl-pcard[data-dim] { opacity: 0.5; }
@@ -192,14 +204,7 @@ const LINEUP_CSS = `
 }
 /* 761–900 (844×390 with its safe bands): Roles and Training share the summary's row too, or the line is left 39px wide. */
 @media (min-width: 761px) and (max-width: 900px) {
-  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 2px 6px; }
-  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) > .nrl-screen-titles { display: contents; }
-  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) .nrl-screen-titles .nrl-screen-sub { grid-row: 2; grid-column: 1 / 3; min-width: 0; }
-  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) > .nrl-screen-tools { grid-row: 1; grid-column: 2 / -1; }
-  .nrl-sq.nrl-lineup .nrl-screen-tools { max-width: none; } /* the shared player table caps it at 60%, which would leave a gap in the grid area */
-  .nrl-lineup .nrl-screen-head .nrl-lineup-extras { grid-row: 2; grid-column: 3; justify-self: end; align-self: center; }
-  .nrl-lineup .nrl-lineup-extras > .nrl-btn { min-height: 36px; height: 36px; position: relative; }
-  .nrl-lineup .nrl-lineup-extras > .nrl-btn::after { content: ''; position: absolute; inset: -4px -2px; }
+${TWO_ROW_HEAD}
 }
 @media (max-width: 560px) {
   .nrl-lineup .nrl-screen-head { grid-template-columns: minmax(0, 1fr); }
@@ -280,13 +285,49 @@ const LINEUP_CSS = `
   .nrl-lineup-field { scrollbar-width: none; }
   .nrl-lineup-field::-webkit-scrollbar { display: none; }
 }
+/* The rail and the notch leave the sheet far narrower than the screen (an iPhone 17e: 556 of 844), so go by
+   the sheet, in rem so Text size counts. A name takes a second line before it is cut, the lane labels
+   (each card says his position) give the cards their room, and a narrow side panel does too. Under 400px is an
+   upright desktop window, which stacks (above). */
+.nrl-lineup { container: nrl-lineup / inline-size; }
+@container nrl-lineup (min-width: 400px) and (max-width: 52rem) {
+${TWO_ROW_HEAD}
+}
+@container nrl-lineup (min-width: 400px) and (max-width: 48rem) {
+  .nrl-lineup .nrl-lineup-body { gap: 6px; }
+  .nrl-lineup .nrl-pitch-lane-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nrl-lineup .nrl-pitch-cards { gap: 4px; }
+  .nrl-lineup .nrl-pcard-body { padding-inline: 5px; }
+  .nrl-lineup .nrl-pcard .nrl-pcard-body > .nrl-pcard-name { white-space: normal; padding-right: 8px; letter-spacing: 0; line-height: 1.15; }
+  /* A card with badges sets its name at line-height 1 on a short phone, which shaved the tops off the letters. */
+  .nrl-lineup .nrl-pcard .nrl-pcard-body:has(> .nrl-lineup-badges) > .nrl-pcard-name { padding-block: 1px; }
+  .nrl-lineup .nrl-pcard-foot { flex-wrap: wrap; gap: 0 4px; }
+}
+@container nrl-lineup (min-width: 440px) and (max-width: 38rem) {
+  .nrl-lineup .nrl-lineup-body { grid-template-columns: minmax(0, 1fr) clamp(8rem, 29cqw, 10rem); }
+  .nrl-lineup .nrl-side-tabs > .nrl-btn { flex: 1 1 auto; padding: 0 3px; font-size: 0.8125rem; letter-spacing: 0; }
+}
+/* Larger text, or a small Android: three cards a lane have no room for a face as well. */
+@container nrl-lineup (min-width: 400px) and (max-width: 30.5rem) {
+  .nrl-lineup .nrl-pcard-face { display: none; }
+}
+@container nrl-lineup (max-width: 38rem) {
+  /* A swap row's tag goes under the name, which it cut to "B. DUN…". */
+  .nrl-lineup .nrl-swap-row { grid-template-columns: 28px minmax(0, 1fr); gap: 2px 6px; padding-inline: 6px; }
+  .nrl-lineup .nrl-swap-row > .nrl-swap-meta { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .nrl-lineup .nrl-swap-row .nrl-lineup-row-name { white-space: normal; overflow-wrap: anywhere; }
+}
+/* 568px at Larger: AUTO PICK and the bench tabs ran off the sheet. */
+@container nrl-lineup (max-width: 24rem) {
+  .nrl-lineup .nrl-screen-head .nrl-btn { padding-inline: 5px; font-size: 0.8125rem; letter-spacing: 0; }
+  .nrl-lineup .nrl-side-tabs > .nrl-btn { padding: 0 1px; font-size: 0.625rem; }
+}
 /* MATCHDAY ▸ Game plan and Plays (#342, #326; screens since #1377): the half-time sheet's rows (3r). */
 .nrl-lineup-plan { display: flex; flex-direction: column; gap: 4px; }
-.nrl-matchday-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.nrl-matchday-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; container: nrl-matchday / inline-size; }
 .nrl-matchday-body.nrl-lineup-plays { overflow: hidden; }
 .nrl-matchday-body .nrl-lineup-plays-list { flex: 1 1 auto; min-height: 0; max-height: none; }
 .nrl-lineup-plan-head { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
-.nrl-lineup-plan-title { flex: 0 0 auto; font-family: var(--nrl-f-label); font-size: 1.5rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--nrl-accent); }
 .nrl-lineup-plan-sub { flex: 0 1 auto; min-width: 0; font-size: 0.8125rem; color: var(--nrl-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-lineup-opp { margin-left: auto; flex: 0 1 auto; min-width: 0; font-size: 0.75rem; color: var(--nrl-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-lineup-opp[hidden] { display: none; }
@@ -342,6 +383,15 @@ ${PLAN_FIT_CSS}
   .nrl-lineup-plan .nrl-seg > .nrl-btn { font-size: 0.9375rem; padding: 0 4px; }
 }
 ${PLAN_SHEET_CSS}
+/* Large text on a small phone: the match and how they play take a line each, and each row's label goes over its picks. */
+@container nrl-matchday (max-width: 38rem) {
+  .nrl-lineup-plan-head { flex-wrap: wrap; gap: 0 12px; }
+  .nrl-lineup-plan-sub, .nrl-lineup-opp { margin-left: 0; white-space: normal; }
+}
+@container nrl-matchday (max-width: 22rem) {
+  .nrl-lineup-plan-rows { grid-template-columns: minmax(0, 1fr); }
+  .nrl-lineup-plan .nrl-seg > .nrl-btn { letter-spacing: 0; }
+}
 `;
 
 /** Human label for a position (title-cased, hyphens kept). */
@@ -687,6 +737,14 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
         field.append(details);
       }
     }
+    // The twins: what they add while both start, or who is missing.
+    const twins = twinBond(s);
+    if (twins) {
+      const out = twins.filter(p => !today.starters.some(starter => starter?.id === p.id));
+      field.append(el('p', { class: 'nrl-lineup-pairings', attrs: { 'data-lineup-twins': out.length ? 'off' : 'on' },
+        text: out.length ? `Twins · Boost off. ${out.map(p => p.name).join(' and ')} ${out.length > 1 ? 'aren’t' : 'isn’t'} starting.`
+          : `Twins · ${twins.map(p => shortName(p.name)).join(' and ')} each get +${TWIN_BOOST} to their four main stats.` }));
+    }
     // Under the nine (#1584): the specials the match sheet carries, and the rival's when their squad is known.
     const specialsOpen = field.querySelector<HTMLDetailsElement>('[data-lineup-specials]')?.open ?? true;
     const specials = specialsPanel(lineupSpecials(s));
@@ -975,7 +1033,6 @@ export function openPlanScreen(): HTMLElement {
     const lineup = s.lineup;
     const nine = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningProp(s)) }] : []));
     const tactics = validTactics(lineup.tactics);
-    for (const seg of [attack, defence]) for (const [p, b] of seg.buttons) renderPlanFit(b, nine, p);
     attack.set(tactics.attack);
     defence.set(tactics.defence);
     rotation.set(lineup.rotation);
@@ -988,9 +1045,13 @@ export function openPlanScreen(): HTMLElement {
     const next = league ? nextSeasonFixture(s) : nextFixture(s.league.fixtures, s.week, PLAYER_ID);
     const opp = next ? s.league.clubs.find((c) => c.id === (next.homeId === PLAYER_ID ? next.awayId : next.homeId)) : undefined;
     planSub.textContent = next && opp ? `${league?.next ? `${league.next.dateLabel} · ${league.next.stageLabel}` : roundLabel(next.round)} · v ${opp.name} · ${league?.next?.fixture.neutral ? 'neutral' : next.homeId === PLAYER_ID ? 'home' : 'away'}` : league?.choiceRequired ? 'Choose a league before the next match' : 'Before kick-off';
+    const context = opp && playerRivalContext(s);
+    const theirs = opp && rivalSheet(opp, context);
+    const style = opp && rivalStyle(opp, context);
+    for (const seg of [attack, defence]) for (const [p, b] of seg.buttons) renderPlanFit(b, nine, p, style ? planEdge(nine, theirs?.roster ?? [], p, style) : null);
     oppLine.hidden = !opp;
-    if (opp) {
-      oppLine.textContent = `${opp.name} play ${styleLine(rivalStyle(opp, playerRivalContext(s)))}`;
+    if (opp && style) {
+      oppLine.textContent = `${opp.name} play ${styleLine(style)}`;
       oppLine.title = oppLine.textContent;
     }
   };
@@ -1017,7 +1078,7 @@ export function openPlaysScreen(): HTMLElement {
     const s = getState();
     const owned = ownedPlays(s);
     const taken = validPlays(s.lineup.plays, owned);
-    playsSub.textContent = owned.length === 0 ? 'None bought yet' : `${taken.length} of ${PLAYS.takeMax} · your half calls them in this order`;
+    playsSub.textContent = owned.length === 0 ? 'None bought yet' : `${taken.length} of ${PLAYS.takeMax} · your half picks what suits; order breaks ties`;
     if (owned.length === 0) {
       playsList.replaceChildren(el('p', { class: 'nrl-lineup-plays-empty', text: 'Buy plays on the Playbook: hire an attack coach and he opens a family of them.' }));
       return;

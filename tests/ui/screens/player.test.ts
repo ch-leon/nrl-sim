@@ -1,8 +1,9 @@
 // tests/ui/screens/player.test.ts — the player page (N7, #185).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  fmtTally, lineupSlotText, moraleMatchText, moraleReasons, moraleWord, openPlayerPage, playerActions, playerPageModel, positionLabel, riskWord, type PlayerContext,
+  lineupSlotText, moraleMatchText, moraleReasons, moraleWord, openPlayerPage, playerActions, playerPageModel, positionLabel, riskWord, type PlayerContext,
 } from '../../../src/ui/screens/player';
+import { fmtTally } from '../../../src/ui/playerHistory';
 import { createNewGame, getState, loadState, setState, type Player } from '../../../src/core/state';
 import { initLeague } from '../../../src/systems/fixtures';
 import { bus } from '../../../src/core/events';
@@ -12,10 +13,31 @@ import { activePack } from '../../../src/content';
 import { MORALE, SQUAD_CAP, SQUAD_MIN } from '../../../src/config';
 import { signingFee } from '../../../src/systems/freeagency';
 import { releaseTerms, renewalAsk } from '../../../src/systems/cap';
+import { renewalQuote } from '../../../src/systems/contracts';
 import { discoveredFreeAgents } from '../../../src/systems/playerCareer';
 import { commitUndo, currentOffer, undoNow } from '../../../src/systems/undo';
 import { closeModal } from '../../../src/ui/dom';
 import { stubDocument, type StubNode } from '../stubDom';
+
+describe('Spend points on his Stats tab', () => {
+  beforeEach(() => { bus.clear(); stubDocument(); });
+  afterEach(() => { closeModal(); bus.clear(); vi.unstubAllGlobals(); });
+
+  it('says the points are banked when every stat is at its ceiling, and offers to spend them when one is not', () => {
+    const p = { ...createNewGame('Ceiling FC', 12).squad[0]!, unspentPoints: 9 };
+    const show = (ceilings: Player['ceilings']): StubNode => {
+      setState({ ...getState(), squad: [{ ...p, ceilings }, ...getState().squad.slice(1)] });
+      return openPlayerPage(getState().squad[0]!, { kind: 'squad' }) as unknown as StubNode;
+    };
+    const capped = show({ ...p.stats });
+    expect(capped.querySelector('[data-spend-open]')).toBeNull();
+    expect(capped.querySelector('[data-spend-capped]')!.textContent).toBe('9 points banked · All stats at ceiling');
+    closeModal();
+    const room = show({ ...p.stats, [shownStats(p.position)[0]!]: 100 });
+    expect(room.querySelector('[data-spend-open]')!.textContent).toBe('Spend 9 points ▸');
+    expect(room.querySelector('[data-spend-capped]')).toBeNull();
+  });
+});
 
 describe('free-agent Deal Sign', () => {
   const context = { kind: 'freeAgent' } as const;
@@ -209,7 +231,7 @@ describe('playerPageModel', () => {
     const [renew, sell, release] = playerActions(p, { kind: 'squad' }, s);
     expect(renew!.label).toBe('Renew');
     expect(renew!.detail).toContain(`${ask.salary.toLocaleString('en-US')}`);
-    expect(renew!.detail).toContain('No fee');
+    expect(renew!.detail).toContain(`Signing-on fee from $${renewalQuote(s, p).fee.toLocaleString('en-US')}`);
     expect(renew!.enabled).toBe(true);
     expect(sell!.enabled).toBe(true);
     expect(sell!.label).toMatch(/^Sell \+/);
@@ -220,8 +242,7 @@ describe('playerPageModel', () => {
 
     const queued = { ...p, deal: { salary: p.deal?.salary ?? ask.salary, startSeason: s.season, endSeason: s.season, renewal: { salary: ask.salary, startSeason: s.season + 1, endSeason: s.season + 1 } } };
     expect(playerActions(queued, { kind: 'squad' }, s)[0]).toMatchObject({ enabled: false });
-    expect(playerActions(p, { kind: 'squad' }, { ...s, money: 0 })[0]!.label).toBe('Renew');
-    expect(playerActions(p, { kind: 'squad' }, { ...s, money: 0 })[0]!.enabled).toBe(true);
+    expect(playerActions(p, { kind: 'squad' }, { ...s, money: 0 })[0]).toMatchObject({ label: 'Renew', enabled: false });
     const thin = { ...s, squad: s.squad.slice(0, SQUAD_MIN), money: 1_000_000 };
     const acts = playerActions(thin.squad[0]!, { kind: 'squad' }, thin);
     // No squad minimum (4 Dec 2026): a thin squad can still sell and release.
@@ -323,7 +344,8 @@ describe('lineupSlotText', () => {
 
 
 describe('plain Potential line (#538)', () => {
-  it('uses ceiling stars for squad, free agents and rivals, independent of facilities', () => {
+  // Everyone else's is behind scout fog: tests/systems/scouting.test.ts (#544).
+  it('is exact for your own player wherever his page opens, independent of facilities', () => {
     const s = createNewGame('Potential', 538);
     initLeague(s);
     const club = getState().league.clubs.find(c => c.squad)!;

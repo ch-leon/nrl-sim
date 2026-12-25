@@ -11,7 +11,7 @@ import type { CompetitionRewardRecord } from '../data/competitionRewards';
 import type { CareerCompletion } from '../systems/careerScore';
 import { bus } from './events';
 import { getState, hasCareer, peekState, putState } from './stateStore';
-import { ECONOMY_SINKS_SAVE_VERSION } from './saveVersions';
+import { TITLE_SQUAD_SAVE_VERSION } from './saveVersions';
 import type { MiniMissionsState } from '../data/miniMissions';
 import type { MissionId, MissionOfferReason } from '../data/missions';
 import type { GearId, GearSource } from '../data/gear';
@@ -85,7 +85,9 @@ export interface Player {
   junior?: boolean; // Academy prospect awaiting signing (default false) — #42
   departed?: boolean; // left the club (contract expired / released): survives free-agent re-rolls — #40
   career?: StatTally; // folded from match events — #46
-  seasonStats?: StatTally & { season: number }; // current season only; stale when season differs
+  /** Current season only; stale when season differs. `benched` and `leftOut` count games he was fit for and did not
+   *  start, so he remembers how he was used when his renewal comes up (systems/renewalReasons.ts). */
+  seasonStats?: StatTally & { season: number; benched?: number; leftOut?: number };
   joinedSeason?: number; // first season at the club (drives clubLegend)
 }
 
@@ -290,8 +292,8 @@ export interface LeagueState {
 export type WeatherKind = 'clear' | 'rain' | 'wind';
 
 /** v30 adds player histories, v31 optional league progression, and v32 exact
- * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006), v58 the club loop's named sponsors (#1017) v59 the supporter milestones and outreach markers (#984), v60 the boot deal in match income receipts (#1009), v61 fixed grounds coordinates, v62 head-to-head challenge rules, v63 the Champions Series score and v64 club mini missions (#1353), and v65 sponsor renewals and Protein camps (#1308). Finance state migrates from v28; v27 requires a new career. */
-export const SAVE_VERSION = ECONOMY_SINKS_SAVE_VERSION;
+ * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006), v58 the club loop's named sponsors (#1017) v59 the supporter milestones and outreach markers (#984), v60 the boot deal in match income receipts (#1009), v61 fixed grounds coordinates, v62 head-to-head challenge rules, v63 the Champions Series score and v64 club mini missions (#1353), v65 sponsor renewals and Protein camps (#1308), and v66 the squad behind each League title (#578). Finance state migrates from v28; v27 requires a new career. */
+export const SAVE_VERSION = TITLE_SQUAD_SAVE_VERSION;
 
 /** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
 export type StaffRole = 'assistantCoach' | 'analyst' | 'welfare' | 'attackCoach';
@@ -456,7 +458,12 @@ export interface EventDeckState {
   modifiers: ActiveModifier[];
   /** Date-bound ground closures and legacy incident markers. */
   flags: string[];
+  /** This season's rival bid the coach said no to (#1872); absent: none, or settled. */
+  refusedBid?: RefusedBid;
 }
+
+/** A bid turned down, with his decision already made: he tells the club at the season's end. */
+export interface RefusedBid { season: number; playerId: string; clubId: string; fee: number; leaves: boolean }
 
 /**
  * One card on show in a card-week pick (#846), resolved when it was drawn so a

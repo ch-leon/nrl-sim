@@ -103,10 +103,8 @@ ${(['common', 'rare', 'gold'] as const).map((tier) =>
 .nrl-row .nrl-num { font-weight: 500; }
 .nrl-row .nrl-row-ovr { font-weight: 600; }
 /* #600: the rating ("4½★ 76") ends on one line down its column, a clear gap before the next; so does its head. */
-.nrl-grid-head > .nrl-col-ovr, .nrl-row > .nrl-row-ovr { text-align: right; padding-right: 0.625rem; }
+.nrl-row > .nrl-row-ovr { text-align: right; padding-right: 0.625rem; }
 .nrl-row-dim { color: var(--nrl-text-2); font-size: 0.75rem; }
-.nrl-row-attn { color: var(--nrl-accent); }
-.nrl-row-bad { color: var(--nrl-neg); }
 /* The ▾ menus (sort, training): a tray under their button, over the table. */
 .nrl-pop {
   position: absolute;
@@ -198,14 +196,18 @@ export function fitChips(list: HTMLElement): void {
   const cells = Array.from(list.querySelectorAll<HTMLElement>('.nrl-row-who'));
   if (cells.length === 0 || typeof getComputedStyle !== 'function') return; // no layout (the tests' DOM)
   const pad = parseFloat(getComputedStyle(cells[0]!).paddingRight) || 0;
-  // Tight: what it shows runs past the cell's edge, or out of the foot of its row.
+  // Where the name has a line of its own (Squad on a phone), the rest share the one under it. Recruit's cell holds no name.
+  const name = cells[0]!.querySelector('.nrl-row-name');
+  const nameAlone = name !== null && getComputedStyle(name).flexBasis === '100%';
+  // Tight: what it shows runs past the cell's edge, out of the foot of its row, or onto a third line.
   const tight = (who: HTMLElement): boolean => {
     const right = who.getBoundingClientRect().right - pad + 0.5;
     const foot = who.parentElement!.getBoundingClientRect().bottom + 0.5;
-    return Array.from(who.children).some((c) => {
-      const r = c.getBoundingClientRect();
-      return r.width > 0 && (r.right > right || r.bottom > foot);
-    });
+    const boxes = Array.from(who.children, (c) => ({ name: c.classList.contains('nrl-row-name'), r: c.getBoundingClientRect() }))
+      .filter(({ r }) => r.width > 0);
+    if (boxes.some(({ r }) => r.right > right || r.bottom > foot)) return true;
+    const under = boxes.filter((b) => !b.name);
+    return nameAlone && under.some(({ r }) => under.some((o) => r.top >= o.r.bottom));
   };
   for (let pass = 0; pass <= CHIPS_SHOWN; pass++) {
     const over = cells.filter(tight);

@@ -256,4 +256,3 @@ export function drawCornerFlag(kit: Kit): PixelBuffer {
   return b;
 }
 
-export { HEIGHT as SEATED_H, WIDTH as SEATED_W, FOOT as SEATED_FOOT, CENTRE as SEATED_CENTRE };

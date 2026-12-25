@@ -24,6 +24,8 @@ result. Keep it in step with the code: when a constant changes, change the row.
 > those values, shows them beside the styles line and keeps them across a restart. An
 > unknown name is reported and nothing is changed.
 
+Rival squads between seasons, including the Big Three's levels and chase, are career knobs, not match knobs. They are listed in [career competitions](career-competitions.md#the-big-threes-chase).
+
 ## 1. Clock and field
 
 | Knob | File | Value | Effect |
@@ -65,6 +67,7 @@ Live separation uses on-field players in their existing order, with locked playe
 | `dhCover.lastHalfM` | `dummyHalfCover.ts` | 12 m | The same for a half on the last tackle, when he is wanted for the kick. |
 | `live.onsideM` | `live/knobs.ts` | 10 | The defensive line stands 10 m off the ruck. |
 | `live.holdGoalLine` | `live/knobs.ts` | 1 | Cap the line and winger cover at their own try line on a play-the-ball and the ensuing rush. The fullback still sweeps behind. Set to 0 to replay pre-revision-44 matches (#1629; it shipped as revision 44 after #1625 took 43). |
+| `live.meetPassM` | `live/knobs.ts` (`positioning.ts` `assignTargets`) | 10 | Meet the pass (#1629, revision 57). While a pass is in the air to a receiver this close to the try line, the nearest free defender goes to him instead of holding his lane. Before this, nobody reacted until the catch, and most close-range tries were runners reaching the line untouched. 400 seeds, even 60 v 60, 60 m field, no set plays: the next play scores from inside 5 m 20.9% of the time (was 33.2%) and from inside 10 m 17.5% (was 24.7%); 4.52 → 4.19 tries and 23.1 → 21.5 points a match. Two men going gave 17.2%, 14.5% and 4.05 tries, too near the bottom of the 4–7 target. The style, set-play and uneven-side rows of `balance/plans/meet-the-pass.json` moved by 3 points of win share or less. 0 is off and replays the matches from before it. |
 | `live.shortLineBust` | `live/knobs.ts` (`noteShortLine`, used in `contact.ts` `contest`) | 0.6 | Caught short (#1630, revision 46). After a quick play-the-ball, each defender still short of the 10 m line as the ball is played is noted with how far short he was (a share of `live.onsideM`, 0–1). Until the next tackle, kick or restart, a tackle he makes adds `0.6 × that share` to the contest's break chance. Normal and slow rucks are untouched. 400 seeds, even 60 v 60, 60 m field: the play after a quick play-the-ball goes from 6.19 to 7.93 m and line breaks from 7.7% to 15.2% (normal 5.17 m, 9.0%); 4.15 → 4.21 tries a match. 1.0 gives 9.7 m and about 20% breaks; 0 is off and replays revision 44's matches. |
 | `live.markerReleaseTicks` | `live/knobs.ts` | 14 | Markers hold at the ruck this long after the heel (× defence preset `markerHold`). Dropped marker tackles from ~50% to ~25%. |
 | `live.markerStandM` / `live.markerGapM` | `live/knobs.ts` | 1.8 / 1.8 m | First marker stands this far toward the defending goal line from the mark; second stands this much farther behind him. Both stay on the mark's lateral coordinate. Each default gap is one body diameter, avoiding separation pushing a settled ruck sideways. See BAK-208 §5.2 and `tests/match/league/markers.test.ts`. |
@@ -826,6 +829,7 @@ even sides home then won only a third of matches (80 matches with away receiving
 | Knob | File | Value | Effect |
 |---|---|---|---|
 | `rating.spread` | `src/match/league/spread.ts` | 0.2 | Share of the gap between the sides' average stats that is kept (1: as written). |
+| `SHORT_RUN.ratingSpread` | `src/labs/shortRun/rules.ts` | 0.4 | The same share, for a match in the [short Roguelite run](short-roguelite-run.md) only (`LiveOptions.ratingSpread`). A trial in Developer settings. Every other match leaves it out and uses `rating.spread`. |
 
 Measured (run `20261019-135855-spread-confirm`, 80 whole matches a row; before: `20261019-134245-gaps`):
 
@@ -1217,8 +1221,10 @@ after he swings. The costs are repeated as plain numbers in `opponent()` and in 
 | Number | File | Value | Effect |
 |---|---|---|---|
 | `createFight()` `nextAI` | `fight.ts` | 0.48 s | Before his first move. Higher gives a calmer start. |
-| `opponent()` tell | `fight.ts` | 0.19 s, 0.29 s for a heavy | Added to his wind-up so it can be seen; a counter always gets 0.19 s. Not scaled by speed. Lower makes him harder to read. |
-| `opponent()` gap | `fight.ts` | 0.12 s + up to 0.38 s, 0.3 s after a counter | Wait after his move ends. Lower is more pressure. |
+| `rivalSkill()` | `fixture.ts` | 0 at overall 38, 0.5 at 55, 1 at 72 | How little he gives away, from his overall (#1803). Raise both ends to make every rival easier. The launch demo (`demo`), and a sheet with only team ratings, use 0.5. |
+| `reads.quick` | `fight.ts` | 0.30 / 0.19 / 0.16 s at skill 0 / 0.5 / 1 | Added to his jab, tug and counter wind-ups so the call can be seen. Not scaled by speed. Lower makes him harder to read. |
+| `reads.heavy` | `fight.ts` | 0.42 / 0.29 / 0.18 s | The same for a heavy that isn't a counter. |
+| `reads.gap` | `fight.ts` | 0.30 / 0.12 / 0.05 s, + up to 0.38 s; always 0.3 s after a counter | Wait after his move ends. Lower is more pressure. |
 | `opponent()` heavy chance | `fight.ts` | 0.72 with power over 1.1, 0.28 with speed over 1.1, otherwise 0.5 | Share of his punches that are heavies when he has the 31 stamina. |
 | `opponent()` tug chance | `fight.ts` | 0.8 | When you're blocking, his tug is ready and he has 20 stamina. Higher makes holding block riskier. |
 | `opponent()` guard chance | `fight.ts` | 0.23, or always under 18 stamina | He covers up instead of swinging. The roll only happens when you aren't blocking. Higher is more passive. |
@@ -1227,6 +1233,21 @@ after he swings. The costs are repeated as plain numbers in `opponent()` and in 
 | `resolve()` read stamina | `fight.ts` | over 16 | What he needs left to make that read. Higher makes a tired rival easier to mash. |
 | `opponent()` second heavy | `fight.ts` | 0.42 s, 10 stamina | He leans back from a heavy he was already expecting. |
 | `resolve()` counter delay | `fight.ts` | 0.055 s | From earning an opening to starting his counter, a heavy if he has 31 stamina. Higher gives you time to cover. |
+
+**How often each way of playing wins** (#1803). `npx vite-node scripts/biff-styles.ts`, 1,800
+fights a cell, evenly across builds. The coaches are scripted (`scripts/lib/biffStyles.ts`)
+at human-like speed, and were rebuilt for #1803, so they don't match that issue's own
+figures exactly. Real coaches will differ. Before #1803 every rival was the 55 column.
+
+| Rival's overall | 38 or less (2★) | 46 (2½★) | 55 (3★) | 64 (4★) | 72 or more (4½★) |
+|---|---|---|---|---|---|
+| Mash jab | 10% | 8% | 5% | 4% | 3% |
+| Mash jab and tug | 63% | 54% | 45% | 40% | 36% |
+| Tug, then heavy | 90% | 85% | 73% | 62% | 51% |
+| Read the call, missing 20% | 97% | 96% | 88% | 81% | 74% |
+| First-timer: slow, missing 50% | 75% | 65% | 48% | 41% | 31% |
+| Jab call stays up | 0.42-0.46 s | 0.37-0.41 s | 0.32-0.35 s | 0.30-0.33 s | 0.29-0.32 s |
+| Heavy call stays up | 0.70-0.77 s | 0.63-0.71 s | 0.57-0.64 s | 0.51-0.58 s | 0.46-0.53 s |
 
 **Feel** (screen and controls; these don't change a hit's damage)
 
@@ -1242,7 +1263,7 @@ after he swings. The costs are repeated as plain numbers in `opponent()` and in 
 | `attack()` `charged` | `fight.ts` | 0.2 s | A heavy held longer than this swings from the loaded pose. Looks only. |
 | `drag()` | `dialog.ts` | full lean at 0.33 of the pad's width, tug at 0.81 of that | Drag distances. Lower the second for easier tugs and more accidental ones. |
 
-Tests: `tests/match/biff/fight.test.ts`, `tests/match/biff/dialog.test.ts`.
+Tests: `tests/match/biff/fight.test.ts`, `tests/match/biff/fixture.test.ts`, `tests/match/biff/styles.test.ts`, `tests/match/biff/dialog.test.ts`.
 
 ### Grand Final Week only (#1326)
 
@@ -2053,7 +2074,8 @@ as a new draw). Phase 5 adds the per-play table and the balance runs.
 | `plays.failCap` | 0.65 | The fail odds never go above this |
 | `plays.interceptBase` | 0.05 | Of the botches, this share is an intercept (a play may set its own: the Rambo 0.08, the long ball 0.10) |
 | `plays.interceptPerPoint` | 0.005 | Added to the intercept share per IQ point short |
-| `plays.interceptCap` | 0.30 | The intercept share never goes above this |
+| `plays.interceptCap` | 0.12 | The intercept share never goes above this (0.30 before #1818, when most rolled intercepts had nobody in the lane and turned into breakdowns) |
+| `plays.kickMishit` | 0.5 | Of a kick play's botches, this share is kicked straight to a defender (#1818), whatever the IQ; the rest a wasted tackle |
 | `plays.styleFail` | −0.05 | On the fail odds when the side's attack preset is the play's style |
 | `plays.counterFail.against` / `.for` | +0.05 / −0.03 | On the fail odds when their defence reads the play's style (`COUNTER_MATRIX` −1) / leaves room for it (+1) |
 | `plays.bonusByFit` | 1 | 1 scales a play's success mods by the side's `planFit.attack` when it plays the play's style |
@@ -2063,16 +2085,34 @@ as a new draw). Phase 5 adds the per-play table and the balance runs.
 | `plays.shortSideM` | 20 | The short side is within this many metres of touch |
 | `plays.reachM` | 14 | How far a scripted pass may go (the cut-out 22 m and the long ball 26 m say further) |
 | `plays.decoyLeadM` | 2 | Decoys run at a line this far ahead of the caller |
-| `plays.scriptTicks` | 60 | A play left unfinished this long is over |
+| `plays.scriptTicks` | 120 | A play launched from the play-the-ball or a tap and left unfinished this long is over (#1814; 60 before) |
+| `plays.scrumScriptTicks` | 60 | The same for a play off a scrum, Posts charge and the other specials |
+| `plays.launchSlackM` | 4 | From the play-the-ball or a tap, a play launches only if each man after the caller is within his pass's reach plus this many metres of the man before him (#1814). Out of reach, the half picks another play and a coach's call waits for the next play-the-ball in the set. Scrum plays and the specials are not checked |
+| `plays.callReachM` | 30 | A play the coach called goes with each man up to this far from the man before him (his pass's reach plus `launchSlackM` when that is further); past it, the call waits (#1814). At `launchSlackM` alone, a called Block shift ran in only about 1 set in 5 |
+| `plays.closeUp` | 1 | With a play coming, a runner the ball could not reach closes on the man before him during the ruck (#1814); 0 = he holds his line |
+| `plays.holdTicks` / `.holdReachM` | 40 / 6 | As the last pass of a direct play goes (or as the half takes the Rambo off a tap), the defender nearest the play's lead man, within this many metres and in front of him, stays with him this long and makes no tackle on the ball (#1817). 0 ticks = nobody is held. Which man holds is catalogue data (`holds`). Not off a scrum |
+| `plays.runOnM` | 1 | In a play that holds a defender, the last man takes the ball this far behind the man before him; 2.5 m in every other play (#1817) |
+| `plays.timeRunM` | 16 | On a play's throw this long or longer, a man who is early checks at the catch point instead of running past the ball (#1817). 999 = never. Not off a scrum |
 | `plays.auto.cooldownSets` | 2 | The half does not call the same play again for this many sets |
 | `plays.auto.perHalf` | 4 | Plays a side runs a half at most, on its half's or its AI coach's call |
+| `plays.auto.suits` | 1 | The half (and the Hard AI coach) picks, from the plays that can be run, the one run least recently in the match, then the one least likely to break down, then the highest in the list (#1815); 0 = the first in the list, as before |
 | `plays.razzleRep` | 50 | Reputation the Razzle attack coach needs (phase 2) |
 | `plays.takeMax` | 3 | Plays taken into a match |
-| `plays.aiPlays.easy` / `.normal` / `.hard` | 0 / 1 / 3 | Plays a rival carries by difficulty (phase 4) |
+| `plays.aiPlays.easy` / `.normal` / `.hard` | 0 / 1 / 3 | Set plays a career rival brings against the player's club, by difficulty (#1821). Card Week and Roguelite rivals bring none |
+
+When a play can go is catalogue data too. The kick-pass goes from the
+play-the-ball on tackle 5, inside 20 m, to the open side (#1816; tackles 4–5
+inside 25 m before), the long ball on tackles 1–2 (#1817; tackle 1 before). The
+bust bonus (`mods.broken`) is 0.16 on the block play, 0.14 on the inside ball and
+0.12 on the short-side raid (#1817; 0.10, 0.08 and 0.06 before).
 
 A botched play is mostly a wasted tackle: its caller tucks it (no step, no
 offload, no kick) and takes the tackle. The intercept band (fail × intercept)
-throws the pass to the lane defender; with nobody in the lane it is a breakdown.
+throws the pass to the lane defender, or to the nearest one who can get to it;
+while nobody can, he holds on and throws it late, into the line (#1818; before, it
+was a breakdown, and off a scrum it still is). On a kick play the same share
+(`plays.kickMishit`) is kicked straight to a defender. Block play's needs are 50, 42
+and 44, and the inside ball's 49 and 44 (#1818; 8 and 6 higher before).
 
 ### Posts charge (#663)
 
@@ -2516,6 +2556,43 @@ with and without `--tune morale.swing=0`, 720 matches each): the club won 61.5% 
 
 Watch it in the lab: `#lab?hmor=30&amor=70`, or the mood pickers. Tests:
 `tests/match/league/morale.test.ts`, `tests/systems/lossReasons.test.ts`.
+
+## The twins boost (#1890)
+
+A coach who signs a player's twin and starts the pair in two of three League games earns a lift for both.
+In any match they both start, until the season ends, each man's four shown stats go up by `TWIN_BOOST`.
+The sheet carries it as `boost` beside his stats and `src/match/league/boost.ts` adds it, stopping at 100.
+There is no new rule and no dice, so a match without the twins plays exactly as before and the engine
+revision stays.
+
+It is applied **after** the rating spread (§19), like morale. The spread moves a whole side together, so a
+lift given to two men before it is mostly paid for by the other seven. Tried that way first, two wingers on
++6 won 43.7% of 1,000 level matches: the boost hurt the side.
+
+| Knob | File | Value | Effect |
+|---|---|---|---|
+| `TWIN_BOOST` | `src/systems/miniMissions/twinBond.ts` | 6 | Added to each twin's four shown stats while both start. 0 leaves the story with no reward. |
+
+**Measured 25 December 2026** on engine revision 58, flat 60 v 60, 400 seeds each way round (800 matches a
+row). A draw counts as half a win, so 50% is no effect. Each figure is good to about ±3.4:
+
+| Twins on +6 | Wins |
+|---|---:|
+| Prop and second-row | 60.9% |
+| Five-eighth and halfback | 60.6% |
+| Fullback and winger | 56.2% |
+| Hooker and second-row | 53.9% |
+| Centre and winger | 52.1% |
+| Both wingers | 51.5% |
+| No twins | 50.0% |
+
+So +6 is worth about 10 more wins in 100 to halves or a prop and second-row, and about 6 to a fullback and
+winger and about 4 to a hooker and second-row. For the two pairs of outside backs below that the gain is
+inside the noise. A centre's or winger's brother is always a
+winger, so those coaches get the least. Real squads aren't level either, so a career's gain will differ.
+
+`balance/plans/twins.json` reruns every row. `TWIN_BOOST` is a constant, not a harness knob: the plan names
+the positions to boost. Tests: `tests/match/league/boost.test.ts`, `tests/systems/miniMissionTwins.test.ts`.
 
 ## Ball-watching (#1203)
 

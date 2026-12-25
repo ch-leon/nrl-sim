@@ -36,7 +36,7 @@ import { initMatchArtAhead, warmMatchArt } from './scenes/matchArtAhead';
 import { installBack, reloadApp } from './ui/back';
 import { registerSaveAndQuit } from './ui/saveAndQuit';
 import { createNav, TAB_HOLDS } from './ui/nav';
-import { button, closeModal, closeScreen, dialogOpen } from './ui/dom';
+import { activeScreen, button, closeModal, closeScreen, dialogOpen } from './ui/dom';
 import { showAssignmentRecovery } from './ui/assignmentRecovery';
 import { initToasts } from './ui/toasts';
 import { noticeSettled } from './systems/noticeSubjects';
@@ -69,10 +69,12 @@ import { openLineupScreen, openPlanScreen, openPlaysScreen } from './ui/screens/
 import { openRecruitScreen } from './ui/screens/recruit';
 import { leagueChoiceRequired } from './systems/leagueSeasonView';
 import { firstClubBackdrop, onFirstGroundsFrame } from './ui/firstClubBackdrop';
+import { showBigThreeNews } from './ui/bigThreeNews';
 import { openLeagueSelection } from './ui/screens/leagueSelection';
 import { openFixturesScreen, openLadderScreen } from './ui/screens/fixtures';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
 import { initMinorPremiershipCelebration } from './ui/seasonCelebration';
+import { initRewardMoments } from './ui/rewardMoment';
 import { financeSummary, initFinanceLedger, openFinanceScreen } from './ui/screens/finance';
 import { runwayWeeks } from './systems/runway';
 import { openContractsScreen } from './ui/screens/contracts';
@@ -94,7 +96,7 @@ import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
 import { clearLiveMatch, readLiveMatch } from './systems/liveMatchRecord';
 import { isLabHash } from './match/lab/controller';
 import { COMMERCIAL_AVAILABLE, commercialEnabled } from './commercial/flags';
-import { demoBlocked, initCommercial, recordFirstRun } from './commercial/demo';
+import { demoBlocked, initCommercial, recordFirstRun, setDemoSlot } from './commercial/demo';
 import { followReunionNews } from './prologue/reunion';
 import { introduceReunion } from './ui/prologue/reunion';
 import { showFirstDay } from './ui/prologue/firstDay';
@@ -106,7 +108,8 @@ import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
 import { devBootTarget, e2eHooksOn } from './labs/flags';
 import { loadPlayerArt, loadPortraitArt } from './labs/playerArt';
-import { reportHandledFailure, startAnalytics, startErrorReporting, track } from './analytics';
+import { askToShareStats } from './ui/shareStats';
+import { canAskToShare, reportHandledFailure, startAnalytics, startErrorReporting, track } from './analytics';
 import { dockTab } from './analytics/events';
 import { initGameAnalytics } from './analytics/gameEvents';
 import { bootNativeMirror } from './core/storage/native';
@@ -190,6 +193,7 @@ async function boot(): Promise<void> {
   initUndo(); // a match starting ends the 5-second Undo (#370)
   initSeasonEndFeedback({onChooseLeague});
   initMinorPremiershipCelebration();
+  initRewardMoments();
   initFinanceLedger();
   initNewsInbox();
   setTitleArt(mountTitleScene);
@@ -197,6 +201,7 @@ async function boot(): Promise<void> {
   // Developer settings' playtest career (#519): its keys under their own prefix
   // before any save is read, and straight into it, past the title.
   const playtest = bootCareerNamespace();
+  const shortRun = playtest?.preset === 'short-run';
   // Until autosave takes over, discard pending title actions when navigating
   // away and re-read the career list if the browser restores the old page.
   const leaveTitle = (event: PageTransitionEvent) => { if (event.isTrusted) releaseAllSlotWriterLeases(); };
@@ -227,11 +232,16 @@ async function boot(): Promise<void> {
   // #1663: the title is up, so errors and handled failures from here (the title and slot
   // screens too) reach Error Tracking without waiting for a career, behind the same guard
   // as analytics. Curated events still wait for startAnalytics() below.
+  // Until the player says yes to sharing play stats (#455) nothing starts here; the question
+  // covers the title, so it is settled before a career opens.
+  if (firstTitle && canAskToShare()) void askToShareStats();
   void startErrorReporting();
   let choice: TitleChoice = firstTitle
     ? await firstTitle
-    : (playtest?.fresh ? { mode: 'new', careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw) } : { mode: 'continue' });
-  const playtestOpening = playtest?.fresh ? choice : undefined;
+    : (playtest?.fresh ? { mode: 'new', careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw),
+      ...(shortRun ? { clubName: 'Short Run XIII', coachName: 'Coach', seed: Date.now() >>> 0, roguelite: true } : {}) } : { mode: 'continue' });
+  // The rough short run starts from an ordinary Roguelite club, not the pinned playtest one.
+  const playtestOpening = playtest?.fresh && !shortRun ? choice : undefined;
   // Rejection is not an empty career: stay at recovery instead of installing defaults.
   let freshGame = false;
   let loading: ReturnType<typeof showLeagueLoading>;
@@ -315,12 +325,12 @@ async function boot(): Promise<void> {
   if (getState().league.clubs.length === 0) initLeague(getState(), choice.colors);
   if (playtest?.fresh) {
     // The preset through the game's own routes; a reload from here resumes it, not a new one.
-    const problems = applyPlaytestPreset();
+    const problems = shortRun ? [] : applyPlaytestPreset();
     if (problems.length) console.warn('nrl-sim: playtest preset', problems);
     save(getState());
     markPlaytestBuilt();
   }
-  if (playtest) announcePlaytest();
+  if (playtest && !shortRun) announcePlaytest();
   // #450: anonymous analytics, from here on (never before the title is done). Off without
   // a token and in dev, tests, the lab and Labs (the guard is read again here); the SDK
   // comes in its own chunk once the page is idle (usually already, from the title), and
@@ -335,7 +345,9 @@ async function boot(): Promise<void> {
     loading.remove();
     await showExpansionIntro();
   }
-  // The demo gate's slot (#362), and the paywall at the demo's end (#364).
+  // The slot a rename keeps the full game for, flag on or off (#1847).
+  setDemoSlot(getActiveSlot());
+  // The demo gate (#362), and the paywall at the demo's end (#364).
   if (commercialEnabled()) initCommercial(getActiveSlot(), () => {
     // The Local overlay owns its offer and keeps it behind both saved choices.
     if (!getState().prologue) openPaywall({ reason: 'demo' });
@@ -366,7 +378,7 @@ async function boot(): Promise<void> {
   stopGroundsWarmup?.();
   const g = new Phaser.Game(config);
   game = g;
-  const holdFirstClubBackdrop = firstClubBackdrop(g, matchSimulationPending);
+  const holdFirstClubBackdrop = firstClubBackdrop(g, matchSimulationPending, () => activeScreen() !== null);
   bindIndividualChallengeGame(g);
   // The iPhone app's lock-screen match ticker (docs/specs/ios.md §3). The build folds the
   // test to false for the web and Android, so their bundles carry none of it.
@@ -441,7 +453,7 @@ async function boot(): Promise<void> {
   // #368: the weekly summary, from the club as it stands now; its Play Week is the dock's.
   const weekSummary = initWeekSummary({
     onAdvance: () => advanceFromClub(advanceOneWeek, onChooseLeague), runwayWeeks, onPick: () => { openCardPick(); },
-    onClubWeek: createWeekStart(hud.resources, hud.finishPayout, hold => holdClubNotices('receipt', hold)),
+    onClubWeek: createWeekStart(hud.resources, hud.finishPayout, hold => holdClubNotices('receipt', hold), screen => { nav.open(screen); }),
     onClubWeekDeferred: hud.syncDeferredPayout,
     holdClubNotices: hold => holdClubNotices('settlement', hold),
   });
@@ -458,6 +470,8 @@ async function boot(): Promise<void> {
     // open), so clear any screen/dialog before the match takes over the view.
     closeScreen();
     closeModal();
+    // Continue into a saved match gets here before Phaser has added its scenes: nothing is setting up then.
+    if ((g.scene.getScene('Match') as MatchScene | null)?.settingUp(fixture)) return;
     g.scene.stop('IndividualChallenge');
     const play = () => {
       g.scene.stop('Grounds');
@@ -643,6 +657,12 @@ async function boot(): Promise<void> {
   // Hand off immediately to an interactive dialog. An ordinary Continue
   // keeps the loader over the empty dock until the first grounds render.
   if (trialOver(getState())) { loading.remove(); openTrialOver(); return; }
+  if (shortRun) {
+    const { startShortRun } = await import('./labs/shortRun/screen');
+    await startShortRun();
+    loading.remove();
+    return;
+  }
   if (getState().sacked) { loading.remove(); return; }
   if (leagueChoiceRequired(getState())) {
     loading.remove();
@@ -702,6 +722,7 @@ async function boot(): Promise<void> {
       const release = holdFirstClubBackdrop();
       try { await showExpansionIntro(); } finally { release(); }
     }
+    await showBigThreeNews(holdFirstClubBackdrop);
     if (stateInstallation() === installation && !getState().sacked && !weekHeld()) startTutorial();
   }
 }
