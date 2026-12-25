@@ -407,7 +407,17 @@ He never leaves without the coach choosing to sell or to take the risk. Not answ
 | `RISK`, `RISK_MIN`, `RISK_MAX` | 0.45, 0.15, 0.85 | The chance he goes after a no, and its limits |
 | `MAX_CUTS` | 4 | Players the bidder may release to fit him |
 
-**Measured.** The before and after test careers are still running; the results go here before this merges.
+**Measured, 25 December 2026.** Sixteen test careers (four ways of spending, four seeds each), ten seasons, Australian clubs, Normal, always moving up. Each was played four times: with no bids, then with a coach who gives every bid the same answer, which no real coach would.
+
+| | No bids | Always match | Always say no | Always sell |
+| --- | --- | --- | --- | --- |
+| Bids over the careers | none | 74 | 74 | 61 |
+| Stars who left | 0 | 0 | 17 (23%, against average odds of 25%) | 61 |
+| Top-league titles | 35 of 105 (33%) | 38 of 101 (38%) | 39 of 105 (37%) | 30 of 105 (29%) |
+| Wins a season in the top league | 9.6 | 9.7 | 9.5 | 9.1 |
+| Coaches sacked | 0 of 16 | 1 of 16 | 0 of 16 | 1 of 16 |
+
+Two of 48 careers with bids ended in the sack against none of 16 without. One of them had matched its only bid and kept the star, so that isn't from losing him. The other sold a star nearly every year. The sample can't rule out a small rise, but it is nothing like the forced sale in the trial (2 of 8). The cap never stopped a match for these test coaches, who run small squads late on, so matching may prove too safe. `RAISE` is the lever.
 
 ### Career completion and score
 

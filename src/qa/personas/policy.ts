@@ -18,6 +18,7 @@ import { chooseEvent, eventAvailable, eventChoiceProblem } from '../../systems/e
 import { setTrainingFocus, spendByFocus, TRAINING_FOCI, weakestStat } from '../../systems/training';
 import { releasePlayer, signPlayer, signingFee } from '../../systems/freeagency';
 import { renewEarly } from '../../systems/contracts';
+import { refusedBid } from '../../systems/starBid';
 import { capRoomFor, contractActionView, salaryDemand } from '../../systems/cap';
 import { attackCoach, ATTACK_SPECIALITIES, hasStaff, hireAttackCoach, hireStaff, razzleCoachOpen } from '../../systems/staff';
 import { capUpgradePrice, STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
@@ -459,6 +460,12 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     if (config.calling === 'ai' && !slip()) callThisWeek = true;
     log.calling = callThisWeek ? 'ai' : 'none';
   }
+  /** A star who knocked back a rival's bid signs only once the season has closed, after the last weekly renewals. */
+  function keepRefusedStar(): void {
+    const s = getState();
+    const kept = config.recruits.renewStars && refusedBid(s)?.player;
+    if (kept) renewEarly(s, kept.id);
+  }
   /** Spend points the week just awarded. The week itself only banks them while spend mode is manual. */
   function spendPoints(): void {
     const focus = getState().training?.focus ?? 'balanced';
@@ -481,5 +488,5 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     const hired = spending.bought.some(b => b.kind === 'staff');
     return structuredClone({ ...spending, cashAfter: getState().money, skipped: spending.skipped.filter(x => !(hired && x.kind === 'staff')) });
   }
-  return { weekly, prepareMatch, spendPoints, takeLog, takeSpending, wantsLiveCalls: () => callThisWeek, decisions };
+  return { weekly, keepRefusedStar, prepareMatch, spendPoints, takeLog, takeSpending, wantsLiveCalls: () => callThisWeek, decisions };
 }
