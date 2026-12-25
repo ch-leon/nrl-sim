@@ -34,7 +34,7 @@ export interface Player {
   /** Squad id or name: the look he wears on screen. */
   key: string;
   /** Squad id (when the sheet came from a real squad) and injury risk 1–100 (2f). */
-  id?: string;
+  id: string | undefined;
   injuryRisk: number;
   /** Hurt in a big hit (2f): slower until he comes off at the next stoppage. */
   hurt: boolean;
@@ -77,11 +77,10 @@ export interface Player {
   /** Tick he last gained the ball. */
   catchTick: number;
   /** Last successful airborne kick reception, for the renderer only. */
-  aerialCatchTick?: number;
+  aerialCatchTick: number | undefined;
   /**
    * His last error, missed goal or sin bin and its tick (#667), for the renderer only: nothing in the sim reads it.
-   * Null until he has one, and set when the player is built: as an optional field added on his first error it gave
-   * the players two shapes, and a headless match took a third longer.
+   * Null until he has one.
    */
   react: { tick: number; kind: 'error' | 'miss' | 'bin' } | null;
   /** Already chose pass-or-carry for this possession (decided once, at engagement). */

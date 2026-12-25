@@ -37,7 +37,7 @@ interface KickReturn {
 
 export abstract class LiveKicks extends LiveErrorAdvantage {
   /** Presentation only, written when the defender actually takes the pass. */
-  protected visualInterception?: InterceptionSnap;
+  protected visualInterception: InterceptionSnap | undefined = undefined;
 
   private kickReturn: KickReturn | null = null;
 
@@ -106,8 +106,8 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
       catchTick: this.tick, untilTick: this.tick + LIVE.centreShoulderTicks };
   }
 
-  protected visualHighCatch: HighCatchSnap | undefined;
-  protected visualSpill: (NonNullable<BallFlightSnap['spill']> & { tick: number }) | undefined;
+  protected visualHighCatch: HighCatchSnap | undefined = undefined;
+  protected visualSpill: (NonNullable<BallFlightSnap['spill']> & { tick: number }) | undefined = undefined;
 
   /** Read the aim during the wind-up, then check the same read at the boot. */
   protected kickLanding(kick: PendingKick): Vec {
@@ -333,7 +333,7 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
         if (pass?.ball === b && r.side === pass.side && r.id === pass.receiverId) {
           this.events.push({kind:'offload-caught',tick:this.tick,side:pass.side,text:'',
             missionPlay:{kind:'offload',skill:'offloadKing',actorId:pass.actorId,receiverId:pass.receiverId}});
-          delete this.lessonPass;
+          this.lessonPass = undefined;
         }
       }
       this.centreCarry = null;
