@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildKit, setKitDesign } from '../../../src/art/match/kit';
+import { MOMENT_ACTIONS } from '../../../src/art/match/moments';
 import { appearanceFor } from '../../../src/art/prototype/player';
 import type { PlayerPicture } from '../../../src/match/view/playerPicture';
 import { drawFrame, frameKey, matchCast, uniform } from '../../../src/labs/art/trial/frame';
@@ -51,7 +52,7 @@ describe('trial frame identity and cache key', () => {
     const key = frameKey(person, picture, 0, 44);
     const changes: Partial<PitchPicture>[] = [
       { who: 'replacement' }, { action: 'pass' }, { frame: 3 }, { strideFrame: 4 },
-      { facing: 'back' }, { left: true }, { possession: false }, { movement: 'brake' },
+      { facing: 'back' }, { possession: false }, { movement: 'brake' },
       { tired: 1 }, { lookUp: 1 }, { teeFlip: true }, { sole: [8, 0] }, { sole: [0, -8] },
     ];
     for (const change of changes) {
@@ -62,6 +63,35 @@ describe('trial frame identity and cache key', () => {
     // Lift is applied by the scene as a transform and does not alter cached pixels.
     expect(frameKey(person, { ...picture, lift: 4 }, 0, 44)).toBe(key);
   });
+
+  it('shares a frame between left and right only where both are drawn the same', () => {
+    const actions: PlayerPicture['action'][] = [
+      'idle', 'run', 'carry', 'pass', 'catch', 'receive', 'call', 'guard', 'wrongFoot', 'fend', 'dummyPass', 'intercept',
+      'ready', 'ptb', 'dummyHalf', 'scrumBind', 'scrumHook', 'tackled', 'tackle', 'down', 'handsOnHead', 'handsOnHips', 'armsFolded',
+      'highReach', 'airCatch', ...MOMENT_ACTIONS,
+    ];
+    const release = { x: 5, y: -20 };
+    let shared = 0;
+    const check = (p: PitchPicture) => {
+      const right = { ...p, left: false }, left = { ...p, left: true };
+      if (frameKey(person, right, 0, 88) !== frameKey(person, left, 0, 88)) return;
+      shared++;
+      const same = Buffer.compare(Buffer.from(drawFrame(person, right, 0, 88).data), Buffer.from(drawFrame(person, left, 0, 88).data));
+      expect(same, JSON.stringify(p)).toBe(0);
+    };
+    for (const action of new Set(actions)) for (const facing of ['front', 'side', 'back'] as const) for (const frame of [0, 2, 4]) {
+      const p: PitchPicture = { who: picture.who, action, frame, strideFrame: frame, facing, left: false, possession: action === 'carry' };
+      check(p);
+      check({ ...p, turn: true });
+      if (action === 'run') check({ ...p, sole: [16, -8], tired: 2 });
+      if (action === 'pass') check({ ...p, release });
+    }
+    expect(shared).toBeGreaterThan(300);
+    const key = (p: Partial<PitchPicture>) => frameKey(person, { ...picture, ...p }, 0, 88);
+    expect(key({ left: true })).toBe(key({ left: false }));
+    expect(key({ facing: 'back', left: true })).not.toBe(key({ facing: 'back', left: false }));
+    expect(key({ release, left: true })).not.toBe(key({ release, left: false }));
+  }, 30_000);
 
   it('keys a person by a short tag that equal identities share and different ones never do', () => {
     const key = frameKey(person, picture, 0, 88);
