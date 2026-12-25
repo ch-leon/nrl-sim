@@ -65,7 +65,7 @@ describe('how a set play ended (#1819)', () => {
 
   it('says nothing about the play when its side scores before it finishes', () => {
     // Matches where the half goes over himself while the inside ball is still on.
-    for (const seed of [36, 54, 161]) {
+    for (const seed of [11, 36, 59]) {
       const sim = new LiveSim({ ...sideSheet('H', { rating: 80, tactics: { attack: 'grind' } }), plays: ['inside-ball'] }, sideSheet('A', { rating: 45 }), seed);
       let quiet = 0;
       let before = 0;
