@@ -72,7 +72,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Lists stay where you left them.** On iPhones, adding a stat point sent the Spend points list back to the top. It now stays on the row you're on, and so do Undo and Auto-spend rest. Squad, Recruit, Contracts, Kit bag and the Lineup bench had the same jump when they redrew.
+- **Lists stay where you left them.** On some iPhones, adding a stat point sent the Spend points list back to the top. It now stays on the row you're on, and so do Undo and Auto-spend rest. Squad, Recruit, Contracts, Kit bag and the Lineup bench had the same jump when they redrew.
 - **Mick has a word each week.** In Management careers the weekly payout now ends with one line from Mick and a button that takes you there: a starter who can't play, a game plan that suits the next opponent, a drill you can pay for, stat points going begging, a sponsor ready to talk, or a full tin. The urgent ones come first and the rest take turns. [Club dock](../specs/club-dock.md#micks-weekly-line)
 - **Game plan shows what suits this opponent.** Each attack and defence is marked ▲ Good or ▼ Risky against the plan the next club will run. The advice was already in the next-match preview; now it's where you choose. No match rules changed.
 - **Two wrong messages fixed.** The opening no longer tells you to cover weekly bills that don't exist, and a sponsor who wants a sit-down before you have a Sponsor Board now says you need one.

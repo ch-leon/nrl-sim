@@ -601,8 +601,9 @@ function syncMore(box: HTMLElement): void {
 }
 
 /**
- * Redraw what `box` holds and leave it scrolled where it was. Safari sends a scrolling list back to
- * its top when its rows are replaced; Chrome does not, so only a WebKit check catches a missing one.
+ * Redraw what `box` holds and leave it scrolled where it was. Safari 26.0 sends a scrolling list back
+ * to its top when its rows are replaced. Chrome and WebKit 27.2, which CI runs, do not, so a missing
+ * one shows only in an older WebKit or a test that copies the reset.
  */
 export function keepScroll(box: Pick<HTMLElement, 'scrollTop'>, redraw: () => void): void {
   const top = box.scrollTop;

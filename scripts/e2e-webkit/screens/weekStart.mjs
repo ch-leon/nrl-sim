@@ -254,8 +254,8 @@ export async function runWeekStart(browser) {
           for (const p of s.squad) { p.unspentPoints = 2; for (const k in p.ceilings) p.ceilings[k] = p.stats[k] + 4; }
         });
         await page.locator('.nrl-spend [data-back]').tap();
-        // Safari sends a list back to its top when its rows are replaced: each way of spending must
-        // leave the coach on the row he was on. A new mark each time, so nothing passes by luck.
+        // Each way of spending must leave the coach on the row he was on. Safari 26.0 sent the list to its
+        // top; the newer WebKit CI runs does not, so spendPoints.test.ts copies that reset too.
         await page.getByRole('button', { name: /^Spend stat points/ }).tap();
         const list = page.locator('.nrl-spend-list');
         const place = () => list.evaluate(node => node.scrollTop);
