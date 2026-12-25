@@ -2,7 +2,8 @@
 // On screen). Its sections sit under the event list on SEASON ▸ Events (#1377, the
 // `events` mode below); on its own, keyed 'missions', it is a shortcut's. Select an offer to see its
 // terms and send someone from the bar. The other column keeps who is away and when
-// he is back, Call home, the camp and contests, future offers and recent receipts.
+// he is back, Call home, the camp and contests, and recent receipts. How
+// jobs turn up is in the Guide (Squad ▸ Missions), not here.
 // Sending one is offer → player → the ask (the Bush Bus only) →
 // confirm. Nothing on this screen works a number out: the confirm shows the preview
 // captureMissionPreview took and hands it to confirmMission, and CALL HOME does the same
@@ -12,9 +13,9 @@
 import { bus } from '../../core/events';
 import { getState, stateInstallation, type GameState, type MissionOut, type MissionReceipt, type Player } from '../../core/state';
 import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../../data/individualChallengeRules';
-import { MISSION_FIRST_WEEK, MISSION_IDS, MISSION_OFFER_RULES, missionCost, MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
-import { CLUB_CURRENCIES, CURRENCY_LABEL, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
-import { LUNCH_SPONSOR_IDS, SPONSORS } from '../../data/sponsors';
+import { MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
+import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
+import { SPONSORS } from '../../data/sponsors';
 import { gearDef, type GearId } from '../../data/gear';
 import { playerStars, starsForOverall, type PositionGroup } from '../../data/player';
 import { clubLoopOn } from '../../systems/clubLoop';
@@ -76,14 +77,12 @@ export interface OfferView {
 
 export interface EventRowView { id: ChallengeEditionId | 'skills-camp'; name: string; detail: string }
 const CAMP_AND_CONTEST_IDS = new Set<string>(['skills-camp', ...Object.keys(CHALLENGE_EDITIONS)]);
-export interface MoreView { missionId: MissionId; name: string; how: string; terms: string; needs: string | null; missing: boolean }
 interface ReceiptView { text: string; gearId: GearId | null }
 
 export interface MissionsView {
   away: AwayView | null;
   offers: OfferView[];
   events: EventRowView[];
-  more: MoreView[];
   receipts: ReceiptView[];
 }
 
@@ -170,15 +169,6 @@ function receiptView(state: GameState, r: MissionReceipt): ReceiptView {
   return { text, gearId };
 }
 
-/** How each mission turns up (MISSION_OFFER_RULES, and #996's long-injury trigger). */
-const HOW: Readonly<Record<MissionId, string>> = {
-  roundabout: 'Turns up now and then.',
-  bushBus: 'Turns up now and then, or when someone’s out for three weeks or more.',
-  longLunch: `From Week ${MISSION_FIRST_WEEK}, ${LUNCH_SPONSOR_IDS.map(id => SPONSORS[id].name).join(', ')} can each ask once. Get their bar at least half full with 2 or more steps to go and keep a sign space free. There are at least ${MISSION_OFFER_RULES.longLunch.gapWeeks} weeks between lunch offers.`,
-  showAndTell: `Can turn up the week after an outreach day, from Week ${MISSION_FIRST_WEEK}.`,
-  kevSession: `Turns up now and then from Week ${MISSION_FIRST_WEEK}, until the club has the boots it hands out.`,
-};
-
 /** The last few receipts shown. */
 export const RECEIPTS_SHOWN = 5;
 
@@ -200,28 +190,12 @@ function buildMissionsView(state: GameState, held: string | undefined, includeEv
       why: block ? missionBlockText(block) : held ?? null, lastChance: left === 1,
     };
   });
-  const m = state.clubLoop.missions;
-  const busy = new Set<MissionId>([...m.offers.map(o => o.missionId), ...(m.out ? [m.out.missionId] : [])]);
-  const more = MISSION_IDS.filter(id => !busy.has(id)).map((id): MoreView => {
-    const mission = MISSIONS[id];
-    const price = priceOf(missionCost(id));
-    // A lunch costs what one sit-down with its sponsor does, so the catalogue has no one price for it.
-    const terms = mission.reward.kind === 'sponsorProgress'
-      ? `Your best player, ${weeksText(mission.weeks)} away · the Snags of one sit-down · ${stepsText(mission.reward.steps)} of that sponsor’s bar`
-      : `${weeksText(mission.weeks)} away · ${price ? `${price.amount} ${CURRENCY_LABEL[price.currency]}` : 'free'} · ${mission.reward.kind === 'cash' ? fmtMoney(mission.reward.amount)
-        : mission.reward.kind === 'supporters' ? `+${fmtSupporters(mission.reward.amount)} supporters`
-          : mission.reward.kind === 'gear' ? gearDef(mission.reward.gearId).name : 'a recruit'}`;
-    const missing = !!mission.building && !state.facilities.some(f => f.defId === mission.building);
-    return { missionId: id, name: mission.name, how: HOW[id], terms,
-      needs: mission.building ? `${missing ? 'Needs a' : 'In place:'} ${FACILITY_CATALOG[mission.building].name}.` : null,
-      missing };
-  });
   // SEASON ▸ Events already renders these opportunities in its own list above Missions.
   const events = includeEvents ? eventOpportunities(state)
     .filter((e): e is EventOpportunity & { id: EventRowView['id'] } => CAMP_AND_CONTEST_IDS.has(e.id))
     .map(e => ({ id: e.id, name: e.name, detail: e.detail })) : [];
-  return { away: awayView(state), offers, events, more,
-    receipts: m.log.slice(-RECEIPTS_SHOWN).reverse().map(r => receiptView(state, r)) };
+  return { away: awayView(state), offers, events,
+    receipts: state.clubLoop.missions.log.slice(-RECEIPTS_SHOWN).reverse().map(r => receiptView(state, r)) };
 }
 
 /** The Bush Bus's recruit as the confirm says it: "A forward, about ★★★½, give or take · 21 or under". Never who. */
@@ -462,10 +436,6 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
         : empty('Nobody’s away. The whole squad’s home eating the oranges.')),
       offerLine,
       ...(events ? [] : [section('Camp and contests', 'data-missions-events', ...(view.events.length ? view.events.map(eventRow) : [empty('Nothing on the calendar this season.')]))]),
-      section('Could turn up', 'data-missions-more', ...(view.more.length ? view.more.map(m => el('div', { class: 'nrl-missions-row nrl-missions-more', attrs: { 'data-missions-more-row': m.missionId } },
-        el('span', { class: 'nrl-missions-who' }, el('span', { class: 'nrl-missions-name', text: m.name }),
-          el('span', { class: 'nrl-missions-line', text: `${m.how} ${m.terms}.` }),
-          ...(m.needs ? [el('span', { class: `nrl-missions-line${m.missing ? ' nrl-missions-needs' : ''}`, text: m.needs, attrs: m.missing ? { 'data-mission-needs': '' } : {} })] : [])))) : [empty('Every job’s on offer or out.')])),
       section('Receipts', 'data-missions-receipts', ...(view.receipts.length ? view.receipts.map(receiptRow)
         : [empty('Nobody’s been anywhere yet.')])));
     lastPaint = { state: s, installation, held, pending };
@@ -657,7 +627,6 @@ export const MISSIONS_CSS = `
 .nrl-missions-name { font-family: var(--nrl-f-label); font-weight: 700; font-size: 0.875rem; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.15; overflow-wrap: anywhere; min-width: 0; }
 .nrl-missions-line { margin: 0; font-size: 0.75rem; line-height: 1.3; color: var(--nrl-text-2); overflow-wrap: anywhere; }
 .nrl-missions-offer-line { font-style: italic; padding: 0 4px; }
-.nrl-missions-needs { color: var(--nrl-neg); }
 .nrl-missions-call, .nrl-missions-row > .nrl-btn { flex: 0 0 auto; }
 .nrl-missions-empty { margin: 0; padding: 4px; font-size: 0.75rem; color: var(--nrl-text-2); }
 .nrl-missions-receipt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 10px; font-size: 0.75rem; line-height: 1.3; color: var(--nrl-text-2); border-radius: 8px; background: var(--nrl-panel); overflow-wrap: anywhere; }

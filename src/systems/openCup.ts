@@ -146,6 +146,10 @@ export function openCupByes(instance: CompetitionInstance): string[] {
  * retain their own definition and future progression owners. */
 export const isOpenCupInstance = (instance: CompetitionInstance): boolean => isOpenCupDefinitionId(instance.definition.id);
 
+/** The club has lost a tie, forfeits included, so its cup is over even while the other clubs play on. */
+export const knockedOutOfCup = (cup: CompetitionInstance, clubId: string): boolean =>
+  cup.fixtures.some(f => !!f.result && (f.homeId === clubId || f.awayId === clubId) && f.result.winnerId !== clubId);
+
 /** Apply only after the match's bounded golden point. This never changes scores or state. */
 export function openCupResult(instance: CompetitionInstance, fixtureId: string,
   score: { homeScore: number; awayScore: number }, forfeit = false): CompetitionResult {

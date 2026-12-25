@@ -16,6 +16,7 @@ import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { captureOpenCupEntryPreview, confirmOpenCupChoice, confirmOpenCupWithdrawal } from '../../src/systems/openCupEntryCommit';
 import { competitionHonours } from '../../src/systems/competitionRewards';
+import { eventOpportunities } from '../../src/systems/eventOpportunities';
 import { openCupByes } from '../../src/systems/openCup';
 import { createOpenCupOffer } from '../../src/systems/openCupEntry';
 import { captureGearPreview, confirmGear } from '../../src/systems/gearCommit';
@@ -398,12 +399,23 @@ it('forfeits a real round-one tie on the request date and reloads the zero-value
   ]);
 }, 20000);
 
+it('keeps the cup in SEASON ▸ Events after a win, with the club still in it', async () => {
+  await start('au', firstTieSeed(), 'enter');
+  until(7);
+  expect(play('win')).toBeDefined();
+  expect(cup().status).toBe('active');
+  expect(eventOpportunities(getState())).toContainEqual(expect.objectContaining({ id: 'open-cup', status: 'registered' }));
+}, 20000);
+
 it('refuses withdrawal after a played elimination while the other clubs continue', async () => {
   await start('au', firstTieSeed(), 'enter');
   until(7);
+  expect(eventOpportunities(getState()).some(e => e.id === 'open-cup')).toBe(true);
   expect(play('loss')).toBeDefined();
   expect(cup().status).toBe('active');
   expect(cup().fixtures.find(f => f.homeId === 'player' || f.awayId === 'player')!.result!.winnerId).not.toBe('player');
+  // Knocked out: off SEASON ▸ Events, and with it SEASON's dot.
+  expect(eventOpportunities(getState()).some(e => e.id === 'open-cup')).toBe(false);
   const source = bytes.get(slotKey(1));
   expect(offer().canWithdraw).toBe(false);
   expect(confirmOpenCupWithdrawal(offer())).toMatchObject({ ok: false, reason: 'unavailable' });

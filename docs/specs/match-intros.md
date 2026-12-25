@@ -59,6 +59,10 @@ tunnel on halfway (`runOn.ts`, a pure function of the snapshot and the time), th
 half `armRunOn` waits for the break to finish and holds its first tick; the coach's kick-off choice and the Plan chip
 wait too. `tests/match/view/runOn.test.ts` plays a match with and without it and compares every event.
 
+Whoever takes the kick-off runs out with the ball tucked under his arm: the club game's painter has no plain run
+with a ball in hand, and one man it can't draw puts all 18 in the older figures. `tests/labs/trial/breaks.test.ts`
+checks the run-outs, the walk-offs and a held-up pile are all drawn with the current players.
+
 With reduced motion, or where a canvas can't be had, the same words come up as still cards on the same beats, and the
 players fade in on their spots. A screen reader gets those cards either way.
 

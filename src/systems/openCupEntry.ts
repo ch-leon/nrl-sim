@@ -5,7 +5,7 @@ import { validateCompetitions, type CompetitionCareerState } from '../data/compe
 import { canonicalLeagueJson } from '../data/leagueCareer';
 import { cupDefinition, offerIdentity, type CupChoice, type OpenCupOffer } from '../data/openCupEntry';
 import { leagueCareerStateProblem } from './leagueEntryValidation';
-import { drawOpenCup, isOpenCupInstance } from './openCup';
+import { drawOpenCup, isOpenCupInstance, knockedOutOfCup } from './openCup';
 import { expireImpossibleSponsorDeal } from './sponsorDeals';
 import { finaliseCalendarFixture, fixtureBridge } from './competitionCalendar';
 
@@ -94,7 +94,7 @@ export function previewOpenCupEntry(state: GameState): OpenCupEntryPreviewResult
     !o.withdrawal &&
     !!cup &&
     ['scheduled', 'active'].includes(cup.status) &&
-    !cup.fixtures.some(f => f.result && (f.homeId === state.clubId || f.awayId === state.clubId) && f.result.winnerId !== state.clubId);
+    !knockedOutOfCup(cup, state.clubId);
   const { draw: _provenance, ...terms } = structuredClone(o);
   return {
     ok: true,

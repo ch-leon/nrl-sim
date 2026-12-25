@@ -26,7 +26,7 @@ it.each(['home', 'away'] as const)('uses the live keys without any %s player ide
 });
 
 it('allows comparison of a single scrum without changing the seed and never repeats the joke', () => {
-  const trial = new CallerCGeneral(8, 9);
+  const trial = new CallerCGeneral(8, 2.5);
   expect(trial.choose(scrum, early, undefined, 'straight')).toBeUndefined();
   const cheeky = trial.choose(scrum, early, undefined, 'cheeky');
   expect(callerRoutine(scrum, cheeky)).toBe('scrum-joke');
@@ -37,7 +37,7 @@ it('allows comparison of a single scrum without changing the seed and never repe
 });
 
 it('shares the half allowance with the coach, but never spends it on a milestone', () => {
-  const trial = new CallerCGeneral(4, 9);
+  const trial = new CallerCGeneral(4, 2.5);
   const milestone = { milestone: 'hat' } as const;
   expect(trial.choose('try', early, milestone)).toBe(milestone);
   expect(trial.choose('try', early, paid)).toEqual(paid);
@@ -48,7 +48,7 @@ it('shares the half allowance with the coach, but never spends it on a milestone
 
 it('uses seed and tick, rebuilding the same decisions on a silent seek', () => {
   const select = (seed: number, tick: number) => {
-    const trial = new CallerCGeneral(seed, 9);
+    const trial = new CallerCGeneral(seed, 2.5);
     return [trial.choose(scrum, { ...early, tick }), trial.choose('try', early, paid)];
   };
   const samples = Array.from({ length: 40 }, (_, i) => select(i, 10));
@@ -62,7 +62,7 @@ it('stays straight with four minutes left and six in it, in golden point and at 
   const interrupted = ['injury', 'penalty', 'sin-bin', 'scuffle', 'coach-call'].map(kind =>
     frame(1, .5, 0, [{ tick: 200, kind, text: '' }]));
   for (const picture of [frame(1, 1, 6), frame(2, 4, 0), frame(3, 5, 9), ...interrupted]) {
-    const trial = new CallerCGeneral(8, 9);
+    const trial = new CallerCGeneral(8, 2.5);
     expect(trial.choose(scrum, picture, undefined, 'cheeky')).toBeUndefined();
     expect(trial.choose('try', picture, paid)).toBeUndefined();
     expect(trial.choose(scrum, early, undefined, 'cheeky')).toEqual({ scrumJoke: true });
