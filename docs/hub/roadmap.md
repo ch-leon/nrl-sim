@@ -227,6 +227,8 @@ live gameplay change; work still open below has not shipped.
 
 ## Later
 
+**Rugby union, Aussie rules and gridiron (parked until rugby league has launched).** Leon chose the formats on 25 December 2026 and asked for a plan only. Each is a fork, in that order, with its match built and signed off in a lab before its club. [Plan](../plans/2026-12-three-sport-forks.md) · [Union](../specs/union-live-match.md) · [Aussie rules](../specs/aussie-rules-live-match.md) · [Gridiron](../specs/gridiron-live-match.md) · [#1903](https://github.com/ch-leon/nrl-sim/issues/1903)
+
 Open backlog checked on 7 Nov 2026; these are not newly scheduled:
 
 - Similar kits are hard to tell apart ([issue #340](https://github.com/ch-leon/nrl-sim/issues/340))
