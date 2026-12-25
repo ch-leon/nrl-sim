@@ -53,7 +53,7 @@ export async function loadMiniMission(open: (module: typeof import('./screens/mi
   try {
     module = await import('./screens/miniMission');
   } catch {
-    if (current()) bus.emit('ui:notify', { text:'Couldn’t load mini missions. Check your connection and try again.', kind:'danger' });
+    if (current()) bus.emit('ui:notify', { text:'Couldn’t load your goals. Check your connection and try again.', kind:'danger' });
   } finally {
     offScreen();
     offDialog();
@@ -97,7 +97,7 @@ export function miniMissionTime(v: MiniMissionView) {
 
 export function miniMissionForecast(v: MiniMissionView) {
   if (v.blocked) return `Paused · ${v.blocked}`;
-  if (v.irreversible) return `Play now and the mission ends at ${miniMissionCount(v)}.`;
+  if (v.irreversible) return `Play now and the goal ends at ${miniMissionCount(v)}.`;
   if (v.spendsSpare) return `Stays at ${miniMissionCount(v)} · Uses the last spare ${v.unit === 'league' ? 'game' : 'week'}`;
   if (v.subject?.fitByKickoff) return `Projected ${miniMissionCount(v,v.projected)} · Fit by kickoff`;
   return `Projected ${miniMissionCount(v,v.projected)} after ${v.unit === 'league' ? 'the game' : v.unit}`;
@@ -212,7 +212,7 @@ export function miniMissionLink(run: MiniMissionProgress, label: string, attr: s
 
 export function miniMissionHistory(s: GameState, from: MiniMissionOrigin): HTMLElement[] {
   const latest = s.miniMissions?.results[0];
-  return latest && !miniMissionPending() ? [miniMissionLink(latest, 'Mini mission log', 'data-mini-history', from)] : [];
+  return latest && !miniMissionPending() ? [miniMissionLink(latest, 'Goal log', 'data-mini-history', from)] : [];
 }
 
 export function miniMissionRows(s: GameState, from: MiniMissionOrigin): HTMLElement[] {
@@ -255,7 +255,7 @@ export function curfewOmissionButton(v: MiniMissionView) {
 export function markMiniMission(node: HTMLElement, id: string, v: MiniMissionView | null, pickingCover = false) {
   if (!v || (pickingCover ? v.cover?.id !== id : !v.people.some(p => p.id === id && p.relevant))) return;
   node.setAttribute('data-mini-marker', id);
-  node.setAttribute('aria-label', `${node.getAttribute('aria-label') ?? node.textContent}. Mini mission · ${v.title}`);
+  node.setAttribute('aria-label', `${node.getAttribute('aria-label') ?? node.textContent}. Goal · ${v.title}`);
 }
 
 export function miniMissionComparison(v: MiniMissionView, from?: MiniMissionOrigin) {

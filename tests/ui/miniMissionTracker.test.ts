@@ -288,7 +288,7 @@ describe('mini mission on the grounds', () => {
     playSlot();
     expect(getState().miniMissions.active?.used).toBe(1);
     expect(home()?.words()).toContain('3 games left');
-    expect(q('[data-hud="next"]')?.textContent).toContain('Mission ends');
+    expect(q('[data-hud="next"]')?.textContent).toContain('Goal ends');
     playSlot();
     const result = reload().miniMissions.results[0];
     expect(result).toMatchObject({phase:'ended', reviewed:false, won:0, used:2});

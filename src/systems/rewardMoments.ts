@@ -17,6 +17,7 @@ import { clubLoopOn, milestonesNewlyReached } from './clubLoop';
 import { CHALLENGE_GEAR } from './individualChallenges';
 import { fixtureMatchBase } from './matchIncome';
 import { curfewLabels } from './miniMissions/curfew';
+import { miniMissionReason } from './miniMissions/progress';
 import { TWIN_BOOST, twinBond } from './miniMissions/twinBond';
 import { programmeReward } from './miniMissions/television';
 import { missionGearBrought, missionReturnText } from './missions';
@@ -209,8 +210,8 @@ function miniMoment(after: GameState, run: MiniMissionResult): RewardMoment {
   const [aired, ...paid] = run.reason.split(' · ');
   const programme = run.terms.kind === 'tvFeature'
     ? programmePrizes(complete ? paid.join(' · ') : programmeReward(after.reputation).text) : undefined;
-  return { id: `mini:${run.terms.runKey}`, outcome: complete ? 'won' : 'missed', kicker: `Mini mission · ${title}`,
-    title: complete ? 'Mini mission complete!' : 'Mini mission over', why: programme && complete ? `${aired}.` : run.reason,
+  return { id: `mini:${run.terms.runKey}`, outcome: complete ? 'won' : 'missed', kicker: `Goal · ${title}`,
+    title: complete ? 'Goal reached!' : 'Goal missed', why: programme && complete ? `${aired}.` : miniMissionReason(run.reason),
     prizes: programme ?? (!complete || miniGranted(after, run) ? miniPrize(run.terms) : []) };
 }
 

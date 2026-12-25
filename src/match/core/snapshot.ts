@@ -101,6 +101,9 @@ export interface PlayerSnap {
   /** Unit heading x component: faces screen-left or -right from this. */
   headX: number;
   headY?: number;
+  /** The heading eased for the picture (look.ts), so he doesn't twitch on the spot. Presentation only; the view faces him along it when it is there. */
+  lookX?: number;
+  lookY?: number;
   /** Ground speed m/s. */
   speed: number;
   /** Metres run so far (#630): the view takes the stride from it, so feet advance with distance. Presentation only; the sim never reads it back. */
@@ -163,7 +166,7 @@ export interface BallFlightSnap {
   spill?: { player: ContactPlayer; x: number; y: number; headX: number; headY: number; contested: boolean };
   receiver?: ContactPlayer;
   /** Written only for an actual pass launch, never used by match decisions. */
-  source?: { player: ContactPlayer; headX: number; headY: number; speed: number; odometer: number; legs: number; blown: boolean };
+  source?: { player: ContactPlayer; headX: number; headY: number; lookX?: number; lookY?: number; speed: number; odometer: number; legs: number; blown: boolean };
 }
 
 export interface BallSnap {
@@ -180,6 +183,9 @@ export interface BallSnap {
 export const BOMB_PLANT_TICKS = 4;
 export const BOMB_TAKEOFF_LEAD = 3;
 export const BOMB_RECOVERY_TICKS = 5;
+
+/** What a view reads a man's facing from: his eased look, or the plain heading. */
+export type HeadingSnap = Pick<PlayerSnap, 'headX' | 'headY' | 'lookX' | 'lookY'>;
 
 export type PlantedPlayer = ContactPlayer & {
   x: number; y: number;

@@ -5,11 +5,17 @@ import { MINI_MISSIONS, type MiniMissionLogEntry, type MiniMissionResult, type M
 export interface MiniMissionFact extends MiniMissionLogEntry { unit: MiniMissionUnit }
 type Progress = MiniMissionRun | MiniMissionResult;
 
-/** Saved endings that the player reads back at his renewal (promises.ts). */
+/** Saved endings that the player reads back at his renewal (promises.ts). Careers hold this text and
+ *  it is compared later, so it stays as it is; miniMissionReason gives the words shown. */
 export const COACH_ENDED = 'The coach ended the mission.';
 /** He was already out for too long, so ending it broke nothing. */
 export const COACH_ENDED_ABSENT = 'The coach ended the mission. An enforced absence had left too few chances.';
 export const MISSED_START = 'A missed start left too few games this season.';
+
+/** A saved ending in the words on screen: a mini mission is a goal inside a decision there. */
+export function miniMissionReason(reason: string): string {
+  return reason.replace('The coach ended the mission.', 'You ended the goal.');
+}
 
 export function endMiniMission(run: Progress, closedAt: number, reason: string): MiniMissionResult {
   if (run.phase !== 'active') return run;

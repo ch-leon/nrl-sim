@@ -255,7 +255,7 @@ export function openInboxScreen(inbox: NewsInbox = newsInbox): HTMLElement {
         if (item.screen) row.append(button('Contracts', () => bus.emit('ui:openScreen', { id: item.screen! })));
         if (item.miniMissionKey && item.miniMissionInstallation === stateInstallation()) {
           const run = findMiniMission(getState(), item.miniMissionKey);
-          if (run) row.append(miniMissionLink(run, 'View mini mission', 'data-mini-news', {label:'Inbox', back:() => openInboxScreen(inbox)}));
+          if (run) row.append(miniMissionLink(run, 'See the goal', 'data-mini-news', {label:'Inbox', back:() => openInboxScreen(inbox)}));
         }
         const offer = missionForNews(item);
         if (offer) {

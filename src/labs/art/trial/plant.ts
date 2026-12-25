@@ -2,8 +2,8 @@ import { FOOT } from '../../../art/prototype/player';
 import { TICK_S } from '../../../match/core/engine';
 import { toFieldPt } from '../../../match/core/field';
 import type { Vec } from '../../../match/core/vec';
-import type { PlayerSnap } from '../../../match/core/snapshot';
-import { FACING_BAND, screenHeading } from '../../../match/view/screenFacing';
+import type { HeadingSnap, PlayerSnap } from '../../../match/core/snapshot';
+import { FACING_BAND, screenLook } from '../../../match/view/screenFacing';
 import { movementStride } from '../../../match/view/playerMotion';
 import { STRIDE_METRES } from '../../../match/view/playerPicture';
 import type { CarryPose } from '../chibi/carry';
@@ -56,9 +56,9 @@ export function plant(player: PlayerSnap, p: PitchPicture, tick: number, ground:
  * touch should not flash a face for a tick while still running upfield.
  * Mirroring the pitch changes x only. Keep the original left/right flip.
  */
-export function travelView(p: PitchPicture, heading: Pick<PlayerSnap, 'headX' | 'headY'>): PitchPicture {
+export function travelView(p: PitchPicture, heading: HeadingSnap): PitchPicture {
   if (p.facing !== 'side' || (p.action !== 'carry' && p.action !== 'run' && p.action !== 'idle')) return p;
-  const { y } = screenHeading(heading.headX, heading.headY ?? 0);
+  const { y } = screenLook(heading);
   return Math.abs(y) > FACING_BAND ? { ...p, facing: y < 0 ? 'back' : 'front' } : p;
 }
 

@@ -160,6 +160,19 @@ describe('the outcome he remembers', () => {
 });
 
 describe('what stays on file', () => {
+  it('shows a goal the coach called off in today\'s words, and keeps the saved ones', async () => {
+    await draw();
+    accept();
+    const quote = captureMiniMissionAbandon(getState().miniMissions.active!.terms.runKey);
+    if (!quote.ok) throw Error(quote.message);
+    expect(confirmMiniMission(quote.preview).ok).toBe(true);
+    const s = reload();
+    const [last] = s.miniMissions.results;
+    // Older careers hold this line, and the promise and its week are read from it.
+    expect(last!.reason).toBe('The coach ended the mission.');
+    expect(miniMissionView(s,last!).outcome).toBe('You ended the goal.');
+    expect(promise(s)?.outcome).toBe('broken');
+  });
   it.each([['kept',ezra],['broken',cash]] as const)('carries a %s promise through reloads and into next season', async (outcome, starter) => {
     await draw();
     accept();

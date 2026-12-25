@@ -8,7 +8,7 @@ import { TRAITS } from '../../data/traits';
 import { effectiveRating, LINEUP_SLOTS, playerFit, spotOf, type Spot } from '../lineup';
 import { regularMiniMissionGames, slotName } from './facts';
 import { miniMissionRoster } from './participants';
-import { miniMissionClosedWeek, miniMissionSeasonStart } from './progress';
+import { miniMissionClosedWeek, miniMissionReason, miniMissionSeasonStart } from './progress';
 import { miniMissionBenchSwap, miniMissionSelectionView, type MiniMissionSelection } from './selection';
 import type { MiniMissionDate } from './settle';
 import { xpText } from '../training';
@@ -194,7 +194,7 @@ export function miniMissionView(s: GameState, run: MiniMissionProgress,
   const participants = run.phase === 'active' ? currentMiniMissionPeople(s,t) : t.people;
   const plan: Instruction = run.phase === 'active' ? instruction(s,run,selection!,participants)
     : choice ? { action:choice.kind, next:choice.kind === 'junior' ? 'Choose a junior' : 'Choose a trait before advancing' }
-    : { next:run.reason };
+    : { next:miniMissionReason(run.reason) };
   const {people, subject, comparison, occupantId} = selections(s, participants, plan, selection);
   const status = run.phase === 'complete' ? 'Complete' : run.phase === 'ended' ? 'Ended' : selection?.blocked ? 'Paused'
     : selection?.final ? 'Final chance' : selection && selection.projected > earned ? 'Ready' : 'Needs a change';
@@ -217,7 +217,7 @@ export function miniMissionView(s: GameState, run: MiniMissionProgress,
     lostValue:selection?.irreversible && t.kind !== 'missedCurfew' ? reward : undefined,
     projected:selection?.projected ?? earned, blocked:selection?.blocked ?? null, absent:!!selection?.absent, irreversible:!!selection?.irreversible,
     spendsSpare:!!selection?.spendsSpare, next:selection?.blocked ?? plan.next, instruction:plan.next, checks:plan.checks,
-    action:plan.action, spot, cover:plan.cover, log:entries, last:entries[entries.length - 1], outcome:run.phase === 'active' ? undefined : run.reason,
+    action:plan.action, spot, cover:plan.cover, log:entries, last:entries[entries.length - 1], outcome:run.phase === 'active' ? undefined : miniMissionReason(run.reason),
     closedWeek:run.phase === 'active' ? undefined : miniMissionClosedWeek(run,start),
   };
 }
