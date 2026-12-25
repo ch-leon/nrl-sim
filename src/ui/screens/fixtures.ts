@@ -1104,9 +1104,9 @@ button.nrl-fixture-row:focus-visible { outline: 2px solid var(--nrl-accent); out
   .nrl-league-chips { max-width: 100%; gap: 4px; }
   .nrl-league-chip { gap: 4px; padding: 0 8px; }
 }
-/* A notch's insets leave an 844px phone no more than a small one: the form column gives its
-   room to the names (sooner at a larger Text size, so in rem), and the preview has both sides' form. */
-@container league (max-width: 37.5rem) {
+/* A notch's insets leave an 844px phone no more than a small one: the form column (px at every text
+   size) gives its room to the names, and the preview has both sides' form. */
+@container league (max-width: 600px) {
   .nrl-ladder-col-form, .nrl-ladder-table .nrl-ladder-form { display: none; }
 }
 /* The line over a match says its week, so on a narrow sheet the row's own W14 gives its room to the opponent. */
@@ -1116,7 +1116,6 @@ button.nrl-fixture-row:focus-visible { outline: 2px solid var(--nrl-accent); out
 }
 /* 568px at Larger: the points difference goes too, or a club was "★…". */
 @container league (max-width: 24rem) {
-  .nrl-screen.nrl-league { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 8px; }
   .nrl-ladder-col-diff, .nrl-ladder-table .nrl-ladder-diff, .nrl-ladder-table .nrl-ladder-diff-head { display: none; }
   .nrl-ladder-table .nrl-ladder-col-n { width: 24px; }
 }
