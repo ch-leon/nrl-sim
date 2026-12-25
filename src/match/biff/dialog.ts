@@ -221,6 +221,7 @@ export function showBiff(opts: Options): BiffHandle {
     if (closed || mode === 'ending' || mode === 'result') return;
     resetInput();
     setMode('ending');
+    renderHUD();
     sound('whistle');
     get('verdict').textContent = {win:'You win!', loss:'You lose!', draw:'Draw!'}[fight.result!];
     const save = () => {

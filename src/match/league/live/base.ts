@@ -4,6 +4,7 @@ import { makeRng, type Rng } from '../../../utils/rng';
 import type { TeamSheet } from '../../../sim/events';
 import { FIELD_LENGTH, FIELD_WIDTH, MID_X, MID_Y, clampToGround, inGoal } from '../../core/field';
 import { makeBody, maxSpeedFor } from '../../core/body';
+import { makeLook } from '../../core/look';
 import { flightAt, type BallState } from '../../core/ball';
 import type { InterchangeExit, Side, SimEvent } from '../../core/snapshot';
 import type { Vec } from '../../core/vec';
@@ -508,6 +509,7 @@ export abstract class LiveBase {
         gassed: energy < FATIGUE.spentAt,
         body: makeBody(absent ? { x: MID_X + (slot - 4) * 2, y: slot % 2 === 0 ? 1 : FIELD_WIDTH - 1 } : { x: MID_X, y: MID_Y }, maxSpeedFor(stats.speed), { x: this.dirOf(side), y: 0 }),
         odometer: 0,
+        look: makeLook({ x: MID_X, y: MID_Y }, { x: this.dirOf(side), y: 0 }),
         react: null, // set at build so every player has one shape: added later it slowed the whole sim by a third
         pose: 'idle',
         poseUntil: 0,

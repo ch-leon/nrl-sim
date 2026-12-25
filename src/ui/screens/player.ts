@@ -409,7 +409,7 @@ export const PLAYER_CSS = `
 .nrl-player > * { flex: 0 0 auto; min-width: 0; }
 .nrl-player-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .nrl-player-head .nrl-back { flex: 0 0 auto; }
-.nrl-player-portrait { flex: 0 0 auto; width: 64px; height: auto; border-radius: 8px; background: var(--nrl-raised); image-rendering: pixelated; }
+.nrl-player-portrait { flex: 0 0 auto; width: 64px; height: auto; border-radius: 8px; background: var(--nrl-raised); image-rendering: auto; }
 .nrl-player-id { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .nrl-player-name { font-family: var(--nrl-f-display); font-size: 1.375rem; line-height: 1; letter-spacing: -0.02em; text-transform: uppercase; overflow-wrap: anywhere; }
 .nrl-player-meta { font-size: 0.75rem; color: var(--nrl-muted); }

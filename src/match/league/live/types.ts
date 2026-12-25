@@ -5,6 +5,7 @@ import type { ControlInput } from '../controls';
 import type { RosterEntry, TeamSheet } from '../../../sim/events';
 import type { Position } from '../../../core/state';
 import type { Body } from '../../core/body';
+import type { Look } from '../../core/look';
 import type { ContactPlayer, Side, StepSnap, MissSnap, FallSnap } from '../../core/snapshot';
 import type { Vec } from '../../core/vec';
 import { AVERAGE, type ContestStats } from '../contest';
@@ -50,6 +51,8 @@ export interface Player {
   body: Body;
   /** Metres run under his own steering since kick-off: presentation only (#630), the view's stride; nothing in the sim reads it. */
   odometer: number;
+  /** The heading eased for the picture: presentation only (look.ts); nothing in the sim reads it. */
+  look: Look;
   pose: string;
   /** Hold `pose` until then (overrides run/idle). */
   poseUntil: number;

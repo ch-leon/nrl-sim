@@ -327,7 +327,8 @@ export function playerPicture(p: PlayerSnap, previous: PlayerSnap, tick: number,
         const approach = { headX: p.miss.approachX, headY: p.miss.approachY };
         facing = screenPlayerFacing(approach, approach, screenDir);
       } else if (frame < 4) {
-        facing = screenPlayerFacing({ headX: step.reachX, headY: step.reachY }, p, screenDir);
+        const reach = { headX: step.reachX, headY: step.reachY };
+        facing = screenPlayerFacing(reach, reach, screenDir);
       }
     }
   }

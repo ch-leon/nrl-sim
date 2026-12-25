@@ -33,7 +33,7 @@ function launch(person: Uniform, f: BallFlightSnap, dir: number) {
     ...screenPlayerFacing(start, start, dir), strideFrame: strideFor(player, player, f.startedTick),
     ...(tired ? { tired } : {}),
   };
-  return hand(person, travelView(carry, player), substep(player, carry));
+  return hand(person, travelView(carry, start), substep(player, carry));
 }
 
 /** A pass must already exist. Arrival can use the last real flight, even on a cold seek. */

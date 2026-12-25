@@ -4,7 +4,7 @@
 // back-or-front view and the left-or-right flip both come from the heading
 // projected through the same mapping the pitch is drawn with.
 import { toFieldPt } from '../core/field';
-import type { PlayerSnap } from '../core/snapshot';
+import type { HeadingSnap } from '../core/snapshot';
 import { fieldToGrid } from '../../scenes/matchField';
 import { gridToScreen } from '../../world/iso';
 
@@ -34,6 +34,11 @@ export function screenHeading(hx: number, hy: number, screenDir = 1): { x: numbe
   return m > 1e-9 ? { x: x / m, y: y / m } : { x: 0, y: 0 };
 }
 
+/** Where a man looks on screen: his eased look when the snapshot has one, so a shuffle on the spot doesn't flip him. */
+export function screenLook(p: HeadingSnap, screenDir = 1): { x: number; y: number } {
+  return screenHeading(p.lookX ?? p.headX, p.lookY ?? p.headY ?? 0, screenDir);
+}
+
 /** The negative side of a screen axis, with hysteresis from the previous snapshot rather than stored view state. */
 function negative(cur: number, prev: number): boolean {
   if (Math.abs(cur) > FACING_BAND) return cur < 0;
@@ -46,9 +51,9 @@ function negative(cur: number, prev: number): boolean {
  * moving left. A pure function of this snapshot and the one before, so pause,
  * seek and replay show the same picture.
  */
-export function screenFacing(p: Pick<PlayerSnap, 'headX' | 'headY'>, previous: Pick<PlayerSnap, 'headX' | 'headY'>, screenDir = 1): { facing: 'front' | 'back'; left: boolean } {
-  const cur = screenHeading(p.headX, p.headY ?? 0, screenDir);
-  const prev = screenHeading(previous.headX, previous.headY ?? 0, screenDir);
+export function screenFacing(p: HeadingSnap, previous: HeadingSnap, screenDir = 1): { facing: 'front' | 'back'; left: boolean } {
+  const cur = screenLook(p, screenDir);
+  const prev = screenLook(previous, screenDir);
   return { facing: negative(cur.y, prev.y) ? 'back' : 'front', left: negative(cur.x, prev.x) };
 }
 
@@ -57,10 +62,10 @@ export function screenFacing(p: Pick<PlayerSnap, 'headX' | 'headY'>, previous: P
  * Front/back remain the turn views, and shared contact/ruck/kick art uses screenFacing.
  */
 export const SIDE_BAND = 0.3;
-export function screenPlayerFacing(p: Pick<PlayerSnap, 'headX' | 'headY'>, previous: Pick<PlayerSnap, 'headX' | 'headY'>, screenDir = 1): { facing: 'front' | 'back' | 'side'; left: boolean } {
+export function screenPlayerFacing(p: HeadingSnap, previous: HeadingSnap, screenDir = 1): { facing: 'front' | 'back' | 'side'; left: boolean } {
   const view = screenFacing(p, previous, screenDir);
-  const cur = screenHeading(p.headX, p.headY ?? 0, screenDir);
-  const prev = screenHeading(previous.headX, previous.headY ?? 0, screenDir);
+  const cur = screenLook(p, screenDir);
+  const prev = screenLook(previous, screenDir);
   const profile = Math.abs(cur.x) > .5 && Math.abs(prev.x) > .5 && Math.max(Math.abs(cur.y), Math.abs(prev.y)) < SIDE_BAND;
   return { ...view, facing: profile ? 'side' : view.facing };
 }
