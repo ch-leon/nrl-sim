@@ -2587,7 +2587,8 @@ row). A draw counts as half a win, so 50% is no effect. Each figure is good to a
 | No twins | 50.0% |
 
 So +6 is worth about 10 more wins in 100 to halves or a prop and second-row, and about 6 to a fullback and
-winger. For the other three pairs the gain is inside the noise. A centre's or winger's brother is always a
+winger and about 4 to a hooker and second-row. For the two pairs of outside backs below that the gain is
+inside the noise. A centre's or winger's brother is always a
 winger, so those coaches get the least. Real squads aren't level either, so a career's gain will differ.
 
 `balance/plans/twins.json` reruns every row. `TWIN_BOOST` is a constant, not a harness knob: the plan names
