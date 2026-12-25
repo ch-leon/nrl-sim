@@ -40,10 +40,12 @@ export type ImmediateEffect =
   | { kind: 'flag'; id: string }
   | { kind: 'sponsorFollowUp'; cardId: SponsorFollowUpId; incident: string }
   /** No crowd at the fixture this card was drawn for. */
-  | { kind: 'closeGates' };
+  | { kind: 'closeGates' }
+  /** The three answers to a Big Three club's bid for your star (#1872, systems/starBid.ts). */
+  | { kind: 'sellToBidder' } | { kind: 'matchBid' } | { kind: 'refuseBid' };
 
 /** What a temporary modifier may fire. A ban is not one of these. */
-export type ModifierEffect = Exclude<ImmediateEffect, { kind: 'suspend' | 'boardPatience' | 'flag' | 'closeGates' | 'sponsorFollowUp' }>;
+export type ModifierEffect = Exclude<ImmediateEffect, { kind: 'suspend' | 'boardPatience' | 'flag' | 'closeGates' | 'sponsorFollowUp' | 'sellToBidder' | 'matchBid' | 'refuseBid' }>;
 
 /** A roll on the events deck's own rng. `risk` is halved while a Welfare Manager is hired. */
 export interface ChanceEffect {
@@ -639,8 +641,26 @@ export function withCardText(deck: readonly EventCardDef[], text: Readonly<Recor
 export let EVENT_CARDS: readonly EventCardDef[] = withCardText(makeDeck(), activePack().events.cardText);
 onPackChange(() => { EVENT_CARDS = withCardText(makeDeck(), activePack().events.cardText); });
 
+/**
+ * A Big Three club wants your star (#1872). Not in the deck: systems/starBid.ts says when
+ * it comes, at most once a season, and fixes its terms.
+ */
+export const STAR_BID_CARD: EventCardDef = {
+  id: 'starBid',
+  title: 'They want your star',
+  text: '{rival} have put {fee} on the table for {player}, your {ovr}-rated {position}. His deal ends this season.{mind}',
+  weight: 0, cooldown: 0,
+  choices: [
+    { label: 'Sell him', effects: [{ kind: 'sellToBidder' }], outcome: '{player} is off to {rival} for {fee}. He left his boots. They were the club\'s boots.' },
+    { label: 'Match the pay', effects: [{ kind: 'matchBid' }], outcome: '{player} is staying until the end of season {until}, on {pay} a season. {rival} can stop liking his photos now.' },
+    { label: 'Say no and risk it', effects: [{ kind: 'refuseBid' }], outcome: 'You said no to {rival}. {player} will tell you where he stands when the season ends.' },
+  ],
+  defaultChoice: 2,
+};
+
 /** Card by id (undefined for an id no longer in the deck, e.g. from an old save). */
 export function cardById(id: string): EventCardDef | undefined {
+  if (id === STAR_BID_CARD.id) return STAR_BID_CARD;
   return EVENT_CARDS.find((c) => c.id === id);
 }
 
