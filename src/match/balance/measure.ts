@@ -862,7 +862,7 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
       const ruleSides = (cell.scenario.breakRule ?? []).map(onSim);
       // BIFF is on as a career's matchday plays it (#329), a fresh record each match; `scuffle.on: 0` turns it off, as in the lab.
       const scuffles: ScuffleRecord | undefined = fightsOff ? undefined : { mode: 'occasional' };
-      const sim = new BalanceSim(homeSheet, awaySheet, seed, { energy: legsAt, length, ...(scuffles ? { scuffles } : {}), ...(cell.scenario.weather ? { weather: cell.scenario.weather } : {}), ...(rules ? { calls: callList } : {}), ...(aiSides.length ? { aiCoach: aiSides } : {}), ...(cell.scenario.finals ? { goldenPoint: true } : {}), ...(planRules.length ? { plans: planList } : {}), ...(ruleSides.length ? { breakRuleSides: ruleSides } : {}), ...(simEdge ? { difficultyEdge: simEdge } : {}) }, {
+      const sim = new BalanceSim(homeSheet, awaySheet, seed, { unseen: true, energy: legsAt, length, ...(scuffles ? { scuffles } : {}), ...(cell.scenario.weather ? { weather: cell.scenario.weather } : {}), ...(rules ? { calls: callList } : {}), ...(aiSides.length ? { aiCoach: aiSides } : {}), ...(cell.scenario.finals ? { goldenPoint: true } : {}), ...(planRules.length ? { plans: planList } : {}), ...(ruleSides.length ? { breakRuleSides: ruleSides } : {}), ...(simEdge ? { difficultyEdge: simEdge } : {}) }, {
         home: cell.scenario[flip ? 'away' : 'home'].fit,
         away: cell.scenario[flip ? 'home' : 'away'].fit,
       });

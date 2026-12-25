@@ -12,6 +12,7 @@ import { BENCH } from '../../src/match/league/bench';
 import { applyTuning } from '../../src/match/league/tuning';
 import { registerAllSystems } from '../../src/qa/soak';
 import * as time from '../../src/core/time';
+import * as competition from '../../src/data/competition';
 import * as saveValidation from '../../src/core/saveValidation';
 import { leagueSlotState } from '../helpers/leagueSlot';
 
@@ -146,6 +147,26 @@ describe('whole-save validation in a League week (#739)', () => {
     expect(walks).toHaveBeenCalledTimes(2);
     expect(round).not.toBe(state);
     expect(round).toEqual(expected);
+  });
+
+  it('checks the competitions as often for a full round as for one result', async () => {
+    const state = await activeLeague(); loadState(state);
+    const results = rivalRound(state);
+    const checks = vi.spyOn(competition, 'validateCompetitions');
+    finaliseCalendarRound({ ...state }, results.slice(0, 1));
+    const forOne = checks.mock.calls.length;
+    checks.mockClear();
+    finaliseCalendarRound({ ...state }, results);
+    expect(checks).toHaveBeenCalledTimes(forOne);
+  });
+
+  it('throws on a result that breaks the competitions, as a single result does', async () => {
+    const source = await activeLeague(); loadState(source);
+    const results = rivalRound(source);
+    const real = competition.validateCompetitions;
+    vi.spyOn(competition, 'validateCompetitions').mockImplementation((v, ...rest) => v === source.competitions ? real(v, ...rest) : 'test');
+    expect(() => oneByOne(source, results)).toThrow('Invalid result transition: test');
+    expect(() => finaliseCalendarRound(source, results)).toThrow('Invalid result transition: test');
   });
 
   it('refuses a round on an invalid League career, as it refuses a single result', async () => {
