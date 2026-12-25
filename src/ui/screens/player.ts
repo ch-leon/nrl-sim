@@ -2,7 +2,7 @@ import { careerActionClock } from '../../core/season';
 import { quotePlayerSale } from '../../systems/playerTransfers';
 import { saleConfirmation } from '../saleConfirmation';
 import { renewalReview } from '../renewalReview';
-import { playerHistory } from '../playerHistory';
+import { fmtTally, playerHistory } from '../playerHistory';
 import { discoveredFreeAgents } from '../../systems/playerCareer';
 // src/ui/screens/player.ts — the player page (N7, GitHub #185).
 //
@@ -364,12 +364,6 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
   };
 }
 
-/** "12 games · 5 tries · 140 tackles · 3 line breaks". */
-export function fmtTally(t: StatTally): string {
-  const n = (v: number, one: string, many: string): string => `${v} ${v === 1 ? one : many}`;
-  return [n(t.games, 'game', 'games'), n(t.tries, 'try', 'tries'), n(t.tackles, 'tackle', 'tackles'), n(t.lineBreaks, 'line break', 'line breaks')].join(' · ');
-}
-
 // ── DOM ─────────────────────────────────────────────────────────────────────
 
 const PLAYER_STYLE_ID = 'nrl-player-styles';
@@ -591,6 +585,13 @@ export const PLAYER_CSS = `
   .nrl-player-head .nrl-stars { font-size: 0.875rem; }
 }
 html[data-text-size] .nrl-player-name { font-size: 1.125rem; overflow-wrap: break-word; }
+/* 568px at Larger: his name broke mid-word and his stars sat on the pills, so those two take a line of their own. */
+@media (max-width: 600px) {
+  html[data-text-size="larger"] .nrl-player-head { flex-wrap: wrap; }
+  html[data-text-size="larger"] .nrl-player-id { flex: 1 1 45%; }
+  html[data-text-size="larger"] .nrl-player-pills { order: 1; flex: 1 1 60%; flex-flow: row wrap; align-items: center; }
+  html[data-text-size="larger"] .nrl-player-head .nrl-stars { order: 1; }
+}
 @media (max-width: 760px) {
   html[data-text-size] .nrl-player-deal-tab { grid-template-columns: minmax(0, 1fr); }
   html[data-text-size] .nrl-player-head .nrl-stars { font-size: 0.875rem; }
@@ -936,6 +937,9 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         foot.append(el('span', { class: 'nrl-spend-left', text: `${unspent} point${unspent === 1 ? '' : 's'} to spend` }), done);
       } else if (challengeAway && unspent > 0) {
         foot.append(el('span',{text:'Level points can be spent when the player returns.'}));
+      } else if (unspent > 0 && shownStats(p.position).every((key) => spendPointBlock(p, key) === 'at-ceiling')) {
+        // Nowhere to put them: Stat points and the week's report leave him out too.
+        foot.append(el('span', { text: `${unspent} point${unspent === 1 ? '' : 's'} banked · All stats at ceiling`, attrs: { 'data-spend-capped': '' } }));
       } else if (unspent > 0) {
         const spend = button(`Spend ${unspent} point${unspent === 1 ? '' : 's'} ▸`, () => { spending = true; render(); }, { class: 'nrl-btn-primary' });
         spend.setAttribute('data-spend-open', '');

@@ -4,7 +4,7 @@
 // Rows hold their place as they are spent, so the next tap never lands on a different player.
 // DOM UI kit only; no Phaser.
 
-import { RAIL_QUERY, armedTap, backButton, button, el, hintScroll, openScreen, screenHead } from '../dom';
+import { armedTap, backButton, button, el, hintScroll, openScreen, screenHead } from '../dom';
 import { bus } from '../../core/events';
 import { getState, stateInstallation, type GameState, type Player, type PlayerStats } from '../../core/state';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
@@ -222,7 +222,9 @@ export const SPEND_CSS = `
 .nrl-spend-raised > .nrl-spend-mark { color: inherit; }
 .nrl-spend-count { text-align: end; font-size: 0.8125rem; font-weight: 700; white-space: nowrap; color: var(--nrl-accent); }
 /* A narrow phone, or bigger text: the title and stars go, and the buttons and stats keep their room. */
-@media (max-width: 760px) {
+/* By the sheet, not the screen: a rail and a notch leave an 844px phone about 540px, where surnames were cut. */
+.nrl-spend { container: nrl-spend / inline-size; }
+@container nrl-spend (max-width: 40rem) {
   .nrl-spend .nrl-screen-title { display: none; }
   .nrl-spend-row { grid-template-columns: minmax(5.5rem, 1fr) repeat(4, minmax(0, 4.75rem)) 2.5rem; column-gap: 4px; }
   .nrl-spend-meta > .nrl-stars { display: none; }
@@ -233,9 +235,15 @@ html[data-text-size] .nrl-spend-meta > .nrl-stars { display: none; }
   html[data-text-size] .nrl-spend .nrl-screen-title { display: none; }
   html[data-text-size] .nrl-spend-row { grid-template-columns: minmax(6rem, 1fr) repeat(4, minmax(0, 4.75rem)) 2.75rem; column-gap: 4px; }
 }
-@media ${RAIL_QUERY} and (max-width: 740px) {
+@container nrl-spend (max-width: 37rem) {
   html[data-text-size] .nrl-spend-row { grid-template-columns: minmax(4rem, 1fr) repeat(4, minmax(0, 4.25rem)) 2.25rem; }
   html[data-text-size] .nrl-spend-who > .nrl-squad-face, html[data-text-size] .nrl-spend-first { display: none; }
   html[data-text-size] .nrl-spend-who[data-mini-marker] { padding-inline-start: 22px; }
+}
+/* 568px at Larger: a stat's name goes over its number, or MAX ran into the next one, and the rows keep the count. */
+@container nrl-spend (max-width: 24rem) {
+  .nrl-btn.nrl-spend-stat { flex-wrap: wrap; align-content: center; gap: 0 3px; line-height: 1.1; }
+  .nrl-spend-stat > .nrl-spend-key { flex: 1 0 100%; text-align: start; }
+  .nrl-spend .nrl-screen-sub { display: none; }
 }
 `;

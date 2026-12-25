@@ -15,7 +15,7 @@ import { openPlayerPage, positionLabel } from './player';
 import { miniMissionHistory } from '../miniMission';
 import { episodeCards } from '../miniMissionEpisodes';
 import { getState, type GameState, type SeasonRecord, type Player } from '../../core/state';
-import { RAIL_QUERY, el, button, openScreen, closeScreen, screenHead, segmented, backButton } from '../dom';
+import { el, button, openScreen, closeScreen, screenHead, segmented, backButton } from '../dom';
 import { seasonTabs } from '../dockTabs';
 import { initSeasonReview, openSeasonReview } from './seasonReview';
 import { FINANCE_LINE_LABELS, ensureFinanceStyles, fmtMoney, fmtMoneyCompact, fmtNetClosing, seasonBooks } from './finance';
@@ -512,16 +512,27 @@ export const HISTORY_CSS = `
 .nrl-history-actions .nrl-btn { min-height: 34px; padding: 0 12px; font-size: 0.75rem; border-radius: 10px; background: transparent; border: 1px solid color-mix(in srgb, var(--nrl-text) 30%, transparent); font-family: var(--nrl-f-label); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 @media (pointer: coarse) { .nrl-history-actions .nrl-btn { min-height: 44px; } }
 .nrl-history-empty { padding: 32px 16px; }
-/* A narrow phone (667px): slimmer columns, and the season's note to two lines (the whole of it in its tooltip). */
-@media (max-width: 700px) {
-  .nrl-history-row { grid-template-columns: 48px 58px 62px 30px minmax(0, 1fr) 92px 128px; column-gap: 6px; }
+/* Beside the rail and a notch the sheet is far narrower than the screen (an iPhone 17e: about 540 of 844), so go by
+   the sheet, in rem so Text size counts. The seven columns fit a wide sheet only: on the rest the player of the
+   season, whose name and note take what room there is, goes under his row, and at a big text size so do the buttons. */
+.nrl-history-body { container: nrl-history / inline-size; }
+@container nrl-history (max-width: 46rem) {
+  .nrl-history-row { grid-template-columns: 2.5rem 5rem 4.5rem 2rem minmax(5.5rem, 1fr) auto; column-gap: 6px; }
+  .nrl-history-row > :nth-child(5) { grid-column: 1 / -1; grid-row: 2; }
+  .nrl-history-row > :nth-child(6) { grid-column: 5; grid-row: 1; }
+  .nrl-history-row > :nth-child(7) { grid-column: 6; grid-row: 1; }
+  .nrl-history-headrow > :is(:nth-child(5), :nth-child(7)) { display: none; }
+  .nrl-history-row .nrl-history-wl { white-space: nowrap; }
+  .nrl-history-player::before { content: 'Player of the season '; font-size: 0.6875rem; color: var(--nrl-muted); }
   .nrl-history-player small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .nrl-history-actions { gap: 4px; }
-  .nrl-history-actions .nrl-btn { padding: 0 8px; font-size: 0.75rem; }
+  .nrl-history-actions .nrl-btn { min-width: 44px; padding: 0 8px; }
 }
-@media ${RAIL_QUERY} and (min-width: 601px) and (max-width: 740px) {
-  .nrl-history-row { grid-template-columns: 34px 50px 50px 20px minmax(0, 1fr) 68px 116px; column-gap: 4px; }
-  .nrl-history-actions .nrl-btn { min-width: 44px; padding-inline: 5px; }
+@container nrl-history (max-width: 30rem) {
+  .nrl-history-row { grid-template-columns: minmax(2.125rem, 0.6fr) minmax(3.5rem, 1fr) minmax(3.75rem, 1fr) minmax(1.625rem, 0.5fr) minmax(0, 1.4fr); row-gap: 4px; }
+  .nrl-history-row > :nth-child(6) { text-align: right; }
+  .nrl-history-row > :nth-child(7) { grid-column: 4 / -1; grid-row: 3; }
+  .nrl-history-row > .nrl-history-league { grid-column: 1 / 4; grid-row: 3; margin-top: 0; }
 }
 @media (max-width: 600px) {
   .nrl-history .nrl-screen-head > .nrl-screen-titles { min-width: 0; max-width: 100%; }
@@ -529,11 +540,6 @@ export const HISTORY_CSS = `
   .nrl-history .nrl-season-tabs > .nrl-btn { flex: 0 0 auto; }
   .nrl-history-tools { gap: 4px; }
   .nrl-history-tools > .nrl-seg { flex-shrink: 1; max-width: 100%; }
-  .nrl-history-row { grid-template-columns: minmax(34px, 0.6fr) minmax(56px, 1fr) minmax(54px, 1fr) minmax(26px, 0.5fr) minmax(0, 1.4fr); row-gap: 4px; }
-  .nrl-history-row > :nth-child(5) { grid-column: 1 / -1; grid-row: 2; }
-  .nrl-history-row > :nth-child(6) { grid-column: 5; grid-row: 1; text-align: right; }
-  .nrl-history-row > :nth-child(7) { grid-column: 1 / -1; grid-row: 3; }
-  .nrl-history-headrow > :nth-child(n+5):not(:nth-child(6)) { display: none; }
 }
 /* A short screen (568×320, or a toast under the sheet): the body scrolls as one, the views with the seasons. */
 @media (max-height: 400px) {

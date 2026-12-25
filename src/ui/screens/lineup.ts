@@ -309,6 +309,17 @@ ${TWO_ROW_HEAD}
 @container nrl-lineup (min-width: 400px) and (max-width: 30.5rem) {
   .nrl-lineup .nrl-pcard-face { display: none; }
 }
+@container nrl-lineup (max-width: 38rem) {
+  /* A swap row's tag goes under the name, which it cut to "B. DUN…". */
+  .nrl-lineup .nrl-swap-row { grid-template-columns: 28px minmax(0, 1fr); gap: 2px 6px; padding-inline: 6px; }
+  .nrl-lineup .nrl-swap-row > .nrl-swap-meta { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .nrl-lineup .nrl-swap-row .nrl-lineup-row-name { white-space: normal; overflow-wrap: anywhere; }
+}
+/* 568px at Larger: AUTO PICK and the bench tabs ran off the sheet. */
+@container nrl-lineup (max-width: 24rem) {
+  .nrl-lineup .nrl-screen-head .nrl-btn { padding-inline: 5px; font-size: 0.8125rem; letter-spacing: 0; }
+  .nrl-lineup .nrl-side-tabs > .nrl-btn { padding: 0 1px; font-size: 0.625rem; }
+}
 /* MATCHDAY ▸ Game plan and Plays (#342, #326; screens since #1377): the half-time sheet's rows (3r). */
 .nrl-lineup-plan { display: flex; flex-direction: column; gap: 4px; }
 .nrl-matchday-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }

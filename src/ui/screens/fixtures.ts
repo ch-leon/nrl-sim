@@ -601,7 +601,7 @@ function buildLadder(state: GameState): LeagueColumn {
   const head = el('tr', {},
     el('th', { attrs: { 'aria-label': 'Position' } }),
     el('th', { class: 'nrl-ladder-club-head', text: 'Club' }),
-    ...['P', 'W', ...(draws ? ['D'] : []), 'L', '+/−', 'Pts'].map((h) => el('th', { class: 'nrl-num', text: h })),
+    ...['P', 'W', ...(draws ? ['D'] : []), 'L', '+/−', 'Pts'].map((h) => el('th', { class: `nrl-num${h === '+/−' ? ' nrl-ladder-diff-head' : ''}`, text: h })),
     el('th', { class: 'nrl-ladder-form', text: 'Form' }),
   );
   table.append(el('thead', {}, head));
@@ -1104,10 +1104,21 @@ button.nrl-fixture-row:focus-visible { outline: 2px solid var(--nrl-accent); out
   .nrl-league-chips { max-width: 100%; gap: 4px; }
   .nrl-league-chip { gap: 4px; padding: 0 8px; }
 }
-/* A notch's insets leave an 844px phone no more than a small one: the form column (px at every text
-   size) gives its room to the names, and the preview has both sides' form. */
-@container league (max-width: 600px) {
+/* A notch's insets leave an 844px phone no more than a small one: the form column gives its
+   room to the names (sooner at a larger Text size, so in rem), and the preview has both sides' form. */
+@container league (max-width: 37.5rem) {
   .nrl-ladder-col-form, .nrl-ladder-table .nrl-ladder-form { display: none; }
+}
+/* The line over a match says its week, so on a narrow sheet the row's own W14 gives its room to the opponent. */
+@container league (max-width: 33rem) {
+  .nrl-calendar-fixture .nrl-fixture-rd { display: none; }
+  .nrl-calendar-fixture .nrl-fixture-row { gap: 6px; padding: 0 8px; }
+}
+/* 568px at Larger: the points difference goes too, or a club was "★…". */
+@container league (max-width: 24rem) {
+  .nrl-screen.nrl-league { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 8px; }
+  .nrl-ladder-col-diff, .nrl-ladder-table .nrl-ladder-diff, .nrl-ladder-table .nrl-ladder-diff-head { display: none; }
+  .nrl-ladder-table .nrl-ladder-col-n { width: 24px; }
 }
 
 /* The next-match preview: a dialog over the League sheet. */

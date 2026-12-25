@@ -62,7 +62,8 @@ export function button(
   opts: { class?: string } = {},
 ): HTMLButtonElement {
   const cls = opts.class ? `nrl-btn ${opts.class}` : 'nrl-btn';
-  return el('button', { class: cls, text: label, onClick, attrs: { type: 'button' } });
+  // Without the click event: a screen's opener takes optional arguments, and would read the event as one of them.
+  return el('button', { class: cls, text: label, onClick: () => onClick(), attrs: { type: 'button' } });
 }
 
 /** Get (or lazily create) the #ui-root overlay container. */
@@ -2016,6 +2017,10 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   html:root .nrl-dock-advance { flex: 1 1 auto; min-width: 44px; max-width: none; padding: 4px 6px; }
   /* The rail takes a bounded slice of the view. Long Play Week labels wrap instead of widening it. */
   html:root .nrl-dock-advance-label { font-size: 1rem; white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; line-height: 1.05; }
+  /* The arrow wraps with the last word, never alone. */
+  html:root .nrl-dock-advance-arrow { white-space: nowrap; }
+  /* The count of decisions waiting takes the arrow's place, so PLAY WEEK stays on one line. */
+  html:root .nrl-dock-advance-label:has(> .nrl-hud-alert) > .nrl-dock-advance-arrow { display: none; }
   /* The sub-line takes PLAY WEEK's width without widening the rail. */
   html:root .nrl-dock-advance-sub { width: 0; min-width: 100%; max-width: none; }
   /* Cut at the end, not at a word: "Wk 26: v Bundab…" still says who, "Wk 26: v" doesn't. */

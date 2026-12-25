@@ -178,7 +178,7 @@ export function playWeekSub(s: DockMatchState): string {
 
 function playWeekText(s: DockMatchState, next?: ReturnType<typeof nextDockMatch>): string {
   if (trialOver(s as GameState)) return 'Season over';
-  if (leagueChoiceRequired(s)) return 'Choose a league before playing';
+  if (leagueChoiceRequired(s)) return 'Before round 1'; // The button says CHOOSE LEAGUE, and the rail has one short line.
   const { view, clubId, fixture: f, dated } = next ?? nextDockMatch(s);
   if (!f) return view ? view.currentLabel : '';
   const home = f.homeId === clubId;

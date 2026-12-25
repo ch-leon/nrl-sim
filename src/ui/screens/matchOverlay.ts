@@ -1118,7 +1118,8 @@ export function showRestartKickCard(
     attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': head },
   }, el('div', { class: 'nrl-mo-plan-sheet' },
     el('div', { class: 'nrl-mo-plan-top' },
-      el('div', { class: 'nrl-mo-plan-head', text: head }),
+      // One word that never splits at its hyphen.
+      el('div', { class: 'nrl-mo-plan-head' }, 'Choose your ', el('span', { text: head.split(' ').pop()!, attrs: { style: 'white-space:nowrap' } })),
       button('Match menu', onMenu),
     ),
     el('p', {
@@ -2019,6 +2020,8 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-tackle::before { content: ''; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--nrl-accent); }
 .nrl-mo-tackle-theirs::before { background: var(--nrl-pos); }
 .nrl-mo-tackle[hidden], .nrl-mo-tray-open .nrl-mo-tackle { display: none; }
+/* The plan sheet's top edge would cut through both chips on a phone on its side; play is stopped, so they step aside. */
+#ui-root:has(.nrl-mo-plan) :is(.nrl-mo-tackle, .nrl-mo-stakes) { display: none; }
 @media (orientation: portrait) { .nrl-mo-tackle, .nrl-mo-stakes { display: none; } }
 .nrl-mo-tackle-last { background: var(--nrl-accent); color: var(--nrl-on-accent); }
 .nrl-mo-tackle-last::before { background: var(--nrl-on-accent); }

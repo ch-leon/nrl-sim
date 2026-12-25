@@ -16,6 +16,7 @@ import { activeScreen, button, closeScreen, dialogOpen, el, openScreen } from '.
 import { curfewOmissionButton, lessonProgress, miniMissionCount, miniMissionForecast, miniMissionOwner, miniMissionPending, miniMissionTime, type MiniMissionOrigin } from '../miniMission';
 import { episodeCards } from '../miniMissionEpisodes';
 import { confirmDialog } from '../parts';
+import { fmtCount } from '../playerHistory';
 import { openDrillsScreen } from './drills';
 import { openLineupScreen } from './lineup';
 import { benchXp, curfewComparison, miniDates, miniHeader, miniPerson, miniVotes } from './miniMissionParts';
@@ -194,7 +195,7 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
       status.append(el('p',{text,attrs:{'data-mini-ruling':''}}));
       const p = c.replacement;
       if (p) status.append(el('p',{attrs:{'data-mini-replacement':p.id},
-        text:`${p.name} covered ${LINEUP_SLOTS[c.slot].replace('-', ' ')} for ${v.people[0].name} · ${p.tackles} tackles · ${p.tries} tries · ${p.lineBreaks} line breaks`}));
+        text:`${p.name} covered ${LINEUP_SLOTS[c.slot].replace('-', ' ')} for ${v.people[0].name} · ${fmtCount(p.tackles, 'tackle')} · ${fmtCount(p.tries, 'try', 'tries')} · ${fmtCount(p.lineBreaks, 'line break')}`}));
     }
     const first = formerClubStart(s,run);
     if (first) status.append(el('p',{text:first,attrs:{'data-mini-old-club':''}}));
