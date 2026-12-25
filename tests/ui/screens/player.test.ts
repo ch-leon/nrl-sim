@@ -16,8 +16,180 @@ import { releaseTerms, renewalAsk } from '../../../src/systems/cap';
 import { renewalQuote } from '../../../src/systems/contracts';
 import { discoveredFreeAgents } from '../../../src/systems/playerCareer';
 import { commitUndo, currentOffer, undoNow } from '../../../src/systems/undo';
+import * as sound from '../../../src/fx/audio';
+import { __setLabs } from '../../../src/labs/flags';
 import { closeModal } from '../../../src/ui/dom';
 import { stubDocument, type StubNode } from '../stubDom';
+
+describe('Caller C in the player editor', () => {
+  beforeEach(() => {
+    bus.clear();
+    stubDocument();
+    vi.stubEnv('VITE_DEV_SETTINGS', '1');
+    vi.stubEnv('VITE_CALLER_C', '1');
+    __setLabs({ visible: true, on: {}, hintsSeen: [], commentary: 'caller-c' });
+    createNewGame('Names', 55);
+  });
+  afterEach(() => {
+    closeModal();
+    bus.clear();
+    __setLabs(null);
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+  function edit() {
+    const page = openPlayerPage(getState().squad[0]!, { kind: 'squad' }) as unknown as StubNode;
+    page.querySelector('[data-rename-open]')!.click();
+    Object.assign(page.querySelector('[data-player-rename]')!, { select: () => {} });
+    return page;
+  }
+  function choose(page: StubNode, value: string) {
+    const select = page.querySelector('[data-commentary-name]')!;
+    select.value = value;
+    select.change();
+  }
+
+  it('discards both drafts on Cancel and preserves a saved nickname through a second written rename', () => {
+    const p = getState().squad[0]!;
+    const page = edit();
+    const picker = () => page.querySelector('[data-commentary-name]')!;
+    expect(picker()?.value).toBe('auto');
+    expect(picker().querySelectorAll('option').map(o => o.textContent))
+      .toEqual(['Automatic', 'No spoken name', 'Marlow', 'Barrow', 'Sampson',
+        'Rocket (phrase only)', 'Chook (phrase only)', 'Big Red (phrase only)']);
+    choose(page, 'big-red');
+    page.querySelector('[data-player-rename]')!.value = 'Leon Baker';
+    page.querySelector('.nrl-rename-cancel')!.click();
+    expect(getState().squad[0]).toEqual(p);
+    page.querySelector('[data-rename-open]')!.click();
+    expect(picker().value).toBe('auto');
+    choose(page, 'rocket');
+    page.querySelector('[data-player-rename]')!.value = 'x';
+    page.querySelector('.nrl-rename-save')!.click();
+    expect(getState().squad[0]).toEqual(p);
+    page.querySelector('.nrl-rename-cancel')!.click();
+    page.querySelector('[data-rename-open]')!.click();
+    choose(page, 'rocket');
+    page.querySelector('.nrl-rename-save')!.click();
+    expect(getState().squad[0]).toEqual({ ...p, commentaryName: 'rocket' });
+    page.querySelector('[data-rename-open]')!.click();
+    expect(picker().value).toBe('rocket');
+    page.querySelector('[data-player-rename]')!.value = 'Leon Baker';
+    page.querySelector('.nrl-rename-save')!.click();
+    expect(getState().squad[0]).toEqual({ ...p, name: 'Leon Baker', commentaryName: 'rocket' });
+    page.querySelector('[data-rename-open]')!.click();
+    choose(page, 'auto');
+    page.querySelector('.nrl-rename-save')!.click();
+    expect(getState().squad[0]).toStrictEqual({ ...p, name: 'Leon Baker' });
+  });
+
+  it('keeps a draft through a redraw but discards it when another career has the same player ID', () => {
+    const page = edit();
+    choose(page, 'barrow');
+    setState({ money: getState().money + 1 });
+    expect(page.querySelector('[data-commentary-name]')!.value).toBe('barrow');
+    const staleSave = page.querySelector('.nrl-rename-save')!;
+    loadState({ ...getState(), clubName: 'The other career' });
+    expect(page.querySelector('[data-commentary-name]')).toBeNull();
+    staleSave.click();
+    expect(getState().squad[0]!.commentaryName).toBeUndefined();
+  });
+
+  function soundFixture() {
+    vi.stubGlobal('window', new EventTarget());
+    const cancel = vi.fn();
+    const buffer = { numberOfChannels: 1, length: 32_000, duration: 1 } as AudioBuffer;
+    const audio = {
+      running: true, commentaryVolume: .8, commentarySampleRate: 32_000,
+      onStalled: () => () => {}, resume: vi.fn(async () => {}),
+      loadCommentaryClip: vi.fn(async (url: string, _signal: AbortSignal): Promise<AudioBuffer | null> => Object.assign({}, buffer, { url })),
+      playCommentaryClip: vi.fn((_phrase: AudioBuffer, _end: () => void, _name?: AudioBuffer, _gap?: number) => cancel),
+    };
+    vi.spyOn(sound, 'initAudio').mockReturnValue(audio as unknown as sound.AudioEngine);
+    return { audio, cancel };
+  }
+
+  it('loads only the selected take and hat on tap, then stops on Cancel without editing the player', async () => {
+    const { audio, cancel } = soundFixture();
+    const before = getState();
+    const page = edit();
+    choose(page, 'barrow');
+    const input = page.querySelector('[data-player-rename]')!;
+    input.value = 'Leon Baker';
+    expect(audio.loadCommentaryClip).not.toHaveBeenCalled();
+    page.querySelector('[data-commentary-preview]')!.click();
+    expect(audio.resume).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(audio.playCommentaryClip).toHaveBeenCalledTimes(1));
+    expect(audio.loadCommentaryClip.mock.calls).toHaveLength(2);
+    expect(audio.playCommentaryClip.mock.calls[0]).toEqual([
+      expect.objectContaining({ url: expect.stringMatching(/hat\.m4a$/) }), expect.any(Function),
+      expect.objectContaining({ url: expect.stringMatching(/barrow\.m4a$/) }), .22,
+    ]);
+    page.querySelector('.nrl-rename-cancel')!.click();
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(getState()).toBe(before);
+  });
+
+  it.each(['auto', 'none', 'rocket'])('previews only the phrase for %s on an unrecognised draft and releases it on close', async choice => {
+    const { audio, cancel } = soundFixture();
+    getState().squad[0]!.name = 'Finn Marlow';
+    const page = edit();
+    page.querySelector('[data-player-rename]')!.value = 'Leon Baker';
+    choose(page, choice);
+    page.querySelector('[data-commentary-preview]')!.click();
+    await vi.waitFor(() => expect(audio.playCommentaryClip).toHaveBeenCalledTimes(1));
+    expect(audio.loadCommentaryClip.mock.calls.map(([url]) => url.split('/').pop())).toEqual(['hat.m4a']);
+    expect(audio.playCommentaryClip.mock.calls[0]![2]).toBeUndefined();
+    closeModal();
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips muted requests and allows saving even when the preview fails', async () => {
+    const { audio } = soundFixture();
+    audio.commentaryVolume = 0;
+    const page = edit();
+    choose(page, 'marlow');
+    const tap = page.querySelector('[data-commentary-preview]')!;
+    tap.click();
+    expect(audio.resume).not.toHaveBeenCalled();
+    expect(audio.loadCommentaryClip).not.toHaveBeenCalled();
+    audio.commentaryVolume = .8;
+    audio.loadCommentaryClip.mockResolvedValue(null);
+    tap.click();
+    await vi.waitFor(() => expect(page.words()).toContain('Sample unavailable'));
+    expect(audio.playCommentaryClip).not.toHaveBeenCalled();
+    page.querySelector('.nrl-rename-save')!.click();
+    expect(getState().squad[0]!.commentaryName).toBe('marlow');
+  });
+
+  it('aborts a pending preview when the coach changes the draft', async () => {
+    const { audio } = soundFixture();
+    const page = edit();
+    choose(page, 'none');
+    let finish!: (value: AudioBuffer | null) => void;
+    audio.loadCommentaryClip.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    page.querySelector('[data-commentary-preview]')!.click();
+    await vi.waitFor(() => expect(audio.loadCommentaryClip).toHaveBeenCalledOnce());
+    choose(page, 'chook');
+    expect(audio.loadCommentaryClip.mock.calls[0]![1].aborted).toBe(true);
+    finish(null);
+    expect(audio.playCommentaryClip).not.toHaveBeenCalled();
+  });
+
+  it.each(['off', 'release', 'no pilot'])('keeps ordinary renames available with no preview in %s', mode => {
+    getState().squad[0]!.commentaryName = 'none';
+    if (mode === 'off') __setLabs(null);
+    if (mode === 'release') vi.stubEnv('VITE_RELEASE', '1');
+    if (mode === 'no pilot') vi.stubEnv('VITE_CALLER_C', '0');
+    const page = edit();
+    expect(page.querySelector('[data-commentary-name]')).toBeNull();
+    expect(page.querySelector('[data-commentary-preview]')).toBeNull();
+    page.querySelector('[data-player-rename]')!.value = 'Leon Baker';
+    page.querySelector('.nrl-rename-save')!.click();
+    expect(getState().squad[0]).toMatchObject({ name: 'Leon Baker', commentaryName: 'none' });
+  });
+});
 
 describe('Spend points on his Stats tab', () => {
   beforeEach(() => { bus.clear(); stubDocument(); });
