@@ -104,23 +104,62 @@ jobs:
           npm run soak -- --personas min-maxer --career-mode league --card-week --climb --pack au --difficulties normal --seasons 2 --seeds 1 --first-seed 2 --json "$report_dir/card-week.json" 2>&1 | tee "$report_dir/card-week.log" || status=1
           node scripts/check-league-soak.mjs "$report_dir/standard.json" "$report_dir/card-week.json" | tee -a "$GITHUB_STEP_SUMMARY" || status=1
           exit "$status"
+      - name: Keep the Standard and Card Week reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: league-soak
+          path: e2e-output/league-soak
+          retention-days: 7
+          if-no-files-found: warn
+
+  playthrough:
+    if: ${{ inputs.only != 'perf' && inputs.only != 'strategies' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - name: Playthrough (phone and desktop)
         if: ${{ !cancelled() }}
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
           SIZES: ${{ inputs.sizes || '844x390 1280x800' }}
         run: |
-          status=0
-          for size in $SIZES; do
-            npm run e2e:season -- --size "$size" 2>&1 | tee "e2e-$size.log" || status=1
+          # Each size already has a separate build and output directory.
+          # Keep custom lists serial (including repeats), and wait for both
+          # defaults even if one fails. Write the summary only after both end.
+          play() {
+            E2E_PORT="$2" npm run e2e:season -- --size "$1" 2>&1 | tee "e2e-$1.log"
+          }
+          summary() {
+            local size=$1
             {
               echo "## Playthrough $size"
               echo '```'
               tail -n 12 "e2e-$size.log"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-          done
-          exit $status
+          }
+          status=0
+          if [[ "$SIZES" == "844x390 1280x800" ]]; then
+            play 844x390 4199 &
+            phone=$!
+            play 1280x800 4200 || status=1
+            wait "$phone" || status=1
+            summary 844x390
+            summary 1280x800
+          else
+            for size in $SIZES; do
+              play "$size" 4199 || status=1
+              summary "$size"
+            done
+          fi
+          exit "$status"
       - name: Keep the screenshots, reports and save dumps
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
