@@ -57,7 +57,7 @@ export async function runScrums(browser) {
     await page.evaluate(plays => {
       window.restoreScrumClock();
       const s = window.__nrlState();
-      s.rngSeed = 482; // 23 Dec 2026: was 479; morale on match day left seed 479's match without a feed of ours to call
+      s.rngSeed = 483; // 25 Dec 2026: was 482; rivals' set plays left seed 482's match without a feed of ours to call
       s.playbook.owned = [...plays];
       s.lineup.plays = [...plays];
       s.settings.keyMoments = false;
