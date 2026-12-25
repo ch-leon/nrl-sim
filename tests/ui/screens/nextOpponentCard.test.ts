@@ -136,6 +136,6 @@ describe('nextOpponentCard', () => {
     expect(dialogOpen()).toBe(true);
     const preview = (document.body as unknown as StubNode).querySelector('[data-next-match]');
     expect(preview).not.toBeNull();
-    expect(preview!.words()).toContain('Head to head');
+    expect(preview!.words()).toContain('They play');
   });
 });

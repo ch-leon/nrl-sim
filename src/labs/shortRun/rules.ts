@@ -256,7 +256,7 @@ export function runKickoff(state: GameState, run: RunState): RunKickoff | string
   if (!picked.starters.some(Boolean)) return 'Nobody is fit to play.';
   const none: ReadonlySet<string> = new Set();
   const own = playerMatchSheet(state, picked, none, fixture);
-  const other = atRating(rivalSheet(rival, playerRivalContext(state, own.roster ?? [])), SHORT_RUN.opponents[run.stop]!);
+  const other = atRating(rivalSheet(rival, { ...playerRivalContext(state, own.roster ?? []), setPlays: false }), SHORT_RUN.opponents[run.stop]!);
   applySheetBoosters(own, state, fixture, picked);
   const mine = atHome ? 'home' as const : 'away' as const;
   const theirs = atHome ? 'away' as const : 'home' as const;

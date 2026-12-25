@@ -5,6 +5,7 @@
 //   npm run soak -- --seasons 3 --seeds 5
 //   npm run soak -- --difficulties easy,normal,hard   idle + managed on each difficulty (#148)
 //   npm run soak -- --managed-only --difficulties easy,normal,hard   managed career guardrails
+//   npm run soak -- --managed-only --set-plays   the managed club hires an attack coach and carries his plays (#1821)
 //   npm run soak -- --pack uk               UK careers
 //   npm run soak -- --json out.json      also write every run's samples to a file
 //   npm run soak -- --jobs 4             split the runs over 4 processes (same results, in order)
@@ -149,7 +150,7 @@ if (childIn) {
 }
 
 // Every run, in the order they print. --live-rivals is for the fresh games; the old saves stay a save check.
-const live = liveRivals ? { liveRivals: true } : {};
+const live = { ...(liveRivals ? { liveRivals: true } : {}), ...(args.includes('--set-plays') ? { setPlays: true } : {}) };
 const specs: SoakOptions[] = [];
 if (agency) specs.push(...careerAgencyCases());
 else for (let seed = firstSeed; seed < firstSeed + seeds; seed++) {

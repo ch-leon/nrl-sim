@@ -14,7 +14,7 @@
   font-display: swap;
   font-weight: 500;
   size-adjust: 88%;
-  src: url(../../node_modules/@fontsource/oswald/files/oswald-latin-500-normal.woff2) format('woff2'), url(../../node_modules/@fontsource/oswald/files/oswald-latin-500-normal.woff) format('woff');
+  src: url(../../node_modules/@fontsource/oswald/files/oswald-latin-500-normal.woff2) format('woff2');
 }
 
 @font-face {
@@ -23,7 +23,7 @@
   font-display: swap;
   font-weight: 600;
   size-adjust: 88%;
-  src: url(../../node_modules/@fontsource/oswald/files/oswald-latin-600-normal.woff2) format('woff2'), url(../../node_modules/@fontsource/oswald/files/oswald-latin-600-normal.woff) format('woff');
+  src: url(../../node_modules/@fontsource/oswald/files/oswald-latin-600-normal.woff2) format('woff2');
 }
 
 @font-face {
@@ -32,7 +32,7 @@
   font-display: swap;
   font-weight: 700;
   size-adjust: 88%;
-  src: url(../../node_modules/@fontsource/oswald/files/oswald-latin-700-normal.woff2) format('woff2'), url(../../node_modules/@fontsource/oswald/files/oswald-latin-700-normal.woff) format('woff');
+  src: url(../../node_modules/@fontsource/oswald/files/oswald-latin-700-normal.woff2) format('woff2');
 }
 
 @font-face {
@@ -41,7 +41,7 @@
   font-display: swap;
   font-weight: 400;
   size-adjust: 95%;
-  src: url(../../node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2) format('woff2'), url(../../node_modules/@fontsource/inter/files/inter-latin-400-normal.woff) format('woff');
+  src: url(../../node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2) format('woff2');
 }
 
 @font-face {
@@ -50,7 +50,7 @@
   font-display: swap;
   font-weight: 500;
   size-adjust: 95%;
-  src: url(../../node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2) format('woff2'), url(../../node_modules/@fontsource/inter/files/inter-latin-500-normal.woff) format('woff');
+  src: url(../../node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2) format('woff2');
 }
 
 @font-face {
@@ -59,7 +59,7 @@
   font-display: swap;
   font-weight: 600;
   size-adjust: 95%;
-  src: url(../../node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2) format('woff2'), url(../../node_modules/@fontsource/inter/files/inter-latin-600-normal.woff) format('woff');
+  src: url(../../node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2) format('woff2');
 }
 
 @font-face {
@@ -67,7 +67,7 @@
   font-style: normal;
   font-display: swap;
   font-weight: 500;
-  src: url(../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2) format('woff2'), url(../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff) format('woff');
+  src: url(../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2) format('woff2');
 }
 
 @font-face {
@@ -75,7 +75,7 @@
   font-style: normal;
   font-display: swap;
   font-weight: 700;
-  src: url(../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2) format('woff2'), url(../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff) format('woff');
+  src: url(../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2) format('woff2');
 }
 
 @font-face {
@@ -83,5 +83,5 @@
   font-style: normal;
   font-display: swap;
   font-weight: 400;
-  src: url(../../node_modules/@fontsource/archivo-black/files/archivo-black-latin-400-normal.woff2) format('woff2'), url(../../node_modules/@fontsource/archivo-black/files/archivo-black-latin-400-normal.woff) format('woff');
+  src: url(../../node_modules/@fontsource/archivo-black/files/archivo-black-latin-400-normal.woff2) format('woff2');
 }

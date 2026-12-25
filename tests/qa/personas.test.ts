@@ -91,6 +91,8 @@ describe('AI personas (#534)', () => {
   }, 30_000);
 
   it('League persona coaches book the cheapest outreach day and report supporters and Snags at the endpoint (#989)', async () => {
+    // Rivals' own set plays (#1821, engine revision 59) change this seed's results, and so its decisions; it plays without them.
+    onTestFinished(applyTuning({ 'plays.aiPlays.normal': 0 }));
     const spec = { seed: 7919, seasons: 1, weeks: 13, mode: 'persona' as const, persona: 'casual-weekly',
       difficulty: 'normal' as const, pack: 'au' as const, careerMode: 'league' as const };
     const loop = await runLeaguePersona(spec);
@@ -115,8 +117,8 @@ describe('AI personas (#534)', () => {
     onTestFinished(revision33Odds());
     // Ball-watching (engine revision 32) changes this seed's matches; the test is about the sit-down order the match results lead to, so it plays without it.
     onTestFinished(applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0 }));
-    // Flat chat's pass and bust lift (#1581, engine revision 40) move rival flyers' matches, so it plays with specials off too.
-    onTestFinished(applyTuning({ 'specials.on': 0 }));
+    // Flat chat's pass and bust lift (#1581, engine revision 40) move rival flyers' matches, so it plays with specials off too. So do rivals' own set plays (#1821, revision 59).
+    onTestFinished(applyTuning({ 'specials.on': 0, 'plays.aiPlays.normal': 0 }));
     // No QA coach builds a Sponsor Board, so one is placed free, as #1000 places its Scout Office.
     // Chasing late (#651, engine revision 30) moved seed 7919's results (2 sit-downs, no Pizza);
     // seed 7817 is the nearest that still plays all four. The 60m default field (engine revision 31)

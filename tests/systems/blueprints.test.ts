@@ -96,7 +96,8 @@ it('keeps the no-Card Week production unlock ladder and the seeded career rival 
   // Revision 51 (kick-off and drop-out chase) moves rival results again; was 37a9489b….
   // Revision 57 (meet the pass near the line, #1629) moves rival results again; was cb64213d….
   // The first nine club stories (#942) deal different decisions; without those nine it is still 5566beae….
-  expect(gameplayDigest(rounds)).toMatchInlineSnapshot(`"33d4ece428d3c485b48fa80bc5e7cce8bbd0d894c34585925f0897f2ca472cfe"`);
+  // Revision 59 (rivals bring set plays, #1821) puts them on the sheets; with plays.aiPlays.normal at 0 it still gives 33d4ece4….
+  expect(gameplayDigest(rounds)).toMatchInlineSnapshot(`"c7ae52632b550777d84f64ef60ff81979fe86fb61ae73127267771f461cdd0e5"`);
 }, 30_000);
 
 it('refuses real placement until the free card is played, then charges the unchanged build price', async () => {
