@@ -1,8 +1,14 @@
 import { bus } from '../core/events';
+import { getState, type Fixture } from '../core/state';
+import { watchTitle, type CallerTitle } from './callerCTitle';
+import { hasCallerClip } from './callerCAssets';
+import type { CallerName } from './callerC';
+import { callerInterruption, callerRoutine, type CallerLine } from './callerCGeneral';
+import { CallerCCache } from './callerCCache';
 import type { AudioEngine } from './audio';
 import { commentaryClipFor, commentaryClips, type CommentaryClipId } from './commentaryClips';
 
-export type CommentaryMode = 'off' | 'stock' | 'phone';
+export type CommentaryMode = 'off' | 'stock' | 'phone' | 'caller-c';
 
 const PHONE_RATE = 1.14;
 let phoneUnlocked = false;
@@ -25,15 +31,23 @@ export function unlockPhoneVoice(): void {
   speech.speak(primer);
 }
 
-type VoiceAudio = Pick<AudioEngine, 'commentaryVolume' | 'loadCommentaryClip' | 'playCommentaryClip' | 'duckCrowdForCommentary' | 'onStalled'>;
-type Call = { priority: number; seconds: number; play: (end: () => void) => (() => void) | null };
+type VoiceAudio = Pick<AudioEngine, 'commentarySampleRate' | 'commentaryVolume' | 'loadCommentaryClip' | 'playCommentaryClip' | 'duckCrowdForCommentary' | 'onStalled'>;
+type Call = {
+  priority: number;
+  seconds: number;
+  /** A slow frame can leave a routine call behind the current phase. */
+  phaseStart?: number;
+  joke?: boolean;
+  play: (end: () => void) => (() => void) | null;
+};
 type ActiveCall = { call: Call; cancel: () => void; timeout: ReturnType<typeof setTimeout> };
 
-function commentaryFits(priority: number, seconds: number, speed: number): boolean {
-  if (speed < 4) return seconds <= 4;
+function durationLimit(priority: number, speed: number): number {
+  if (speed < 4) return 4;
   // Whistles can run over the break or final card. Open play gets shorter as the match speeds up.
-  if (priority >= 3) return seconds <= 4;
-  return priority === 2 && seconds <= (speed >= 8 ? 2.5 : 3);
+  if (priority >= 3) return 4;
+  if (priority !== 2) return 0;
+  return speed >= 8 ? 2.5 : 3;
 }
 
 /** One match's voice. Keep one candidate per frame and never queue speech behind the picture. */
@@ -46,18 +60,28 @@ export class VoiceCommentary {
   private speed = 1;
   private volume: number;
 
-  constructor(private readonly mode: Exclude<CommentaryMode, 'off'>, private readonly audio: VoiceAudio) {
+  private readonly caller?: CallerCCache;
+  private nextRoutine = 0;
+
+  constructor(private readonly mode: Exclude<CommentaryMode, 'off'>, private readonly audio: VoiceAudio, names: readonly CallerName[] = [], former = false, final?: Fixture) {
     this.volume = audio.commentaryVolume;
     const offState = bus.on('state:changed', () => this.syncVolume());
     const offStalled = audio.onStalled(() => this.stop());
     document.addEventListener('visibilitychange', this.onVisibility);
     window.addEventListener('pagehide', this.stop);
+    const watch = mode === 'caller-c' && final && (hasCallerClip('repeat') || hasCallerClip('redemption'))
+      ? watchTitle(final, getState(), getState, key => this.title(key)) : undefined;
     this.unsubscribe = () => {
+      watch?.();
       offState();
       offStalled();
       document.removeEventListener('visibilitychange', this.onVisibility);
       window.removeEventListener('pagehide', this.stop);
     };
+    if (mode === 'caller-c') {
+      this.caller = new CallerCCache(audio, names, former, !!watch);
+      if (this.volume > 0) this.caller.warm();
+    }
     if (mode === 'stock') {
       const { signal } = this.loading;
       for (const { id } of commentaryClips) {
@@ -65,6 +89,14 @@ export class VoiceCommentary {
           .then(buffer => { if (buffer && !signal.aborted) this.buffers.set(id, buffer); });
       }
     }
+  }
+
+  private title(key: CallerTitle): void {
+    if (this.pending || this.active || this.loading.signal.aborted || document.hidden || !this.audio.commentaryVolume) return;
+    const clip = this.caller?.selectRoutine(key, 4);
+    if (!clip) return;
+    this.pending = { priority: 4, seconds: clip.seconds, play: end => this.audio.playCommentaryClip(clip.phrase, end) };
+    this.flush();
   }
 
   private onVisibility = (): void => {
@@ -75,16 +107,57 @@ export class VoiceCommentary {
     const volume = this.audio.commentaryVolume;
     // An utterance's volume is fixed once it starts. Drop it if the listener changes it.
     if (volume === 0 || (this.mode === 'phone' && volume !== this.volume)) this.stop();
+    if (volume > 0) this.caller?.warm();
     this.volume = volume;
   }
 
   setSpeed(speed: number): void {
+    if (this.caller && this.speed !== speed) this.stop();
     this.speed = speed;
-    if (this.active && !commentaryFits(this.active.call.priority, this.active.call.seconds, speed)) this.stop();
+    if (this.pending && this.pending.seconds > durationLimit(this.pending.priority, speed)) this.pending = undefined;
+    if (this.active && this.active.call.seconds > durationLimit(this.active.call.priority, speed)) this.stop();
   }
 
-  offer(key: string, text: string): void {
-    if (!text || document.hidden || this.audio.commentaryVolume === 0) return;
+  private offerCaller(cache: CallerCCache, key: string, cue: CallerLine, phaseStart?: number): void {
+    if (key.startsWith('half-time:') || key.startsWith('full-time:') || key === 'golden-point') {
+      this.stop();
+      return;
+    }
+    const score = key === 'try' || key === 'try:bonus';
+    // Even without an available recording, don't talk over a score or an injury.
+    if (score || key === 'conversion:good' || key === 'penalty-goal:good' || key === 'field-goal:good'
+      || callerInterruption(key.split(':', 1)[0]!)) {
+      if (this.active?.call.priority === 1 || this.active?.call.joke) this.stop();
+      if (this.pending?.priority === 1 || this.pending?.joke) this.pending = undefined;
+    }
+    const isBreak = key === 'line-break';
+    const routine = callerRoutine(key, cue);
+    if (!score && !isBreak && !routine) return;
+    const priority = score ? 2 : 1;
+    if (!score && (this.speed >= 4 || performance.now() < this.nextRoutine || this.pending?.priority === 2)) return;
+    const limit = durationLimit(priority, this.speed);
+    // Keep the score at fast speeds, even if a short joke would also fit.
+    const payoff = cue.payoff && !cue.milestone && !cue.story;
+    const line = this.speed >= 4 && payoff ? {} : cue;
+    const selection: ReturnType<CallerCCache['select']> = routine
+      ? cache.selectRoutine(routine, limit)
+      : cache.select(isBreak, line, limit);
+    if (!selection) return;
+    this.pending = {
+      priority, seconds: selection.seconds, joke: routine === 'scrum-joke' || (!!payoff && this.speed < 4),
+      ...(!score && phaseStart !== undefined ? { phaseStart } : {}),
+      play: end => {
+        const cancel = this.audio.playCommentaryClip(selection.phrase, end, selection.name, selection.gap);
+        if (cancel && !score) this.nextRoutine = performance.now() + 8000;
+        return cancel;
+      },
+    };
+  }
+
+  offer(key: string, text: string, cue: CallerLine = {}, phaseStart?: number): void {
+    if (this.loading.signal.aborted || document.hidden || this.audio.commentaryVolume === 0) return;
+    if (this.caller) return this.offerCaller(this.caller, key, cue, phaseStart);
+    if (!text) return;
     const clip = commentaryClipFor(key);
     if (!clip || (this.pending && this.pending.priority > clip.priority)) return;
     const buffer = this.buffers.get(clip.id);
@@ -93,13 +166,14 @@ export class VoiceCommentary {
       seconds: buffer.duration,
       play: (end: () => void) => this.audio.playCommentaryClip(buffer, end),
     };
-    if (call && commentaryFits(call.priority, call.seconds, this.speed)) this.pending = call;
+    if (call && call.seconds <= durationLimit(call.priority, this.speed)) this.pending = call;
   }
 
-  flush(): void {
+  flush(phaseStart?: number): void {
     const call = this.pending;
     this.pending = undefined;
     if (!call || document.hidden || this.audio.commentaryVolume === 0) return;
+    if (call.phaseStart !== undefined && call.phaseStart !== phaseStart) return;
     if (this.active && this.active.call.priority >= call.priority) return;
     this.stop();
     const end = (): void => {
@@ -154,6 +228,7 @@ export class VoiceCommentary {
   destroy(): void {
     this.stop();
     this.loading.abort();
+    this.caller?.destroy();
     this.unsubscribe();
   }
 }

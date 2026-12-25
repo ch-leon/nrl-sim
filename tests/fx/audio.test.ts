@@ -196,10 +196,9 @@ function makeParam(v = 0): FakeParam {
 }
 
 const fileOf = (url = ''): string => url.replace(/^.*\//, '').replace(/\.m4a$/, '');
-/** Let the fetches and decodes a load started finish. */
-const settle = async (): Promise<void> => {
-  for (let i = 0; i < 8; i += 1) await Promise.resolve();
-};
+// Drain the fake network and all ready decodes, including the two-at-a-time
+// pilot queue. The fake audio clock only advances when the test moves it.
+const settle = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
 /** A network that serves every audio file as a buffer that remembers its url. */
 const serveAudio = (): void => {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, arrayBuffer: async () => ({ url }) })));
@@ -275,6 +274,40 @@ describe('AudioEngine (fake context)', () => {
     bus.clear();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it('bounds private pilot decodes across effects, music and voice and skips stale speech', async () => {
+    vi.stubEnv('VITE_CALLER_C', '1');
+    vi.stubEnv('VITE_DEV_SETTINGS', '1');
+    try {
+      const release: (() => void)[] = [];
+      const decode = vi.spyOn(fake, 'decodeAudioData').mockImplementation(async ({ url }) => {
+        await new Promise<void>(resolve => release.push(resolve));
+        return { url, duration: 1 };
+      });
+      const stale = new AbortController();
+      const tasks = [
+        engine.loadCommentaryClip('sfx/1'),
+        engine.loadMusic('win'),
+        engine.loadCommentaryClip('sfx/2'),
+        engine.loadCommentaryClip('caller-c/cancel', stale.signal),
+        engine.loadCommentaryClip('caller-c/live', new AbortController().signal),
+      ];
+      await settle();
+      expect(decode).toHaveBeenCalledTimes(2);
+      stale.abort();
+      release.shift()!();
+      await settle();
+      expect(decode.mock.calls[2]?.[0].url).toBe('caller-c/live');
+      for (const done of release.splice(0)) done();
+      await settle();
+      expect(decode.mock.calls[3]?.[0].url).toBe('sfx/2');
+      release.shift()!();
+      const complete = await Promise.all(tasks);
+      expect(complete.map(Boolean)).toEqual([true, true, true, false, true]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   /** Wake the context and wait for the recordings. */
@@ -420,6 +453,20 @@ describe('AudioEngine (fake context)', () => {
     vi.spyOn(fake, 'createBiquadFilter').mockReturnValue({ type: 'lowpass', frequency, Q: makeParam(), connect: vi.fn() });
     engine.startCrowd();
     expect(frequency.setValueAtTime).toHaveBeenLastCalledWith(crowdCutoff(CROWD_BASE), fake.currentTime);
+  });
+
+  it('starts both parts on the same audio clock and cancels the scheduled phrase too', async () => {
+    await wake();
+    fake.currentTime = 3;
+    const ended = vi.fn();
+    const stop = engine.playCommentaryClip({ duration: 1.66 } as AudioBuffer, ended, { duration: 1.21 } as AudioBuffer, .13);
+    const [name, phrase] = fake.sources.slice(-2);
+    expect(name!.start).toHaveBeenCalledWith(3);
+    expect(phrase!.start.mock.calls[0]![0]).toBeCloseTo(4.34);
+    stop!();
+    expect(name!.stop).toHaveBeenCalledOnce();
+    expect(phrase!.stop).toHaveBeenCalledOnce();
+    expect(ended).not.toHaveBeenCalled();
   });
 
   it('keeps commentary behind the master mute and ducks the crowd on a separate gain', async () => {

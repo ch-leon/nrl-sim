@@ -1,7 +1,7 @@
 import { awaitingCampReplay } from './parkedLeagueFixture';
 // src/systems/rename.ts — renaming players and clubs in-game (GitHub #398).
 //
-// A rename writes the fields the save already has: Player.name (in the squad,
+// A rename edits Player.name and optionally commentaryName (in the squad,
 // the free agents or a rival's squad), clubName with the player's own league
 // entry, and a rival's RivalClub.name and colors. Lines already written (news,
 // history, a report) keep the old name. Every function here is pure: it takes
@@ -10,6 +10,7 @@ import { awaitingCampReplay } from './parkedLeagueFixture';
 
 import { KIT_PATTERNS, type KitDesign } from '../art/match/kit';
 import { getState, stateInstallation, type GameState, type Player, type RivalClub } from '../core/state';
+import { isCommentaryName, type CommentaryName } from '../data/commentaryNames';
 import { cleanName } from '../data/names';
 import { colorsContrast } from '../config';
 
@@ -27,21 +28,34 @@ export function allPlayers(state: Pick<GameState, 'squad' | 'freeAgents' | 'leag
   return [...state.squad, ...state.freeAgents, ...state.league.clubs.flatMap((c) => c.squad ?? [])];
 }
 
-const renamed = (list: Player[], names: ReadonlyMap<string, string>): Player[] => {
-  if (!list.some((p) => names.has(p.id) && names.get(p.id) !== p.name)) return list;
-  return list.map((p) => (names.has(p.id) && names.get(p.id) !== p.name ? { ...p, name: names.get(p.id)! } : p));
-};
+type SpeechEdit = CommentaryName | 'auto';
 
-/**
- * The patch that renames players by id, wherever they are. Names must already be
- * clean ({@link cleanName}). Null when no name changes.
- */
+/** Written names also come from a names file, which never edits speech. */
 export function renamePlayersPatch(state: GameState, names: ReadonlyMap<string, string>): Partial<GameState> | null {
-  const squad = renamed(state.squad, names);
-  const freeAgents = renamed(state.freeAgents, names);
+  return playerEdits(state, names);
+}
+
+function playerEdits(state: GameState, names: ReadonlyMap<string, string>, speech?: SpeechEdit): Partial<GameState> | null {
+  const renamed = (list: Player[]): Player[] => {
+    let changed = false;
+    const next = list.map(p => {
+      const name = names.get(p.id);
+      if (name === undefined) return p;
+      const choice = speech === 'auto' ? undefined : speech ?? p.commentaryName;
+      if (name === p.name && choice === p.commentaryName) return p;
+      changed = true;
+      const edited = { ...p, name };
+      if (choice === undefined) delete edited.commentaryName;
+      else edited.commentaryName = choice;
+      return edited;
+    });
+    return changed ? next : list;
+  };
+  const squad = renamed(state.squad);
+  const freeAgents = renamed(state.freeAgents);
   const clubs = state.league.clubs.map((c) => {
     if (!c.squad) return c;
-    const squad = renamed(c.squad, names);
+    const squad = renamed(c.squad);
     return squad === c.squad ? c : { ...c, squad };
   });
   const clubsChanged = clubs.some((c, i) => c !== state.league.clubs[i]);
@@ -83,13 +97,14 @@ export function renameClubsPatch(state: GameState, edits: ReadonlyMap<string, Cl
 
 export type RenameResult = { ok: true; patch: Partial<GameState> | null } | { ok: false; why: string };
 
-/** Rename one player from typed text. `patch` is null when the name is unchanged. */
-export function renamePlayer(state: GameState, id: string, raw: string): RenameResult {
+/** Omitting speech preserves it. Selecting Automatic clears the stored choice. */
+export function renamePlayer(state: GameState, id: string, raw: string, speech?: SpeechEdit): RenameResult {
   if (awaitingCampReplay(state)) return {ok:false,why:'Resume the saved match before changing names.'};
   const check = cleanName(raw);
   if (!check.ok) return check;
+  if (speech !== undefined && speech !== 'auto' && !isCommentaryName(speech)) return { ok: false, why: 'Choose a commentary nickname' };
   if (!allPlayers(state).some((p) => p.id === id)) return { ok: false, why: 'That player is no longer there' };
-  return { ok: true, patch: renamePlayersPatch(state, new Map([[id, check.name]])) };
+  return { ok: true, patch: playerEdits(state, new Map([[id, check.name]]), speech) };
 }
 
 /** Rename one club from typed text (a rival's colours with it). `patch` is null when nothing changes. */

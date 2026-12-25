@@ -118,6 +118,7 @@ import { runPauseSettings } from './e2e-webkit/match/pauseSettings.mjs';
 import { runScrums } from './e2e-webkit/match/scrums.mjs';
 import { runLabReplay } from './e2e-webkit/match/labReplay.mjs';
 import { runMatchWeather } from './e2e-webkit/match/matchWeather.mjs';
+import { runCallerC } from './e2e-webkit/match/callerC.mjs';
 import { runTryShot } from './e2e-webkit/match/tryShot.mjs';
 import { runFullTimeBeat } from './e2e-webkit/match/fullTimeBeat.mjs';
 import { runMatchIntro } from './e2e-webkit/match/matchIntro.mjs';
@@ -198,6 +199,7 @@ const SECTIONS = [
   ['runScrums', (b) => runScrums(b)],
   ['runLabReplay', (b) => runLabReplay(b)],
   ['runMatchWeather', (b) => runMatchWeather(b)],
+  ['runCallerC', runCallerC],
   ['runTryShot', (b) => runTryShot(b)],
   ['runFullTimeBeat', (b) => runFullTimeBeat(b)],
   ['runMatchIntro', (b) => runMatchIntro(b)],
@@ -242,7 +244,7 @@ const SECTIONS = [
 const GROUPS = {
   match: [
     'runDecisionsTraits', 'runCardTray', 'runExpansionIntro', 'runSponsorCards', 'runPlaytest',
-    'runPauseSettings', 'runScrums', 'runLabReplay', 'runMatchWeather', 'runTryShot', 'runFullTimeBeat', 'runMatchIntro', 'runCornerScrumLab', 'runTutorialWalk', 'runSquadDialog',
+    'runPauseSettings', 'runScrums', 'runLabReplay', 'runMatchWeather', 'runCallerC', 'runTryShot', 'runFullTimeBeat', 'runMatchIntro', 'runCornerScrumLab', 'runTutorialWalk', 'runSquadDialog',
     'runBuildCards', 'runClubSetup', 'runCoachName', 'runCoachCalls', 'runLabsControls',
     'runPlaybook', 'runMatchPlays', 'runGrandFinalWeek',
   ],
@@ -309,6 +311,7 @@ const PLAYBOOK_ONLY = argv.includes('--playbook-only');
 const PLAYS_ONLY = argv.includes('--match-plays-only');
 const LAB_REPLAY_ONLY = argv.includes('--lab-replay-only');
 const MATCH_WEATHER_ONLY = argv.includes('--match-weather-only');
+const CALLER_C_ONLY = argv.includes('--caller-c-only');
 const TRY_SHOT_ONLY = argv.includes('--try-shot-only');
 const FULL_TIME_BEAT_ONLY = argv.includes('--full-time-beat-only');
 const MATCH_INTRO_ONLY = argv.includes('--match-intro-only');
@@ -324,7 +327,7 @@ if (argv.includes('--group') && !GROUPS[GROUP]) {
   console.error(`bad --group "${GROUP ?? ''}": want one of ${Object.keys(GROUPS).join(', ')}`);
   process.exit(2);
 }
-if (GROUP && (PROLOGUE_ONLY || SHEET_NAMES_ONLY || ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY || SIGN_BAR_ONLY || SIGN_BUILD_ONLY || LAB_REPLAY_ONLY || MATCH_WEATHER_ONLY || TRY_SHOT_ONLY || GROUNDS_ONLY || FULL_TIME_BEAT_ONLY || MATCH_INTRO_ONLY)) {
+if (GROUP && (PROLOGUE_ONLY || SHEET_NAMES_ONLY || ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY || SIGN_BAR_ONLY || SIGN_BUILD_ONLY || LAB_REPLAY_ONLY || MATCH_WEATHER_ONLY || CALLER_C_ONLY || TRY_SHOT_ONLY || GROUNDS_ONLY || FULL_TIME_BEAT_ONLY || MATCH_INTRO_ONLY)) {
   console.error('--group does not combine with a dedicated --*-only option');
   process.exit(2);
 }
@@ -375,6 +378,8 @@ const plan = PROLOGUE_ONLY
   ? SECTIONS.filter(([n]) => n === 'runLabReplay')
   : MATCH_WEATHER_ONLY
   ? SECTIONS.filter(([n]) => n === 'runMatchWeather')
+  : CALLER_C_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runCallerC')
   : TRY_SHOT_ONLY
   ? SECTIONS.filter(([n]) => n === 'runTryShot')
   : FULL_TIME_BEAT_ONLY

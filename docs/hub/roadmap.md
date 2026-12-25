@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-21
+Last updated: 2026-12-24
 
 Status checked against GitHub on 7 Nov 2026. Merged tooling is not the same as a
 live gameplay change; work still open below has not shipped.
@@ -261,6 +261,21 @@ turning these into new work:
 
 Source: Leon. Approval and delivery status are stated per item; an approved
 direction does not mean its implementation has shipped.
+
+**[Caller C remembers your players](../specs/caller-c-commentary.md) · 24 December 2026.**
+Leon chose the Straight Cooked caller and a player's first career try, once across all divisions.
+He chose reusable names after the listening comparison. The private [nine-clip pilot](../superpowers/plans/2026-12-24-caller-c.md)
+also covers a try in game 100 and a hat-trick. The iPhone sound check worked. Confirm audio in
+a full match, navigation and lag on the phone before expanding.
+
+**[Caller C career stories](../specs/caller-c-career-stories.md) · 25 December 2026 · Private trial [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).**
+Once recordings are available, compare Barrow scoring against his old club and a scoreless passage with
+[general commentary and banter](../specs/caller-c-career-stories.md#an-ordinary-saturday).
+The private build includes an optional [spoken nickname](../specs/caller-c-career-stories.md#spoken-nicknames-in-the-player-editor)
+in the player editor so a renamed player can still get a personal call.
+Grand Final selection awaits recordings. Standard derby eligibility remains open. Academy graduates, droughts and club records
+need reliable career evidence. The [staged plan](../superpowers/plans/2026-12-25-caller-c-career-stories.md)
+keeps wider recording, downloads and public rollout open.
 
 **Career opportunities (approved 16 Nov 2026; foundation execution started earlier).**
 The [v0.2 design](../specs/career-opportunities.md) and

@@ -78,3 +78,7 @@ The Freesound files are cut from the site's 128 kbps previews: the full-quality 
 Anyone with an account can download those, save them under the same names and run the script again.
 
 The music is separate: Leon's anthem, [decision log](project/records/decision-log/anthem-music-plays-only-at-the-big-moments.md).
+
+## Caller C private listening pilot · 24 December 2026
+
+The [nine speech edits](../scripts/caller-c-lines.json) come from the original OpenAI Sound Caller C audition and the follow-up naming session. The trial uses mono AAC at 32 kHz, targeting 56 kb/s. Leon approved reusing the three surname takes across all three milestones after listening to the comparison. These generated voice recordings are separate from the CC0 sound effects above. The originals, voice references and encoded files stay outside Git. Commercial distribution clearance remains unverified. See the [listening report](status/2026-12-24-caller-c-sizing.md).

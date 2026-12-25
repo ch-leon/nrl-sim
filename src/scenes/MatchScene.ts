@@ -34,7 +34,7 @@ import { button, getRoot, mount } from '../ui/dom';
 import { haptic } from '../ui/haptics';
 import { MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT, SKIPPING_EXIT_TEXT } from '../ui/hud';
 import type { TeamSheet, MatchEvent, WeatherKind } from '../sim/events';
-import { getState, type Fixture } from '../core/state';
+import { getState, hasCareer, type Fixture } from '../core/state';
 import { setMatchBack } from '../ui/back';
 import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, scrumChoiceTray, showMatchSheet, showPlanCard, showRestartKickCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayButton, type TrayPlay } from '../ui/screens/matchOverlay';
 import { SpecialCards, cardFactsFor, sheetPortrait, specialCardView } from '../match/view/specialCard';
@@ -67,6 +67,8 @@ import { canUseWorker, playMatchesInWorker } from '../systems/matchJobs';
 import { inFinalsTrial } from '../prologue/finalsTrial';
 import { showBiff, type BiffHandle } from '../match/biff/dialog';
 import { initAudio } from '../fx/audio';
+import { hasCallerClip } from '../fx/callerCAssets';
+import { callerContext } from '../fx/callerC';
 import { VoiceCommentary } from '../fx/voiceCommentary';
 import { attachMatchFx } from '../fx/particles';
 import { DEPTH_GLOW, attachMatchAtmosphere } from '../fx/atmosphere';
@@ -700,13 +702,20 @@ export class MatchScene extends Phaser.Scene {
       const mine = live.coachSide ?? live.planSide;
       this.overlay = this.makeOverlay(live.weather, mine, live.knockout);
       const voiceMode = commentaryMode();
+      const caller = voiceMode === 'caller-c' && hasCareer()
+        ? callerContext(getState(), this.fixture, live, { home: this.home, away: this.away })
+        : undefined;
       this.playback = new LivePlayback(this, {
         deferKickoffDraw: !live.resumeAt,
         ...(this.playerArt ? { art: {
           view: this.playerArt.createView(this, { home: this.home, away: this.away }),
           onStep: this.playerArt.onStep,
         } } : {}),
-        ...(voiceMode === 'off' ? {} : { voice: new VoiceCommentary(voiceMode, initAudio()) }),
+        ...(voiceMode === 'off' || (voiceMode === 'caller-c' && !caller) ? {}
+          : { voice: new VoiceCommentary(voiceMode, initAudio(), caller?.names, caller?.former,
+            caller && this.fixture?.stageId === 'finals' ? this.fixture : undefined) }),
+        ...(caller ? { caller } : {}),
+        ...(caller && !hasCallerClip('scrum-joke') ? { callerScrum: 'straight' as const } : {}),
         home: this.home,
         away: this.away,
         seed: live.seed,

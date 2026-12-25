@@ -1,0 +1,135 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { bus } from '../../src/core/events';
+import { createNewGame } from '../../src/core/state';
+import { VoiceCommentary } from '../../src/fx/voiceCommentary';
+
+const lengths: Record<string, number> = { marlow: 1.21, sampson: .91, barrow: .88, first: 1.66, hat: 1.43, hundred: 2, payoff: 3.42 };
+function buffer(id: string) {
+  const duration = lengths[id] ?? 1.1;
+  return { id, duration, length: Math.ceil(48000 * duration), numberOfChannels: 1 } as unknown as AudioBuffer;
+}
+const load = vi.fn(async (url: string, _signal?: AbortSignal): Promise<AudioBuffer | null> =>
+  buffer(url.slice(url.lastIndexOf('/') + 1, -4)));
+const cancel = vi.fn();
+const audio = {
+  commentaryVolume: 1, commentarySampleRate: 48000,
+  loadCommentaryClip: load,
+  playCommentaryClip: vi.fn((_phrase: AudioBuffer, _end: () => void, _name?: AudioBuffer, _gap?: number) => cancel),
+  duckCrowdForCommentary: vi.fn(), onStalled: () => () => {},
+};
+let voice: VoiceCommentary;
+beforeEach(() => {
+  vi.stubGlobal('document', new EventTarget());
+  vi.stubGlobal('window', new EventTarget());
+  vi.clearAllMocks();
+  audio.commentaryVolume = 1;
+});
+afterEach(() => { voice?.destroy(); vi.unstubAllGlobals(); });
+async function ready() {
+  voice = new VoiceCommentary('caller-c', audio, ['marlow', 'sampson', 'barrow', 'barrow']);
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(9));
+}
+
+it('schedules the tested name gaps, falls back at speed and stops both parts at full time', async () => {
+  await ready();
+  expect(load.mock.calls.map(([url]) => url)).toContain('/audio/caller-c/marlow.m4a');
+  const play = audio.playCommentaryClip;
+  voice.offer('try', 'Score', { name: 'marlow', milestone: 'first' });
+  voice.flush();
+  expect(play).toHaveBeenLastCalledWith(buffer('first'), expect.any(Function), buffer('marlow'), .13);
+  voice.setSpeed(8);
+  expect(cancel).toHaveBeenCalledOnce();
+  voice.offer('try:bonus', 'Score', { name: 'barrow', milestone: 'hundred' });
+  voice.flush();
+  expect(play.mock.calls[1]?.[0]).toEqual(buffer('hundred'));
+  expect(play.mock.calls[1]?.[2]).toBeUndefined();
+  voice.offer('full-time:win', 'Full time');
+  voice.flush();
+  expect(cancel).toHaveBeenCalledTimes(2);
+  expect(audio.duckCrowdForCommentary).toHaveBeenLastCalledWith(false);
+  voice.setSpeed(1);
+  voice.offer('try', 'Score', { name: 'sampson', milestone: 'hat', payoff: true });
+  voice.flush();
+  expect(play).toHaveBeenLastCalledWith(buffer('hat'), expect.any(Function), buffer('sampson'), .22);
+});
+
+it('limits requests across teardown and never plays a stale call or an isolated name', async () => {
+  let release!: () => void;
+  const held = new Promise<AudioBuffer | null>(resolve => { release = () => resolve(buffer('first')); });
+  load.mockReturnValueOnce(held).mockReturnValueOnce(held);
+  voice = new VoiceCommentary('caller-c', audio, ['marlow']);
+  voice.offer('try', 'Score', { name: 'marlow', milestone: 'first' });
+  voice.flush();
+  const old = voice;
+  old.destroy();
+  voice = new VoiceCommentary('caller-c', audio, ['sampson']);
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(load.mock.calls.every(([, signal]) => signal?.aborted)).toBe(true);
+  release();
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(9));
+  expect(audio.playCommentaryClip).not.toHaveBeenCalled();
+  voice.offer('try', 'Score', { name: 'marlow', milestone: 'first' });
+  voice.flush();
+  expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer('first'));
+  expect(audio.playCommentaryClip.mock.calls[0]?.[2]).toBeUndefined();
+});
+
+it('drops a missing phrase, respects the break cooldown and preempts for a score', async () => {
+  const original = load.getMockImplementation()!;
+  load.mockImplementation(async url => {
+    if (url.endsWith('/hat.m4a')) throw new Error('offline');
+    return original(url);
+  });
+  try { await ready(); } finally { load.mockImplementation(original); }
+  voice.offer('line-break', 'Break'); voice.flush();
+  const play = audio.playCommentaryClip;
+  expect(play.mock.calls[0]?.[0]).toEqual(buffer('break'));
+  voice.stop();
+  voice.offer('line-break', 'Break'); voice.flush();
+  expect(play).toHaveBeenCalledOnce();
+  voice.offer('try', 'Score', { name: 'sampson', milestone: 'hat' }); voice.flush();
+  expect(play.mock.calls[1]?.[0]).toEqual(buffer('try'));
+  expect(play.mock.calls[1]?.[2]).toBeUndefined();
+});
+
+it('does no work while muted and loads only shared clips if no names apply', async () => {
+  audio.commentaryVolume = 0;
+  voice = new VoiceCommentary('caller-c', audio);
+  expect(load).not.toHaveBeenCalled();
+  audio.commentaryVolume = 1;
+  bus.emit('state:changed', createNewGame('Test', 41));
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(6));
+  voice.offer('try', 'Score', { payoff: true }); voice.flush();
+  expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer('payoff'));
+  voice.destroy();
+  voice.offer('try', 'Score'); voice.flush();
+  expect(audio.playCommentaryClip).toHaveBeenCalledOnce();
+});
+
+it('refuses a second concurrent reservation above the byte limit and releases it on failure', async () => {
+  // 400 kHz × 4 seconds × 4 bytes = 6.4 MB per outstanding request.
+  const loader = { ...audio, commentarySampleRate: 400000 };
+  let release!: () => void;
+  load.mockReturnValueOnce(new Promise(resolve => { release = () => resolve(null); }));
+  voice = new VoiceCommentary('caller-c', loader, ['marlow']);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  expect(load).toHaveBeenCalledOnce();
+  voice.destroy();
+  voice.destroy();
+  release();
+  await new Promise(resolve => setTimeout(resolve, 10));
+  voice = new VoiceCommentary('caller-c', loader);
+  expect(load).toHaveBeenCalledTimes(2);
+});
+
+it('rejects stereo and oversized clips and cannot play without an audio context', async () => {
+  voice = new VoiceCommentary('caller-c', { ...audio, commentarySampleRate: 0 });
+  expect(load).not.toHaveBeenCalled();
+  voice.destroy();
+  load.mockResolvedValueOnce({ ...buffer('try'), numberOfChannels: 2 })
+    .mockResolvedValueOnce({ ...buffer('first'), length: 48000 * 5 });
+  await ready();
+  voice.offer('try', 'Score', { name: 'marlow', milestone: 'first' });
+  voice.flush();
+  expect(audio.playCommentaryClip).not.toHaveBeenCalled();
+});

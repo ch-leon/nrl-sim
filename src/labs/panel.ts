@@ -4,7 +4,7 @@
 // (VITE_RELEASE): nothing lists it and openLabsPanel opens nothing.
 // Finding it is not security: nothing here unlocks anything paid for.
 import { EXPERIMENTS } from './experiments';
-import { commentaryMode, setCommentaryMode, devSettingsBuildOn, devSettingsUnlocked, setDevSettingsUnlocked, experimentOn, CSS_PIXELS, fieldLengthPreference, OPEN_SCREENS, overrideOn, releaseBuild, setExperiment, setOverride, testCareer } from './flags';
+import { callerCEnabled, commentaryMode, setCommentaryMode, devSettingsBuildOn, devSettingsUnlocked, setDevSettingsUnlocked, experimentOn, CSS_PIXELS, fieldLengthPreference, OPEN_SCREENS, overrideOn, releaseBuild, setExperiment, setOverride, testCareer } from './flags';
 import { DEFAULT_FIELD_LENGTH, FIELD_LENGTHS, isFieldLength, type FieldLength } from './fieldLength';
 import { applyFieldLength, resetFieldSelection } from './fieldSelection';
 import { withCareerSwitch } from './coordinateSwitch';
@@ -131,6 +131,7 @@ function commentaryRow(): HTMLElement {
     { id: 'off', label: 'Off' },
     { id: 'stock', label: 'Stock clips' },
     { id: 'phone', label: 'Phone voice' },
+    ...(callerCEnabled() ? [{ id: 'caller-c' as const, label: 'Caller C' }] : []),
   ], commentaryMode(), mode => {
     setCommentaryMode(mode);
     control.set(mode);
@@ -139,7 +140,7 @@ function commentaryRow(): HTMLElement {
   }, { label });
   return el('div', { class: 'nrl-dev-section' },
     el('b', { text: label }), control.el,
-    el('small', { text: 'Applies from the next match. Stock clips use placeholder voices for this test.' }));
+    el('small', { text: callerCEnabled() ? 'Caller C calls tries and breaks in watched Australian League Career matches. Applies from the next match.' : 'Applies from the next match. Stock clips use placeholder voices for this test.' }));
 }
 
 /** Prologue & free trial (dev site, where it is on by default, and local dev, off by default): the toggle and its reset, or null. */

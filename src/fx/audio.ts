@@ -21,7 +21,7 @@ import { clubLoopOn } from '../systems/clubLoop';
 
 import { openAllUnlocks } from '../systems/unlocks';
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
-import { commentaryMode, devSettingsEntryVisible } from '../labs/flags';
+import { callerCEnabled, commentaryMode, devSettingsEntryVisible } from '../labs/flags';
 import { unlockPhoneVoice } from './voiceCommentary';
 import { musicAllowed, writeSoundPrefs } from './titleMusic';
 import { bus, type Events } from '../core/events';
@@ -507,11 +507,33 @@ export class AudioEngine {
     return masterGainFor(this.preview ?? getState().settings);
   }
 
+  // The private full-mix comparison changes decoder concurrency only. Network
+  // requests stay parallel, and the same limit applies with Caller C turned off.
+  private decoding = 0;
+  private readonly speechQueue: (() => void)[] = [];
+  private readonly sampleQueue: (() => void)[] = [];
+
+  private async decodePilotClip(ctx: AudioContext, data: ArrayBuffer, signal?: AbortSignal): Promise<AudioBuffer | null> {
+    if (this.decoding < 2) this.decoding++;
+    else await new Promise<void>(ready => (signal ? this.speechQueue : this.sampleQueue).push(ready));
+    try {
+      if (this.disposed || signal?.aborted) return null;
+      return await ctx.decodeAudioData(data);
+    } finally {
+      // Hand the slot straight to a waiter, even if this decode failed.
+      const next = this.speechQueue.shift() ?? this.sampleQueue.shift();
+      if (next) next();
+      else this.decoding--;
+    }
+  }
+
   async loadCommentaryClip(url: string, signal?: AbortSignal): Promise<AudioBuffer | null> {
     if (!this.ctx) return null;
     try {
       const response = await fetch(url, signal ? { signal } : undefined);
-      return response.ok ? await this.ctx.decodeAudioData(await response.arrayBuffer()) : null;
+      if (!response.ok) return null;
+      const data = await response.arrayBuffer();
+      return callerCEnabled() ? await this.decodePilotClip(this.ctx, data, signal) : await this.ctx.decodeAudioData(data);
     } catch {
       return null; // Missing media and interrupted loads leave the ticker (or the music cue) out.
     }
@@ -628,18 +650,41 @@ export class AudioEngine {
     }
   }
 
-  playCommentaryClip(buffer: AudioBuffer, onEnd: () => void): (() => void) | null {
-    if (!this.ctx || !this.master || !this.running || !this.commentaryVolume) return null;
-    const source = this.ctx.createBufferSource();
-    source.buffer = buffer;
-    source.connect(this.master);
-    source.onended = onEnd;
-    source.start();
-    return () => {
-      source.onended = null;
-      source.stop();
-      source.disconnect();
+  get commentarySampleRate(): number {
+    return this.ctx?.sampleRate ?? 0;
+  }
+
+  /** Schedule both parts on the audio clock. A frame or a timer between them would change the pause. */
+  playCommentaryClip(buffer: AudioBuffer, onEnd: () => void, name?: AudioBuffer, gap = 0): (() => void) | null {
+    const ctx = this.ctx, master = this.master;
+    if (!ctx || !master || !this.running || !this.commentaryVolume) return null;
+    const sources: AudioBufferSourceNode[] = [];
+    const stop = () => {
+      for (const source of sources) {
+        source.onended = null;
+        try { source.stop(); } catch { /* A partial start can leave a node unscheduled. */ }
+        source.disconnect();
+      }
     };
+    const prepare = (part: AudioBuffer) => {
+      const source = ctx.createBufferSource();
+      sources.push(source);
+      source.buffer = part;
+      source.connect(master);
+      return source;
+    };
+    try {
+      const prefix = name && prepare(name);
+      const phrase = prepare(buffer);
+      phrase.onended = onEnd;
+      const now = ctx.currentTime;
+      prefix?.start(now);
+      phrase.start(name ? now + name.duration + gap : now);
+      return stop;
+    } catch {
+      stop();
+      return null;
+    }
   }
 
   /** Leave the match's crowd swells and fades running underneath the gain change. */
@@ -1038,9 +1083,10 @@ export function installAudioUnlock(
  * Create (once) the AudioEngine singleton, subscribe it to the bus, and register
  * a one-time self-removing gesture listener that resumes the context. Safe in non-browser envs (engine exists but has no context).
  */
-export function initAudio(): AudioEngine {
+export function initAudio(primed?: AudioContext): AudioEngine {
   if (engine) return engine;
-  engine = new AudioEngine();
+  engine = new AudioEngine(primed);
+  if (primed?.state === 'running') engine.loadSamples();
   engine.subscribeBus();
   writeSoundPrefs(getState().settings); // the next title screen follows this career's mute and volume
 

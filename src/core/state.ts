@@ -59,6 +59,7 @@ export interface Player {
   catalogueId?: string; // fixed identity carried through transfers, release and retirement
   appearanceKey?: string; // permanent art key, absent for players drawn by career ID
   name: string;
+  commentaryName?: import('../data/commentaryNames').CommentaryName; // absent = automatic
   age: number; // 17-36
   position: Position;
   learnedProp?: import('../data/miniMissions').LearnedProp;

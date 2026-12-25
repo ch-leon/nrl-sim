@@ -434,7 +434,7 @@ export const SPELL_MINUTES = 6;
 /** The last minutes in which a close margin is worth saying. */
 export const CLOSE_LATE_MINUTES = 4;
 /** A margin a converted try can wipe out. */
-const CLOSE_MARGIN = 6;
+export const CLOSE_MARGIN = 6;
 
 /** A count of tries in words ("four tries to three"). */
 function countWord(n: number): string {
@@ -671,6 +671,11 @@ export class Commentator {
     this.plans = { home: { ...(sheets?.home.tactics ?? DEFAULT_TACTICS) }, away: { ...(sheets?.away.tactics ?? DEFAULT_TACTICS) } };
     this.fits = { home: styleFit(sheets?.home.roster ?? []), away: styleFit(sheets?.away.roster ?? []) };
     this.words = { home: shortName(names.home), away: shortName(names.away) };
+  }
+
+  /** Read the scorer's count after said(), including any silently restored tries. */
+  triesFor(side: Side, playerId: string): number {
+    return this.memo.tries[side].get(`id:${playerId}`) ?? 0;
   }
 
   /** The line for an event ('' for nothing to say), given the score after it. */

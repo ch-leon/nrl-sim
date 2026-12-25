@@ -62,6 +62,8 @@ import { xpText, focusLabel, spendPoint, spendPointBlock, spendSquadPoint } from
 import { LINEUP_SLOTS, commitLineup, effectiveRating, resolveLineup, setCaptain, setKicker, learningProp, statsAt } from '../../systems/lineup';
 import { kickerAndCaptain } from '../../match/league/sheets';
 import { potentialView, potentialViewText } from '../../systems/scouting';
+import { commentaryMode, callerCEnabled } from '../../labs/flags';
+import { addCommentaryNickname } from '../commentaryNickname';
 import { renamePlayer } from '../../systems/rename';
 import { nameField, renameButton } from '../rename';
 import { awayPlayerIds, campDisposalProblem } from '../../systems/playerAssignments';
@@ -420,6 +422,18 @@ export const PLAYER_CSS = `
 .nrl-player-foot > .nrl-player-where { flex: 1 1 auto; min-width: 0; }
 .nrl-player-where { font-size: 0.8125rem; color: var(--nrl-text-2); }
 .nrl-player-out { color: var(--nrl-neg); }
+/* The extra picker needs room across the phone and a scrollable page above the keyboard. */
+.nrl-player.nrl-editing-commentary { display: block; overflow-y: auto; overscroll-behavior: contain; }
+.nrl-editing-commentary .nrl-player-head { display: flex; align-items: flex-start; margin-bottom: 8px; }
+.nrl-editing-commentary .nrl-player-head :is(.nrl-stars,.nrl-player-pills,.nrl-player-portrait) { display: none; }
+.nrl-editing-commentary .nrl-player-panel { overflow: visible; margin-top: 8px; }
+.nrl-commentary-nickname { display: grid; gap: 4px; grid-template-columns: minmax(0, 1fr); }
+.nrl-commentary-nickname .nrl-rename-row { justify-content: space-between; flex-wrap: wrap; }
+.nrl-commentary-nickname select.nrl-rename-input { flex: 2 1 12rem; }
+.nrl-commentary-nickname [role=status] { color: var(--nrl-muted); }
+@media (max-width: 480px) {
+  .nrl-editing-commentary .nrl-player-head { flex-direction: column; align-items: stretch; }
+}
 /* Stats: his four as big tiles (00's stat tile); the faint bar is the ceiling. */
 .nrl-player-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .nrl-player-stats .nrl-stat-tile { display: grid; grid-template-columns: 1fr auto; grid-template-rows: 1fr auto auto; align-items: center; }
@@ -700,6 +714,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
     closeModal();
   };
   const removed = (): void => {
+    stopPreview?.();
     stopWait?.();
     offState();
     offOwner();
@@ -720,6 +735,9 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
   };
   // Rename (#398): the field's open, and what's typed survives a re-render.
   let renaming: string | null = null;
+  let editInstallation: number | undefined;
+  let speech: Player['commentaryName'] | 'auto';
+  let stopPreview: (() => void) | undefined;
   const back = backButton(opts.backLabel ?? backLabel(opened), finish);
 
   /** The deals (Sign / Renew / Sell / Release) as buttons, with the two-tap Release and the sale review. */
@@ -767,6 +785,10 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
   };
 
   const render = (): void => {
+    stopPreview?.();
+    stopPreview = undefined;
+    // Two careers started with the same seed can share player IDs. Keep drafts in their own career.
+    if (editInstallation !== stateInstallation()) renaming = null;
     const state = getState();
     // A club edit replaces the object. Resolve the roster, name and strip together.
     const ctx: PlayerContext = opened.kind === 'rival'
@@ -813,7 +835,8 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         onDraft: (text) => { renaming = text; },
         onCancel: () => { renaming = null; render(); },
         onSave: (name) => {
-          const res = renamePlayer(getState(), p.id, name);
+          if (editInstallation !== stateInstallation()) return 'Open this player again.';
+          const res = renamePlayer(getState(), p.id, name, speech);
           if (!res.ok) return res.why;
           renaming = null;
           if (res.patch) {
@@ -824,6 +847,10 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
           return null;
         },
       });
+    if (rename && speech !== undefined) {
+      stopPreview = addCommentaryNickname(rename, speech, choice => { speech = choice; });
+    }
+    content.classList.toggle('nrl-editing-commentary', !!stopPreview);
     const head = el('div', { class: 'nrl-player-head' }, back, portrait,
       el('div', { class: 'nrl-player-id' },
         ...(rename ? [rename] : [el('div', { class: 'nrl-player-name', text: m.name })]),
@@ -837,7 +864,12 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
     const tabs = segmented(PLAYER_TABS, tab, (id) => { tab = id; spending = false; render(); }, { label: 'Player page', class: 'nrl-player-tabs' });
     for (const [id, b] of tabs.buttons) b.setAttribute('data-player-tab', id);
     const bar = el('div', { class: 'nrl-player-bar' }, tabs.el,
-      ...(rename ? [] : [renameButton(() => { renaming = m.name; render(); })]));
+      ...(rename ? [] : [renameButton(() => {
+        editInstallation = stateInstallation();
+        renaming = m.name;
+        speech = callerCEnabled() && commentaryMode() === 'caller-c' ? p.commentaryName ?? 'auto' : undefined;
+        render();
+      })]));
 
     const panel = el('div', { class: 'nrl-player-panel', attrs: { 'data-player-panel': tab } });
     let foot: HTMLElement | null = null;

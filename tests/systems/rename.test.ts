@@ -41,6 +41,37 @@ describe('the rename rule', () => {
 });
 
 describe('renaming a player', () => {
+  it('edits speech alone, keeps it across later renames and names imports, and clears it independently', () => {
+    const s = career();
+    const p = s.squad[0]!;
+    const edit = renamePlayer(s, p.id, p.name, 'rocket');
+    expect(edit.ok && edit.patch?.squad?.[0]).toEqual({ ...p, commentaryName: 'rocket' });
+    const called = apply(s, edit.ok ? edit.patch : null);
+    expect(renamePlayer(called, p.id, p.name, 'rocket')).toEqual({ ok: true, patch: null });
+    const written = renamePlayer(called, p.id, 'Leon Baker');
+    const renamed = apply(called, written.ok ? written.patch : null);
+    expect(renamed.squad[0]).toEqual({ ...p, name: 'Leon Baker', commentaryName: 'rocket' });
+    expect(namesFile(renamed).players[p.id]).toBe('Leon Baker');
+    const file = importNames(renamed, exportNames(s));
+    const imported = apply(renamed, file.ok ? file.patch : null);
+    expect(imported.squad[0]).toEqual(called.squad[0]);
+    const clear = renamePlayer(imported, p.id, p.name, 'auto');
+    expect(clear.ok && clear.patch?.squad?.[0]).toStrictEqual(p);
+    expect(career().squad[0]!.commentaryName).toBeUndefined();
+  });
+
+  it('commits both names together for any roster, or neither if either is invalid', () => {
+    const s = career();
+    for (const p of [s.squad[0]!, s.freeAgents[0]!, s.league.clubs.find(c => c.squad)!.squad![0]!]) {
+      const edit = renamePlayer(s, p.id, ' Leon  Baker ', 'none');
+      const next = apply(s, edit.ok ? edit.patch : null);
+      expect(allPlayers(next).find(person => person.id === p.id)).toEqual({ ...p, name: 'Leon Baker', commentaryName: 'none' });
+      expect(renamePlayer(s, p.id, 'x', 'chook').ok).toBe(false);
+      expect(renamePlayer(s, p.id, 'Leon Baker', 'not-a-take' as 'rocket').ok).toBe(false);
+      expect(p.commentaryName).toBeUndefined();
+    }
+  });
+
   it('renames your own man and leaves everyone else', () => {
     const s = career();
     const p = s.squad[0]!;

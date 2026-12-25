@@ -19,6 +19,19 @@ const isLine = (line: string | undefined, key: string, f: LineFill): boolean => 
 const extras = (c: Commentator, e: SimEvent, s: Record<Side, number>, minute?: number): string[] => c.said(e, s, minute).slice(1).map((x) => x.text);
 
 describe('the match memory', () => {
+  it('reads awarded tries without advancing memory, including the bench and bonus tries', () => {
+    const home = sideSheet('H', {}), away = sideSheet('A', {});
+    Object.assign(home.bench![0]!, { id: 'in', name: 'Finn Marlow' });
+    const c = new Commentator(5, NAMES, { home, away });
+    c.said(ev('try', { player: 'Finn Marlow', detail: 'bonus' }), score(5, 0));
+    c.said(ev('conversion', { playerId: 'in', detail: 'good' }), score(7, 0));
+    expect(c.triesFor('home', 'in')).toBe(1);
+    expect(c.triesFor('home', 'in')).toBe(1);
+    expect(c.triesFor('away', 'in')).toBe(0);
+    c.said(ev('try', { playerId: 'in' }), score(11, 0));
+    expect(c.triesFor('home', 'in')).toBe(2);
+  });
+
   it('says a lead change over a second try when it is both', () => {
     const c = new Commentator(5, NAMES);
     // Away lead throughout the opening so no lead change gets in the way.

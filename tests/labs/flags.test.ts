@@ -71,6 +71,19 @@ describe('browser-local Labs', () => {
       expect(readLabs(raw)).toEqual({ visible: false, on: {}, hintsSeen: [] });
     }
   });
+  it('keeps Caller C confined to the enabled test build', () => {
+    vi.stubEnv('VITE_CALLER_C', '1');
+    __setLabs(readLabs(JSON.stringify({ visible: true, on: {}, hintsSeen: [], commentary: 'caller-c' })));
+    expect(commentaryMode()).toBe('caller-c');
+    vi.stubEnv('VITE_RELEASE', '1');
+    expect(commentaryMode()).toBe('off');
+    vi.stubEnv('VITE_RELEASE', '0');
+    vi.stubEnv('VITE_DEV_SETTINGS', '0');
+    expect(commentaryMode()).toBe('off');
+    vi.stubEnv('VITE_DEV_SETTINGS', '1');
+    vi.stubEnv('VITE_CALLER_C', '0');
+    expect(commentaryMode()).toBe('off');
+  });
   it('stores voice mode only in Labs and Reset all switches it off', () => {
     const data = new Map<string, string>();
     vi.stubGlobal('localStorage', {

@@ -44,6 +44,8 @@ import { impactTier, playImpact, reducedMotion, saveKind } from './impact';
 import { GroundMarks, SprintLayer } from './sprintLayer';
 import { WrestleBar } from './wrestleBar';
 import { ZoneLayer, bonusTryEnd } from './zoneLayer';
+import { CallerCGeneral } from '../../fx/callerCGeneral';
+import type { CallerContext } from '../../fx/callerC';
 import type { VoiceCommentary } from '../../fx/voiceCommentary';
 import { Commentator, lessonCommentary, lineKey, type PlayHit } from './commentary';
 import { HighlightCalls, finishCall, type ReplayCall } from './highlights';
@@ -302,6 +304,9 @@ export interface LivePlaybackOptions {
   speed?: PlaybackSpeed;
   /** Spoken commentary for this watched match. */
   voice?: VoiceCommentary;
+  caller?: CallerContext;
+  /** Private listening comparison. Omit for a seeded choice. */
+  callerScrum?: 'straight' | 'cheeky';
   /** Slow down for big moments (#366), read as the match plays so the setting can change mid-match. Absent: off. */
   keyMoments?: () => boolean;
   /** A call was judged, paid or not (#366): every side's, as it happens on screen. */
@@ -359,6 +364,7 @@ export class LivePlayback {
   private readonly duelLayer: DuelLayer;
   private readonly recorder: MatchRecorder;
   private readonly commentator: Commentator;
+  private readonly callerGeneral?: CallerCGeneral;
   private readonly controls: ControlInput[];
   private engaged = '';
   private speed: PlaybackSpeed = LIVE_DEFAULT_SPEED;
@@ -423,6 +429,7 @@ export class LivePlayback {
     this.controls = opts.controls ?? [];
     this.recorder = new MatchRecorder({ home: home.clubId, away: away.clubId }, home.mission ?? away.mission, { home, away });
     this.highlights = new HighlightCalls(opts.seed);
+    if (opts.caller) this.callerGeneral = new CallerCGeneral(opts.seed, NINES.halfMinutes);
     this.commentator = new Commentator(opts.seed, { home: home.name, away: away.name }, { home, away }, { knockout: !!opts.knockout });
     // Exactly the sim runMatch would play: same sheets, seed, weather, injury rate, difficulty and calls.
     const simOpts: LiveOptions = { touchJudges: true, ...(opts.scuffles ? { scuffles:opts.scuffles } : {}), weather: opts.weather, calls: opts.calls, plans: this.plans, controls: this.controls, ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}), ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}), ...(opts.ratingSpread !== undefined ? { ratingSpread: opts.ratingSpread } : {}), ...(opts.aiCoach?.length ? { aiCoach: opts.aiCoach } : {}), ...(opts.aiRival ? { aiRival: opts.aiRival } : {}), ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}), ...(opts.goldenPoint ? { goldenPoint: true } : {}) };
@@ -460,10 +467,14 @@ export class LivePlayback {
       if (this.runOn?.state === 'armed' && this.sim.phaseKind === 'restart' && this.half === 2) this.stageRunOn(2);
       this.checkScrum();
       if (!this.skipping && (this.scufflePrompt || this.waitingForCoach)) {
+        if (this.callerGeneral) opts.voice?.stop();
         this.runner.pause();
         this.persistProgress();
       }
-      if (!this.skipping && this.restartKickPrompt) this.runner.pause();
+      if (!this.skipping && this.restartKickPrompt) {
+        if (this.callerGeneral) opts.voice?.stop();
+        this.runner.pause();
+      }
       if (opts.controlsSide && !this.skipping && this.sim.inPossession === opts.controlsSide) {
         this.runner.setSpeed(Math.min(1, this.runner.speed));
         const key = this.sim.controlEngagement;
@@ -1163,7 +1174,7 @@ export class LivePlayback {
       picture.ms = (picture.ms ?? 0) + deltaMs;
       if (picture.ms >= picture.total) this.endRunOn();
     }
-    this.opts.voice?.flush();
+    this.opts.voice?.flush(r.cur.phase?.since);
     // The walk-off and the huddle play on behind the half-time card and after the full-time whistle (#675),
     // but not under the player's own pause: the sim is stood still then, and the picture with it (#682).
     const behindCard = !r.playing && this.cardHolds > 0 && this.cardHolds === this.holds;
@@ -1361,11 +1372,16 @@ export class LivePlayback {
       let payoff = false;
       // Rebuild the commentator's match memory through a resume or Skip.
       const said = this.commentator.said(e, cur.score, cur.clock?.minute, cur.ball.y);
+      if (this.opts.caller && this.callerGeneral) {
+        const cue = this.opts.caller.cue(e, this.commentator, said);
+        const key = lineKey(e, false, cur.score);
+        const chosen = this.callerGeneral.choose(key, cur, cue, this.opts.callerScrum);
+        if (!this.skipping) this.opts.voice?.offer(key, said[0]?.text ?? e.text, chosen, cur.phase?.since);
+      }
       if (!this.skipping) {
         const first = said[0];
         const line = duel && duel.wins > 1 && !first?.important && !first?.counter ? duel.text : first?.text;
-        // The spoken set only uses event and score keys.
-        if (line && this.opts.voice) this.opts.voice.offer(lineKey(e, false, cur.score), line);
+        if (line && this.opts.voice && !this.opts.caller) this.opts.voice.offer(lineKey(e, false, cur.score), line);
         if (e.side === this.opts.coachSide) for (const cue of said) {
           if (cue.playHit) {
             payoff = true;

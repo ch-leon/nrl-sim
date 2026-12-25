@@ -12,6 +12,7 @@ let end: () => void;
 const stop = vi.fn();
 const durations: Record<string, number> = { 'forty-twenty': 2.8 };
 const audio = {
+  commentarySampleRate: 48000,
   get commentaryVolume() { return volume; },
   loadCommentaryClip: vi.fn(async (url: string, _signal: AbortSignal) => {
     const id = url.slice(url.lastIndexOf('/') + 1, -4);
