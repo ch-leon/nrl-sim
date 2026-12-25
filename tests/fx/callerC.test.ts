@@ -44,7 +44,8 @@ function match(planSide: Side = 'home', stage = 'regular') {
       const event = { tick: ++tick, text: '', kind: 'try', side: planSide, slot: 0, ...e };
       const said = cmt.said(event, { home: 4, away: 4 });
       if (payoff) said.push({ text: 'Play called', important: true, playHit: 'try' });
-      return restoring ? undefined : ctx.cue(event, cmt, said);
+      const cue = ctx.cue(event, cmt, said);
+      return restoring ? undefined : cue;
     };
   }
   return { state, fixture, scheduled, live, sheets, prepare, start, us, them, finn: finn!, mick: mick! };
@@ -158,4 +159,83 @@ it('leaves the Reapers finals prologue silent even though it uses league fixture
   } finally {
     setCareerNamespace(previous);
   }
+});
+
+it.each(['home', 'away'] as const)('calls a completed opponent spell once at %s', side => {
+  const { state, mick, them, start } = match(side);
+  const date = { season: 1, week: 1 };
+  mick.clubHistory = { academyDiscountUsed: true, spells: [
+    { clubId: them.clubId, start: date, arrival: 'opening', end: date, departure: 'transfer' },
+    { clubId: state.clubId, start: date, arrival: 'transfer' },
+  ] };
+  const call = start();
+  const scorer = { playerId: mick.id };
+  expect(call(scorer)).toEqual({ name: 'barrow', story: 'former' });
+  expect(call(scorer)).toBeUndefined();
+  expect(call(scorer)).toEqual({ name: 'barrow', milestone: 'hat' });
+});
+
+it('consumes the story on silent seek and gives an earned milestone priority', () => {
+  const { state, mick, finn, them, start } = match();
+  const date = { season: 1, week: 1 };
+  for (const p of [mick, finn]) p.clubHistory = { academyDiscountUsed: true, spells: [
+    { clubId: them.clubId, start: date, arrival: 'opening', end: date, departure: 'expiry' },
+    { clubId: state.clubId, start: date, arrival: 'signing' },
+  ] };
+  const first = start();
+  expect(first({ playerId: finn.id })).toEqual({ name: 'marlow', milestone: 'first' });
+  expect(first({ playerId: mick.id }, true)).toEqual({ name: 'barrow', story: 'former' });
+  finn.career!.games = 42;
+  finn.career!.tries = 1;
+  const resumed = start();
+  resumed({ playerId: finn.id }, false, true);
+  expect(resumed({ playerId: mick.id }, true)).toEqual({ payoff: true });
+});
+
+it('requires a completed, chronological opponent spell and current ownership', () => {
+  const { state, them, mick, start, prepare } = match();
+  const date = { season: 1, week: 1 };
+  const old = { clubId: them.clubId, start: date, end: date, arrival: 'opening' as const, departure: 'release' as const };
+  const current = { clubId: state.clubId, start: date, arrival: 'signing' as const };
+  const active = { academyDiscountUsed: true, spells: [old, current] };
+  mick.clubHistory = active;
+  const frozen = start();
+  expect(prepare()!.former).toBe(true);
+  for (const spells of [[{...old, clubId:'another'}, current], [old], [{...old, end:{season:3, week:1}}, current],
+      [old, {...current, clubId:'wrong'}], [current]]) {
+    mick.clubHistory = { ...active, spells };
+    expect(prepare()!.former).toBe(false);
+    expect(start()({ playerId: mick.id })).toBeUndefined();
+  }
+  expect(frozen({ playerId: mick.id })).toEqual({ name: 'barrow', story: 'former' });
+});
+
+it('keeps chosen speech independent from a renamed player’s identity', () => {
+  const { finn, mick, start, us, prepare } = match();
+  finn.name = us.roster![0]!.name = 'Leon Baker';
+  finn.commentaryName = 'rocket';
+  const saved = start();
+  expect(prepare()!.names).toContain('rocket');
+  mick.commentaryName = 'rocket';
+  expect(prepare()!.names).not.toContain('rocket');
+  expect(start()({ playerId: finn.id })).toEqual({ milestone: 'first' });
+  finn.commentaryName = 'none';
+  expect(saved({ playerId: finn.id })).toEqual({ name: 'rocket', milestone: 'first' });
+  expect(start()({ playerId: finn.id })).toEqual({ milestone: 'first' });
+  finn.commentaryName = 'sampson'; // Conflicts with a player on the other side.
+  expect(prepare()!.names).not.toContain('sampson');
+  finn.commentaryName = 'marlow';
+  expect(start()({ playerId: finn.id })).toEqual({ name: 'marlow', milestone: 'first' });
+  expect(start()({ playerId: finn.id, player: 'Finn Marlow' })).toEqual({ milestone: 'first' });
+});
+
+it('does not borrow a choice for a same-named rival or suppress the phrase with No spoken name', () => {
+  const { finn, start, them } = match();
+  finn.commentaryName = 'none';
+  expect(start()({ playerId: finn.id })).toEqual({ milestone: 'first' });
+  them.roster![0]!.id = finn.id;
+  const call = start(), event = { playerId: finn.id, side: 'away' as const };
+  call(event);
+  call(event);
+  expect(call(event)).toEqual({ name: 'sampson', milestone: 'hat' });
 });

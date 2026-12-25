@@ -1,12 +1,15 @@
 import type { LiveMatchData } from '../core/events';
 import { careerNamespace } from '../core/storage/local';
-import type { Fixture, GameState } from '../core/state';
+import type { Fixture, GameState, Player } from '../core/state';
+import type { CareerDate } from '../data/playerCareer';
+import { spokenName, type CommentaryNickname } from '../data/commentaryNames';
+import { lastSpell } from '../systems/formerPlayers';
 import type { Side, SimEvent } from '../match/core/snapshot';
 import type { Commentator, Said } from '../match/view/commentary';
 import { matchActors, type MatchSide } from '../sim/matchActors';
 import { calendarFixtureContext } from '../systems/competitionCalendar';
 
-export type CallerName = 'marlow' | 'barrow' | 'sampson' | 'rocket' | 'chook' | 'big-red';
+export type CallerName = CommentaryNickname;
 export interface CallerCue {
   name?: CallerName;
   milestone?: 'first' | 'hundred' | 'hat';
@@ -16,12 +19,25 @@ export interface CallerCue {
 
 export interface CallerContext {
   names: readonly CallerName[];
+  former: boolean;
   cue(event: SimEvent, commentator: Commentator, said: readonly Said[]): CallerCue | undefined;
 }
 
-const approved = new Map<string, CallerName>([
-  ['Finn Marlow', 'marlow'], ['Mick Barrow', 'barrow'], ['John Sampson', 'sampson'],
-]);
+function formerOpponent(player: Player, opponent: string, now: GameState) {
+  const spells = player.clubHistory?.spells;
+  const current = spells?.[spells.length - 1];
+  if (!current || current.end || current.departure || current.clubId !== now.clubId) return false;
+  const old = lastSpell(player, opponent);
+  if (!old || !old.departure || old.departure === 'retirement') return false;
+  const by = (a: CareerDate, b: CareerDate) => a.season < b.season || (a.season === b.season && a.week <= b.week);
+  return by(old.start, old.end) && by(old.end, current.start) && by(current.start, now);
+}
+
+function byPlayer(squad: readonly Player[]) {
+  const lookup = new Map<string, Player | undefined>();
+  for (const p of squad) lookup.set(p.id, lookup.has(p.id) ? undefined : p);
+  return lookup;
+}
 
 function scorerOn(sheet: MatchSide) {
   const resolve = matchActors(sheet);
@@ -69,18 +85,36 @@ export function callerContext(
       tries: career.tries >= (seasonStats?.tries ?? 0) ? career.tries : undefined,
     });
   }
-  const players = Object.values(sheets).flatMap(s => [...(s.roster ?? []), ...(s.bench ?? [])]);
-  const names = new Map<string, CallerName>();
-  for (const [full, name] of approved) {
-    if (players.some(p => p.id && p.name === full)
-      && players.filter(p => p.name.trim().toLowerCase().split(/\s+/).pop() === name).length === 1) {
-      names.set(full, name);
+  const rival = mine === 'home' ? 'away' : 'home';
+  const opponent = sheets[rival].clubId;
+  const own = byPlayer(state.squad);
+  const other = byPlayer(state.league.clubs.find(c => c.id === opponent)?.squad ?? []);
+  const former = new Set<string>();
+  const names = { home: new Map<string, CallerName>(), away: new Map<string, CallerName>() };
+  const heard = new Set<string>(), ambiguous = new Set<string>();
+  for (const side of [mine, rival]) {
+    const sheet = sheets[side];
+    for (const actor of [...(sheet.roster ?? []), ...(sheet.bench ?? [])]) {
+      const squad = side === mine ? own : other;
+      const person = actor.id ? squad.get(actor.id) : undefined;
+      if (person && side === mine && formerOpponent(person, opponent, state)) former.add(person.id);
+      const stale = actor.id && squad.has(actor.id) && person?.name !== actor.name;
+      const key = stale ? undefined : spokenName(actor.name, person?.commentaryName);
+      if (key && actor.id) names[side].set(actor.id, key);
+      // Even an unrecorded player called "Other Marlow" makes "Marlow!" ambiguous.
+      const surname = actor.name.trim().toLowerCase().split(/\s+/).pop();
+      for (const word of new Set([surname, key])) {
+        if (!word) continue;
+        if (heard.has(word)) ambiguous.add(word);
+        heard.add(word);
+      }
     }
   }
-
+  const unique = [...names.home.values(), ...names.away.values()].filter(k => !ambiguous.has(k));
+  let storyUsed = false;
   return {
-    names: [...names.values()],
-    // Called only after said() has counted this event, never on the silent seek.
+    names: unique, former: former.size > 0,
+    // Reconstruct the one story slot on resume even when audio is silent.
     cue(event, commentator, said) {
       const side = event.side;
       if (event.kind !== 'try' || !side) return;
@@ -92,9 +126,13 @@ export function callerContext(
         : tries === 1 && before?.tries === 0 ? 'first'
         : tries === 1 && before?.games === 99 && starters.has(actor.id) ? 'hundred'
         : undefined;
-      if (milestone) {
-        const name = event.player === undefined || event.player === actor.name ? names.get(actor.name) : undefined;
-        return name ? { name, milestone } : { milestone };
+      const key = names[side].get(actor.id);
+      const named = key && !ambiguous.has(key) && (event.player === undefined || event.player === actor.name)
+        ? { name: key } : {};
+      if (milestone) return { ...named, milestone };
+      if (side === mine && tries === 1 && !storyUsed && former.has(actor.id)) {
+        storyUsed = true;
+        return { ...named, story: 'former' };
       }
       return side === mine && said.some(line => line.playHit === 'try') ? { payoff: true } : undefined;
     },

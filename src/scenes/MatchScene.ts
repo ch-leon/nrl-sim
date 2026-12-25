@@ -67,6 +67,7 @@ import { canUseWorker, playMatchesInWorker } from '../systems/matchJobs';
 import { inFinalsTrial } from '../prologue/finalsTrial';
 import { showBiff, type BiffHandle } from '../match/biff/dialog';
 import { initAudio } from '../fx/audio';
+import { hasCallerClip } from '../fx/callerCAssets';
 import { callerContext } from '../fx/callerC';
 import { VoiceCommentary } from '../fx/voiceCommentary';
 import { attachMatchFx } from '../fx/particles';
@@ -711,8 +712,9 @@ export class MatchScene extends Phaser.Scene {
           onStep: this.playerArt.onStep,
         } } : {}),
         ...(voiceMode === 'off' || (voiceMode === 'caller-c' && !caller) ? {}
-          : { voice: new VoiceCommentary(voiceMode, initAudio(), caller?.names) }),
+          : { voice: new VoiceCommentary(voiceMode, initAudio(), caller?.names, caller?.former) }),
         ...(caller ? { caller } : {}),
+        ...(caller && !hasCallerClip('scrum-joke') ? { callerScrum: 'straight' as const } : {}),
         home: this.home,
         away: this.away,
         seed: live.seed,
