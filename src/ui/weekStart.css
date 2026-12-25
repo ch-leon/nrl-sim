@@ -63,6 +63,8 @@ button.nrl-resource-slot:focus-visible { outline: 2px solid var(--nrl-accent); o
 }
 @media (max-width: 740px) and (max-height: 480px) {
   [data-text-size="larger"] .nrl-resource-slot { padding: 0 .4em; gap: .25em; }
+  /* Four resources and "TO ANSWER" don't fit the line together; the red pill says enough, and its spoken name is whole. */
+  [data-text-size="larger"] .nrl-inbox-words { display: none; }
 }
 /* The smallest phones: still bigger than Normal's, but small enough for a six-figure bank on the one line. */
 @media (max-width: 600px) and (max-height: 480px) {

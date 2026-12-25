@@ -126,7 +126,7 @@ export function contractsSummary(players: readonly Pick<Player, 'contractWeeks' 
     if (next && season >= next.startSeason && season <= next.endSeason) return total + next.salary;
     return total;
   }, 0);
-  return `${players.length} players · ${soon} end within ${EXPIRY_WINDOW_WEEKS} wks · cap ${fmtMoney(cap)} this season`;
+  return `${players.length} ${players.length === 1 ? 'player' : 'players'} · ${soon} end within ${EXPIRY_WINDOW_WEEKS} wks · cap ${fmtMoney(cap)} this season`;
 }
 
 /** The season the club is signing for: the coming one while the coach chooses it, else the season after this. */

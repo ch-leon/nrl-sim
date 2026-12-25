@@ -242,6 +242,7 @@ html[data-text-size] .nrl-spend-meta > .nrl-stars { display: none; }
 }
 /* 568px at Larger: a stat's name goes over its number, or MAX ran into the next one, and the rows keep the count. */
 @container nrl-spend (max-width: 24rem) {
+  html[data-text-size] .nrl-spend-row { grid-template-columns: minmax(4rem, 1fr) repeat(4, minmax(0, 3.5rem)) 2.25rem; }
   .nrl-btn.nrl-spend-stat { flex-wrap: wrap; align-content: center; gap: 0 3px; line-height: 1.1; }
   .nrl-spend-stat > .nrl-spend-key { flex: 1 0 100%; text-align: start; }
   .nrl-spend .nrl-screen-sub { display: none; }

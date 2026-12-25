@@ -1905,7 +1905,9 @@ body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100
 }
 .nrl-toast:first-child { display: flex; }
 .nrl-toast-text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.nrl-toast-long .nrl-toast-text { -webkit-line-clamp: 4; }
+/* Bigger text takes another line before it is cut: how a decision went is said here. */
+html[data-text-size] .nrl-toast-text { -webkit-line-clamp: 3; }
+.nrl-toast-long .nrl-toast-text, html[data-text-size] .nrl-toast-long .nrl-toast-text { -webkit-line-clamp: 4; }
 .nrl-toast-more { flex: 0 0 auto; padding: 0 6px; border-radius: 6px; background: var(--nrl-raised); color: var(--nrl-text-2); font-family: var(--nrl-f-num); font-size: 0.75rem; }
 .nrl-toast-more:empty { display: none; }
 /* SuperCOOKED §4: every toast is ink; its left bar's colour is its kind (info muted, good green,
@@ -2175,7 +2177,7 @@ body.nrl-match-active .nrl-update-toast { display: none; }
 /* Nothing waiting: a quiet line, no banner. */
 .nrl-news-decisions[data-news-needs-none] { min-height: 24px; margin-bottom: 2px; background: none; border-color: transparent; padding-left: 2px; }
 .nrl-news-decisions[data-news-needs-none] .nrl-news-decisions-text b { color: var(--nrl-muted); }
-.nrl-news-decisions-text { flex: 1 1 auto; min-width: 0; color: var(--nrl-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nrl-news-decisions-text { flex: 1 1 auto; min-width: 0; color: var(--nrl-text-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .nrl-news-decisions-text b { font-family: var(--nrl-f-label); font-size: 0.875rem; letter-spacing: 0.06em; color: var(--nrl-accent); margin-right: 12px; }
 .nrl-news-answer { flex: 0 0 auto; min-height: 36px; }
 
