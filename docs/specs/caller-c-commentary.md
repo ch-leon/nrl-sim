@@ -4,7 +4,7 @@
 
 **Next proposal** — [Career stories](caller-c-career-stories.md) builds on the three pilot milestones after the full-match phone checks.
 
-**Edited names** — The pilot uses the unnamed phrase for unrecognised names. The [nickname picker proposal](caller-c-career-stories.md#spoken-nicknames-in-the-player-editor) would let the coach choose a recorded name when editing a player.
+**Edited names · 25 December** — With Caller C enabled in a private build, use the [nickname picker](caller-c-career-stories.md#spoken-nicknames-in-the-player-editor) to select and preview a spoken name. Automatic keeps the original unnamed fallback for unrecognised names.
 
 **24 December 2026 · Reusable names selected by Leon. Private developer pilot.** No change to the live game. Evidence comes from the three-way listening session and Leon's follow-up about player names, career history and performance. Code references use [main at ea346f8fd](https://github.com/ch-leon/nrl-sim/tree/ea346f8fdb2d6589378719f567168bb6c8fed322).
 
@@ -41,7 +41,7 @@ The hundredth-game line here celebrates **scoring** on the occasion. No invented
 - Resolve the event against the [frozen sheet](../../src/sim/matchActors.ts), including the bench, using side and player ID. Never infer a scorer from the current slot occupant or split the commentary text. Without a valid ID, allow only a unique exact legacy match on that side. Reject an explicit ID absent from that side. An unresolved actor gets a generic try.
 - Track match tries by side and ID. Use the existing [Commentator](../../src/match/view/commentary.ts) count after the event. Never count possession, replay frames, the conversion or the celebration a second time. A fourth try is not another hat-trick. Only a qualified try event can trigger these three lines.
 - Missing history means unknown. Never use `?? 0` to assert a first. Use valid recorded game and try totals from [supported saves](../../src/core/save.ts). If a tally is missing or lower than the recorded season total, suppress the affected career claim. Do not change the existing save-version boundary. No alternative stat ledger or save migration in the pilot.
-- Resolve speech separately from identity. Match the current frozen name to an approved pronunciation. Use a full-name alias table for the three pilot players. For a renamed player with no match, use the unnamed line. If two active squad members share a surname, prefer an unambiguous approved full name or omit the name. Never pronounce a prior name, upload a save, or send typed names to a voice service.
+- Resolve speech separately from identity. When set to Automatic, match the current frozen name to an approved pronunciation. Use a full-name alias table for the three pilot players. For a renamed player with no match, use the unnamed line. If two active squad members share a surname, prefer an unambiguous approved full name or omit the name. Never pronounce a prior name, upload a save, or send typed names to a voice service.
 - A valid fact survives missing audio. For an eligible ranked moment try its named recording, then its unnamed recording, then a generic current-event clip, then silence. Never append a late name. The existing on-screen information remains available.
 
 ### What wins the microphone

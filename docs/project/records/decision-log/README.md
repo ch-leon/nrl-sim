@@ -6,6 +6,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **25 December 2026 · Private implementation started.** Leon requested [spoken nicknames](../../../specs/caller-c-career-stories.md#spoken-nicknames-in-the-player-editor) for edited players and asked to start the work in parallel. Keep the written name, spoken choice and player ID independent. The [trial](https://github.com/ch-leon/nrl-sim/issues/1912) offers three existing recordings. The final nickname list, longer career tracking and public release remain open.
+
 - **25 December 2026 · Scope confirmed by Leon.** Include [general play-by-play and banter](../../../specs/caller-c-career-stories.md#an-ordinary-saturday) alongside personal milestones. Leon explicitly asked for both after reviewing the career plan. The five sample lines, frequency and listening test are proposals.
 
 - **25 December 2026 · Direction endorsed for planning.** [Caller C career stories](../../../specs/caller-c-career-stories.md). After the iPhone sound check, Leon welcomed calls about former clubs, scoring droughts, rivalries, club records, Academy graduates and Grand Final history, then asked for a plan. The [proposed sequence](../../../superpowers/plans/2026-12-25-caller-c-career-stories.md) starts with confirming full-match performance and comparing one reusable former-club line. Exact triggers, new saved facts and release remain open.

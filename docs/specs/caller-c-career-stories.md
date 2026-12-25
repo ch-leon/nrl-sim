@@ -6,6 +6,8 @@
 
 **Same-day addition from Leon** — General commentary and banter are part of the brief. A tight game with no tries and no famous names should still sound like Caller C is watching it.
 
+**Trial coverage** — The [build report](../status/2026-12-25-caller-c-integration.md) distinguishes the nine available recordings from unrecorded scripts. New selection rules can be tested with simulated audio. No new story, joke or title recording is in this build.
+
 ## An ordinary Saturday
 
 The bomb goes up. **“Who wants it?”** The fullback takes it cleanly. Let the crowd settle. A few sets later the defence gets underneath a runner. **“Held up! How’d they stop him?”** Then a knock-on brings both packs together. **“Knock-on. That’s going straight in the group chat.”** When the game’s on the line, lose the grin and call the footy.
@@ -32,7 +34,7 @@ Give both sides the same attention. Use the [live event keys](../../src/match/vi
 
 ## Spoken nicknames in the player editor
 
-**25 December 2026 · Proposal following Leon’s question.** The current pilot drops an unrecognised surname after a rename. Give the coach a way to choose what Caller C says in its place.
+**25 December 2026 · Private implementation [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** Choose Caller C in the developer settings, then use Player → Rename. Marlow, Barrow and Sampson are available now. The proposed Rocket example below shows the intended experience once recorded. Rocket, Chook and Big Red are labelled “phrase only” in the current trial. Preview and play keep the milestone without speaking those names.
 
 | Player → Rename | Example |
 | --- | --- |

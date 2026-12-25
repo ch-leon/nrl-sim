@@ -268,12 +268,12 @@ He chose reusable names after the listening comparison. The private [nine-clip p
 also covers a try in game 100 and a hat-trick. The iPhone sound check worked. Confirm audio in
 a full match, navigation and lag on the phone before expanding.
 
-**[Caller C career stories](../specs/caller-c-career-stories.md) · 25 December 2026 · Proposed.**
-Compare Barrow scoring against his old club and a scoreless passage with
+**[Caller C career stories](../specs/caller-c-career-stories.md) · 25 December 2026 · Private trial [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).**
+Once recordings are available, compare Barrow scoring against his old club and a scoreless passage with
 [general commentary and banter](../specs/caller-c-career-stories.md#an-ordinary-saturday).
-Trial an optional [spoken nickname](../specs/caller-c-career-stories.md#spoken-nicknames-in-the-player-editor)
+The private build includes an optional [spoken nickname](../specs/caller-c-career-stories.md#spoken-nicknames-in-the-player-editor)
 in the player editor so a renamed player can still get a personal call.
-Then test Grand Final history and rivalries. Academy graduates, droughts and club records
+Grand Final selection awaits recordings. Standard derby eligibility remains open. Academy graduates, droughts and club records
 need reliable career evidence. The [staged plan](../superpowers/plans/2026-12-25-caller-c-career-stories.md)
 keeps wider recording, downloads and public rollout open.
 

@@ -12,6 +12,8 @@
 
 [Product spec](../../specs/caller-c-career-stories.md) · [Existing pilot](2026-12-24-caller-c.md) · [Evidence](../../status/2026-12-24-caller-c-sizing.md)
 
+**Implementation update · 25 December 2026.** [Issue #1912](https://github.com/ch-leon/nrl-sim/issues/1912) and the [build report](../../status/2026-12-25-caller-c-integration.md) track actual coverage. The checkboxes below describe the complete trial, including physical device and listening gates still open. The implementation keeps unrecorded cues silent or uses the existing appropriate fallback.
+
 ## Delivery order
 
 | Step | Playable outcome | Exit condition |
