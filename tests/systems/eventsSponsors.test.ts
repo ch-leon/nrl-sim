@@ -64,8 +64,8 @@ describe('the club loop deck after sponsors', () => {
     }
     // The definitions and ids stay.
     expect(SIGNED.map(id => cardById(id)!.title)).toEqual(['Car yard on the hill', 'Pizza on the shorts', 'A feed by the gate']);
-    expect(EVENT_CARDS.length).toBe(27);
-    expect(OTHERS.length).toBe(22);
+    expect(EVENT_CARDS.length).toBe(28);
+    expect(OTHERS.length).toBe(23);
   });
 
   it.each([41, 42, 43, 44, 45])('on seed %i still draws every ordinary eligible card except named sponsors and outreach', async (seed) => {
@@ -87,7 +87,7 @@ describe('the club loop deck after sponsors', () => {
       expect(isEligible(c, s, now, { rollover: true })).toBe(isEligible(c, card, now, { rollover: true }));
       expect(isEligible(c, s, now, { rollover: true })).toBe(true);
     }
-    expect(weekly).toHaveLength(19);
+    expect(weekly).toHaveLength(20);
   }, 30_000);
 
   it('a Card Week career draws all three at the same rate as before', async () => {

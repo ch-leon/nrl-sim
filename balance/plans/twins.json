@@ -1,0 +1,96 @@
+{
+  "name": "Twins",
+  "description": "What the twins' boost is worth (#1890): two starters carry it on their four shown stats, added after the rating spread. Even 60 v 60 sides, both ways round, so a win and half a draw at 50% is no effect.",
+  "seeds": 400,
+  "scenarios": [
+    {
+      "name": "twin halves +6",
+      "home": {
+        "rating": 60,
+        "boost": {
+          "five-eighth": 6,
+          "halfback": 6
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "twin forwards +6",
+      "home": {
+        "rating": 60,
+        "boost": {
+          "prop": 6,
+          "second-row": 6
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "twin wingers +6",
+      "home": {
+        "rating": 60,
+        "boost": {
+          "winger": 6
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "twin halves +4",
+      "home": {
+        "rating": 60,
+        "boost": {
+          "five-eighth": 4,
+          "halfback": 4
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "twin forwards +4",
+      "home": {
+        "rating": 60,
+        "boost": {
+          "prop": 4,
+          "second-row": 4
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "twin wingers +4",
+      "home": {
+        "rating": 60,
+        "boost": {
+          "winger": 4
+        }
+      },
+      "away": {
+        "rating": 60
+      },
+      "track": "home",
+      "bothWays": true
+    }
+  ],
+  "variants": []
+}

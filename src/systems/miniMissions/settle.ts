@@ -17,6 +17,7 @@ import { finishConditioning } from './conditioning';
 import { uncoverTalent } from './discovery';
 import { airProgramme, filmEpisode } from './television';
 import { curfewDecision, curfewStandDown, expireCurfewChoice } from './curfew';
+import { twinOutcome } from './twins';
 import { endMiniMission, MISSED_START, stepMiniMission, type MiniMissionFact } from './progress';
 
 export function projectedMiniMissionSheets(s: GameState, match?: MiniMissionMatch): MiniMissionSheet[] {
@@ -177,7 +178,7 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
   let fact: MiniMissionFact | undefined;
   if (unit === 'league') {
     if (facts.match && sheets !== m.sheets) fact = miniMissionFixtureFact(run, facts.match);
-    if (t.kind === 'unhappyTalk' || t.kind === 'rivalUnsettled' || t.kind === 'missedCurfew' || t.kind === 'specialistCoach' || t.kind === 'tvFeature') {
+    if (t.kind === 'unhappyTalk' || t.kind === 'rivalUnsettled' || t.kind === 'missedCurfew' || t.kind === 'specialistCoach' || t.kind === 'tvFeature' || t.kind === 'twinTrial') {
       const view = leagueSeasonView(s);
       const game = view?.fixtures.find(f => f.slot === s.week
         && (f.fixture.homeId === s.clubId || f.fixture.awayId === s.clubId));
@@ -233,6 +234,8 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
   if (progress.phase === 'active') return { ...s, miniMissions: { ...next, active: progress } };
   if (progress.phase === 'complete' && t.kind === 'unhappyTalk')
     progress = { ...progress, reason:`Hidden talent uncovered · ${t.people[0].name}` };
+  if (progress.phase === 'complete' && t.kind === 'twinTrial')
+    progress = { ...progress, reason:twinOutcome(t) };
   if (progress.phase === 'complete' && t.kind === 'veteranMentor')
     progress = { ...progress, reason:lessonOutcome(t) };
   if (progress.phase === 'complete' && t.kind === 'missedCurfew')

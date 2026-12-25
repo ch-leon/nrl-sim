@@ -2557,6 +2557,36 @@ with and without `--tune morale.swing=0`, 720 matches each): the club won 61.5% 
 Watch it in the lab: `#lab?hmor=30&amor=70`, or the mood pickers. Tests:
 `tests/match/league/morale.test.ts`, `tests/systems/lossReasons.test.ts`.
 
+## The twins boost (#1890)
+
+A coach who signs a player's twin and starts the pair in two of three League games earns a lift for both.
+In any match they both start, until the season ends, each man's four shown stats go up by `TWIN_BOOST`.
+The sheet carries it as `boost` beside his stats and `src/match/league/boost.ts` adds it, stopping at 100.
+There is no new rule and no dice, so a match without the twins plays exactly as before and the engine
+revision stays.
+
+It is applied **after** the rating spread (§19), like morale. The spread moves a whole side together, so a
+lift given to two men before it is mostly paid for by the other seven. Tried that way first, two wingers on
++6 won 43.7% of 1,000 level matches: the boost hurt the side.
+
+| Knob | File | Value | Effect |
+|---|---|---|---|
+| `TWIN_BOOST` | `src/systems/miniMissions/twinBond.ts` | 6 | Added to each twin's four shown stats while both start. 0 leaves the story with no reward. |
+
+**Measured 25 December 2026** on engine revision 56, flat 60 v 60, 400 seeds each way round (800 matches a row). A draw counts
+as half a win, so 50% is no effect. Each figure is good to about ±3.4:
+
+| Boost | Five-eighth and halfback | Prop and second-row | Both wingers |
+|---|---:|---:|---:|
+| +4 | 57.3% | 56.1% | 52.6% |
+| **+6** | 57.6% | 60.3% | 53.7% |
+
+So +6 is worth about 4 to 10 more wins in 100, depending on where they play. Real squads aren't level, so
+a career sees less where the sides are far apart.
+
+`balance/plans/twins.json` reruns every row. `TWIN_BOOST` is a constant, not a harness knob: the plan sets
+`boost` by position. Tests: `tests/match/league/boost.test.ts`, `tests/systems/miniMissionTwins.test.ts`.
+
 ## Ball-watching (#1203)
 
 A low footy IQ or tired line defender can be caught watching the ball when it goes

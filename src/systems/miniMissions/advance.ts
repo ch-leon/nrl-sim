@@ -12,7 +12,7 @@ import { miniMissionView } from './view';
 
 function activeRisk(s: GameState, bulk: boolean) {
   const run = s.miniMissions?.active;
-  if ((run?.terms.kind !== 'unhappyTalk' && run?.terms.kind !== 'rivalUnsettled' && run?.terms.kind !== 'missedCurfew' && run?.terms.kind !== 'specialistCoach' && run?.terms.kind !== 'tvFeature') || s.cardWeek || s.sacked || s.competitions?.leagueCareer?.phase !== 'active') return;
+  if ((run?.terms.kind !== 'unhappyTalk' && run?.terms.kind !== 'rivalUnsettled' && run?.terms.kind !== 'missedCurfew' && run?.terms.kind !== 'specialistCoach' && run?.terms.kind !== 'tvFeature' && run?.terms.kind !== 'twinTrial') || s.cardWeek || s.sacked || s.competitions?.leagueCareer?.phase !== 'active') return;
   const selection = miniMissionSelectionView(s,run);
   // The first veto is an ordinary missed vote. Only the one that ends it asks.
   const lineup = selection.irreversible || bulk && selection.spendsSpare && run.terms.kind !== 'tvFeature';
@@ -31,8 +31,10 @@ function activeRisk(s: GameState, bulk: boolean) {
       : kind === 'missedCurfew' ? 'Mission ends. He loses the trait choice. No extra ban.'
       : workhorse ? `Mission ends. He keeps Workhorse ${ROMAN[workhorse]} and misses the conditioning reward.`
       : kind === 'rivalUnsettled' ? `Mission ends. ${who} stays signed without full fit or the stat gains.`
+      : kind === 'twinTrial' ? `Mission ends. ${v.people[1].name} stays signed, without the boost.`
       : `The breakthrough ends at ${v.earned}/${v.target}. No ability or potential boost.`
     : kind === 'specialistCoach' ? 'This uses the last spare game. He must be on the bench every game left.'
+    : kind === 'twinTrial' ? 'This uses the last spare game. They must both start every game left.'
     : `This uses the last spare game. ${who} must start every game left.`;
   const instruction = v.stage === 'beside' ? `First step only · ${v.instruction}`
     : spending && v.stage === 'prop' ? 'Start him at prop' : v.instruction;

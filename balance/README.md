@@ -96,6 +96,9 @@ moves (#322).
   unless given), as the player's match-day sheet carries it. It moves his Handling and Footy IQ
   by `morale.swing`. Squad-built sides are neutral too unless you ask. `balance/plans/morale.json`
   measures what it is worth.
+- **Boost**: `"boost": { "halfback": 6 }` adds that many points to the four shown stats of the
+  starters in a position, after the rating spread, as the twins' boost does (#1890). `positionStats`
+  goes on before it, where the rest of the side pays for most of the gain.
 - **Exact style-fit fixtures** (#465): `"fit": { "expansive": 1.5, "slide": 0.5 }`
   overrides only those cached starting-sheet fits in the headless harness. Values
   must be finite and within 0–1.5; omitted styles keep their derived fit. Playing

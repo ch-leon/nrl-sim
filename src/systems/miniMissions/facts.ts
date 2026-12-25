@@ -153,6 +153,10 @@ export function miniMissionFixtureFact(run: MiniMissionRun, match: MiniMissionMa
     case 'out': return absent ? fact(goal, authorised ? `${name} served the curfew ban.` : `The coach left ${name} out of the squad.`) : missed();
     case 'bench': return bench.includes(id) ? fact(goal, `${name} was named on the bench.`) : missed();
     case 'pair':
+      if (t.kind === 'twinTrial') {
+        const out = t.people.filter(p => !starters.includes(p.id)).map(p => `${p.name} ${bench.includes(p.id) ? 'was on the bench' : 'was left out'}`);
+        return out.length ? fact('miss', `${out.join(' and ')}.`) : fact(goal, `${name} and ${partner!.name} started together.`);
+      }
       return t.kind === 'preseasonCamp' && t.slots.every((index, i) => starters[index] === t.people[i].id)
         ? fact(goal, `${name} and ${partner!.name} started together.`) : missed();
     case 'vote': {

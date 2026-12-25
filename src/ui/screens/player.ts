@@ -1,4 +1,5 @@
 import { careerActionClock } from '../../core/season';
+import { TWIN_BOOST, twinBond } from '../../systems/miniMissions/twinBond';
 import { quotePlayerSale } from '../../systems/playerTransfers';
 import { saleConfirmation } from '../saleConfirmation';
 import { renewalReview } from '../renewalReview';
@@ -846,6 +847,9 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
     const role = learned ? [line('Learned position',
       `Prop ${effectiveRating(p,'prop')} · 100% fit · Taught by ${learned.teacher.name} · S${learned.season} Week ${learned.week}`,
       {'data-learned-prop':p.id})] : [];
+    const twins = ctx.kind === 'squad' ? twinBond(state) : undefined;
+    const twin = twins?.some(t => t.id === p.id) ? twins.find(t => t.id !== p.id) : undefined;
+    if (twin) role.push(line('Twin', `${twin.name} · +${TWIN_BOOST} each while they both start, until the season ends`, { 'data-player-twin': twin.id }));
     if (tab === 'stats') {
       // His four stats (shownStats), the training focus in the accent, the ceiling the faint bar.
       const tiles = el('div', { class: 'nrl-player-stats' }, ...m.stats.map((st) => {

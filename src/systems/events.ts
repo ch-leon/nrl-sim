@@ -446,7 +446,7 @@ function drawDecision(state: GameState, now: number, rng: Rng, sheets = state.mi
   if (rng.next() >= EVENTS.WEEKLY_CHANCE) return null;
   const cards = EVENT_CARDS.filter(c => cardWindow(c, state, now));
   const options = miniMissionCandidates({ ...state, miniMissions: { ...state.miniMissions, sheets } }, now, cards);
-  const ordinary = pickWeighted(freshCards(cards.filter(c => !c.subject || subjectCandidates(state, c.subject).length), deck, state.season), rng, c => cardWeight(c, state));
+  const ordinary = pickWeighted(freshCards(cards.filter(c => c.when?.mission ? options.some(o => o.card === c) : !c.subject || subjectCandidates(state, c.subject).length), deck, state.season), rng, c => cardWeight(c, state));
   if (!ordinary) return null;
   // Spend exactly the original subject roll on the deck stream, even if the separate preference wins.
   const rival = ordinary.subject === 'rivalStar' ? rng.pick(rivalStars(state)) : undefined;

@@ -108,6 +108,8 @@ export interface EventConditions {
    * 'followUp' cards are offered by the choice that caused the incident.
    */
   offer?: 'rollover' | 'followUp';
+  /** Only drawn when its mini mission can be offered with it. Without that there is no story. */
+  mission?: true;
 }
 
 export interface EventCardDef {
@@ -179,6 +181,17 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
       { label: 'Keep the doors shut', effects: [], outcome: 'The TV crew packed up. The sheds are ours this week.' },
     ],
     defaultChoice: 1,
+  },
+  {
+    id: 'twinTrial',
+    title: 'The twins want a trial',
+    text: '{player}\'s twin has turned up to training with his own boots. The trainer has already strapped the wrong one.',
+    weight: 8, cooldown: 60, subject: 'any', when: { mission: true, weeks: [1, 16] },
+    choices: [
+      { label: 'Give him a run and send him home', effects: [{ kind: 'playerMorale', amount: 6 }], outcome: 'The twin had a run in {player}\'s spot and went home happy. {player} drove him. We think.' },
+      { label: 'No room for two', effects: [{ kind: 'playerMorale', amount: -5 }, { kind: 'squadMorale', amount: 2, exceptSubject: true }], outcome: 'One of them went home. The boys did a headcount and a birthmark check, and we\'re fairly sure we kept {player}.' },
+    ],
+    defaultChoice: 0,
   },
   {
     id: 'fanDay',
