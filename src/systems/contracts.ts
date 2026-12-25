@@ -16,6 +16,7 @@ import { BOARD, CONTRACTS, MORALE, difficultyMultipliers } from '../config';
 import { fmtMoney } from '../utils/money';
 import { REP_BASELINE, REP_MAX } from './league';
 import { feeReasons, feeSwing, type FeeReason } from './renewalReasons';
+import { bidRenewalRefusal } from './starBid';
 import type { SignResult } from './freeagency';
 import { hasStaff, WELFARE_RENEWAL_CUT } from './staff';
 import { confirmPlayerSale, type SaleOffer } from './playerTransfers';
@@ -149,6 +150,8 @@ export function renewalRefusal(state: GameState, p: Player, seasons: RenewalLeng
       message: `He can sign a new deal in season ${p.deal.endSeason}, the last season of this one.`,
     };
   }
+  const bid = bidRenewalRefusal(state, p.id);
+  if (bid) return bid;
   const quote = renewalQuote(state, p, seasons);
   const cap = publishedCap(state.capAccount);
   for (let season = quote.startSeason; season <= quote.endSeason; season++) {
@@ -187,7 +190,8 @@ const receiptClock = (state: GameState): string => {
  * signing-on fee. It starts the season after the current promise and does not
  * change this deal's salary or the weeks left on it. Both the fee and the deal
  * happen, or neither. A second call in the same season changes nothing.
- * Reasons: 'not-found', 'already-renewed', 'not-final-season', 'over-cap', 'insufficient-funds'.
+ * Reasons: 'not-found', 'already-renewed', 'not-final-season', 'over-cap', 'insufficient-funds',
+ * or a rival's bid for him: 'bid-open', 'bid-refused', 'signed-elsewhere'.
  */
 export function renewEarly(state: GameState, playerId: string, seasons: RenewalLength = 1): SignResult & { receipt?: RenewalReceipt } {
   if (awaitingCampReplay(getState())) return {ok:false,reason:'match-active',message:'Resume the saved match before changing contracts.'};

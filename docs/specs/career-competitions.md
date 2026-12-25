@@ -376,6 +376,39 @@ The forfeits matter mostly with **Play out rival matches** on (off by default), 
 
 **With paid renewals.** The table predates [signing-on fees for keeping a player](finance-prototype.md) (#1876). With both, 16 careers before and after the chase: titles in 39 of 93 top-league seasons (42%) before and 31 of 93 (33%) after, the median lead in seasons 6 to 10 down from 9 points to 4, and 3 coaches sacked before against 1 after. The two changes do not pile up on each other.
 
+### Rival bids for your star
+
+Agreed 24 December 2026 (sell, match, or say no and risk it), part of [#832](https://github.com/ch-leon/nrl-sim/issues/832), built in [#1872](https://github.com/ch-leon/nrl-sim/issues/1872). The numbers wait on a play-test.
+
+**When.** At most one bid a season. It needs a strong year behind it: a title, a grand final or a top-two finish in the region's top league last season. It comes in the second half of the season, once a player kept last summer [can be sold again](finance-prototype.md#keeping-a-player), and takes that week's place in the [decision deck](club-decisions.md). It rolls no dice of its own.
+
+**Who.** One of the club's best five, aged 30 or under, fit, at the club since before this season, in the last season of his deal with no new one signed. So keeping a star early, or for two or three seasons, keeps the big clubs away. The bidder is a Big Three club he would walk into the nine of, and it must really be able to pay: the fee in cash, his salary under its cap. It may release up to four of its weakest players, and pay them out, to fit him. If nobody can, there is no bid that week.
+
+**The answers.** The card shows what each one costs before the coach picks.
+
+| Answer | What happens |
+| --- | --- |
+| Sell him | He goes today for two years of his market pay. An ordinary sale brings 0.6 of a year. |
+| Match the pay | He signs for the two seasons after this one at 25% above his usual ask, with no signing-on fee. It is refused, and says why, when either season has no cap room. |
+| Say no and risk it (the default) | He plays out the season, and may leave for nothing when it ends. The chance is 45%, moved by the reasons that move [his signing-on fee](finance-prototype.md#keeping-a-player), and stays between 15% and 85%. The card shows the number and his reasons. |
+
+He never leaves without the coach choosing to sell or to take the risk. Not answering for three weeks counts as saying no, and Play Week asks first.
+
+**After a no.** His mind is made up, once, when the coach answers, and saved (`eventDeck.refusedBid`). A reload changes neither the bid nor the outcome. He won't sign a new deal until the season ends, then News says what he decided. If he stays, he is kept or let go in **Who stays?** like anyone else. If he goes, that screen names his new club, and he joins it in the new season before it recruits: it pays the usual signing fee and his market salary. If it can no longer pay, another of the Big Three takes him, or he goes to the open market. A [win or miss card](reward-moments.md) says where he went and why.
+
+| Knob (`STAR_BID`, `config.ts`) | Value | What it does |
+| --- | --- | --- |
+| `TOP` | 2 | Ladder finish that counts as a strong year |
+| `BEST` / `MAX_AGE` | 5 / 30 | Who they want |
+| `WEEKS` | 5 | Spread of the bid's first week from halfway. It keeps trying as long again |
+| `ANSWER_WEEKS` | 2 | Weeks the card waits, after the one it arrives in |
+| `FEE` | 2 | The fee, in years of his market pay |
+| `RAISE` / `SEASONS` | 0.25 / 2 | What matching costs, and for how long |
+| `RISK`, `RISK_MIN`, `RISK_MAX` | 0.45, 0.15, 0.85 | The chance he goes after a no, and its limits |
+| `MAX_CUTS` | 4 | Players the bidder may release to fit him |
+
+**Measured.** The before and after test careers are still running; the results go here before this merges.
+
 ### Career completion and score
 
 Approved 12 December 2026 in [#823](https://github.com/ch-leon/nrl-sim/issues/823). The first official Series win completes the scored career. Save the opponent, Series result, season, week and score breakdown in the same verified write as the winning week's settlement. Show the result once after full time and stop a multi-week advance at that week. The earliest finish is Season 4, Week 3. A Series loss leaves the club free to qualify again.

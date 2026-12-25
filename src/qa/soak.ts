@@ -545,6 +545,7 @@ export function managedEventChoice(state: GameState, event: PendingEvent): numbe
     let cashCost = 0, wageRise = 0;
     let signs = false;
     for (const effect of choice.effects) {
+      if (effect.kind === 'sellToBidder') return false; // the managed club keeps its stars
       if (effect.kind === 'money') {
         cashCost += Math.max(0, -effect.amount);
         candidate = { ...candidate, money: candidate.money + effect.amount };

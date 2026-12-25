@@ -66,6 +66,10 @@ export function effectValue(e: EventEffect): number {
     case 'trainingXp': return e.amount * (e.group === 'squad' ? 125 : 60);
     case 'signSubject': return 2_000;
     case 'flag': return 0;
+    // A scouted preference, not a price: keep the star when the cap allows, else risk it. Never forced to sell.
+    case 'matchBid': return 2_000;
+    case 'sellToBidder':
+    case 'refuseBid': return 0;
     default: return 0;
   }
 }

@@ -458,7 +458,12 @@ export interface EventDeckState {
   modifiers: ActiveModifier[];
   /** Date-bound ground closures and legacy incident markers. */
   flags: string[];
+  /** This season's rival bid the coach said no to (#1872); absent: none, or settled. */
+  refusedBid?: RefusedBid;
 }
+
+/** A bid turned down, with his decision already made: he tells the club at the season's end. */
+export interface RefusedBid { season: number; playerId: string; clubId: string; fee: number; leaves: boolean }
 
 /**
  * One card on show in a card-week pick (#846), resolved when it was drawn so a
