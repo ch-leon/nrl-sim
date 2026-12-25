@@ -2098,7 +2098,7 @@ as a new draw). Phase 5 adds the per-play table and the balance runs.
 | `plays.auto.suits` | 1 | The half (and the Hard AI coach) picks, from the plays that can be run, the one run least recently in the match, then the one least likely to break down, then the highest in the list (#1815); 0 = the first in the list, as before |
 | `plays.razzleRep` | 50 | Reputation the Razzle attack coach needs (phase 2) |
 | `plays.takeMax` | 3 | Plays taken into a match |
-| `plays.aiPlays.easy` / `.normal` / `.hard` | 0 / 1 / 3 | Plays a rival carries by difficulty (phase 4) |
+| `plays.aiPlays.easy` / `.normal` / `.hard` | 0 / 1 / 3 | Set plays a career rival brings against the player's club, by difficulty (#1821). Card Week and Roguelite rivals bring none |
 
 When a play can go is catalogue data too. The kick-pass goes from the
 play-the-ball on tackle 5, inside 20 m, to the open side (#1816; tackles 4–5
