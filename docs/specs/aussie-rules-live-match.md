@@ -1,9 +1,10 @@
 # Aussie rules: live match design
 
-**25 December 2026 · Design. Nothing is built.** Leon chose twelve a side on 25 December. Every
+**26 December 2026 · Revised design. Implementation on hold.** Leon chose twelve a side on 25 December. Every
 number is a starting point until its slice is signed off in the match lab; the ones about the real
 game are from general knowledge and have not been looked up. Slice A2 measures the first of them.
 
+[Whole-game plan](../plans/aussie-rules-whole-game.md) · [Contest limits and tests](../plans/2026-12-three-sport-careers.md#contests-and-balance) ·
 [The three-sport plan](../plans/2026-12-three-sport-forks.md) ·
 [Basketball's match design](basketball-live-match.md) ·
 [Rugby league rules](BAK-208-match-rules-and-skills.md)
@@ -124,6 +125,14 @@ fresh legs.
 Pressure on the kicker takes 15 points off, and each point of Delivery from 60 adds or takes 0.4. A
 kick on target to a player clear by 2.5 m or more is a mark 92% of the time. Anything else is a contest.
 
+### Short play and boundaries
+
+Proposed house distances for the shortened oval. A mark requires an untouched kick travelling at least 10 m in the air. Evaluate that before awarding a mark, even on a clean reception. An ineligible catch stays live. A clean mark can be played on immediately or taken as a protected kick. At 10 m of continuous carrying require a bounce. Start with 95% control in space and 80% under pressure. A failed bounce spills, overrunning without bouncing gives a free. Use the same distance scale in coaching hints.
+
+A handball reaches a free teammate within 6 m 92% of the time, otherwise 78% up to 12 m. Take 15 points off under pressure and add 0.4 points per Handling point above 60, subtract below. A failed pass goes to an intervening defender if present, otherwise loose. A tackle's successful disposal uses this table with pressure once. Prior opportunity means a clear disposal window after gaining control. Without it move the holding row to a ball-up. Only apply the run-down penalty after prior opportunity.
+
+Use an oval boundary with a short straight goal mouth at each end. Project the same crossing point for simulation, camera and minimap. Out on the full from a kick gives a free at the exit. A normal exit means throw-in. A kick touched through the centre or hitting a central post is a behind. Treat contact with an outer post as a boundary exit. Allow a rushed behind under immediate pressure, otherwise a free to the attack. Award the final mark or free taken before the siren one direct shot. A kick in flight can score. End on a new disposal or stopped ball. After extra time, limit next-score play to two minutes, then advance the higher seed if level. These are proposed simplifications.
+
 ### 5.2 The marking contest
 
 One forward, one defender, a kick that hangs.
@@ -136,7 +145,7 @@ One forward, one defender, a kick that hangs.
 | Dropped; loose ball | 9% |
 | Free kick, either way | 7% |
 
-Moved by Aerial, by who has the front spot, and by a running start. Each extra defender takes 9
+Moved by Aerial, by who has the front spot, and by a running start. For Aerial and Ruck start with half a rating point per centimetre relative to 190 cm, capped at ±6. Move one percentage point per two points of rating advantage between the competitors, up to ten in a mark and 25 at a ruck. Apply shared probability bounds to crowded packs, deliveries and shots. Each extra defender takes 9
 points from the attacker's mark; each extra attacker adds 6 and makes the loose ball more likely to
 be his side's.
 
@@ -146,7 +155,7 @@ front. It is the match's dunk: slow motion, crowd, and a still for the full-time
 ### 5.3 The loose ball
 
 The nearest two or three race to it, then one roll. Two even players the same distance away are 50/50.
-Each metre closer is worth 10 points and Ground ball moves it up to 15. The winner is under pressure at
+Each metre closer is worth 10 points and Ground ball moves it up to 15. For three contenders compare the two closest first, then the winner against the third using the original distances. Break equal-distance order with a seeded shuffle. The winner is under pressure at
 once, which sets up the tackle.
 
 ### 5.4 The tackle
@@ -216,8 +225,8 @@ averages above 53% across a round-robin of all fifteen.
 ## 7. Coaching
 
 **The magnet board is the coach's tool, and the reason this game could stand out.** At any time the
-coach can swap two players' spots: throw a key defender forward, move a tired midfielder to a
-pocket. One drag, and it happens on the ground. Each player keeps the same position-fit rule the lineup
+coach can queue a swap of two players' spots: throw a key defender forward, move a tired midfielder to a
+pocket. Drag or tap twice, preview and confirm for the next stoppage. Follow the [board rules](../plans/aussie-rules-whole-game.md#one-board-from-selection-to-the-siren). Each player keeps the same position-fit rule the lineup
 uses today, so a defender in the goal square is worth less, but tall is tall.
 
 | Call | Effect |
@@ -281,7 +290,7 @@ as rugby league's, with kicks that cross a third of it.
 - A small oval in the corner shows all 24 as dots.
 - Pop-ups: MARK!, BIG GRAB!, HOLDING THE BALL!, GOAL!, BEHIND.
 
-**If A1 does not read,** the fallbacks in order are a smaller oval, simpler far-off players, then nine a side.
+**If A1 does not read,** test camera framing, stronger contrast, landing cues and simpler far-off players. Keep twelve a side unless Leon reopens the decision.
 
 ## 11. Code
 
@@ -301,7 +310,7 @@ The stadium art assumes a rectangle, so the ground is the largest single piece o
 
 | Slice | Builds | Done when |
 |---|---|---|
-| **A1** Bounce to shot | 24 players on the oval, kicks, leads, marks, loose balls, one shot | On a phone, Leon can say who has the ball and where it is going for ten passages in a row. **Go or no-go for twelve a side** |
+| **A1** Bounce to shot | 24 players, basic swap, switches, leads, marks, loose balls, rebound and shot | On a phone, Leon can say who has the ball and where it is going for ten passages in a row. **Check frame times and identify both the benefit and risk of the swap** |
 | **A2** A whole game | Quarters, goals and behinds, kick-ins, throw-ins, ball-ups | A headless match finishes, is deterministic, and is measured against [§9](#9-balance-targets). O1 is decided |
 | **A3** Pressure | The full tackle table, holding the ball, free kicks, spoils | Tackle and free-kick bands hold |
 | **A4** Legs and bench | Fatigue, rotation, injuries | Tired runners stop getting to contests |
@@ -317,6 +326,6 @@ The stadium art assumes a rectangle, so the ground is the largest single piece o
 |---|---|---|---|
 | O1 | Quarters of 2:00 or 2:30 | Start at 2:00 and decide after watching A2 | A2 |
 | O2 | Seven positions, or the twelve traditional names | Seven for recruiting and ratings. The lineup screen can still print "Full-forward" on the spot | Club switch-over |
-| O3 | Squad cap for 12 on and 4 on the bench | 32, up from 30, with a minimum of 16 | Club switch-over |
+| O3 | Squad cap for 12 on and 4 on the bench | 32, up from 30, with a full group of 16 and the short-side rule in the whole-game plan | Club switch-over |
 | O4 | Ladder: 4 points a win, 2 a draw, then percentage | Yes. Percentage is a new tie-break rule in `src/data/competition.ts` | Club switch-over |
 | O5 | Can a behind be rushed on purpose? | Yes for a defender under pressure on his own line, conceding one point | A3 |

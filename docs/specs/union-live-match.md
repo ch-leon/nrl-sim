@@ -1,9 +1,10 @@
 # Rugby union: live match design
 
-**25 December 2026 · Design. Nothing is built.** Leon chose ten a side on 25 December. Every
+**26 December 2026 · Revised design. Implementation on hold.** Leon chose ten a side on 25 December. Every
 number is a starting point until its slice is signed off in the match lab; the ones about the real
 game are from general knowledge and have not been looked up. Slice U2 measures the first of them.
 
+[Whole-game plan](../plans/union-whole-game.md) · [Contest limits and tests](../plans/2026-12-three-sport-careers.md#contests-and-balance) ·
 [The three-sport plan](../plans/2026-12-three-sport-forks.md) ·
 [Rugby league rules](BAK-208-match-rules-and-skills.md) ·
 [Basketball's match design](basketball-live-match.md)
@@ -31,7 +32,7 @@ this is not rugby league.
 | Length | Two halves of 3:00 on the match clock | League plays 2:30. Union needs a little longer because set pieces take time. U2 decides (O1) |
 | Clock | Stops from a score to the restart, and while a scrum or lineout forms | Waiting never eats the match |
 | Points | Try 5, conversion 2, penalty 3, drop goal 3 | |
-| Level at full time | League round: a draw. Final: next score wins, as golden point does now | Draws are part of union |
+| Level at full time | League round: a draw. Final: bounded sudden death, then higher seed (§5.8) | Draws are part of union |
 
 **Left out of v1:** the 20-minute red card, video referee, front-row replacement rules, uncontested
 scrums, and marks (a clean catch in your own 22).
@@ -41,7 +42,7 @@ scrums, and marks (a clean catch in your own 22).
 ### 3.1 Positions: a rename, not a redesign
 
 Union in this format has nine positions, and each has a rugby league counterpart. That means the
-814 fixed players, their ceilings, the intake profiles and the lineup rules convert mostly by renaming.
+816 catalogue profiles before exclusions, their ceilings, the intake profiles and the lineup rules convert mostly by renaming.
 
 | Rugby league today | Union | Group | Shown stats |
 |---|---|---|---|
@@ -60,12 +61,10 @@ and lock becomes flanker, so both must change in one pass. Done one after the ot
 second-row ends up a flanker.
 
 **The ten who start:** two props, hooker, lock, flanker, scrum-half, fly-half, centre, winger,
-fullback. League starts two wingers and one prop; union starts two props and one winger. The
-catalogue has 97 wingers and 91 props, so supply holds overall, but each club must be checked for
-two fit props.
+fullback. League starts two wingers and one prop; union starts two props and one winger. The catalogue has 97 wingers and 91 props across all cohorts. Check supply by club and rating band, including reserve cover.
 
 Hookers already show these four. Props and locks (today's second-rows) show Speed now and would show
-Handling instead, so those 181 players need a new Handling rolled when the catalogue is converted.
+Handling instead, so those 181 players need new Handling and ceiling values rolled when the catalogue is converted.
 
 ### 3.2 Stats
 
@@ -94,10 +93,11 @@ kick-off
                        → penalty  → posts · corner · scrum · tap
   → knock-on or forward pass → scrum
   → into touch → lineout → quick ball to the backs | drive it (maul)
-  → score → conversion → kick-off
+  → try → conversion → restart
+  → successful penalty or drop goal → restart
 ```
 
-**The offside line is the ball, not ten metres back.** In league the defence retreats 10 m after
+**Use the back foot as the offside line.** In league the defence retreats 10 m after
 each tackle. In union it stands level with the back foot of the breakdown. So front-foot ball comes
 from speed: a quick ball catches defenders still getting up, a slow one meets a set line.
 
@@ -108,6 +108,8 @@ sent into the breakdown is one fewer in the line.**
 
 Every contest uses the existing recipe: baseline for the situation, then stats, then traits
 (announced when they fire), then one roll. Baselines are for equal 60-rated players with fresh legs.
+
+Use the shared contest limits. A 5% steal chance facing a six-point reduction falls to zero. A 15-point shift from a 9% scrum penalty transfers nine. A 94% throw with ten points added stops at 100%. Check for excessive certainty in strong teams. Apply the [pack links](../plans/union-whole-game.md#the-pack-belongs-to-people) after physical advantage and before traits.
 
 ### 5.1 The tackle
 
@@ -158,7 +160,7 @@ Each point of average Shove either way moves about one point between the penalty
 league's three-player scrum (`scrum.ts`) already picks a pack, covers a short-handed side and moves
 the mark in from touch; that logic extends to five.
 
-A strong pack should win visible things: a penalty, or a pushover try from five metres.
+A clean win at a five-metre attacking scrum with the pushover play called starts a drive. Use the close maul table once. Count the feed as won before the drive. For the win band, include clean ball and a penalty won. Do not include a conceded penalty. A lost drive does not create a second scrum attempt unless a new scrum is actually fed.
 
 ### 5.4 The lineout
 
@@ -215,6 +217,12 @@ A penalty kicked to touch keeps the throw. That is what makes the corner a real 
 - **Advantage** exists already for errors and offside, and is used for every penalty.
 - **Yellow card:** the sin bin as built. The third penalty in a row inside your own 22 is a card.
 
+### 5.8 Restarts and clock
+
+House rules for this compressed game. After points, the scoring team kicks off. A missed conversion still leads to that restart. A missed penalty or drop stays live until dead, then the defending side drops out from its 22. A direct ordinary kick to touch from outside the 22 gives the opponent a throw level with the kick or exit, whichever gives the kicker less territory. A legal 50:22 or penalty to touch takes precedence. Scale the 22 with the field length.
+
+A drop goal is legal in open play without a tackle threshold. The captain considers it in range in the last 30 seconds when level or down one to three. At four down prioritise a try. End a half at the next dead ball. Finish an earned conversion, unresolved penalty advantage and any resulting penalty lineout. No new kick-off after time. For a tied final play up to two one-minute sudden-death periods, changing ends. If still level advance the higher seed with the drawn score intact.
+
 ## 6. The penalty choice
 
 This is the coach's best moment and it stops the clock.
@@ -247,7 +255,7 @@ keep their shape. The meaning is union's.
 |---|---|---|---|
 | `slide` | Drift | Pushes the attack to the touchline | Gives up metres in the middle |
 | `rush` | Blitz | Up fast, hits behind the line | Beaten by a kick or a long pass |
-| `compressed` | Attack the ball | Two or three into every breakdown | Short on the edges |
+| `compressed` | Attack the ball | First arrival attempts a steal | Short on the edges |
 
 **Starting counter matrix.** A plus means the attack gains.
 
@@ -261,10 +269,10 @@ keep their shape. The meaning is union's.
 These are the league's signs. They hold up in union terms, which is why the ids can stay.
 
 **One new setting: how many into the breakdown** (one, two or three), as three taps on the tactics
-screen. It is the choice in [§4](#4-how-play-flows), and it applies to both sides of the ball.
+screen. It is the choice in [§4](#4-how-play-flows), and it applies to both sides of the ball. This is a commitment ceiling. Attack the Ball changes the first arrival’s job and cannot override it. Use two as the default.
 
 The acceptance test is the league's: a counter is worth a 4 to 6 point swing in win share, and no
-plan averages above 53% across a round-robin of all fifteen.
+plan averages above 53% across a round-robin of all 45 combinations (5 × 3 × 3). Check the original fifteen at two committed as a control.
 
 ## 8. Set plays, calls and traits
 
@@ -294,7 +302,7 @@ arithmetic: about 70% of six minutes in open play at one breakdown every 6.5 sec
 | Measure | Band |
 |---|---|
 | Breakdowns | 32–46 |
-| Kept by the side with the ball | 88–93% |
+| Quick + slow as share of all breakdowns | 88–93% |
 | Quick ball, share of those kept | 50–62% |
 | Tries | 3–5 |
 | Points | 24–38 |
@@ -302,10 +310,12 @@ arithmetic: about 70% of six minutes in open play at one breakdown every 6.5 sec
 | Penalties | 4–7 |
 | Scrums / lineouts | 2–4 / 3–6 |
 | Scrums won by the side putting in | 82–90% |
-| Lineouts won by the thrower | 78–88% |
+| Clean throws as share of all throws | 78–88% |
 | Tries that start from a lineout or scrum | 30–50% |
 | Draws, even sides | 3–7% |
 | Stronger side wins at a 20-point rating gap | 70–75% |
+
+Fatigue test for U5. With equal starting positions and players at 25% versus 90% energy, target a 5–20 percentage point fall in arrivals within 1.2 seconds. Swapping in fresh legs must recover at least half the lost share. Measure a new sample for the substituted player.
 
 ## 10. Code
 
@@ -340,7 +350,7 @@ Browsers may round `Math.sin`, `exp` and `pow` differently, and one bit can turn
 
 | Slice | Builds | Done when |
 |---|---|---|
-| **U1** One passage of play | Twenty players, carries, passes, tackles and the breakdown, with today's players and pitch | On a phone, Leon can say who won the ball at ten breakdowns in a row, and it does not look like league |
+| **U1** One passage of play | Twenty players, two preset packs, breakdowns and a scripted penalty to a lineout | On a phone, Leon can say who won the ball at ten breakdowns in a row, and it does not look like league |
 | **U2** A whole game | Kick-offs, scoring, halves, touch; scrum and lineout as one plain roll each | A headless match finishes, is deterministic, and is measured against [§9](#9-balance-targets). O1 is decided |
 | **U3** Set pieces | The scrum shove, the lineout read and throw, the maul | A pack 20 points stronger visibly wins penalties and ground |
 | **U4** Kicks and penalties | Touch-finders, 50:22, box kick, drop goal, the penalty choice, advantage | All four penalty choices are worth taking in some situation, by the harness |
@@ -357,6 +367,6 @@ Browsers may round `Math.sin`, `exp` and `pow` differently, and one bit can turn
 | O1 | Halves of 2:30, 3:00 or 3:30 | Start at 3:00 and decide after watching U2 | U2 |
 | O2 | Does the coach call each lineout? | No by default: the hooker calls it. A coach who wants to can, on throws inside their 22 only, so the match is not stop-start | U3 |
 | O3 | Add player height, as basketball did? | Not in v1. Without it the player model keeps its shape. Add it later if lineouts feel samey | Club switch-over |
-| O4 | Bonus points on the ladder (a fourth try, or losing by seven or fewer) | Yes for the close loss. For tries, set the number after U2, because three to five tries a match in total makes four too many | Club switch-over |
+| O4 | Bonus points on the ladder (a fourth try, or losing by seven or fewer) | Trial a close loss and three tries, compare four after U2 | Club switch-over |
 | O5 | Keep the wrestle anywhere in open play? | No. A tackled player held up off the ground could become a maul later | U1 |
 | O6 | Is 60 m long enough? With the offside line at the ball and two more players, space is tighter than in league | Watch U1 on 60 m and 80 m and pick one | U1 |
