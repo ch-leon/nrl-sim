@@ -6,7 +6,7 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
-- **25 December 2026 · Direction agreed (Leon); the change waits on his look before it merges.** [Tougher rivals on Hard](../../../specs/BAK-208-tuning.md): `difficulty.hard.rivalEdge` goes from 0.5 to 1.5, so a level rival costs a Hard player about 7 wins in 100 against Normal. It had drifted to about 1. [#1909](https://github.com/ch-leon/nrl-sim/issues/1909)
+- **25 December 2026 · Approved (Leon).** [Tougher rivals on Hard](../../../specs/BAK-208-tuning.md): `difficulty.hard.rivalEdge` goes from 0.5 to 1.5, so a level rival costs a Hard player about 7 wins in 100 against Normal. It had drifted to about 1. [#1909](https://github.com/ch-leon/nrl-sim/issues/1909)
 - **25 December 2026 · Approved (Leon).** [The board's ladder finish comes first](../../../specs/finance-prototype.md#board-objectives-692): a season that meets it loses no patience over a building or rival goal and is never a sacking. In 128 test careers the building goal cost more patience than the ladder did, and 10 of the 53 sacked coaches had met their ladder goal that season. [#1901](https://github.com/ch-leon/nrl-sim/issues/1901). It widens the title-only rule from [#692](https://github.com/ch-leon/nrl-sim/issues/692).
 - **25 December 2026 · Formats and timing approved (Leon); the rest proposed.** [Three more sports](three-more-sports-formats-and-timing.md): rugby union at ten a side, Aussie rules at twelve, gridiron at eight with two-way players. Plan only until rugby league has launched. [Plan](../../../plans/2026-12-three-sport-forks.md) · [#1903](https://github.com/ch-leon/nrl-sim/issues/1903)
 
