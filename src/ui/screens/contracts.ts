@@ -431,6 +431,7 @@ export const CONTRACTS_CSS = `
   .nrl-contract-sub { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
   .nrl-contract-sub > .nrl-contract-pos { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nrl-contract-sub > .nrl-stars { flex: 0 0 auto; }
+  .nrl-contracts-table .nrl-contract-name { white-space: normal; line-height: 1.15; }
 }
 @media (max-height: 340px) {
   .nrl-contracts .nrl-screen-head { margin-bottom: 0; }

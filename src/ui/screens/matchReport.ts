@@ -1068,7 +1068,7 @@ export const REPORT_CSS = `
 .nrl-ft-potm { animation: nrl-ft-slide var(--nrl-dur-sheet) var(--nrl-ease-out) calc(var(--nrl-dur-sheet) * 3) backwards; }
 @keyframes nrl-ft-slide { from { opacity: 0; transform: translateX(var(--nrl-rise)); } to { opacity: 1; transform: none; } }
 /* The actions stay in reach when a short screen makes the card scroll. */
-.nrl-ft-actions { display: flex; justify-content: flex-end; gap: 8px; position: sticky; bottom: 0; background: var(--nrl-navy); }
+.nrl-ft-actions { display: flex; justify-content: flex-end; gap: 8px; position: sticky; bottom: 0; z-index: 1; background: var(--nrl-navy); box-shadow: 0 24px 0 var(--nrl-navy); } /* the shadow covers the card's own padding, where the scrolled text showed under the buttons */
 .nrl-ft-actions .nrl-btn { height: 48px; font-size: 0.9375rem; padding: 0 20px; border-radius: 10px; }
 .nrl-ft-actions .nrl-btn-primary { padding: 0 22px; font-size: 1.0625rem; }
 @media (max-height: 400px) {
