@@ -88,6 +88,7 @@ describe('a pass into the hands', () => {
     for (const seed of [14211, 3, 11, 7]) {
       const sim = new LiveSim(sheets.home, sheets.away, seed);
       let prev = sim.snapshot();
+      let older = prev;
       while (!sim.finished && (gaps.length < 6 || !across)) {
         sim.step();
         const cur = sim.snapshot();
@@ -96,13 +97,15 @@ describe('a pass into the hands', () => {
           const world = scene({ contact: true });
           const view = new TrialView(world.surface, sheets);
           view.drawing.select(88);
-          view.draw(prev, prev, 1);
+          // As it plays: the tick before, drawn to its end, so a man slowing down is already braking.
+          view.draw(older, prev, 1);
           const free = { x: world.ballSprite.x, y: world.ballSprite.y };
           const r = (view.drawing as unknown as { requests: Map<string, { picture?: { turn?: true } }> }).requests.get(`${pass.receiver?.side}-${pass.receiver?.slot}`);
           if (r?.picture?.turn) across++;
           view.draw(prev, cur, 0);
           gaps.push(Math.hypot(world.ballSprite.x - free.x, world.ballSprite.y - free.y));
         }
+        older = prev;
         prev = cur;
       }
     }
