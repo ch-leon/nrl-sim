@@ -1,15 +1,17 @@
 // src/ui/screens/whatWonIt.ts — "What won it" on the match report (#1585, docs/specs/specials.md,
 // Full time). Up to three rows, each a small card, a verdict and a line from Mick, in this order:
 //   1. a special that came off (the coach's own call first),
-//   2. the trait credited with the most events,
-//   3. a lent trait shown with its gear — waits for #1583 (gear reaches the match); nothing here fakes it.
+//   2. the set play that led to the most tries, then line breaks (#1820),
+//   3. the trait credited with the most events,
+//   4. a lent trait shown with its gear — waits for #1583 (gear reaches the match); nothing here fakes it.
 // A rival's special that came off is "What cost it", the same shape. With nothing to show there is no
 // section at all. View only: the rows are read off `MatchResult.whatWon` (match/league/whatWon.ts),
 // so a match resumed mid-way gives the rows an uninterrupted one does.
 import { SPECIALS_BY_ID, TRAIT_LINES, specialLine } from '../../data/specials';
+import { PLAYS_BY_ID, PLAY_WON_LINES } from '../../data/plays';
 import { TRAITS, ROMAN, traitOfLabel, type TraitLevel } from '../../data/traits';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
-import type { MatchResult, RosterEntry, SpecialRecord, TeamSheet, TraitCredit, WhatWon } from '../../sim/events';
+import type { MatchResult, PlayCredit, RosterEntry, SpecialRecord, TeamSheet, TraitCredit, WhatWon } from '../../sim/events';
 import { matchActors, matchSideActors } from '../../sim/matchActors';
 import { sheetPortrait } from '../../match/view/specialCard';
 import { surnameOf } from '../../match/view/popups';
@@ -19,21 +21,21 @@ import { el } from '../dom';
 
 type Side = 'home' | 'away';
 
-/** The most rows a section shows (the spec's three: special, trait, lent gear). */
+/** The most rows a section shows (special, set play, trait). */
 export const WON_ROWS_MAX = 3;
 
 export interface WonRow {
-  kind: 'special' | 'trait';
+  kind: 'special' | 'play' | 'trait';
   side: Side;
   /** The player's name as the sheet has it. */
   name: string;
   playerId?: string;
-  /** "Posts charge", for a special. */
+  /** "Posts charge", for a special; "Cut-out to the winger", for a set play. */
   move?: string;
-  /** The trait and its level as the sim announced it: "Wrecking Ball II". */
-  trait: string;
-  level: TraitLevel;
-  /** "Came off · your call", "Fired 9 times". */
+  /** The trait and its level as the sim announced it: "Wrecking Ball II". Not on a set play's row. */
+  trait?: string;
+  level?: TraitLevel;
+  /** "Came off · your call", "Fired 9 times", "Came off 3 of 4 · 1 try". */
   verdict: string;
   /** One line from Mick. */
   line: string;
@@ -95,12 +97,33 @@ function specialRow(w: WhatWon, side: Side, mine: Side, ctx: WonItContext, cost:
   };
 }
 
+const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+/** The set play that led to the most: tries, then line breaks, then how often it came off; the earlier on a tie (#1820). */
+const topPlay: Source = (w, mine, ctx) => {
+  let best: PlayCredit | null = null;
+  for (const p of w.plays ?? []) {
+    if (p.side !== mine) continue;
+    if (!best || (p.tries - best.tries || p.breaks - best.breaks || p.cameOff - best.cameOff) > 0) best = p;
+  }
+  if (!best) return null;
+  const did = best.tries ? counted(best.tries, 'try', 'tries') : counted(best.breaks, 'line break', 'line breaks');
+  const actor = sheetActor(ctx, mine, best);
+  const playerId = best.playerId ?? actor?.id;
+  return {
+    kind: 'play', side: mine, name: best.player, ...(playerId === undefined ? {} : { playerId }), move: PLAYS_BY_ID[best.play].name,
+    verdict: `Came off ${best.cameOff} of ${best.launched} · ${did}`,
+    line: specialLine(best.tries ? PLAY_WON_LINES.try : PLAY_WON_LINES.break, surnameOf(best.player), pickOf(mine, best.player, best.play)),
+    ...look(ctx, mine, mine, actor),
+  };
+};
+
 /** The player's side's trait with the most credited events; the earlier on a tie. Not one already shown as a special. */
 const topTrait: Source = (w, mine, ctx, shown) => {
   const identify = matchSideActors(ctx.sheets?.[mine]);
   const taken = new Set(shown.flatMap(r => {
     const actor = identify({ player: r.name, playerId: r.playerId });
-    return r.kind === 'special' && actor ? [JSON.stringify([actor.key, traitOfLabel(r.trait)?.id])] : [];
+    return r.kind === 'special' && actor ? [JSON.stringify([actor.key, r.trait && traitOfLabel(r.trait)?.id])] : [];
   }));
   let best: TraitCredit | null = null;
   for (const c of w.traits) {
@@ -121,11 +144,12 @@ const topTrait: Source = (w, mine, ctx, shown) => {
 };
 
 /**
- * The player's side's rows, in order. Room for a third kind: a lent trait shown with its gear
+ * The player's side's rows, in order. Three kinds fill the section today: a lent trait shown with its gear
  * is a source that goes on the end of this list once #1583 puts gear in the match.
  */
 const WON_SOURCES: readonly Source[] = [
   (w, mine, ctx) => specialRow(w, mine, mine, ctx, false),
+  topPlay,
   topTrait,
 ];
 
@@ -159,7 +183,7 @@ function rowEl(r: WonRow): HTMLElement {
       // The name and his move share a line, so a row stays short on a phone held sideways.
       el('span', { class: 'nrl-won-head' },
         el('span', { class: 'nrl-won-name' }, el('bdi', { text: r.name })),
-        el('span', { class: 'nrl-won-move', text: r.move ? `${r.move} · ${r.trait}` : r.trait })),
+        el('span', { class: 'nrl-won-move', text: [r.move, r.trait].filter(Boolean).join(' · ') })),
       el('span', { class: 'nrl-won-verdict', text: r.verdict }),
       ...(r.line ? [el('q', { class: 'nrl-won-line', text: r.line })] : [])));
   row.style.setProperty('--won-a', r.colors[0]);

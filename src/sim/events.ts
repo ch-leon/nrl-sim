@@ -215,9 +215,24 @@ export interface SpecialRecord {
   cameOff: boolean;
 }
 
+/** A set play that led to a try or a line break (#1820): how often it ran and came off, and the man who finished it best. */
+export interface PlayCredit {
+  side: 'home' | 'away';
+  play: import('../data/plays').PlayId;
+  launched: number;
+  cameOff: number;
+  tries: number;
+  breaks: number;
+  /** Who scored off it, else who broke the line. */
+  player: string;
+  playerId?: string;
+}
+
 export interface WhatWon {
   traits: TraitCredit[];
   specials: SpecialRecord[];
+  /** Only the plays that led to something; absent with none. */
+  plays?: PlayCredit[];
 }
 
 /**

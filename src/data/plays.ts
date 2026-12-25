@@ -247,3 +247,17 @@ export function isScrumPlayId(v: unknown): v is PlayId {
 export function playsOfFamily(family: PlayFamily): Play[] {
   return PLAY_LIST.filter((p) => p.family === family);
 }
+
+/** Mick on a set play that led to something (the report's "What won it", #1820). `{player}` is the man who finished it. */
+export const PLAY_WON_LINES: Readonly<Record<'try' | 'break', readonly string[]>> = {
+  try: [
+    'Drew it up on a coaster. {player} did the rest.',
+    'Nine blokes remembered the plan. Frame it.',
+    'We’ve run that at training for weeks. First time nobody fell over.',
+  ],
+  break: [
+    '{player} went through like the gate was open. We opened the gate.',
+    'They’re still working out who had the decoy.',
+    'All that yelling on a Tuesday night was for this.',
+  ],
+};
