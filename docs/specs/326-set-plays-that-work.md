@@ -240,6 +240,14 @@ Each position on both sides about ten points under what the family's plays ask o
 - A forced intercept roll became a real one in 86 of 89 launches (97%), at footy IQ 50.
 - With the old 30% cap, razzle fell to 44.5% ±1.5. Sending every botched kick to a defender instead of half made no difference (50.6% against 50.7%).
 
+### What shipped in step 7 ([#1819](https://github.com/ch-leon/nrl-sim/issues/1819))
+
+- Two events: `play-comes-off` (IT'S ON! over the carrier) and `play-falls-apart` (a muted FELL APART, and "fell apart" on the tray tile). A try, a kick or a lost ball in the same tick shows its own pop-up instead.
+- A coach-called play that falls apart is a miss in "Calls paid off". The ground still decides one that comes off.
+- The tackle or intercept that stops a play names it. The commentary strip has left the match screen, so these lines are heard in the voice commentary, where it is on, and seen in the lab.
+- A half's own play off a scrum stays quiet when the side brought no plays. Every club runs those, and matches without plays must not change.
+- No dice and no scores move: with the two events left out, both plays-on pins are the step 6 matches.
+
 ### The trial before the build
 
 These numbers come from flat 60-rated squads on both sides, Slide defence, home and away swapped. The fix was tried in a throwaway copy that is not in the repo. Step 1 ([#1813](https://github.com/ch-leon/nrl-sim/issues/1813)) reproduces the baseline with the harness: `balance/plans/plays.json`, with the runs on the `balance-log` branch. Read those before these figures.
