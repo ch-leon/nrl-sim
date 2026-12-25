@@ -212,7 +212,7 @@ export abstract class LiveClock extends LiveSetPlays {
     if (b.id) {
       p.id = b.id;
       this.benchPlayed[p.side]?.add(b.id);
-    } else delete p.id;
+    } else p.id = undefined;
     p.injuryRisk = b.injuryRisk;
     p.hurt = false;
     p.stats = b.stats;

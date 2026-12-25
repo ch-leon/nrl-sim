@@ -22,7 +22,7 @@ import { LivePlay } from './play';
 export abstract class LiveRestarts extends LivePlay {
   protected quickTapPicture: QuickTapSnap | null = null;
   /** The last conversion's decision, carried into the dead-ball picture. The sim never reads it. */
-  protected conversionDecision?: ConversionSnap & { decision: NonNullable<ConversionSnap['decision']> };
+  protected conversionDecision: (ConversionSnap & { decision: NonNullable<ConversionSnap['decision']> }) | undefined = undefined;
 
   protected stepRuck(ph: Extract<Phase, { kind: 'ruck' }>): void {
     const c = this.players[ph.carrier]!;
