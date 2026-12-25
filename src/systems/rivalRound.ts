@@ -13,7 +13,7 @@ import { DEFAULT_PLAYER_COLORS, ON_FIELD } from '../config';
 import { SCRUM_PLAY_IDS } from '../data/plays';
 import { canUseWorker, playMatchJob, playMatchesInWorker, type MatchJob } from './matchJobs';
 import { aiCoachSides } from '../match/league/calls';
-import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../match/league/sheets';
+import { teamSheetFromRival, teamSheetFromSquad, withRivalPlays, withRivalStyle } from '../match/league/sheets';
 import type { RivalPlanContext } from '../match/league/ai';
 import type { StyleEntry, TeamTactics } from '../match/league/presets';
 import { kickoffSquad } from './kickoffFitness';
@@ -57,7 +57,7 @@ export function rivalSheet(club: RivalClub, context?: RivalPlanContext): TeamShe
   const sheet = fit.length >= ON_FIELD
     ? withRivalStyle(teamSheetFromSquad(fit, club.id, club.name, club.colors, resolveLineup(autoPick(fit), fit)), club, context)
     : teamSheetFromRival(club, context);
-  return { ...sheet, scrumPlays: [...SCRUM_PLAY_IDS] };
+  return { ...withRivalPlays(sheet, context), scrumPlays: [...SCRUM_PLAY_IDS] };
 }
 
 // Scouting runs before recovery. Matchday supplies its actual, already healed roster.
@@ -81,7 +81,8 @@ export function kickoffSheet(state: GameState, absent?: LineupAvailability): Tea
 /** Shared fixed inputs for player-match scouting and kick-off; never includes upcoming tactics. */
 export function playerRivalContext(state: GameState, playerRoster?: readonly StyleEntry[]): RivalPlanContext {
   const roster = playerRoster ?? kickoffRoster(state);
-  return { difficulty: state.settings.difficulty, recentPlans: state.recentPlans, playerRoster: roster };
+  return { difficulty: state.settings.difficulty, recentPlans: state.recentPlans, playerRoster: roster,
+    ...(state.cardWeek ? {} : { setPlays: true }) };
 }
 
 /** With player context, the plan it will face us with; without it, the legacy rival-v-rival style. */

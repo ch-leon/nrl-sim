@@ -274,8 +274,8 @@ describe('Earn the jumper back (#1361)', () => {
   });
 
   it('records an actual team tackle after the exchange and rejects a solo claim',async () => {
-    // The kick-off chase (engine revision 51) changed who joins Lachie's team tackle; the test is about the credit.
-    onTestFinished(applyTuning({ 'live.restartChaseOn': 0 }));
+    // The kick-off chase (engine revision 51) and rivals' set plays (59) changed who joins Lachie's team tackle; the test is about the credit.
+    onTestFinished(applyTuning({ 'live.restartChaseOn': 0, 'plays.aiPlays.normal': 0 }));
     const s = await earnCurfew();
     expect(chooseCurfewTrait(s.miniMissions.choices[0].runKey,'swap')).toBeNull();
     nextRegular();
