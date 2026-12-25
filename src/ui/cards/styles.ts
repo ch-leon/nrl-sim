@@ -142,7 +142,7 @@ ${Object.entries(CARD_TIER_FRAMES).map(([tier, frame]) =>
 .nrl-cardpart-art > .nrl-gear-icon { align-self: center; }
 .nrl-cardpart[data-state="locked"] .nrl-cardpart-art > .nrl-gear-icon { opacity: .45; }
 .nrl-cardpart-icon { align-self: center; width: 38px; height: 38px; color: var(--nrl-cardpart-family); }
-.nrl-cardpart-portrait { inset-block-end: 0; width: 56px; height: 54px; object-fit: contain; object-position: bottom; image-rendering: pixelated; }
+.nrl-cardpart-portrait { inset-block-end: 0; width: 56px; height: 54px; object-fit: contain; object-position: bottom; image-rendering: auto; }
 /* Finished art. The frame's height is fixed, so a picture that is still being painted moves nothing. */
 .nrl-cardpart-art[data-has-picture] { display: block; flex: none; block-size: var(--nrl-cardpart-picture, 78px); min-block-size: 0; padding: 0; }
 @media (orientation: landscape) and (max-height: 450px) {
@@ -150,7 +150,8 @@ ${Object.entries(CARD_TIER_FRAMES).map(([tier, frame]) =>
 }
 .nrl-cardpart-picture {
   display: block; box-sizing: border-box; inline-size: 100%; block-size: 100%; padding: 3px 4px 2px;
-  object-fit: contain; object-position: 50% 100%;
+  /* Shown at part-pixel sizes, where hard pixels drop and double unevenly. */
+  object-fit: contain; object-position: 50% 100%; image-rendering: auto;
   opacity: 0; transition: opacity var(--nrl-dur-fast) var(--nrl-ease-out);
 }
 .nrl-cardpart-picture[data-fill] { padding: 0; object-fit: cover; }

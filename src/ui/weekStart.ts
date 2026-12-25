@@ -10,7 +10,7 @@ import { activeGroundsScene } from '../world/placement';
 import { animateCardUi, cardMotionAvailable, cardMotionLayer, placeCardMotionPiece } from './cardMotion';
 import { ensureCardPartStyles, miniCard } from './cards';
 import { currencyIcon, LOOP_CURRENCIES, type Resource } from './clubLoop';
-import { el, mount, onScreenChange, trackChromeInset } from './dom';
+import { RAIL_INSET_VAR, el, mount, onScreenChange, trackChromeInset } from './dom';
 import { fmtMoney } from '../utils/money';
 import type { ResourceStrip } from './resourceStrip';
 import { openSpendPointsScreen } from './screens/spendPoints';
@@ -186,9 +186,11 @@ export function createWeekStart(
     const grounds = activeGroundsScene();
     const fallback: Point = { x: startWidth / 2, y: startHeight / 2 };
     const cashBottom = strip.slots.cash.getBoundingClientRect().bottom;
+    // Clear of the side menu, which would sit under the icons.
+    const left = parseFloat(document.documentElement.style.getPropertyValue(RAIL_INSET_VAR)) || 0;
     const fromBuilding = (id?: string): Point => {
       const p = id ? grounds?.payoutPoint?.(id) : undefined;
-      return p ? { x: Math.max(24, Math.min(startWidth - 24, p.x)),
+      return p ? { x: Math.max(left + 24, Math.min(startWidth - 24, p.x)),
         y: Math.max(cashBottom + 42, Math.min(startHeight - 96, p.y)) } : fallback;
     };
     const facility = (type: GameState['facilities'][number]['defId']): string | undefined =>
@@ -303,7 +305,7 @@ export function createWeekStart(
       const at = levelAt + index * timing.gap;
       const row = Math.floor(index / 5);
       const cardX = paddock.x + (index % 5 - (Math.min(5, week.levelUps.length) - 1) / 2) * 56;
-      const cardPosition = { x: Math.max(36, Math.min(startWidth - 36, cardX)), y: Math.max(96, paddock.y - 42 - row * 28) };
+      const cardPosition = { x: Math.max(left + 36, Math.min(startWidth - 36, cardX)), y: Math.max(96, paddock.y - 42 - row * 28) };
       const live = state.squad.find(p => p.id === player.id);
       if (!live) continue;
       const stamp = el('span', { class: 'nrl-week-stamp', text: `LV ${player.level}` });
