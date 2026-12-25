@@ -72,6 +72,7 @@ import { contractsEndingSoon } from '../../src/systems/contracts';
 // Goal-line defence (#1629, revision 44) moves it again with BIFF on.
 // Morale on match day (revision 50) moves the main stream to 3782523015; with morale.swing
 // at 0 the earlier pin still holds, and so do the pins under it.
+// Rivals' set plays (#1821, revision 59) leave the main stream alone; the pins under it set them to 0 and stay.
 const MAIN_SEED_AFTER_SEASON = 3782523015;
 const BEFORE_MORALE = 1950957202;
 const BEFORE_BIFF = 3782523015;
@@ -117,7 +118,7 @@ describe('the rng stream (#369)', () => {
       expect(viewed.seed).toBe(control.seed);
       if (ai === 0) {
         expect(viewed.seed).toBe(MAIN_SEED_AFTER_SEASON);
-        const noMorale = applyTuning({ 'morale.swing': 0 });
+        const noMorale = applyTuning({ 'morale.swing': 0, 'plays.aiPlays.normal': 0 });
         onTestFinished(noMorale);
         expect(season(false).seed).toBe(BEFORE_MORALE);
         const noBiff = applyTuning(NO_BIFF);

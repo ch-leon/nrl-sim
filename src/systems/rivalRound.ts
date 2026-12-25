@@ -13,10 +13,9 @@ import { DEFAULT_PLAYER_COLORS, ON_FIELD } from '../config';
 import { SCRUM_PLAY_IDS } from '../data/plays';
 import { canUseWorker, playMatchJob, playMatchesInWorker, type MatchJob } from './matchJobs';
 import { aiCoachSides } from '../match/league/calls';
-import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../match/league/sheets';
+import { teamSheetFromRival, teamSheetFromSquad, withRivalPlays, withRivalStyle } from '../match/league/sheets';
 import type { RivalPlanContext } from '../match/league/ai';
-import { rivalPlays } from '../match/league/plays';
-import { DEFAULT_TACTICS, type StyleEntry, type TeamTactics } from '../match/league/presets';
+import type { StyleEntry, TeamTactics } from '../match/league/presets';
 import { kickoffSquad } from './kickoffFitness';
 import { withLentGear } from './gear';
 import { withMatchMorale } from '../data/morale';
@@ -57,10 +56,7 @@ export function rivalSheet(club: RivalClub, context?: RivalPlanContext): TeamShe
   const sheet = fit.length >= ON_FIELD
     ? withRivalStyle(teamSheetFromSquad(fit, club.id, club.name, club.colors, resolveLineup(autoPick(fit), fit)), club, context)
     : teamSheetFromRival(club, context);
-  // Set plays only against the player's club (#1821): a match between two rivals stays as it was.
-  const nine = (sheet.roster ?? []).map(p => ({ name: p.name, footyIQ: p.stats?.footyIQ ?? sheet.attack }));
-  const plays = context?.setPlays && nine.length >= ON_FIELD ? rivalPlays((sheet.tactics ?? DEFAULT_TACTICS).attack, nine, context.difficulty) : [];
-  return { ...sheet, ...(plays.length ? { plays } : {}), scrumPlays: [...SCRUM_PLAY_IDS] };
+  return { ...withRivalPlays(sheet, context), scrumPlays: [...SCRUM_PLAY_IDS] };
 }
 
 // Scouting runs before recovery. Matchday supplies its actual, already healed roster.

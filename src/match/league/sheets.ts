@@ -13,7 +13,8 @@ import type { Player, PlayerStats, Position, RivalClub } from '../../core/state'
 import type { RosterEntry, TeamSheet } from '../../sim/events';
 import { GOLD_STAR_STRENGTH, goldStarIndex, rollTraits, withGoldStarTrait, type TraitQuality } from '../../data/traits';
 import { usesHabitCounters, type RivalPlanContext } from './ai';
-import { rivalTactics } from './presets';
+import { rivalPlays } from './plays';
+import { DEFAULT_TACTICS, rivalTactics } from './presets';
 import { BENCH } from './bench';
 import { isSelectable, LINEUP_SLOTS, statsAt, type LineupAvailability, type Selection } from '../../systems/lineup';
 
@@ -178,6 +179,14 @@ export function withWeeklyFatigue(entry: RosterEntry, fatigue: number): RosterEn
 /** Bake a one-match stat gain into a sheet entry, after positional fit and other bonuses. */
 export function withMatchStatBoost(entry: RosterEntry, stat: keyof NonNullable<RosterEntry['stats']>, gain: number): RosterEntry {
   return entry.stats ? { ...entry, stats: { ...entry.stats, [stat]: clampStat(entry.stats[stat] + gain) } } : entry;
+}
+
+/** A rival's sheet with the set plays he brings against the player's club (#1821); a match between two rivals has none. */
+export function withRivalPlays(sheet: TeamSheet, context?: RivalPlanContext): TeamSheet {
+  if (!context?.setPlays || (sheet.roster?.length ?? 0) < ON_FIELD) return sheet;
+  const nine = sheet.roster!.map((p) => ({ name: p.name, footyIQ: p.stats?.footyIQ ?? sheet.attack }));
+  const plays = rivalPlays((sheet.tactics ?? DEFAULT_TACTICS).attack, nine, context.difficulty);
+  return plays.length ? { ...sheet, plays } : sheet;
 }
 
 /** A rival's squad-built sheet with the style its nine gives it (N11, `rivalTactics`). */

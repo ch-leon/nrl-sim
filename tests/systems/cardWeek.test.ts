@@ -1164,7 +1164,8 @@ describe('a League week with the card week on', () => {
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     // The big one and Line him up (#1582, revision 43) move rival kickers' and hookers' matches; with
     // specials off both careers hold their fingerprints, so the pin plays with specials off.
-    onTestFinished(applyTuning({ 'specials.on': 0 }));
+    // Rivals' own set plays (#1821, revision 59) are off here for the same reason.
+    onTestFinished(applyTuning({ 'specials.on': 0, 'plays.aiPlays.normal': 0 }));
     let fingerprint = '';
     const run = (hook: boolean): string[] => {
       clearTickHooks(); clearSeasonHooks(); bus.clear();

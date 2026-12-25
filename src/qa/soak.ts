@@ -21,7 +21,6 @@ import { isTrainingFocus, setSpendMode, setTrainingFocus, weakestStat } from '..
 import { attackCoach, hasStaff, hireAttackCoach, hireStaff, type HireRole } from '../systems/staff';
 import { buyPlay, ownsPlay, takePlay } from '../systems/playbook';
 import { playsOfFamily } from '../data/plays';
-import { STYLE_FAMILY } from '../match/league/plays';
 import { STAFF_APPOINTMENT_PRICES } from '../data/financeRules';
 import { classifyReason, homeGate, weeklyIncome, weeklyOverhead, weeklyUpkeep, weeklyWages } from '../systems/economy';
 import { signPlayer, signingFee } from '../systems/freeagency';
@@ -616,7 +615,8 @@ function trySign(p: Player): number | null {
 /** The attack coach whose plays suit the club's style, then his plays as the money allows, all taken in (#1821). */
 function managePlays(): void {
   const s = getState();
-  const family = STYLE_FAMILY[s.lineup.tactics.attack];
+  // It never changes from Balanced, whose plays are the direct ones.
+  const family = 'direct';
   if (!attackCoach(s)) {
     if (s.money - STAFF_APPOINTMENT_PRICES[family] < MANAGED.STAFF_RESERVE) return;
     hireAttackCoach(family);
