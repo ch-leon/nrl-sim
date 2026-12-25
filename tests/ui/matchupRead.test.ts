@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fitStars, fitRead, matchupRead, counterRead, halfTimeNumbers } from '../../src/ui/matchupRead';
+import { attacksThatSuit, fitStars, fitRead, matchupRead, counterRead, halfTimeNumbers, planEdge } from '../../src/ui/matchupRead';
 import { renderPlanFit } from '../../src/ui/planFit';
 import { stubDocument, type StubNode } from './stubDom';
 import { createNewGame, getState, setState, type RivalClub } from '../../src/core/state';
@@ -42,6 +42,25 @@ function expectScoutingMatchesKickoff(rival: RivalClub) {
 }
 afterEach(() => vi.unstubAllGlobals());
 describe('strategy readouts #467', () => {
+  it('marks each plan against theirs, reading the matrix from both ends', () => {
+    const them = { attack: 'grind', defence: 'slide' } as const;
+    const edge = (plan: Parameters<typeof planEdge>[2]) => planEdge(nine(80), nine(80), plan, them);
+    expect([edge('grind'), edge('all-out')]).toEqual(['good', 'good']);
+    expect(edge('expansive')).toBe('risky');
+    expect(edge('balanced')).toBeNull();
+    // Tight has room against Slide and runs into Compressed.
+    expect([edge('compressed'), edge('slide')]).toEqual(['good', 'risky']);
+    expect(attacksThatSuit(nine(80), nine(80), them).sort()).toEqual(['all-out', 'grind']);
+  });
+  it('writes the mark in words on the plan button, and nothing without an opponent', () => {
+    stubDocument();
+    const b = document.createElement('button') as HTMLButtonElement;
+    renderPlanFit(b, nine(80), 'grind', 'good');
+    expect((b as unknown as StubNode).textContent).toContain('▲ Good');
+    expect((b as unknown as StubNode).getAttribute('aria-label')).toContain('Good against them');
+    renderPlanFit(b, nine(80), 'grind');
+    expect((b as unknown as StubNode).textContent).not.toContain('▲');
+  });
   it('displays the six-stat mean for the Balanced contributor', () => {
     const roster = nine(80);
     expect(fitRead(roster, 'balanced').reason).toBe('Jones 80');

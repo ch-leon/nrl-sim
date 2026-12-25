@@ -751,7 +751,8 @@ Built in [#1023](https://github.com/ch-leon/nrl-sim/issues/1023):
   snags." once, from wherever it happened: the slot that marks a milestone or sees
   the Physio Centre, the outreach day that reaches a milestone or is the radio's
   third, and the third qualifying league or finals win (`sponsorUnlockNotices`, which
-  compares the career before and after). Dazza's opens with the board and posts
+  compares the career before and after). With no Sponsor Board up the line asks for
+  one instead, since the sit-down can't run without it. Dazza's opens with the board and posts
   nothing. The lines are in `src/data/sponsorCopy.ts`.
 - **Taking a sign down** ([#1062](https://github.com/ch-leon/nrl-sim/issues/1062)).
   With a signed sponsor picked (with a space, without one, or with the board gone),

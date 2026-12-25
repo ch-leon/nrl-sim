@@ -17,6 +17,8 @@ import { openSpendPointsScreen } from './screens/spendPoints';
 import { playersWithSpendablePoints } from '../systems/training';
 import { CARD_MOTION, WEEK_START_MOTION as timing } from './tokens';
 import type { WeekStart } from './weekSummary';
+import { coachLine } from './coachVoice';
+import { STAT_POINTS_SCREEN, weeklyCoachTip } from './coachTips';
 import { miniMissionWeekLine } from './miniMissionReceipt';
 
 function joined(items: readonly string[]): string {
@@ -53,6 +55,7 @@ export function createWeekStart(
   strip: ResourceStrip,
   onFinished: () => void,
   holdClubNotices: (hold: boolean) => void,
+  openTip: (screen: string) => void = () => {},
 ): (week: WeekStart) => void {
   let stopPrevious: (() => void) | undefined;
 
@@ -148,9 +151,19 @@ export function createWeekStart(
           openSpendPointsScreen();
         },
       }) : names.length ? el('p', { text: label }) : undefined;
+      // Read now, not when the week settled: he may have spent or signed since.
+      const tip = weeklyCoachTip(getState(), { pointsShown: ready.length > 0 });
+      const advice = tip ? el('button', {
+        class: 'nrl-week-tip', attrs: { type: 'button', 'data-week-tip': tip.id },
+        onClick: () => {
+          close();
+          if (tip.screen === STAT_POINTS_SCREEN) openSpendPointsScreen();
+          else openTip(tip.screen);
+        },
+      }, coachLine(tip.text), el('span', { class: 'nrl-week-tip-go', text: `${tip.action} ▸` })) : undefined;
       receipt = mount(el('div', { class: 'nrl-week-receipt',
         attrs: { 'data-week-start': '', ...(week.finals ? { 'data-finals-payout': '' } : {}) }, onClick: close },
-        message, ...(action ? [action] : []), ...miniMissionWeekLine(week.miniMission)));
+        message, ...(action ? [action] : []), ...miniMissionWeekLine(week.miniMission), ...(advice ? [advice] : [])));
       untrackReceipt = trackChromeInset(receipt, '--nrl-week-receipt-h');
       if (supportsMotion) {
         animateCardUi(receipt, 'week-receipt', [{ opacity: 0, transform: 'translate(-50%, 12px)' },
@@ -165,7 +178,7 @@ export function createWeekStart(
         const fade = [{ opacity: 1 }, { opacity: 0 }];
         void animateCardUi(receipt, 'week-receipt-out', fade, timing.receiptFade, { fade, fill: 'forwards' }).finished.then(close, close);
       };
-      dismissTimer = setTimeout(dismiss, timing.receiptHold);
+      dismissTimer = setTimeout(dismiss, timing.receiptHold + (advice ? timing.tipHold : 0));
     };
 
     offScreen = onScreenChange(close);

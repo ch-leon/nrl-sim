@@ -40,6 +40,21 @@ export function matchupRead(yours: readonly RosterEntry[], theirs: readonly Rost
   const fit = a > d + 0.1 ? 'You fit better.' : d > a + 0.1 ? 'They fit better.' : 'Fits are close.';
   return `${PRESET_LABEL[you.attack]} v ${PRESET_LABEL[them.defence]}: ${read}. ${fit}`;
 }
+/** How a plan of ours sits against the plan they'll run: the matrix's direction, or null when it's even or either side can't play its plan. */
+export type PlanEdge = 'good' | 'risky' | null;
+export function planEdge(yours: readonly RosterEntry[], theirs: readonly RosterEntry[], plan: Plan, them: TeamTactics): PlanEdge {
+  const attacking = (ATTACK_PRESETS as readonly Plan[]).includes(plan);
+  // The matrix is written from the attack's side, so our defence reads it the other way round.
+  const cell = attacking ? MATRIX[plan as AttackPreset][them.defence] : -MATRIX[them.attack][plan as DefencePreset];
+  const theirPlan = attacking ? them.defence : them.attack;
+  if (!cell || styleFit(yours)[plan] === 0 || styleFit(theirs)[theirPlan] === 0) return null;
+  return cell > 0 ? 'good' : 'risky';
+}
+/** The attacks with room against their defence, the one our nine plays best first. */
+export function attacksThatSuit(yours: readonly RosterEntry[], theirs: readonly RosterEntry[], them: TeamTactics): AttackPreset[] {
+  const fit = styleFit(yours);
+  return ATTACK_PRESETS.filter(p => planEdge(yours, theirs, p, them) === 'good').sort((a, b) => fit[b] - fit[a]);
+}
 export function counterRead(yours: readonly RosterEntry[], defence: DefencePreset): string {
   return `Try ${ATTACK_PRESETS.filter(p => MATRIX[p][defence] > 0).map(p => `${PRESET_LABEL[p]} ${fitRead(yours, p).stars}`).join(' or ')}.`;
 }

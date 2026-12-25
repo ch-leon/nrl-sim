@@ -30,10 +30,11 @@ import { BENCH, ROTATIONS, type Rotation } from '../../match/league/bench';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL, type AttackPreset, type DefencePreset } from '../../match/league/presets';
 import { PLAN_SHEET_CSS } from '../planSheet';
 import { renderPlanFit, PLAN_FIT_CSS } from '../planFit';
+import { planEdge } from '../matchupRead';
 import { TACTIC_BLURB, styleLine } from '../tacticsBlurbs';
 import { nextFixture } from '../../systems/league';
 import { PLAYER_ID } from '../../systems/fixtures';
-import { playerRivalContext, rivalStyle } from '../../systems/rivalRound';
+import { playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
 import { kickerAndCaptain } from '../../match/league/sheets';
 import {
   LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, setRotation, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, playerFit,
@@ -1013,7 +1014,6 @@ export function openPlanScreen(): HTMLElement {
     const lineup = s.lineup;
     const nine = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningProp(s)) }] : []));
     const tactics = validTactics(lineup.tactics);
-    for (const seg of [attack, defence]) for (const [p, b] of seg.buttons) renderPlanFit(b, nine, p);
     attack.set(tactics.attack);
     defence.set(tactics.defence);
     rotation.set(lineup.rotation);
@@ -1026,9 +1026,13 @@ export function openPlanScreen(): HTMLElement {
     const next = league ? nextSeasonFixture(s) : nextFixture(s.league.fixtures, s.week, PLAYER_ID);
     const opp = next ? s.league.clubs.find((c) => c.id === (next.homeId === PLAYER_ID ? next.awayId : next.homeId)) : undefined;
     planSub.textContent = next && opp ? `${league?.next ? `${league.next.dateLabel} · ${league.next.stageLabel}` : roundLabel(next.round)} · v ${opp.name} · ${league?.next?.fixture.neutral ? 'neutral' : next.homeId === PLAYER_ID ? 'home' : 'away'}` : league?.choiceRequired ? 'Choose a league before the next match' : 'Before kick-off';
+    const context = opp && playerRivalContext(s);
+    const theirs = opp && rivalSheet(opp, context);
+    const style = opp && rivalStyle(opp, context);
+    for (const seg of [attack, defence]) for (const [p, b] of seg.buttons) renderPlanFit(b, nine, p, style ? planEdge(nine, theirs?.roster ?? [], p, style) : null);
     oppLine.hidden = !opp;
-    if (opp) {
-      oppLine.textContent = `${opp.name} play ${styleLine(rivalStyle(opp, playerRivalContext(s)))}`;
+    if (opp && style) {
+      oppLine.textContent = `${opp.name} play ${styleLine(style)}`;
       oppLine.title = oppLine.textContent;
     }
   };

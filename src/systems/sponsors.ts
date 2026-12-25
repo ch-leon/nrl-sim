@@ -200,14 +200,15 @@ export function sponsorsNewlyUnlocked(before: Pick<GameState, 'clubLoop'>, after
   return SPONSOR_IDS.filter(id => SPONSORS[id].unlock.kind !== 'board' && sponsorUnlocked(after, id) && !sponsorUnlocked(before, id)).map(id => SPONSORS[id]);
 }
 
-/** An unlock as News and the toast write it. */
-export function sponsorUnlockText(def: Pick<SponsorDef, 'name'>): string {
+/** An unlock as News and the toast write it. With no Sponsor Board the sit-down can't run, so it says what's needed first. */
+export function sponsorUnlockText(def: Pick<SponsorDef, 'name'>, hasBoard = true): string {
+  if (!hasBoard) return `${def.name} wants a sit-down, coach. Put up a Sponsor Board first, so there's somewhere to hang the sign.`;
   return `${def.name} will take a sit-down now, coach. Club ▸ Sponsors, and bring a tray of snags.`;
 }
 
 /** The News line and toast for each sponsor unlocked between two states. */
-export function sponsorUnlockNotices(before: Pick<GameState, 'clubLoop'>, after: Pick<GameState, 'clubLoop'>): Events['ui:notify'][] {
-  return sponsorsNewlyUnlocked(before, after).map(def => ({ text: sponsorUnlockText(def), kind: 'success' as const, from: 'coach' as const }));
+export function sponsorUnlockNotices(before: Pick<GameState, 'clubLoop'>, after: Pick<GameState, 'clubLoop' | 'facilities'>): Events['ui:notify'][] {
+  return sponsorsNewlyUnlocked(before, after).map(def => ({ text: sponsorUnlockText(def, sponsorBoardLevel(after) > 0), kind: 'success' as const, from: 'coach' as const }));
 }
 
 /** A signing as News and the toast write it: "Dazza's Discount Utes signed. Dazza's sign is up on the hill. He's put the phone number on it twice." */
