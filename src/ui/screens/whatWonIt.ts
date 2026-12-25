@@ -112,7 +112,8 @@ const topPlay: Source = (w, mine, ctx) => {
   const playerId = best.playerId ?? actor?.id;
   return {
     kind: 'play', side: mine, name: best.player, ...(playerId === undefined ? {} : { playerId }), move: PLAYS_BY_ID[best.play].name,
-    verdict: `Came off ${best.cameOff} of ${best.launched} · ${did}`,
+    // The half can score or bust the line before the play gets to its last man, so it led to more than it came off.
+    verdict: best.cameOff < Math.max(best.tries, best.breaks) ? `Led to ${did}` : `Came off ${best.cameOff} of ${best.launched} · ${did}`,
     line: specialLine(best.tries ? PLAY_WON_LINES.try : PLAY_WON_LINES.break, surnameOf(best.player), pickOf(mine, best.player, best.play)),
     ...look(ctx, mine, mine, actor),
   };

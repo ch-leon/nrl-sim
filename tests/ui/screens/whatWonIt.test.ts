@@ -57,6 +57,8 @@ describe('buildWhatWonIt', () => {
     it('takes the play with the most tries, then line breaks, and never the rival’s', () => {
       const won = (...plays: PlayCredit[]) => buildWhatWonIt({ traits: [], specials: [], plays }, ctx)?.won;
       expect(won(play({ tries: 0, breaks: 5 }), play({ play: 'block-play' }))).toMatchObject([{ move: 'Block play' }]);
+      // He went over himself before the play finished: no "came off 0 of 1" beside a try.
+      expect(won(play({ launched: 1, cameOff: 0 }))).toMatchObject([{ verdict: 'Led to 1 try' }]);
       expect(won(play({ tries: 0, breaks: 2 }))).toMatchObject([{ verdict: 'Came off 3 of 4 · 2 line breaks' }]);
       expect(won(play({ side: 'away', player: 'Mo Kali' }))).toBeUndefined();
     });
