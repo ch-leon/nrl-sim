@@ -54,6 +54,7 @@ import { kitFromColors, type Kit } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import { traitsWithGear, wornGear } from '../../systems/gear';
 import { gearDef } from '../../data/gear';
+import { TWIN_BOOST, twinBond } from '../../systems/miniMissions/twinBond';
 import { ROMAN, TRAITS, playerTraitTier } from '../../data/traits';
 import { gearIcon } from '../clubLoop';
 import { ensurePartsStyles, fitnessTone, playerCard, skillIcon, starsEl, statusPill } from '../parts';
@@ -715,6 +716,14 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
         details.open = pairingsOpen;
         field.append(details);
       }
+    }
+    // The twins: what they add while both start, or who is missing.
+    const twins = twinBond(s);
+    if (twins) {
+      const out = twins.filter(p => !today.starters.some(starter => starter?.id === p.id));
+      field.append(el('p', { class: 'nrl-lineup-pairings', attrs: { 'data-lineup-twins': out.length ? 'off' : 'on' },
+        text: out.length ? `Twins · Boost off. ${out.map(p => p.name).join(' and ')} ${out.length > 1 ? 'aren’t' : 'isn’t'} starting.`
+          : `Twins · ${twins.map(p => shortName(p.name)).join(' and ')} each get +${TWIN_BOOST} to their four main stats.` }));
     }
     // Under the nine (#1584): the specials the match sheet carries, and the rival's when their squad is known.
     const specialsOpen = field.querySelector<HTMLDetailsElement>('[data-lineup-specials]')?.open ?? true;

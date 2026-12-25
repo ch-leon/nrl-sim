@@ -40,6 +40,8 @@ export interface SideSpec {
   positionStats?: Partial<Record<keyof typeof POSITION_GROUPS | Position, Partial<RosterStats>>>;
   /** Every man's morale, 1–100 (default 50, neutral), as matchday.ts writes it on the player's sheet: it moves his Handling and Footy IQ by `morale.swing`. */
   morale?: number;
+  /** Points on the four shown stats of one starter per position named, added after the rating spread as the twins' boost is (#1890). */
+  boost?: { points: number; positions: Position[] };
   /** Traits given to every man (starters and bench) at a position or in a group, on top of `traits`; exact positions win over groups ("prop": Wrecking Ball II, for specials). */
   positionTraits?: Partial<Record<keyof typeof POSITION_GROUPS | Position, TraitInstance[]>>;
   tactics?: Partial<TeamTactics>;
@@ -209,6 +211,9 @@ export function checkPlan(p: Plan): string[] {
         }
       }
       if (spec.morale !== undefined && !(Number.isFinite(spec.morale) && spec.morale >= 1 && spec.morale <= 100)) errs.push(`${s.name} ${side}: morale must be 1–100`);
+      if (spec.boost !== undefined && !(Number.isFinite(spec.boost?.points) && spec.boost.points >= 1 && spec.boost.points <= 100
+        && Array.isArray(spec.boost.positions) && spec.boost.positions.every(position => POSITIONS.includes(position))))
+        errs.push(`${s.name} ${side}: boost needs 1–100 points and a list of positions`);
       if (spec.positionStats !== undefined) {
         if (!spec.positionStats || typeof spec.positionStats !== 'object' || Array.isArray(spec.positionStats)) errs.push(`${s.name} ${side}: positionStats must be an object`);
         else for (const [position, stats] of Object.entries(spec.positionStats)) {

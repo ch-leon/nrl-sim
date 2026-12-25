@@ -115,7 +115,7 @@ export abstract class LiveContact extends LivePenalties {
     from.pose = 'pass';
     from.poseUntil = this.tick + LIVE.passPoseTicks;
     from.catchTick = this.tick;
-    this.visualPass = { tick: this.tick, player: { side: from.side, slot: from.slot, who: from.key }, headX: from.body.heading.x, headY: from.body.heading.y, speed: Math.hypot(from.body.vel.x, from.body.vel.y), odometer: from.odometer, legs: from.energy, blown: from.gas.blown };
+    this.visualPass = { tick: this.tick, player: { side: from.side, slot: from.slot, who: from.key }, headX: from.body.heading.x, headY: from.body.heading.y, lookX: from.look.x, lookY: from.look.y, speed: Math.hypot(from.body.vel.x, from.body.vel.y), odometer: from.odometer, legs: from.energy, blown: from.gas.blown };
     if (forward) this.forwardPass(from);
     this.finishBackDoorPass(from,to);
   }
@@ -177,7 +177,7 @@ export abstract class LiveContact extends LivePenalties {
     from.pose = 'pass';
     from.poseUntil = this.tick + LIVE.passPoseTicks;
     from.catchTick = this.tick;
-    this.visualPass = { tick: this.tick, player: { side: from.side, slot: from.slot, who: from.key }, headX: from.body.heading.x, headY: from.body.heading.y, speed: Math.hypot(from.body.vel.x, from.body.vel.y), odometer: from.odometer, legs: from.energy, blown: from.gas.blown };
+    this.visualPass = { tick: this.tick, player: { side: from.side, slot: from.slot, who: from.key }, headX: from.body.heading.x, headY: from.body.heading.y, lookX: from.look.x, lookY: from.look.y, speed: Math.hypot(from.body.vel.x, from.body.vel.y), odometer: from.odometer, legs: from.energy, blown: from.gas.blown };
     if (forward) this.forwardPass(from);
     return true;
   }

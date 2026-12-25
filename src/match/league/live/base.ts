@@ -4,6 +4,7 @@ import { makeRng, type Rng } from '../../../utils/rng';
 import type { TeamSheet } from '../../../sim/events';
 import { FIELD_LENGTH, FIELD_WIDTH, MID_X, MID_Y, clampToGround, inGoal } from '../../core/field';
 import { makeBody, maxSpeedFor } from '../../core/body';
+import { makeLook } from '../../core/look';
 import { flightAt, type BallState } from '../../core/ball';
 import type { InterchangeExit, Side, SimEvent } from '../../core/snapshot';
 import type { Vec } from '../../core/vec';
@@ -21,6 +22,7 @@ import { BENCH, DEFAULT_ROTATION, type Rotation } from '../bench';
 import type { CaptainRead, PenaltyChoice } from '../penalties';
 import type { TapOrigin } from '../touch';
 import { edgeSheets, spreadSheets } from '../spread';
+import { boostSheets } from '../boost';
 import { moraleSheets } from '../morale';
 import { CallJudge, callDefence, withAttackCall, withDefenceCall, type CallInput, type CallVerdict, type CoachCall } from '../calls';
 import type { KickoffCall, RestartLane } from '../kickoff';
@@ -369,9 +371,9 @@ export abstract class LiveBase {
     this.scrumPlays = { home: scrumPlays('home', home), away: scrumPlays('away', away) };
     this.cardWeekPairings = { home: home.cardWeekPairings === true, away: away.cardWeekPairings === true };
     // How much the rating gap between the sides counts (Phase 3): stats drawn toward the match average;
-    // then each man's morale, and the difficulty's edge to the player's rival (N12.2): the spread would
-    // mostly cancel either.
-    [home, away] = edgeSheets(...moraleSheets(...spreadSheets(home, away, opts.ratingSpread)), opts.difficultyEdge);
+    // then a man's own boost, each man's morale, and the difficulty's edge to the player's rival (N12.2): the spread would
+    // mostly cancel any of them.
+    [home, away] = edgeSheets(...moraleSheets(...boostSheets(...spreadSheets(home, away, opts.ratingSpread))), opts.difficultyEdge);
     this.matchSeed = seed;
     this.scuffles = opts.scuffles ?? (SCUFFLE.on ? {mode:'occasional'} : undefined);
     this.rng = makeRng(seed);
@@ -508,6 +510,7 @@ export abstract class LiveBase {
         gassed: energy < FATIGUE.spentAt,
         body: makeBody(absent ? { x: MID_X + (slot - 4) * 2, y: slot % 2 === 0 ? 1 : FIELD_WIDTH - 1 } : { x: MID_X, y: MID_Y }, maxSpeedFor(stats.speed), { x: this.dirOf(side), y: 0 }),
         odometer: 0,
+        look: makeLook({ x: MID_X, y: MID_Y }, { x: this.dirOf(side), y: 0 }),
         react: null, // set at build so every player has one shape: added later it slowed the whole sim by a third
         pose: 'idle',
         poseUntil: 0,

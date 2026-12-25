@@ -703,15 +703,37 @@ function paintHill(cv: Canvas3D): void {
   );
 }
 
+/** A club building in a back corner: planked walls with a door and lit windows, a stripe under the eaves and a ribbed roof. */
+function cornerBlock(cv: Canvas3D, x0: number, x1: number, y0: number, y1: number, h: number, stripe: number): void {
+  const wall = (tiles: number, dim: number) => (u: number, v: number): number => {
+    const px = Math.floor(u * tiles * 32);
+    const along = px - Math.floor((tiles * 32) / 2);
+    const vv = Math.floor(v);
+    if (vv >= h - 2) return shade(PAL.wall, dim * 0.9);
+    if (vv >= h - 8) return shade(stripe, dim);
+    // The door in the middle, a window either side of it and a row upstairs.
+    if (vv < 16 && Math.abs(along) < 6) return vv > 14 || Math.abs(along) === 5 ? shade(PAL.roofEdge, dim) : shade(PAL.window, dim * (along === 3 && vv === 7 ? 1.6 : 0.8));
+    const win = (px + 5) % 18;
+    if (((vv > 7 && vv < 15 && Math.abs(along) > 9) || (vv > 24 && vv < 33)) && win > 2 && win < 14 && px > 4 && px < tiles * 32 - 5) {
+      if (win === 8) return shade(PAL.wall, dim * 0.75);
+      return noise2(px >> 4, vv >> 4, 23) < 0.45 ? PAL.windowLit : shade(PAL.window, dim);
+    }
+    return shade(PAL.wall, vv % 6 === 5 ? dim * 0.93 : dim);
+  };
+  cv.box(x0, y0, x1, y1, 0, h, PAL.roof, PAL.wall, shade(PAL.wall, 0.82));
+  cv.face({ gx: x0, gy: y1 }, { gx: x1, gy: y1 }, 0, h, PAL.wall, wall(x1 - x0, 1));
+  cv.face({ gx: x1, gy: y1 }, { gx: x1, gy: y0 }, 0, h, PAL.wall, wall(y1 - y0, 0.82));
+  // The stand's own iron, with a gutter round the edge.
+  cv.poly([{ gx: x0, gy: y0, z: h }, { gx: x1, gy: y0, z: h }, { gx: x1, gy: y1, z: h }, { gx: x0, gy: y1, z: h }], PAL.roof, (x, y) => {
+    const at = isoUnproject(x + cv.ox + 0.5, y + cv.oy + 0.5 + h, cv.offsetX);
+    if (Math.min(at.gx - x0, x1 - at.gx, at.gy - y0, y1 - at.gy) < 0.12) return shade(PAL.roof, 1.12);
+    return (x + y * 2) % 12 === 0 ? PAL.roofEdge : PAL.roof;
+  });
+}
+
 function paintCornerBlocks(cv: Canvas3D, home: Kit, canteen: GroundLevel): void {
-  // Back corner (farthest): club building with a fascia stripe.
-  cv.box(HILL_FAR, BACK_FAR - 1.2, X0, Y0, 0, 58, PAL.roof, PAL.wall, shade(PAL.wall, 0.82));
-  cv.face({ gx: HILL_FAR, gy: Y0 }, { gx: X0, gy: Y0 }, 50, 56, home.jersey);
-  cv.face({ gx: X0, gy: Y0 }, { gx: X0, gy: BACK_FAR - 1.2 }, 50, 56, shade(home.jersey, 0.8));
-  // Back-right corner block.
-  cv.box(X1, BACK_FAR - 1.2, X1 + 2.6, Y0, 0, 46, PAL.roof, PAL.wall, shade(PAL.wall, 0.82));
-  cv.face({ gx: X1, gy: Y0 }, { gx: X1 + 2.6, gy: Y0 }, 38, 44, home.trim);
-  cv.face({ gx: X1 + 2.6, gy: Y0 }, { gx: X1 + 2.6, gy: BACK_FAR - 1.2 }, 38, 44, shade(home.trim, 0.8));
+  cornerBlock(cv, HILL_FAR, X0, BACK_FAR - 1.2, Y0, 58, home.jersey);
+  cornerBlock(cv, X1, X1 + 2.6, BACK_FAR - 1.2, Y0, 46, home.trim);
   paintCanteen(cv, canteen);
 }
 

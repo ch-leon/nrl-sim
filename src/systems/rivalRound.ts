@@ -18,6 +18,7 @@ import type { RivalPlanContext } from '../match/league/ai';
 import type { StyleEntry, TeamTactics } from '../match/league/presets';
 import { kickoffSquad } from './kickoffFitness';
 import { withLentGear } from './gear';
+import { withTwinBoost } from './miniMissions/twinBond';
 import { withMatchMorale } from '../data/morale';
 import { weekHeld } from '../core/time';
 import { lineupAbsences } from './playerAvailability';
@@ -73,8 +74,8 @@ export function kickoffSheet(state: GameState, absent?: LineupAvailability): Tea
   if (!squad.some(p => isSelectable(p, away))) return null;
   const side = resolveLineup(state.lineup ?? autoPick(squad), squad, away);
   // The same nine the match will field, lent gear (Specials, #1583) and morale included, so scouting and kick-off agree.
-  return withMatchMorale(state, withLentGear(state, teamSheetFromSquad(squad, state.clubId, state.clubName, DEFAULT_PLAYER_COLORS,
-    side, away, undefined, learningProp(state))));
+  return withMatchMorale(state, withTwinBoost(state, withLentGear(state, teamSheetFromSquad(squad, state.clubId, state.clubName, DEFAULT_PLAYER_COLORS,
+    side, away, undefined, learningProp(state)))));
 }
 
 /** Shared fixed inputs for player-match scouting and kick-off; never includes upcoming tactics. */

@@ -99,9 +99,10 @@ describe('AI personas (#534)', () => {
     expect(season.clubLoop).toBeDefined();
     // Seed 7919, 13 weeks: 3 Snags a week from 1,200 supporters, so Under-9s Chaos Hour
     // (36) is the one day it can afford, booked once, for +30. With conditioning
-    // (#1362), the coach books the fitness guru in week 10. No decision adds supporters.
+    // (#1362), the coach books the fitness guru in week 10. Decisions add 30
+    // supporters since the twins (#1890) joined the deck; with that card out they add none.
     // No Sponsor Board, so no sit-down (#1025) touches these.
-    expect(season.clubLoop).toEqual({ supporters: 1230, snags: 3, outreachDays: 1, sitDowns: 0, sponsors: 0, signed: [] });
+    expect(season.clubLoop).toEqual({ supporters: 1260, snags: 3, outreachDays: 1, sitDowns: 0, sponsors: 0, signed: [] });
     const md = leaguePersonaMarkdown([loop]);
     expect(md).toContain('| Supporters | Snags banked | Outreach days |');
     expect(md).toContain(`| ${season.clubLoop!.supporters} | ${season.clubLoop!.snags} | ${season.clubLoop!.outreachDays} | 0 | 0 | none |`);
@@ -128,8 +129,8 @@ describe('AI personas (#534)', () => {
     const season = loop.seasons[0]!.clubLoop!;
     // Dazza signs in week 6 after two 15-Snag sit-downs. The match results unlock
     // Dummy-Half Pizza next. Two 20-Snag sit-downs take priority over outreach.
-    // Decisions add 60 supporters in this replay.
-    expect(season).toEqual({ supporters: 1260, snags: 8,
+    // Decisions add none in this replay since the twins (#1890) joined the deck; with that card out they add 60.
+    expect(season).toEqual({ supporters: 1200, snags: 8,
       outreachDays: 0, sitDowns: 4, sponsors: 1,
       signed: [{ sponsor: 'dazzasUtes', week: 6 }] });
     expect(getState().clubLoop.sponsors).toMatchObject({ signed: ['dazzasUtes'] });

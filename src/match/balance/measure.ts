@@ -441,9 +441,19 @@ export function scenarioSides(home: SideSpec, away: SideSpec, seed: number): { h
       h.sheet = { ...h.sheet, roster };
     }
   }
+  const boosted = (sheet: TeamSheet, { boost }: SideSpec): TeamSheet => {
+    if (!boost || !sheet.roster) return sheet;
+    const left = [...boost.positions];
+    return { ...sheet, roster: sheet.roster.map(e => {
+      const i = left.indexOf(e.position);
+      if (i < 0) return e;
+      left.splice(i, 1);
+      return { ...e, boost: boost.points };
+    }) };
+  };
   return {
-    home: withMorale(fatigueSheet(h.sheet, home), () => home.morale),
-    away: withMorale(fatigueSheet(a.sheet, away), () => away.morale),
+    home: withMorale(fatigueSheet(boosted(h.sheet, home), home), () => home.morale),
+    away: withMorale(fatigueSheet(boosted(a.sheet, away), away), () => away.morale),
     nine: { ...(h.nine !== undefined ? { home: h.nine } : {}), ...(a.nine !== undefined ? { away: a.nine } : {}) },
   };
 }

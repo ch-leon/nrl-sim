@@ -1,4 +1,4 @@
-import { buildKit } from '../../art/match/kit';
+import { refereeKit, refereeLook } from '../../art/match/bench';
 import { drawCarry } from '../../labs/art/chibi/carry';
 import { matchPose } from '../../labs/art/trial/pose';
 import type { Fight, Profile } from './fight';
@@ -6,12 +6,11 @@ import type { ChibiLook } from '../../labs/art/chibi/identity';
 import type { PixelBuffer } from '../../art/pixel';
 import type { Kit } from '../../art/match/kit';
 
-import { appearanceFor, plainAppearance } from '../../art/prototype/player';
+import { appearanceFor } from '../../art/prototype/player';
 import { drawText, textWidth } from '../../art/match/font';
 import { clinchPose, mid, soles } from './poses';
 import { clinchLayer } from './clinch';
 
-const refereeKit = buildKit(0xffd52f, 0x302340, 'sleeves');
 
 
 function surface(width:number, height:number) {
@@ -145,6 +144,8 @@ function stadium(w:number, h:number, colours:string[]) {
 
 export function pitch(canvas:HTMLCanvasElement, kits:Kit[]) {
   const looks = new Map<string, HTMLCanvasElement>();
+  // The match's own referee: a strip that stands clear of both sides.
+  const whistle = refereeKit(...kits);
   function matchSprite(key:string, look:ChibiLook, kit:Kit, action:'idle'|'handsOnHead'|'armsFolded'|'call'|'handsOnHips'|'down') {
     if (!looks.has(key)) {
       const facing = action === 'down' ? 'side' : 'front';
@@ -161,7 +162,7 @@ export function pitch(canvas:HTMLCanvasElement, kits:Kit[]) {
     if (looks.has(key)) return looks.get(key)!;
     const action = (['idle', 'handsOnHead', 'armsFolded', 'call', 'handsOnHips', 'call'] as const)[index];
     return index === 0
-      ? matchSprite(key, plainAppearance(key), refereeKit, action)
+      ? matchSprite(key, refereeLook(), whistle, action)
       : matchSprite(key, appearanceFor(key), kits[side], action);
   }
 

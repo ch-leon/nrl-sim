@@ -2557,6 +2557,43 @@ with and without `--tune morale.swing=0`, 720 matches each): the club won 61.5% 
 Watch it in the lab: `#lab?hmor=30&amor=70`, or the mood pickers. Tests:
 `tests/match/league/morale.test.ts`, `tests/systems/lossReasons.test.ts`.
 
+## The twins boost (#1890)
+
+A coach who signs a player's twin and starts the pair in two of three League games earns a lift for both.
+In any match they both start, until the season ends, each man's four shown stats go up by `TWIN_BOOST`.
+The sheet carries it as `boost` beside his stats and `src/match/league/boost.ts` adds it, stopping at 100.
+There is no new rule and no dice, so a match without the twins plays exactly as before and the engine
+revision stays.
+
+It is applied **after** the rating spread (§19), like morale. The spread moves a whole side together, so a
+lift given to two men before it is mostly paid for by the other seven. Tried that way first, two wingers on
++6 won 43.7% of 1,000 level matches: the boost hurt the side.
+
+| Knob | File | Value | Effect |
+|---|---|---|---|
+| `TWIN_BOOST` | `src/systems/miniMissions/twinBond.ts` | 6 | Added to each twin's four shown stats while both start. 0 leaves the story with no reward. |
+
+**Measured 25 December 2026** on engine revision 58, flat 60 v 60, 400 seeds each way round (800 matches a
+row). A draw counts as half a win, so 50% is no effect. Each figure is good to about ±3.4:
+
+| Twins on +6 | Wins |
+|---|---:|
+| Prop and second-row | 60.9% |
+| Five-eighth and halfback | 60.6% |
+| Fullback and winger | 56.2% |
+| Hooker and second-row | 53.9% |
+| Centre and winger | 52.1% |
+| Both wingers | 51.5% |
+| No twins | 50.0% |
+
+So +6 is worth about 10 more wins in 100 to halves or a prop and second-row, and about 6 to a fullback and
+winger and about 4 to a hooker and second-row. For the two pairs of outside backs below that the gain is
+inside the noise. A centre's or winger's brother is always a
+winger, so those coaches get the least. Real squads aren't level either, so a career's gain will differ.
+
+`balance/plans/twins.json` reruns every row. `TWIN_BOOST` is a constant, not a harness knob: the plan names
+the positions to boost. Tests: `tests/match/league/boost.test.ts`, `tests/systems/miniMissionTwins.test.ts`.
+
 ## Ball-watching (#1203)
 
 A low footy IQ or tired line defender can be caught watching the ball when it goes

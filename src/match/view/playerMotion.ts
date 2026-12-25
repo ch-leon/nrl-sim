@@ -1,7 +1,7 @@
 // Small presentation states from the two displayed snapshots. No history or simulation writes.
 import type { PlayerSnap, Side } from '../core/snapshot';
 import type { Movement, Facing } from '../../art/prototype/player';
-import { screenHeading, screenPlayerFacing } from './screenFacing';
+import { screenHeading, screenLook, screenPlayerFacing } from './screenFacing';
 
 export interface MotionContext {
   ball?: { x: number; y: number; previousX: number; previousY: number; side: Side | null };
@@ -34,12 +34,14 @@ export function playerMotion(p: PlayerSnap, previous: PlayerSnap, screenDir = 1,
   const distance = ball ? Math.hypot(ball.x - p.x, ball.y - p.y) : 0;
   if (defending && moving && p.speed < 4 && previous.speed < 4.3 && distance > 3 && distance < 24) {
     const travel = screenHeading(p.headX, p.headY ?? 0, screenDir);
-    const watch = screenHeading(ball.x - p.x, ball.y - p.y, screenDir);
+    // His look already follows the ball (look.ts), steadily. A snapshot without one takes the ball's direction.
+    const looks = p.lookX !== undefined;
+    const watch = looks ? screenLook(p, screenDir) : screenHeading(ball.x - p.x, ball.y - p.y, screenDir);
     const dot = travel.x * watch.x + travel.y * watch.y;
     if (dot < .55) {
       const target = { headX: ball.x - p.x, headY: ball.y - p.y };
       const before = { headX: ball.previousX - previous.x, headY: ball.previousY - previous.y };
-      const facing = screenPlayerFacing(target, before, screenDir);
+      const facing = looks ? screenPlayerFacing(p, previous, screenDir) : screenPlayerFacing(target, before, screenDir);
       const localX = travel.x * (facing.left ? -1 : 1);
       return { ...facing, movement: dot < -.45 ? 'backpedal' : localX < 0 ? 'shuffleBack' : 'shuffleForward' };
     }
