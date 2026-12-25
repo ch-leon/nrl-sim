@@ -209,7 +209,7 @@ export const WON_IT_CSS = `
   padding: 8px 10px 8px 8px; border-radius: 12px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line); color: var(--nrl-text-2);
 }
 .nrl-won-card { display: flex; width: 40px; height: 44px; border-radius: 8px; overflow: hidden; background: var(--won-a, #3a4660); border: 2px solid var(--won-a, #3a4660); box-shadow: inset 0 -3px 0 var(--won-b, #1d2538); }
-.nrl-won-face { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.nrl-won-face { width: 100%; height: 100%; object-fit: cover; image-rendering: auto; }
 .nrl-won-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
 .nrl-won-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; }
 .nrl-won-name { font-family: var(--nrl-f-label); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--nrl-text); }

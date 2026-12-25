@@ -126,6 +126,7 @@ export function whistlePicture(s: Snapshot, score: Record<Side, number>): Snapsh
     players: s.players.map((p) => ({
       side: p.side, slot: p.slot, x: p.x, y: p.y, pose: 'idle', headX: p.headX, speed: 0,
       ...(p.headY !== undefined ? { headY: p.headY } : {}),
+      ...(p.lookX !== undefined ? { lookX: p.lookX, lookY: p.lookY } : {}),
       ...(p.who !== undefined ? { who: p.who } : {}),
       ...(p.odometer !== undefined ? { odometer: p.odometer } : {}),
       ...(p.binned ? { binned: true } : {}),

@@ -2164,7 +2164,7 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-btn.nrl-mo-tray-call.nrl-mo-tray-special { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; padding: 0 10px 0 6px; box-shadow: inset 0 0 0 2px var(--nrl-accent); }
 .nrl-btn.nrl-mo-tray-call.nrl-mo-tray-special:disabled { box-shadow: inset 0 0 0 1px #2c3757; }
 .nrl-btn.nrl-mo-tray-call.nrl-mo-tray-special[data-pending] { box-shadow: inset 0 0 0 2px var(--nrl-pos); }
-.nrl-mo-tray-face { flex: 0 0 auto; width: 30px; height: 32px; image-rendering: pixelated; border-radius: 6px; background: var(--nrl-ink); }
+.nrl-mo-tray-face { flex: 0 0 auto; width: 30px; height: 32px; image-rendering: auto; border-radius: 6px; background: var(--nrl-ink); }
 .nrl-mo-tray-special-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 /* A pair (#396: Shift ◀ ▶, Take the two / Tap and go) is one row: two tiles that stay together. */
 .nrl-mo-tray-pair { grid-column: span 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
