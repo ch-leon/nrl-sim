@@ -91,6 +91,8 @@ describe('AI personas (#534)', () => {
   }, 30_000);
 
   it('League persona coaches book the cheapest outreach day and report supporters and Snags at the endpoint (#989)', async () => {
+    // Rivals' own set plays (#1821, engine revision 59) change this seed's results, and so its decisions; it plays without them.
+    onTestFinished(applyTuning({ 'plays.aiPlays.normal': 0 }));
     const spec = { seed: 7919, seasons: 1, weeks: 13, mode: 'persona' as const, persona: 'casual-weekly',
       difficulty: 'normal' as const, pack: 'au' as const, careerMode: 'league' as const };
     const loop = await runLeaguePersona(spec);
