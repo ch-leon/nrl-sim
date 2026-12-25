@@ -30,6 +30,7 @@ import { CONVENTIONAL_FINALS_SIZE, PLAYER_ID } from '../../systems/fixtures';
 import { seasonFormGuide, matchStage, nextFixture, nextMatchPreview, type ClubResult, type FormResult, type PreviewSide } from '../../systems/league';
 import { SEASON_ROUNDS } from '../../config';
 import { openRivalSquad } from './rivalSquad';
+import { PLAYS_BY_ID } from '../../data/plays';
 import { kickoffRoster, playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
 import { hasStaff } from '../../systems/staff';
 import { styleLine, whenBehindLine } from '../tacticsBlurbs';
@@ -831,8 +832,10 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
     const ours = kickoffRoster(state);
     const context = playerRivalContext(state, ours);
     const style = rivalStyle(oppClub, context);
-    const theirs = rivalSheet(oppClub, context).roster ?? [];
+    const sheet = rivalSheet(oppClub, context);
+    const theirs = sheet.roster ?? [];
     line('They play', `${styleLine(style)} · ${fitRead(theirs, style.attack).stars} / ${fitRead(theirs, style.defence).stars}`);
+    if (sheet.plays?.length) line('Set plays', sheet.plays.map(id => PLAYS_BY_ID[id].name).join(' · '));
     line('Matchup', matchupRead(ours, theirs, validTactics(state.lineup.tactics), style));
     line('Counters', counterRead(ours, style.defence));
     // The Analyst (N14): what they step to when they go more open. Everyone else just sees how they play.

@@ -15,7 +15,8 @@ import { canUseWorker, playMatchJob, playMatchesInWorker, type MatchJob } from '
 import { aiCoachSides } from '../match/league/calls';
 import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../match/league/sheets';
 import type { RivalPlanContext } from '../match/league/ai';
-import type { StyleEntry, TeamTactics } from '../match/league/presets';
+import { rivalPlays } from '../match/league/plays';
+import { DEFAULT_TACTICS, type StyleEntry, type TeamTactics } from '../match/league/presets';
 import { kickoffSquad } from './kickoffFitness';
 import { withLentGear } from './gear';
 import { withMatchMorale } from '../data/morale';
@@ -56,7 +57,10 @@ export function rivalSheet(club: RivalClub, context?: RivalPlanContext): TeamShe
   const sheet = fit.length >= ON_FIELD
     ? withRivalStyle(teamSheetFromSquad(fit, club.id, club.name, club.colors, resolveLineup(autoPick(fit), fit)), club, context)
     : teamSheetFromRival(club, context);
-  return { ...sheet, scrumPlays: [...SCRUM_PLAY_IDS] };
+  // Set plays only against the player's club (#1821): a match between two rivals stays as it was.
+  const nine = (sheet.roster ?? []).map(p => ({ name: p.name, footyIQ: p.stats?.footyIQ ?? sheet.attack }));
+  const plays = context?.setPlays && nine.length >= ON_FIELD ? rivalPlays((sheet.tactics ?? DEFAULT_TACTICS).attack, nine, context.difficulty) : [];
+  return { ...sheet, ...(plays.length ? { plays } : {}), scrumPlays: [...SCRUM_PLAY_IDS] };
 }
 
 // Scouting runs before recovery. Matchday supplies its actual, already healed roster.
@@ -80,7 +84,8 @@ export function kickoffSheet(state: GameState, absent?: LineupAvailability): Tea
 /** Shared fixed inputs for player-match scouting and kick-off; never includes upcoming tactics. */
 export function playerRivalContext(state: GameState, playerRoster?: readonly StyleEntry[]): RivalPlanContext {
   const roster = playerRoster ?? kickoffRoster(state);
-  return { difficulty: state.settings.difficulty, recentPlans: state.recentPlans, playerRoster: roster };
+  return { difficulty: state.settings.difficulty, recentPlans: state.recentPlans, playerRoster: roster,
+    ...(state.cardWeek ? {} : { setPlays: true }) };
 }
 
 /** With player context, the plan it will face us with; without it, the legacy rival-v-rival style. */

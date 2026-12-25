@@ -13,6 +13,7 @@ import { initLeague } from '../../src/systems/fixtures';
 import { openNextMatch } from '../../src/ui/screens/fixtures';
 import { openRivalSquad } from '../../src/ui/screens/rivalSquad';
 import { showPlanCard } from '../../src/ui/screens/matchOverlay';
+import { PLAYS_BY_ID } from '../../src/data/plays';
 import type { RosterEntry, MatchEvent } from '../../src/sim/events';
 const nine = (n: number): RosterEntry[] => ['prop', 'winger', 'halfback'].map(position => ({ name: 'Kai Jones', position: position as RosterEntry['position'], stats: { speed:n, strength:n, handling:n, kicking:n, stamina:n, footyIQ:n } }));
 
@@ -34,6 +35,9 @@ function expectScoutingMatchesKickoff(rival: RivalClub) {
   const fixture = openNextMatch() as unknown as StubNode;
   expect(fixture.querySelector('[data-preview-line="They play"]')?.textContent).toBe(`They play${styleLine(style)} · ${stars}`);
   expect(fixture.querySelector('[data-preview-line="Matchup"]')?.textContent).toBe(`Matchup${read}`);
+  // The set plays he brings (#1821), one on Normal.
+  expect(kickoff.plays).toHaveLength(1);
+  expect(fixture.querySelector('[data-preview-line="Set plays"]')?.textContent).toBe(`Set plays${PLAYS_BY_ID[kickoff.plays![0]!].name}`);
   openRivalSquad(rival);
   const body = document.body as unknown as StubNode;
   expect(body.querySelector('[data-usual-fit]')?.textContent).toContain(stars.replace(' / ', '/'));
@@ -122,7 +126,7 @@ describe('strategy readouts #467', () => {
     const kickoff = expectScoutingMatchesKickoff(rival);
     if (mode === 'unavailable starters') {
       for (const id of excluded) expect(kickoff.roster!.some(p => p.id === id)).toBe(false);
-    } else expect(kickoff).toEqual({ ...teamSheetFromRival(rival, playerRivalContext(getState())), scrumPlays: ['tap-rambo', 'long-ball'] });
+    } else expect(kickoff).toEqual({ ...teamSheetFromRival(rival, playerRivalContext(getState())), plays: kickoff.plays, scrumPlays: ['tap-rambo', 'long-ball'] });
   });
   it('renders eight fitted plan buttons and three half-time counts', () => {
     stubDocument();
