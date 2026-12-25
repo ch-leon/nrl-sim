@@ -133,6 +133,20 @@ export const RENEWAL_REASONS = {
   MONEY: 0.1, MONEY_SHARE: 20,
 } as const;
 
+/** A Big Three club's bid for one of your stars (#1872, systems/starBid.ts). At most one a season. */
+export const STAR_BID = {
+  TOP: 2,                      // a strong year: this high on the top league's ladder, or its grand final
+  BEST: 5,                     // he is one of the club's best this many
+  MAX_AGE: 30,
+  WEEKS: 5,                    // the bid can start in this many weeks from halfway, then keeps trying as long again
+  ANSWER_WEEKS: 2,
+  FEE: 2,                      // the fee, in years of his market pay; an ordinary sale brings 0.6
+  RAISE: 0.25,                 // what matching the bid adds to his usual ask
+  SEASONS: 2,                  // the new deal when you match
+  RISK: 0.45, RISK_MIN: 0.15, RISK_MAX: 0.85, // the chance he goes after a no, moved by his own reasons
+  MAX_CUTS: 4,                 // players the bidder may release to fit him
+} as const;
+
 /** Random events deck (GitHub #75, systems/events.ts). With a 2-week gap and a
  *  40% weekly chance after it, a card turns up about every 3.5 weeks. */
 export const EVENTS = {

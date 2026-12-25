@@ -21,6 +21,7 @@ in full colour for a beat, then goes grey and struck through.
 | Skills Camp | Card on the grounds | XP and stat points | Why he couldn't go, and the XP |
 | Supporter milestone | Card on the grounds | The Snags, and the head count that earned them | |
 | New gear from a long injury or a League title, or from a sponsor signed over a Long Lunch | Card on the grounds | The item, where it came from and what it does | |
+| A star leaves after you turned down a [rival's bid](career-competitions.md#rival-bids-for-your-star) | Card on the grounds, next season | | Where he went, why, and the fee you said no to |
 | Sponsor signed at a sit-down | The signing receipt | The same gold card, over the pay and perk lines | |
 
 Gear that comes with a cup tie, a mission, a contest or the minor premiership shows on that

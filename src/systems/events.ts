@@ -18,11 +18,12 @@ import { chooseMiniMission, miniMissionCandidates } from './miniMissions/offers'
 import { SPONSORS } from '../data/sponsors';
 import { ROMAN, TRAITS, traitLevel, withTrait, type TraitLevel } from '../data/traits';
 import {
-  cardById, closedGatesFlag, EVENT_CARDS, type EventCardDef, type EventEffect, type SubjectRule,
+  cardById, closedGatesFlag, EVENT_CARDS, STAR_BID_CARD, type EventCardDef, type EventEffect, type SubjectRule,
 } from '../data/events';
 import { BOARD, EVENTS, ON_FIELD, SQUAD_CAP, WEEKS_PER_SEASON, WILDCARDS } from '../config';
 import { transferBetweenClubs } from './playerTransfers';
 import { bookPlayerMovement } from './playerCareer';
+import { answerBid, BID_ANSWERS, bidAnswerProblem, bidVerdict, starBidDue, starBidStands, type BidAnswer } from './starBid';
 import { stampMovement } from './economy';
 import { sponsorPerkOn } from './sponsors';
 import { applyAssignmentAward } from './assignmentTraining';
@@ -160,6 +161,10 @@ function effectParts(effects: readonly EventEffect[], opts?: EffectDescription):
       case 'flag': return [];
       case 'sponsorFollowUp': return [];
       case 'closeGates': return ['gates closed'];
+      // What an answer to a bid costs is on its own card (ui/decisions.ts), with this bid's terms.
+      case 'sellToBidder': return ['sold to the club that bid'];
+      case 'matchBid': return ['a new deal at the pay they offered'];
+      case 'refuseBid': return ['he may leave when his deal ends'];
       case 'chance': return [chanceLine(e, opts)];
       case 'modifier': {
         const what = describeEffects(e.effects, opts);
@@ -344,6 +349,7 @@ export function eventAvailable(state: GameState, event: PendingEvent): boolean {
   const card = cardById(event.cardId);
   if (!card) return false;
   if (event.cardId === 'matchDayStorm') return !!stormMatch(state, event);
+  if (event.cardId === STAR_BID_CARD.id) return starBidStands(state, event);
   if (card.when?.offer === 'followUp') {
     const { sponsorId, incident } = event.vars ?? {};
     return event.season === state.season && elapsedInterval(state) <= event.expiresAt
@@ -559,6 +565,8 @@ export function trainingFromDefaults(s: GameState, player: Player) {
     ? p : trainingFromChoice(projected,p,effects),player);
 }
 
+const bidAnswerIn = (effects: readonly EventEffect[]): BidAnswer | undefined => BID_ANSWERS.find(a => effects.some(e => e.kind === a));
+
 /** Conditions can change between the draw and an answer. Check before any effects or rolls. */
 export function eventChoiceProblem(state: GameState, event: PendingEvent, effects: readonly EventEffect[]): string | undefined {
   if (effects.some(effect => effect.kind === 'signSubject')) {
@@ -566,6 +574,8 @@ export function eventChoiceProblem(state: GameState, event: PendingEvent, effect
     const candidate = signRivalPlayer(state, event.rivalId, event.subjectId, event.fee);
     if (typeof candidate === 'string') return candidate;
   }
+  const answer = bidAnswerIn(effects);
+  if (answer) return bidAnswerProblem(state, event, answer);
   const cost = effects.reduce((total, effect) => effect.kind === 'money' ? total + Math.max(0, -effect.amount) : total, 0);
   if (cost > 0 && state.money < cost) return `The club needs ${fmtMoney(cost)} available.`;
   const player = state.squad.find(p => p.id === event.subjectId);
@@ -636,6 +646,16 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
           s = r;
           if (ctx.fee) money.push({ amount: -ctx.fee, reason: `sign:${ctx.subjectId}`, booked: true });
         }
+        break;
+      }
+      case 'sellToBidder':
+      case 'matchBid':
+      case 'refuseBid': {
+        const r = answerBid(s, e.kind, ctx, rng);
+        if (!r.ok) { failed = r.message; break; }
+        s = r.state;
+        news.push(...r.notices);
+        if (e.kind === 'sellToBidder') money.push({ amount: ctx.fee!, reason: `sell:${ctx.subjectId}`, booked: true });
         break;
       }
       case 'suspend': {
@@ -758,7 +778,8 @@ export function resolveEvent(state: GameState, eventId: string, index: number, n
   // A card dropped from the deck since the save was made just disappears.
   if (!card) return { state: without, money: [], news: [] };
   if (!eventAvailable(state, ev)) {
-    const failed = ev.cardId === 'matchDayStorm' ? 'The match is past the point for a refund.' : 'The sponsor story has passed.';
+    const failed = ev.cardId === 'matchDayStorm' ? 'The match is past the point for a refund.'
+      : ev.cardId === STAR_BID_CARD.id ? 'The bid is off.' : 'The sponsor story has passed.';
     return { state: without, money: [], news: auto ? [] : [{ text: failed, kind: 'info' }], failed };
   }
   const choice = card.choices[index];
@@ -783,7 +804,7 @@ export function resolveEvent(state: GameState, eventId: string, index: number, n
   const describedEffects = applied.mouthguardUsed ? choice.effects.filter(e => e.kind !== 'suspend') : choice.effects;
   const fee = ev.fee && choice.effects.some((e) => e.kind === 'signSubject') ? ` (−${fmtMoney(ev.fee)})` : '';
   applied.news.unshift({
-    text: `${auto ? 'No answer, so: ' : ''}${text}${fee || outcomeTail(describedEffects, applied.rolls)}`,
+    text: `${auto ? 'No answer, so: ' : ''}${text}${bidAnswerIn(choice.effects) ? '' : fee || outcomeTail(describedEffects, applied.rolls)}`,
     kind: 'info',
     // One toast per answer, and a ban's ("will sit out a week") goes unseen once it is served (#1645).
     id: `event:${ev.id}`,
@@ -897,8 +918,10 @@ export function eventsTick(state: GameState, sheets = state.miniMissions?.sheets
   }
 
   const rng = makeRng(s.eventDeck.rng);
-  const decision = drawDecision(s, now, rng, sheets);
-  const drawn = decision?.drawn ?? null;
+  // A bid for the club's star takes the week's place in the deck.
+  const bid = weeklyPending(s.eventDeck.pending).length < EVENTS.MAX_PENDING ? starBidDue(s) : null;
+  const decision = bid ? null : drawDecision(s, now, rng, sheets);
+  const drawn = bid ?? decision?.drawn ?? null;
   let deck = { ...s.eventDeck, rng: rng.state() };
   if (drawn) {
     const card = cardById(drawn.cardId)!;
@@ -939,6 +962,8 @@ function commit(a: Applied): void {
     squad: state.squad, reputation: state.reputation, boardPatience: state.boardPatience,
     eventDeck: state.eventDeck, league: state.league, money: state.money, finance: state.finance,
     capAccount: state.capAccount, lineup: state.lineup, miniMissions: state.miniMissions,
+    // A sale to a Big Three club can return his gear, and puts anyone they cut on the market.
+    freeAgents: state.freeAgents, playerPopulation: state.playerPopulation, clubLoop: state.clubLoop,
   });
   publishDecision(booked);
 }
@@ -1030,7 +1055,7 @@ export function plantPending(cardId: string): boolean {
     if (!match) return false;
     ev.vars = { matchSlot: String(match.slot), ...(match.id ? { fixtureId: match.id } : {}) };
   }
-  if (card.when?.offer === 'followUp') return false;
+  if (card.when?.offer === 'followUp' || card.id === STAR_BID_CARD.id) return false;
   if (card.subject === 'rivalStar') {
     const pick = rivalStars(s)[0];
     if (!pick) return false;
@@ -1078,6 +1103,8 @@ export function registerEventsSystem(): void {
   registerLeagueRolloverHook('events-league-season', 25, () => {
     const s = getState();
     if (s.sacked || !s.competitions?.leagueCareer) return;
+    const verdict = bidVerdict(s);
+    if (verdict) bus.emit('ui:notify', verdict);
     offerSeasonCards(s);
   });
 }

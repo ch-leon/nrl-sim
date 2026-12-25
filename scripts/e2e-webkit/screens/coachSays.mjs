@@ -69,7 +69,15 @@ export async function runCoachSays(browser) {
           }
         });
         await page.locator('.nrl-mo-ft [data-back-to-club]').tap();
-        await page.waitForSelector('[data-week-start]');
+        // Seen once on a slow runner with no payout (#1893): say what the grounds were waiting for.
+        await page.waitForSelector('[data-week-start]').catch(async (e) => {
+          const now = await page.evaluate(() => {
+            const s = window.__nrlState();
+            return { week: s.week, sacked: !!s.sacked, decisions: s.eventDeck.pending.length, body: document.body.className,
+              open: [...document.querySelectorAll('[role="dialog"], .nrl-mo-ft, .nrl-toast')].map((n) => n.textContent.trim().slice(0, 80)) };
+          });
+          throw new Error(`no payout after the match: ${JSON.stringify(now)}; ${e.message}`);
+        });
         if (await page.locator('[data-week-summary]').count()) throw new Error('The old summary still opens in Standard League');
         await shot('week-start');
       }

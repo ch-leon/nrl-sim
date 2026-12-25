@@ -23,6 +23,7 @@ import { missionGearBrought, missionReturnText } from './missions';
 import { isOpenCupInstance } from './openCup';
 import { currentSkillsCamp } from './playerAssignments';
 import { sponsorSigned } from './sponsors';
+import { bidLeavingWhy, refusedBid } from './starBid';
 import { fmtSupporters, supporterDelta } from './supporters';
 import { xpText } from './training';
 
@@ -280,6 +281,18 @@ function contestMoments(before: GameState, after: GameState): RewardMoment[] {
   });
 }
 
+/** The star who told the club he is off, after it said no to a Big Three club's bid (#1872). */
+function bidMoments(before: GameState, after: GameState): RewardMoment[] {
+  const phase = (s: GameState): string | undefined => s.competitions?.leagueCareer?.phase;
+  const refused = refusedBid(after);
+  if (!refused?.bid.leaves || phase(before) !== 'active' || phase(after) !== 'next-season-choice') return [];
+  const { bid, player } = refused;
+  const club = after.league.clubs.find(c => c.id === bid.clubId)?.name ?? 'the Big Three';
+  return [{ id: `bid:${bid.season}:${player.id}`, outcome: 'missed', kicker: 'Rival bid', title: 'Your star has gone',
+    why: `${player.name} ran his deal down and signed with ${club}. ${bidLeavingWhy(after, player)}`,
+    prizes: [{ art: { kind: 'player' }, value: player.name, label: `now at ${club}` }, cashPrize(bid.fee, 'you said no to')] }];
+}
+
 /** Everything a settled week won or lost away from the full-time card, which has the played ties. */
 export function settledMoments(before: GameState, after: GameState): RewardMoment[] {
   const count = before.competitions?.calendar?.elapsedIntervals ?? 0;
@@ -291,5 +304,5 @@ export function settledMoments(before: GameState, after: GameState): RewardMomen
   const minis = after.miniMissions.results.filter(r => r.closedAt > count
     && !before.miniMissions.results.some(old => old.terms.runKey === r.terms.runKey)).map(r => miniMoment(after, r));
   return [...forfeits, ...contestMoments(before, after), ...missions, ...minis, ...campMoments(before, after),
-    ...gearMoments(before, after), ...milestoneMoments(before, after)];
+    ...bidMoments(before, after), ...gearMoments(before, after), ...milestoneMoments(before, after)];
 }

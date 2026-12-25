@@ -160,6 +160,8 @@ never a decision: in test careers no club ever lost a top-13 player at season's 
   Selling him before his old deal ends is still allowed, and so is selling him in a
   later season of the new one. Players signed this season are not held: selling
   them straight away already loses money.
+- A player with a [rival's bid](career-competitions.md#rival-bids-for-your-star) on the table
+  can't sign until it is answered. After a no he won't sign until the season ends.
 - Rival clubs still renew their players without a fee.
 - New signings still run to the end of the season only. The same one-to-three
   season choice for them is planned and not built.

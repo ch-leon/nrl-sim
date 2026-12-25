@@ -285,8 +285,8 @@ special and "once a half" under the trait. A kit bag card shows what the item le
 The Coach calls page gets a Specials group.
 
 **Full time.** The match report gains **What won it**: up to three rows, each a small
-card, a verdict and a line. A special that came off goes first, then the trait credited
-with the most events (the sim's events already carry the trait), then lent gear. A
+card, a verdict and a line. A special that came off goes first, then the set play that
+led to the most tries or line breaks (#1820), then the trait credited with the most events (the sim's events already carry the trait), then lent gear. A
 rival's special that came off is **What cost it**. The sim changes not at all, but the
 report could not see either input: a trait's label never left the sim event, and a
 special's outcome sat on the live sim, not in the result. So the recorder keeps a small

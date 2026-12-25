@@ -405,6 +405,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       if (ended.missions?.failures.length) throw new Error(`mission policy: ${ended.missions.failures.join('; ')}`);
       roundTrip(`season-${season}-${status}`);
       if (status !== 'complete' || season === options.seasons || (options.weeks !== undefined && result.intervals >= options.weeks)) break;
+      manager.keepRefusedStar();
       chooseLeague(options.climb ? highestOpenLeague() : startingDivision);
       roundTrip(`season-${season + 1}-entry`);
     }
