@@ -61,6 +61,12 @@ export function heldUpCarrier(s: Snapshot, heldTicks = 0): PlayerSnap | undefine
   return flightPlayer(s, c.carrier);
 }
 
+/** The snapshot as it is drawn: a man still held up over the line keeps the ball, though the sim has already placed it for the restart. */
+export function heldUpPicture(s: Snapshot, heldTicks = 0): Snapshot {
+  const man = heldUpCarrier(s, heldTicks);
+  return man ? { ...s, ball: { x: man.x, y: man.y, lift: 0, holder: s.contact!.carrier } } : s;
+}
+
 /** Modern snapshots are self-contained; older rehearsal data can be folded in tick order. */
 export function advanceContactAnimation(previous: ContactAnimation | null, snap: Snapshot): ContactAnimation | null {
   const event = snap.events.find(e => e.contact);

@@ -14,7 +14,7 @@ import { tryScene, type TryScene } from './tryMob';
 import { breakMan, breakScene } from './walkOff';
 import { runOnScene, type RunOn } from './runOn';
 import { screenFacing } from './screenFacing';
-import { advanceContactAnimation, heldUpCarrier, type ContactAnimation } from './contactAnimation';
+import { advanceContactAnimation, heldUpCarrier, heldUpPicture, type ContactAnimation } from './contactAnimation';
 import { flightPlayer, passSpriteOffset } from './handling';
 import { screenPlayerFacing } from './screenFacing';
 import { contactLayout, type ContactLayout, type ContactPoint } from './contactLayout';
@@ -135,7 +135,7 @@ export class LiveView {
     const points: ContactPoint[] = [];
     let placed = 0;
     const heldUp = this.s.contact && heldUpCarrier(cur, heldTicks);
-    if (heldUp) cur = { ...cur, ball: { x: heldUp.x, y: heldUp.y, lift: 0, holder: cur.contact!.carrier } };
+    if (heldUp) cur = heldUpPicture(cur, heldTicks);
     const ctx = pictureContext(cur, prev, this.s.highCatchLift);
     const beforeCatch = prev === cur ? ctx.highCatch : highCatch(prev, this.s.highCatchLift);
     const consecutive = prev.tick + 1 === cur.tick;

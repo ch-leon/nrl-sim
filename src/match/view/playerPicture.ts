@@ -284,7 +284,9 @@ export function playerPicture(p: PlayerSnap, previous: PlayerSnap, tick: number,
     else slump = action === 'run';
   }
   const off = ctx.walkOff?.get(`${p.side}/${p.slot}`);
-  if (off?.action) { action = off.action; frame = off.frame; gait = off.gait; slump = off.slump; if (off.left !== undefined) facing = { ...facing, left: off.left }; }
+  // Whoever holds the ball jogs with it tucked away. The club game has no run with a ball in it, and one man
+  // it cannot draw puts the whole field in the plain figures.
+  if (off?.action) { action = off.action === 'run' && possession ? 'carry' : off.action; frame = off.frame; gait = off.gait; slump = off.slump; if (off.left !== undefined) facing = { ...facing, left: off.left }; }
   // A shot at goal (#669): the kicker's routine up to the strike, then the kick off the tee, facing the posts.
   let teeFlip = false;
   const shot = goalKickPicture(p, action, frame, tick, possession, screenDir);

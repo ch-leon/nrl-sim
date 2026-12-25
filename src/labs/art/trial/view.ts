@@ -11,7 +11,7 @@ import { ImpactTurf } from './impactTurf';
 import { CornerView, finishPicture, tryDiveTravel } from './finish';
 import { bootRelease, kickBeat } from './strike';
 import { CONTACT_FOOT, CONTACT_H, CONTACT_W, CONTACT_X, offloadBallCentre } from '../../../art/prototype/contact';
-import type { ContactAnimation } from '../../../match/view/contactAnimation';
+import { heldUpPicture, type ContactAnimation } from '../../../match/view/contactAnimation';
 import type { ContactLayout } from '../../../match/view/contactLayout';
 import { CENTRE, FOOT, HEIGHT, WIDTH } from '../../../art/prototype/player';
 import type { PlayerSnap, Side, Snapshot } from '../../../match/core/snapshot';
@@ -82,6 +82,8 @@ class Drawing {
   private previous!: Snapshot;
   private readonly screenDir: number;
   private visualTime = 0;
+  /** Whole ticks a break has stood still on screen: a held-up pile's own clock runs on by them (LiveView.draw). */
+  private held = 0;
   private readonly motionQuery = reducedMotionQuery();
   reduced = !!this.motionQuery?.matches;
   private pending = 0;
@@ -140,7 +142,10 @@ class Drawing {
     return this.candidate ? this.strike : undefined;
   }
 
-  begin(prev: Snapshot, s: Snapshot, alpha: number) {
+  begin(prev: Snapshot, s: Snapshot, alpha: number, heldTicks = 0) {
+    const picture = heldUpPicture(s, this.scene.contact ? heldTicks : Infinity);
+    this.held = picture === s ? 0 : Math.floor(heldTicks);
+    s = picture;
     this.reduced = !!this.motionQuery?.matches;
     this.corner.restore();
     this.turf.clear();
@@ -198,7 +203,7 @@ class Drawing {
     const layer = this.scene.contact!;
     if (this.waiting) {
       this.waiting = false;
-      if (layout && state && sharedContact(this.snapshot, state, layout)) {
+      if (layout && state && sharedContact({ ...this.snapshot, tick: this.snapshot.tick + this.held }, state, layout)) {
         this.finish(layout, facing, state);
         if (this.candidate) return;
       } else if (!layout) {
@@ -551,13 +556,13 @@ export class TrialView extends LiveView {
   override draw(...args: Parameters<LiveView['draw']>) {
     const release = rollSource(args[1]);
     if (release) this.rememberHand(release);
-    this.drawing.begin(args[0], args[1], args[2]);
+    this.drawing.begin(args[0], args[1], args[2], args[4]);
     super.draw(...args);
     const tip = this.drawing.strikeTip;
     if (tip) this.kickTip = { ...tip, tick: args[1].tick };
     // Only now are both the independent flight and the shared grip positioned.
     if (!this.drawing.protect()) {
-      this.drawing.begin(args[0], args[1], args[2]);
+      this.drawing.begin(args[0], args[1], args[2], args[4]);
       super.draw(...args);
     }
   }
