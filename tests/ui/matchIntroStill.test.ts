@@ -86,7 +86,7 @@ describe('still match intro cards', () => {
     const [, over] = watch(20000);
     expect(over![1]).toBe('over');
     expect(Math.abs(over![0] - (b.go - 11.5) * 1000)).toBeLessThanOrEqual(20);
-  });
+  }, 30_000); // about 200,000 looks, a millisecond apart: over 5 s on a slow CI runner
 
   it('a hold leaves the guard on Skip alone, and Skip and close still end them', () => {
     page.nrlOpenerAt = 6;

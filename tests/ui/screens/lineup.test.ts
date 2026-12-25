@@ -54,6 +54,23 @@ describe('Reserves empty state (#1078)', () => {
   });
 });
 
+describe('A redraw of the bench', () => {
+  it('keeps its place, and starts the other tab at its top', () => {
+    openLineupScreen();
+    const body = document.body as unknown as StubNode;
+    const list = () => body.querySelector('.nrl-side-cards') as StubNode & { scrollTop: number };
+    list().scrollTop = 86;
+    bus.emit('state:changed', getState());
+    expect(list().scrollTop).toBe(86);
+    body.querySelector('[data-side-tab="reserves"]')!.click();
+    try {
+      expect(list().scrollTop || 0).toBe(0);
+    } finally {
+      body.querySelector('[data-side-tab="bench"]')!.click();
+    }
+  });
+});
+
 describe('Long press to swap on touch (#731 review)', () => {
   /** Fire `ev`'s listeners on a stub node, as the browser would. */
   const fire = (node: StubNode, ev: string): void => {

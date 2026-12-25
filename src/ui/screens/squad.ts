@@ -5,7 +5,7 @@
 // stats, stars, fitness and where he is in the side; sorted by position, rating, fitness or
 // age. A row opens the player's page, where the deals live (#336). DOM UI kit only; no Phaser.
 
-import { RAIL_QUERY, button, closeModal, el, hintScroll, openModal, openScreen, screenHead, segmented } from '../dom';
+import { RAIL_QUERY, button, closeModal, el, hintScroll, openModal, openScreen, screenHead, segmented, keepScroll } from '../dom';
 import { getState, type GameState, type Player, type PlayerStats, type Position } from '../../core/state';
 import { bus } from '../../core/events';
 import { CAMP_WEEK } from '../../data/economySinks';
@@ -372,19 +372,22 @@ function openSquadRoster(view: 'cards' | 'list'): void {
   };
   // The phone turned or the window moved: the chips fold again for the room the cells have now (#614).
   let fitted = 0;
-  const turned = !cards && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (list.clientWidth !== fitted) render(); }) : null;
+  const turned = !cards && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (list.clientWidth !== fitted) redraw(); }) : null;
 
   const head = screenHead('', { lead: [squadTabs('squad')], sub, controls: [squadViewSeg(view), sort.button] });
   const content = [head, ...(getState().cardWeek ? [el('p', { class: 'nrl-weekly-fatigue-heading', text: FATIGUE_LEGEND })] : []), list];
-  const screen = el('div', { class: `nrl-screen nrl-sq nrl-squad${cards ? ' nrl-squad-cards' : ''}` },
-    ...(cards ? [el('div', { class: 'nrl-squad-card-browser' }, ...content)] : content));
+  const browser = el('div', { class: 'nrl-squad-card-browser' });
+  if (cards) browser.append(...content);
+  const screen = el('div', { class: `nrl-screen nrl-sq nrl-squad${cards ? ' nrl-squad-cards' : ''}` }, ...(cards ? [browser] : content));
+  // A point spent on a player's page redraws the squad under it: ◂ comes back to the row he is on.
+  const redraw = (): void => keepScroll(cards ? browser : list, render);
   // openScreen closes any other open screen (running its teardown) first.
   openScreen(screen, () => {
     sort.dispose();
     onSquadClosed();
   }, 'squad');
   render();
-  const off = bus.on('state:changed', render);
+  const off = bus.on('state:changed', redraw);
   turned?.observe(list);
   unsub = () => { off(); turned?.disconnect(); };
 }

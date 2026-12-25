@@ -600,6 +600,17 @@ function syncMore(box: HTMLElement): void {
   box.classList.toggle(SCROLL_MORE_CLASS, moreBelow(box));
 }
 
+/**
+ * Redraw what `box` holds and leave it scrolled where it was. Safari 26.0 sends a scrolling list back
+ * to its top when its rows are replaced. Chrome and WebKit 27.2, which CI runs, do not, so a missing
+ * one shows only in an older WebKit or a test that copies the reset.
+ */
+export function keepScroll(box: Pick<HTMLElement, 'scrollTop'>, redraw: () => void): void {
+  const top = box.scrollTop;
+  redraw();
+  if (box.scrollTop !== top) box.scrollTop = top;
+}
+
 let moreWatch: ResizeObserver | null = null;
 /**
  * Scroll cue (#610), opt-in: put it on a list that scrolls inside a sheet. A phone
