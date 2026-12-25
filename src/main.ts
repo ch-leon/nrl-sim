@@ -106,7 +106,7 @@ import { openPaywall } from './ui/screens/paywall';
 import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlaytestLeagueStart, markPlaytestBuilt, setMatchSceneProbe } from './labs/devCareer';
 import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
-import { devBootTarget, e2eHooksOn } from './labs/flags';
+import { callerCEnabled, devBootTarget, e2eHooksOn } from './labs/flags';
 import { loadPlayerArt, loadPortraitArt } from './labs/playerArt';
 import { askToShareStats } from './ui/shareStats';
 import { canAskToShare, reportHandledFailure, startAnalytics, startErrorReporting, track } from './analytics';
@@ -226,6 +226,17 @@ async function boot(): Promise<void> {
     // Its save gone (site data cleared), or only a Classic career there (#819, which reads
     // as empty and is overwritten by the new League career): build a League career.
     if (!hasSave(1) || (classicSlots().includes(1) && !slotHasLeagueData(1))) playtest.fresh = true;
+  }
+  // The private sound check and launch buttons need the same context. By
+  // the time the career and Phaser are ready, the trusted tap has ended.
+  let primed: AudioContext | undefined;
+  const pilot = window as Window & { __callerCAudio?: () => Promise<AudioContext> };
+  if (callerCEnabled()) {
+    pilot.__callerCAudio = async () => {
+      if (!primed || primed.state === 'closed') primed = new AudioContext();
+      await primed.resume();
+      return primed;
+    };
   }
   const firstTitle = playtest ? null : showTitleFlow(uiRoot);
   const stopGroundsWarmup = firstTitle ? warmInitialGroundsArt() : undefined;
@@ -489,7 +500,8 @@ async function boot(): Promise<void> {
   // Each tab registers under its first segment's key and holds the rest; CLUB is the tile
   // sheet (internal id 'office'; 'club' is the grounds). Guide, Settings and Save & quit
   // are the ⚙ menu, top right.
-  initAudio();
+  if (callerCEnabled()) delete pilot.__callerCAudio;
+  initAudio(primed);
   const openSettings = initAudioUi();
   setMatchSettingsOpener(openSettings); // the pause sheet's Settings
   const nav = createNav({

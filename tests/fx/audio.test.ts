@@ -277,6 +277,40 @@ describe('AudioEngine (fake context)', () => {
     vi.useRealTimers();
   });
 
+  it('bounds private pilot decodes across effects, music and voice and skips stale speech', async () => {
+    vi.stubEnv('VITE_CALLER_C', '1');
+    vi.stubEnv('VITE_DEV_SETTINGS', '1');
+    try {
+      const release: (() => void)[] = [];
+      const decode = vi.spyOn(fake, 'decodeAudioData').mockImplementation(async ({ url }) => {
+        await new Promise<void>(resolve => release.push(resolve));
+        return { url, duration: 1 };
+      });
+      const stale = new AbortController();
+      const tasks = [
+        engine.loadCommentaryClip('sfx/1'),
+        engine.loadMusic('win'),
+        engine.loadCommentaryClip('sfx/2'),
+        engine.loadCommentaryClip('caller-c/cancel', stale.signal),
+        engine.loadCommentaryClip('caller-c/live', new AbortController().signal),
+      ];
+      await settle();
+      expect(decode).toHaveBeenCalledTimes(2);
+      stale.abort();
+      release.shift()!();
+      await settle();
+      expect(decode.mock.calls[2]?.[0].url).toBe('caller-c/live');
+      for (const done of release.splice(0)) done();
+      await settle();
+      expect(decode.mock.calls[3]?.[0].url).toBe('sfx/2');
+      release.shift()!();
+      const complete = await Promise.all(tasks);
+      expect(complete.map(Boolean)).toEqual([true, true, true, false, true]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   /** Wake the context and wait for the recordings. */
   const wake = async (eng: AudioEngine = engine): Promise<void> => {
     await eng.resume();

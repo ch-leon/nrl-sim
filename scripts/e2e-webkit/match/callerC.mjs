@@ -1,6 +1,10 @@
 // Private opt-in pilot. This seed's first league try for our side is scored by squad member zero.
 import { deepStrictEqual, equal, ok } from 'node:assert/strict';
-import { advanceToMatch, BASE, closeWeekSummary, confirmStartingLeague, IPHONE_UA, leaveFullTimeForClub, log, playPhoneWeek, setupStep, skipFromPill } from '../common.mjs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { runPhone } from './callerCPhone.mjs';
+import { preview } from './callerCPreview.mjs';
+import { advanceToMatch, BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, IPHONE_UA, leaveFullTimeForClub, log, playPhoneWeek, setupStep, skipFromPill } from '../common.mjs';
 
 async function watch(browser, milestone) {
   const ctx = await browser.newContext({
@@ -86,6 +90,27 @@ async function watch(browser, milestone) {
     const award = { ...fixture, score };
     if (milestone !== 'off' && milestone !== 'first') return { award };
 
+    let storage;
+    if (milestone === 'off') {
+      storage = await page.evaluate(award => {
+        const live = JSON.parse(localStorage.getItem('nrl-live-match-1'));
+        // Seek the disposable save only. Keep this build’s exact engine identity and kickoff choice.
+        live.tick = award - 190;
+        live.playbackSpeed = 1;
+        return {
+          'nrl-live-match-1': JSON.stringify(live),
+          'nrl-sim-save-slot-1': localStorage.getItem('nrl-sim-save-slot-1'),
+          'nrl-sim-save-meta-1': localStorage.getItem('nrl-sim-save-meta-1'),
+        };
+      }, fixture.award);
+    }
+    if (storage && !process.env.E2E_URL) {
+      const out = join(OUT_ROOT, 'dist-webkit');
+      const pageHtml = readFileSync(join(out, 'index.html'), 'utf8');
+      const boot = `<script>(${preview})(${JSON.stringify(storage).replaceAll('<', '\\u003c')})</script>`;
+      writeFileSync(join(out, 'caller-c.html'), pageHtml.replace('</head>', () => boot + '</head>'));
+    }
+
     // These two runs have identical player records. Compare the settled game after Skip too.
     const id = await page.evaluate(() => window.__nrlGame.scene.getScene('Match').fixture.id);
     await skipFromPill(page);
@@ -97,7 +122,7 @@ async function watch(browser, milestone) {
     }, id);
     ok(settled.result, 'missing settled fixture');
     deepStrictEqual(errors, []);
-    return { award, settled };
+    return { award, settled, storage };
   } finally {
     await ctx.close();
   }
@@ -115,6 +140,10 @@ export async function runCallerC(browser) {
     deepStrictEqual(played.award, baseline.award);
     if (moment === 'first') deepStrictEqual(played.settled, baseline.settled);
     log('ok Caller C', moment);
+  }
+  for (const on of [false, true]) {
+    await runPhone(browser, on, baseline.award, baseline.storage);
+    log('ok Caller C full mix and four matches', on ? 'on' : 'off');
   }
   return 0;
 }
