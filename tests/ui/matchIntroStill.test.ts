@@ -22,14 +22,22 @@ const cardsUp = (): string[] => body().querySelectorAll('[data-intro-card]').fil
 const onDone = vi.fn();
 const opts = { ground: () => true, onDone };
 
-/** Every change of card and the end, as [ms since the cards went up, what], looking every millisecond. */
+/** Every change of card and the end, as [ms since the cards went up, what], including the last millisecond. */
 function watch(ms: number): [number, string][] {
   const seen: [number, string][] = [];
   let was = '';
-  for (let t = 0; t <= ms; t++) {
-    if (t) vi.advanceTimersByTime(1);
+  // Still cards change only in timer callbacks. Visit every firing, including
+  // every poll during a hold. The last timer stops us at exactly the requested
+  // time even if the intro finishes early or the next beat is later.
+  const start = performance.now();
+  setTimeout(() => {}, ms);
+  for (;;) {
+    const t = performance.now() - start;
     const now = onDone.mock.calls.length ? 'over' : cardsUp().join('+');
     if (now !== was) seen.push([t, was = now]);
+    if (t >= ms) break;
+    if (!vi.getTimerCount()) throw new Error('Intro cleared the watch timer');
+    vi.advanceTimersToNextTimer();
   }
   return seen;
 }
@@ -86,7 +94,7 @@ describe('still match intro cards', () => {
     const [, over] = watch(20000);
     expect(over![1]).toBe('over');
     expect(Math.abs(over![0] - (b.go - 11.5) * 1000)).toBeLessThanOrEqual(20);
-  }, 30_000); // about 200,000 looks, a millisecond apart: over 5 s on a slow CI runner
+  });
 
   it('a hold leaves the guard on Skip alone, and Skip and close still end them', () => {
     page.nrlOpenerAt = 6;
