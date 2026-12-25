@@ -23,7 +23,7 @@ export const PLAN_FIT_CSS = `
 .nrl-fit-edge { display: block; font-family: var(--nrl-f-body); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0; text-transform: none; }
 .nrl-fit-edge[data-plan-edge="good"] { color: var(--nrl-pos); }
 .nrl-fit-edge[data-plan-edge="risky"] { color: var(--nrl-neg); }
-[data-fit][aria-pressed="true"] .nrl-fit-edge { color: inherit; }
+.nrl-btn[data-fit][aria-pressed="true"] .nrl-fit-edge { color: inherit; }
 .nrl-lineup-plan .nrl-seg:has(> [data-fit]) { align-items: stretch; }
 /* Short phones have room for three lines, and taller ones too at Larger text: the mark takes the name's, which the label still reads out. */
 @media (max-height: 380px) { .nrl-lineup-plan [data-fit]:has(.nrl-fit-edge) .nrl-fit-reason { display: none; } }
