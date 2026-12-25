@@ -34,6 +34,10 @@ async function watch(browser, milestone) {
       Object.assign(state.settings, { coachCalls: false, muted: false, volume: .8 });
       const player = state.squad[0];
       player.name = moment === 'hundred' ? 'Mick Barrow' : moment === 'hat' ? 'John Sampson' : 'Finn Marlow';
+      if (moment === 'nickname') {
+        player.name = 'Leon Baker';
+        player.commentaryName = 'barrow';
+      }
       delete player.seasonStats;
       player.career = { games: moment === 'hundred' ? 99 : 6, tries: moment === 'hundred' ? 5 : 0, tackles: 0, lineBreaks: 0 };
     }, milestone);
@@ -83,12 +87,14 @@ async function watch(browser, milestone) {
     const { calls, score } = await page.evaluate(() => ({
       calls: window.pilotCalls, score: window.__nrlGame.scene.getScene('Match').playback.runner.cur.score,
     }));
-    const expected = { first: ['marlow', 'first', .13], hundred: ['barrow', 'hundred', .19], hat: ['sampson', 'hat', .22] };
+    const expected = { first: ['marlow', 'first', .13], nickname: ['barrow', 'first', .13], hundred: ['barrow', 'hundred', .19], hat: ['sampson', 'hat', .22] };
     deepStrictEqual(errors, []);
     equal(requests.length, milestone === 'off' ? 0 : 7);
     deepStrictEqual(calls, milestone === 'off' ? [] : [expected[milestone]]);
     const award = { ...fixture, score };
-    if (milestone !== 'off' && milestone !== 'first') return { award };
+    if (milestone === 'nickname') {
+      equal(await page.evaluate(() => window.__nrlState().squad[0].name), 'Leon Baker');
+    } else if (milestone !== 'off' && milestone !== 'first') return { award };
 
     let storage;
     if (milestone === 'off') {
@@ -111,7 +117,7 @@ async function watch(browser, milestone) {
       writeFileSync(join(out, 'caller-c.html'), pageHtml.replace('</head>', () => boot + '</head>'));
     }
 
-    // These two runs have identical player records. Compare the settled game after Skip too.
+    // The off, first and nickname runs have identical career tallies. Compare the settled game after Skip too.
     const id = await page.evaluate(() => window.__nrlGame.scene.getScene('Match').fixture.id);
     await skipFromPill(page);
     await leaveFullTimeForClub(page);
@@ -135,10 +141,11 @@ export async function runCallerC(browser) {
   }
   const baseline = await watch(browser, 'off');
   log('ok Caller C off', baseline.award);
-  for (const moment of ['first', 'hundred', 'hat']) {
+  for (const moment of ['first', 'hundred', 'hat', 'nickname']) {
     const played = await watch(browser, moment);
     deepStrictEqual(played.award, baseline.award);
     if (moment === 'first') deepStrictEqual(played.settled, baseline.settled);
+    if (moment === 'nickname') deepStrictEqual(played.settled.squad, baseline.settled.squad);
     log('ok Caller C', moment);
   }
   for (const on of [false, true]) {
