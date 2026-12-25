@@ -259,8 +259,14 @@ direction does not mean its implementation has shipped.
 **[Caller C remembers your players](../specs/caller-c-commentary.md) · 24 December 2026.**
 Leon chose the Straight Cooked caller and a player's first career try, once across all divisions.
 He chose reusable names after the listening comparison. The private [nine-clip pilot](../superpowers/plans/2026-12-24-caller-c.md)
-also covers a try in game 100 and a hat-trick. Next, compare the same matches on physical phones.
-Coverage, download options and public rollout depend on listening and performance results.
+also covers a try in game 100 and a hat-trick. The iPhone sound check worked. Confirm audio in
+a full match, navigation and lag on the phone before expanding.
+
+**[Caller C career stories](../specs/caller-c-career-stories.md) · 25 December 2026 · Proposed.**
+First compare Barrow scoring against his old club with the same try in an ordinary fixture.
+Then test Grand Final history and rivalries. Academy graduates, droughts and club records
+need reliable career evidence. The [staged plan](../superpowers/plans/2026-12-25-caller-c-career-stories.md)
+keeps wider recording, downloads and public rollout open.
 
 **Career opportunities (approved 16 Nov 2026; foundation execution started earlier).**
 The [v0.2 design](../specs/career-opportunities.md) and
