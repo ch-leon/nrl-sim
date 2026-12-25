@@ -28,10 +28,10 @@ function activeRisk(s: GameState, bulk: boolean) {
   const workhorse = kind === 'specialistCoach' && traitLevel(recruit.player?.traits,'workhorse');
   const consequence = v.irreversible
     ? kind === 'tvFeature' ? `The programme folds at ${v.earned}/${v.target} votes. No ${fmtMoney(PROGRAMME_CASH)} and no new supporters.`
-      : kind === 'missedCurfew' ? 'Mission ends. He loses the trait choice. No extra ban.'
-      : workhorse ? `Mission ends. He keeps Workhorse ${ROMAN[workhorse]} and misses the conditioning reward.`
-      : kind === 'rivalUnsettled' ? `Mission ends. ${who} stays signed without full fit or the stat gains.`
-      : kind === 'twinTrial' ? `Goal ends. ${v.people[1].name} stays signed, without the boost.`
+      : kind === 'missedCurfew' ? 'The goal ends. He loses the trait choice. No extra ban.'
+      : workhorse ? `The goal ends. He keeps Workhorse ${ROMAN[workhorse]} and misses the conditioning reward.`
+      : kind === 'rivalUnsettled' ? `The goal ends. ${who} stays signed without full fit or the stat gains.`
+      : kind === 'twinTrial' ? `The goal ends. ${v.people[1].name} stays signed, without the boost.`
       : `The breakthrough ends at ${v.earned}/${v.target}. No ability or potential boost.`
     : kind === 'specialistCoach' ? 'This uses the last spare game. He must be on the bench every game left.'
     : kind === 'twinTrial' ? 'This uses the last spare game. They must both start every game left.'

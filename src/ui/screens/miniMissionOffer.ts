@@ -89,7 +89,7 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
     const terms = options[index];
     const {title, unit} = MINI_MISSIONS[terms.kind];
     const notice = el('p',{class:'nrl-mini-alert', text:message, attrs:{role:'status'}});
-    const go = preview ? button(terms.kind === 'unhappyTalk' ? 'Start mission' : `Start · ${preview.cost ? fmtMoney(preview.cost) : 'Free'}`, () => {
+    const go = preview ? button(terms.kind === 'unhappyTalk' ? 'Start goal' : `Start · ${preview.cost ? fmtMoney(preview.cost) : 'Free'}`, () => {
       if (!current() || !go?.isConnected) return;
       committing = true;
       const answer = confirmMiniMission(preview);
@@ -128,7 +128,7 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
           el('p',{text:'He can come on later. Starting or leaving him out uses a game. Forced absences pause the count.'}));
         details.append(el('h3',{text:`${fmtMoney(preview.cost)} once · ${fmtMoney(preview.balanceAfter)} left`}),
           el('p',{text:`Book the coach · Workhorse I now. Weekly XP ${xpText(weekly)} → ${xpText(paid)}. No bench commitment.`}),
-          el('strong',{class:'nrl-mini-reward',text:`Start mission · Same booking plus Workhorse II on completion. ${xpText(finished)} XP per fit week and +6 Stamina.`}),
+          el('strong',{class:'nrl-mini-reward',text:`Start goal · Same booking plus Workhorse II on completion. ${xpText(finished)} XP per fit week and +6 Stamina.`}),
           el('strong',{attrs:{'data-mini-deadline':''},text:`By Week ${preview.dates[preview.dates.length-1].week} · ${preview.dates.length === 2
             ? 'Both games must count.' : 'One spare game.'} If it ends early he keeps Workhorse I.`}),
           miniDates(s,preview.dates,unit));
@@ -180,7 +180,7 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
           text:`Prop ${effectiveRating(recruit,'prop')} · ${fit}% fit v ${current('prop')}. Second row ${effectiveRating(recruit,'second-row')} v ${current('second-row')}.`}),
           el('p',{text:`${teacher.name} only needs to start beside him once. An early start at prop uses a game. ${recruit.name} keeps ${recruit.position}. If you stop, he stays signed and the fee stays spent.`}));
         details.append(el('h3',{text:`Fee ${fmtMoney(preview.cost)} · ${fmtMoney(preview.balanceAfter)} left`}),
-          ...(preview.cost === invitation.terms.cost ? [] : [el('p',{class:'nrl-mini-alert',text:`Mission fee updated from ${fmtMoney(invitation.terms.cost)}.`})]),
+          ...(preview.cost === invitation.terms.cost ? [] : [el('p',{class:'nrl-mini-alert',text:`Fee updated from ${fmtMoney(invitation.terms.cost)}.`})]),
           el('strong',{attrs:{'data-mini-deal':''},text:`${fmtMoney(deal.salary)}/season through S${deal.endSeason}`}),
           ...(renewal ? [el('p',{text:`Renewal · ${fmtMoney(renewal.salary)}/season S${renewal.startSeason}–${renewal.endSeason}`})] : []),
           ...preview.transfer!.map(row => el('p',{attrs:{'data-mini-cap':String(row.season)},

@@ -57,7 +57,7 @@ describe('Pass it on (#1359)', () => {
       runKey:preview.terms.runKey,season:1,week:3,skill:'offloadKing',teacher:preview.terms.people[0],
       pupil:preview.terms.people[1],xp:30,
     }]);
-    expect(settledMoments(one,saved)).toEqual([expect.objectContaining({outcome:'won',title:'Mini mission complete!',
+    expect(settledMoments(one,saved)).toEqual([expect.objectContaining({outcome:'won',title:'Goal reached!',
       prizes:[{art:{kind:'skill'},value:'Offload King I',label:`for ${preview.terms.people[1]!.name}`}]})]);
     expect(settledMoments(one,{...saved,miniMissions:{...saved.miniMissions,lessons:[]}})[0]?.prizes).toEqual([]);
     expect(pupil()).toMatchObject({xp:75,level:1,unspentPoints:0});

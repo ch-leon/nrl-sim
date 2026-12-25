@@ -29,7 +29,7 @@ function commitCurfew(change: (s: GameState) => GameState | string): string | nu
   if (held) return held.message;
   commitUndo();
   const s = getState();
-  if (s.sacked || s.competitions?.leagueCareer?.phase !== 'active' || !validMiniMissions(s)) return 'Check the player and mission again.';
+  if (s.sacked || s.competitions?.leagueCareer?.phase !== 'active' || !validMiniMissions(s)) return 'Check the player and goal again.';
   const next = change(s);
   if (typeof next === 'string') return next;
   if (!validMiniMissions(next) || !saveIfChanged(next,true) || getState() !== s) return 'Couldn’t save the choice. Try again.';
@@ -115,7 +115,7 @@ export function confirmMiniMission(preview: Preview): Confirmation {
   const candidate = fresh.booked.state;
   if (!validMiniMissions(candidate)) return { ok: false, reason: 'stale', message: 'Reopen the decision to check the current terms.' };
   if (!saveIfChanged(candidate, true))
-    return { ok: false, reason: 'storage', message: 'The mission could not be saved. Nothing changed.' };
+    return { ok: false, reason: 'storage', message: 'The goal could not be saved. Nothing changed.' };
   owners.delete(preview);
   loadState(candidate);
   if (getState() === candidate) publishDecision(fresh.booked);

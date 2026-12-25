@@ -31,7 +31,7 @@ interface Destination { label: string; open: (key: string, from: MiniMissionOrig
 const destinations: Partial<Record<MiniMissionAction, Destination>> = {
   swap:{label:'Open Swap', open:(runKey,from) => openLineupScreen({runKey,from})},
   captain:{label:'Choose captain', open:(runKey,from) => openLineupScreen({runKey,from,captain:true})},
-  drills:{label:'Open Drills', open:(key,from) => openDrillsScreen(() => openMiniMissionDetail(key,from), 'pauseItThereGaz', 'Mission')},
+  drills:{label:'Open Drills', open:(key,from) => openDrillsScreen(() => openMiniMissionDetail(key,from), 'pauseItThereGaz', 'Goal')},
 };
 
 function discoveryBars(s: GameState, d: MiniMissionDiscovery) {
@@ -59,7 +59,7 @@ function discoveryBars(s: GameState, d: MiniMissionDiscovery) {
 }
 
 function missionLog(v: MiniMissionView) {
-  return el('section', {class:'nrl-mini-panel'}, el('h3',{text:'Mission log'}),
+  return el('section', {class:'nrl-mini-panel'}, el('h3',{text:'Goal log'}),
     ...v.log.slice().reverse().map(entry => {
       const label = entry.proof === 'pause' ? 'Paused' : entry.proof === 'miss' ? 'Missed' : 'Counted ✓';
       return el('div',{class:'nrl-mini-fact', attrs:{'data-mini-log':entry.key}},
@@ -102,8 +102,8 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
       : v.run.terms.kind === 'missedCurfew' ? 'The ruling stands. Any voluntary omission ends and he keeps his trait.'
       : v.votes ? 'No payment and no new supporters. Any episode already filmed stays in History.'
       : v.run.terms.kind === 'unhappyTalk' ? 'You lose the ability and potential boost. Ordinary XP stays.' : v.cost ? `The ${fmtMoney(v.cost)} paid stays spent.` : 'Your ordinary gains stay with the club.';
-    confirmDialog({ returnFocus, title:`End ${v.title}?`, line:`This stops the mission at ${miniMissionCount(v)}. ${cost}`,
-      cancel:'Keep going', confirm:'End mission', destructive:true, onConfirm:() => {
+    confirmDialog({ returnFocus, title:`End ${v.title}?`, line:`This stops the goal at ${miniMissionCount(v)}. ${cost}`,
+      cancel:'Keep going', confirm:'End goal', destructive:true, onConfirm:() => {
         if (!current()) return;
         // Confirm installs one new state. Only that exact write in the same
         // slot and namespace can carry a waiting Last match report forward.
@@ -168,7 +168,7 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
         status.append(curfewComparison(run.terms),el('p',{text:`Advance without choosing to keep ${from}.`}),
           action('keep',`Keep ${from}`),swap);
         if (problem) status.append(el('p',{class:'nrl-mini-alert',text:problem}));
-      } else if (v.choice) status.append(el('p',{text:v.deadline}),el('p',{text:run.reason}));
+      } else if (v.choice) status.append(el('p',{text:v.deadline}),el('p',{text:v.outcome ?? ''}));
       status.append(el('p',{text:`Season ${run.terms.season} · Week ${v.closedWeek}`}));
       if (firstLook && run.phase === 'complete') {
         status.append(el('p',{class:'nrl-mini-reward', attrs:{'data-mini-reveal':''},
@@ -220,7 +220,7 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
           el('span',{ text:`${i < v.earned ? '✓' : '○'} ${label}`, attrs:{'data-mini-step':i < v.earned ? 'done' : 'open'} })))));
     const record = el('div',{class:'nrl-mini-stack'}, ...(v.dates.length && !v.votes ? [miniDates(s,v.dates,v.unit)] : []), missionLog(v));
     if (active) {
-      const end = button('End mission', () => askEnd(v, end), {class:'nrl-btn-outline'});
+      const end = button('End goal', () => askEnd(v, end), {class:'nrl-btn-outline'});
       end.setAttribute('data-mini-end','');
       record.append(end);
     }
