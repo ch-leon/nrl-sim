@@ -865,7 +865,7 @@ ticket price, which no match reads). Rival-v-rival rounds (§24) have no difficu
 
 | Knob | File | Value | Effect |
 |---|---|---|---|
-| `difficulty.hard.rivalEdge` | `src/config.ts` (`DIFFICULTY`) | +0.5 | Rating points on every stat of Hard's rival, after the spread. A point moves the player's even-rated win rate about 6 points. |
+| `difficulty.hard.rivalEdge` | `src/config.ts` (`DIFFICULTY`) | +1.5 | Rating points on every stat of Hard's rival, after the spread. A point moves the player's even-rated win rate about 6 points. |
 | `difficulty.easy.rivalEdge` | `src/config.ts` (`DIFFICULTY`) | −2 | The same for Easy's rival (negative: he plays weaker). |
 | `difficulty.normal.rivalEdge` | `src/config.ts` (`DIFFICULTY`) | 0 | Normal: no edge, the match as before. |
 
@@ -889,8 +889,8 @@ player's win rate and margin a game, a draw not a win):
 | 2 | 35.7%, −3.9 | 61.0%, +6.2 |
 | 3 | 31.7%, −5.4 | 66.0%, +8.3 |
 
-With no edge, Hard's and Easy's new-game squads already win about 4 points less than
-Normal's against a level rival (below), so Hard's rival needs half a point and Easy's two.
+With no edge, Hard's and Easy's new-game squads then won about 4 points less than Normal's
+against a level rival (below), so Hard's rival got half a point and Easy's two.
 Confirmed on fresh seeds (`20261021-081159-difficulty`, seeds 1001–1200, and
 `20261021-082512-difficulty-2001`, the same plan on 2001–2200; 800 matches a difficulty, ±1.8):
 
@@ -899,6 +899,19 @@ Confirmed on fresh seeds (`20261021-081159-difficulty`, seeds 1001–1200, and
 | Easy (−2) | 51.0% | **63.6%** | **+8.4** | +1.6 → +5.4 |
 | Normal (0) | 55.2% | 55.2% | — | +2.6 |
 | Hard (+0.5) | 50.9% | **47.9%** | **−7.3** | +1.9 → +0.9 |
+
+**Hard re-tuned to +1.5 (25 December 2026, [#1909](https://github.com/ch-leon/nrl-sim/issues/1909)).** The match has moved since October, and at
++0.5 Hard had drifted level with Normal. Measured again with `difficulty.json`'s Normal and Hard
+scenarios (seeds 9001–9300 and 20001–20300, 1,200 matches a row, ±1.4, a draw not a win):
+
+| Difficulty | Player win | Against Normal |
+|---|---|---|
+| Normal (0) | 48.3% | — |
+| Hard at +0.5 (before) | 47.2% | −1.1 |
+| Hard at **+1.5** | **41.1%** | **−7.2** |
+
+In 20 Hard test careers (105 seasons, with the board rule of #1901), +1.5 took the win rate from 58.7% to 54.3%,
+titles from 31 in 105 seasons to 25 in 101, and sackings from 4 to 6. Easy stays at −2.
 
 Tests: `tests/match/league/spread.test.ts` (the spread; the edge: bench included, clamped,
 every man's edge over his teammates kept, none on Normal); `tests/systems/matchday.test.ts`
