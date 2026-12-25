@@ -437,8 +437,8 @@ describe('mini mission save boundary (#1353)', () => {
       { ...header, kind: 'stormDamage', people: [a!], cost: 3000 },
       { ...header, kind: 'captainFuming', people: [a!] },
     ];
-    // The fan votes need two real team sheets and their own fixtures (miniMissionTelevision.test.ts).
-    expect(Object.keys(MINI_MISSIONS).sort()).toEqual([...cases.map(t => t.kind), 'tvFeature', 'unhappyTalk', 'rivalUnsettled', 'missedCurfew', 'specialistCoach', 'councilClinics'].sort());
+    // The fan votes need two real team sheets and their own fixtures (miniMissionTelevision.test.ts), and the twins a real brother (miniMissionTwins.test.ts).
+    expect(Object.keys(MINI_MISSIONS).sort()).toEqual([...cases.map(t => t.kind), 'tvFeature', 'twinTrial', 'unhappyTalk', 'rivalUnsettled', 'missedCurfew', 'specialistCoach', 'councilClinics'].sort());
     for (const id of Object.keys(MINI_MISSIONS)) expect(cardById(id)?.id).toBe(id);
     for (const t of cases) {
       t.eventId = `${t.kind}-s1w8`;

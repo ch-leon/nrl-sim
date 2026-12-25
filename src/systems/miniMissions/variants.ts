@@ -8,6 +8,7 @@ import { curfew } from './curfew';
 import { mentoring } from './mentoring';
 import { discovery } from './discovery';
 import { television } from './television';
+import { twins } from './twins';
 import type { MiniMissionMatch } from './facts';
 
 export interface MiniMissionVariant {
@@ -35,6 +36,7 @@ export function miniMissionVariant(kind: MiniMissionKind): MiniMissionVariant | 
     case 'missedCurfew': return curfew;
     case 'specialistCoach': return conditioning;
     case 'tvFeature': return television;
+    case 'twinTrial': return twins;
     default: return undefined;
   }
 }
