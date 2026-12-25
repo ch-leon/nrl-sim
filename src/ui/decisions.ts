@@ -266,7 +266,7 @@ export function decisionCard(view: DecisionView, onChoose: (id: string, index: n
   const choices = el('div', { class: 'nrl-event-choices' });
   if (reviewOffer && !view.waiting && getState().miniMissions?.invitation?.terms.eventId === view.id) {
     const owns = miniMissionOwner();
-    const offer = button('View mini mission', () => {
+    const offer = button('See the goal', () => {
       if (owns() && offer.isConnected) reviewOffer();
     }, { class:'nrl-btn-primary' });
     offer.setAttribute('data-mini-offer','');

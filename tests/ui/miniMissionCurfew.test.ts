@@ -146,7 +146,7 @@ it.each(['warning','detail','reserve'])('opens the real cover vacancy from %s wh
     tap('[data-mini-swap]');
   }
   expect(getState().lineup.bench).toEqual(bench);
-  expect(q('[data-mini-comparison]')?.textContent).toMatch(/mission ends at 1\/3/);
+  expect(q('[data-mini-comparison]')?.textContent).toMatch(/goal ends at 1\/3/);
   const row = q(`[data-mini-cover="${cover.id}"]`);
   expect(row).toBeTruthy();
   expect(q('[data-mini-comparison]')?.textContent).toContain(position);

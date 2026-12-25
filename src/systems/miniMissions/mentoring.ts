@@ -48,7 +48,7 @@ export const mentoring: MiniMissionVariant = {
 export function lessonConflict(s: GameState, playerId: string | undefined, skill: TraitId) {
   const t = s.miniMissions?.active?.terms;
   if (t?.kind !== 'veteranMentor' || t.people[1].id !== playerId || t.skill !== skill) return;
-  return `Already learning ${TRAITS[skill].name}. End the lesson in Missions first. The fee stays spent.`;
+  return `Already learning ${TRAITS[skill].name}. End the lesson in Season ▸ Events first. The fee stays spent.`;
 }
 
 export function lessonOutcome(t: LessonTerms) {
