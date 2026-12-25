@@ -37,7 +37,11 @@ async function liveFingerprint(sim: LiveSim) {
   const spec = 'node:crypto';
   const { createHash } = await import(spec);
   const hash = createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 16);
-  return { parts, pin: `${sim.points.home}-${sim.points.away}:${parts.length}:${hash}` };
+  // The same match without the two events that say how a play ended (#1819): what the pins held before them.
+  const quiet = parts.filter((p) => !/:play-(comes-off|falls-apart):/.test(p));
+  const quietHash = createHash('sha256').update(quiet.join('|')).digest('hex').slice(0, 16);
+  const score = `${sim.points.home}-${sim.points.away}`;
+  return { parts, pin: `${score}:${parts.length}:${hash}`, quietPin: `${score}:${quiet.length}:${quietHash}` };
 }
 
 describe('knobs by name', () => {
@@ -492,29 +496,33 @@ describe('measuring and reporting', () => {
     // and 7-0:182:599a959ba6767ac1. The historical replays put the old rules back.
     // Revision 55 (#1817: direct plays hold a defender, long throws are timed) re-pins both; were 0-14:130:7985e4e688ceb3d5
     // and 4-0:164:4bfe6f3a15b8f2b1. The historical replays put the old rules and the old bust chances back.
-    { name: 'plays-on', aiCoach: false, expected: '1-1:145:944d7adb0f664a3f', beforeLines: '6-0:158:83093ab3193ab134', beforeScrums: '0-0:148:6cb3adb47355ad51', shiftOff: '6-0:149:d9681f7bf5670fb2', beforeAdvantage: '0-0:141:fda5337fbb712425', clockOff: '0-6:138:45572dfeb7a225d1', impactOff: '0-6:133:bb5c0142e24364b4', standsOff: '0-6:133:bb5c0142e24364b4', beforeReturns: '4-10:155:79024e6ce6d03277' },
+    { name: 'plays-on', aiCoach: false, expected: '1-1:148:69a05b597a9b63b0', silent: '1-1:145:944d7adb0f664a3f', beforeLines: '6-0:158:83093ab3193ab134', beforeScrums: '0-0:148:6cb3adb47355ad51', shiftOff: '6-0:149:d9681f7bf5670fb2', beforeAdvantage: '0-0:141:fda5337fbb712425', clockOff: '0-6:138:45572dfeb7a225d1', impactOff: '0-6:133:bb5c0142e24364b4', standsOff: '0-6:133:bb5c0142e24364b4', beforeReturns: '4-10:155:79024e6ce6d03277' },
     // Revision 33 changes the late short kick-off's chase. The Hard match was 8-0:164:ef22df585d1de571.
     // Revision 45 keeps in-goal pickups live. Hard was 0-6:162:18817c5a46d08ebe.
-    { name: 'plays-on-hard', aiCoach: true, expected: '4-12:170:236d5b2a5a285f98', beforeLines: '8-0:174:263d152ac3ccbd2f', beforeScrums: '10-12:159:9237577aa9e1009f', shiftOff: '0-1:127:4657084cf21aa913', beforeAdvantage: '0-1:127:4657084cf21aa913', clockOff: '0-10:160:c9c6855002de5af6', impactOff: '0-10:160:c9c6855002de5af6', standsOff: '0-10:148:ee54e8d79a90e3cf' },
-  ])('pins $name: an even Balanced / Slide match with set plays (seed 1)', async ({ aiCoach, expected, beforeLines, beforeScrums, shiftOff, beforeAdvantage, clockOff, impactOff, standsOff, beforeReturns }) => {
+    // Revision 58 (#1819): saying how plays end adds three events to each. In the replay before the running lines a
+    // called play falls apart, so it is no longer paid: one call-paid fewer, was 8-0:174:263d152ac3ccbd2f.
+    { name: 'plays-on-hard', aiCoach: true, expected: '4-12:173:cc594792d61abe32', silent: '4-12:170:236d5b2a5a285f98', beforeLines: '8-0:173:3835dbc150d9a62b', beforeScrums: '10-12:159:9237577aa9e1009f', shiftOff: '0-1:127:4657084cf21aa913', beforeAdvantage: '0-1:127:4657084cf21aa913', clockOff: '0-10:160:c9c6855002de5af6', impactOff: '0-10:160:c9c6855002de5af6', standsOff: '0-10:148:ee54e8d79a90e3cf' },
+  ])('pins $name: an even Balanced / Slide match with set plays (seed 1)', async ({ aiCoach, expected, silent, beforeLines, beforeScrums, shiftOff, beforeAdvantage, clockOff, impactOff, standsOff, beforeReturns }) => {
     const home = { ...sideSheet('H', { rating: 60 }), plays: ['block-play' as const, 'cut-out-winger' as const, 'kick-pass' as const] };
     const replay = () => liveFingerprint(new LiveSim(home, sideSheet('A', { rating: 60 }), 1, aiCoach ? { aiCoach: ['home'] } : {}));
-    const { parts, pin } = await replay();
+    const { parts, pin, quietPin } = await replay();
     expect(parts.some((p) => p.includes(':set-play:home:'))).toBe(true);
     expect(parts.some((p) => p.includes(':coach-call:home:set-play:'))).toBe(aiCoach);
     expect(pin).toBe(expected);
+    // Saying how plays end (#1819) only adds events: without them it is revision 56's match, and so are the replays below.
+    expect(quietPin).toBe(silent);
     // Revision 37 changes the default route. The same seed still reproduces revision 33.
     replayBeforeRunningLines();
-    expect((await replay()).pin).toBe(beforeLines);
+    expect((await replay()).quietPin).toBe(beforeLines);
     // Revision 34 adds the alternate kicker draw. Keep historical pins on their original odds.
     onTestFinished(revision33Odds());
     const restoreScrums = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0 });
-    try { expect((await replay()).pin).toBe(beforeScrums); }
+    try { expect((await replay()).quietPin).toBe(beforeScrums); }
     finally { restoreScrums(); }
     if (shiftOff) {
       const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0 });
       try {
-        expect((await replay()).pin).toBe(shiftOff);
+        expect((await replay()).quietPin).toBe(shiftOff);
       } finally {
         restore();
       }
@@ -522,7 +530,7 @@ describe('measuring and reporting', () => {
     {
       const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
       try {
-        expect((await replay()).pin).toBe(beforeAdvantage);
+        expect((await replay()).quietPin).toBe(beforeAdvantage);
       } finally {
         restore();
       }
@@ -530,7 +538,7 @@ describe('measuring and reporting', () => {
     {
       const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'lastTackle.scoreClock.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
       try {
-        expect((await replay()).pin).toBe(clockOff);
+        expect((await replay()).quietPin).toBe(clockOff);
       } finally {
         restore();
       }
@@ -538,7 +546,7 @@ describe('measuring and reporting', () => {
     {
       const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
       try {
-        expect((await replay()).pin).toBe(impactOff);
+        expect((await replay()).quietPin).toBe(impactOff);
       } finally {
         restore();
       }
@@ -546,7 +554,7 @@ describe('measuring and reporting', () => {
     {
       const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
       try {
-        expect((await replay()).pin).toBe(standsOff);
+        expect((await replay()).quietPin).toBe(standsOff);
       } finally {
         restore();
       }
@@ -554,7 +562,7 @@ describe('measuring and reporting', () => {
     if (beforeReturns) {
       const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'kickReturn.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
       try {
-        expect((await replay()).pin).toBe(beforeReturns);
+        expect((await replay()).quietPin).toBe(beforeReturns);
       } finally {
         restore();
       }
@@ -567,7 +575,7 @@ describe('measuring and reporting', () => {
     try {
       const home = { ...sideSheet('H', { rating: 60 }), plays: ['block-play' as const, 'cut-out-winger' as const, 'kick-pass' as const] };
       const sim = new LiveSim(home, sideSheet('A', { rating: 60 }), 1, { aiCoach: ['home'] });
-      expect((await liveFingerprint(sim)).pin).toBe('1-0:144:74a11af0f394ead7');
+      expect((await liveFingerprint(sim)).quietPin).toBe('1-0:144:74a11af0f394ead7');
     } finally {
       restore();
     }
