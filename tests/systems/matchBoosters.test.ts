@@ -553,6 +553,7 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   // Revision 48 (dummy-half cover, #1762) changes both careers and their opening matches.
   // Revision 50 (morale on match day) changes both: his sheet carries morale and its ratings are ability alone.
   // Revision 51 (kick-off and drop-out chase) changes both careers and their opening matches.
+  // Revision 57 (meet the pass near the line, #1629) changes both careers; the opening matches hold.
   expect({ career: gameplayDigest(legacyCareer), match: gameplayDigest(legacyMatch) }).toMatchSnapshot('no cards');
 
   clearMatch();

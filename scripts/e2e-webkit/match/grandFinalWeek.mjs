@@ -18,7 +18,7 @@ export async function runGrandFinalWeek(browser) {
   const url = await startServer({ commercial: true });
   const runs = process.env.E2E_PROLOGUE_NORMAL === '1'
     ? [{ width: 568, height: 320, seed: 3, option: 1, path: 'normal' }]
-    : [{ width: 844, height: 390, seed: 33, option: 0, path: 'fast' },
+    : [{ width: 844, height: 390, seed: 28, option: 0, path: 'fast' },
        // The skip has to lose, so the loss board stays covered. Revision 48 (dummy-half cover, #1762)
        // turned seed 4's skip into a 32–16 win, as revision 46 did seed 2's. Revision 50 (morale on match
        // day: this route goes on the radio, so the Reapers play at 57) did the same to seed 10's, and revision 52
@@ -323,8 +323,9 @@ export async function runGrandFinalWeek(browser) {
       // Revision 51 (kick-off and drop-out chase, #1796): fast was 23–14, skip 4–14. Fast still wins and skip still loses.
       // Revision 52 (set plays that finish, #1814): fast was seed 28 at 42–18, skip was seed 12 at 6–26. Seed 33 wins 22–10 whoever wins the scuffle.
       // Revision 55 (direct plays that hold a defender, #1817): fast is unchanged, skip was seed 13 at 12–16.
-      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [22, 10]);
-      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [10, 30]);
+      // Revision 57 (meet the pass near the line, #1629): fast was seed 33 at 22–10, skip was 10–30. Seed 28 wins 24–19 whoever wins the scuffle.
+      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [24, 19]);
+      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [10, 16]);
       if (result.won) {
         assert.ok(await page.locator('.gf-cup').evaluate(cup => {
           const copy = document.querySelector('.gf-poster-copy');
