@@ -121,3 +121,11 @@ Leon encountered the reset around Play Week, Skip or Back to Club after opening 
 On 25 December, desktop WebKit at 844 × 390 and DPR 3 played four matches from the lighter Marlow preview, tapping Skip and Back to Club and advancing with Play Week. Both versions settled in weeks 6, 7, 9 and 10 with one document load. The original lighter preview made seven browser Back calls during the sequence. An isolated second copy omitted browser Back handling and made zero. It keeps the in-game buttons and remembers the last test control in session storage on the device. A deliberate reload after tapping Skip displayed that control. Test progress resets on reload. No browser history or save handling in the game repository changed.
 
 Try the same in-game buttons on the affected iPhone. If the issue recurs, note any page-reopened message and compare the same link in standalone Safari. A successful run in another browser alone cannot identify the cause. The separate lag report remains open.
+
+### Sound check before the scoring play
+
+Leon reported silence on the iPhone. The test fixture had sound on, and the Marlow asset was reachable. The old launcher forwarded a tap to Continue and [boot](../../src/main.ts) deferred career setup until a later frame. In desktop WebKit with a test double requiring an explicit user gesture to start Web Audio, the context was created after the tap ended. With no further gestures the game output meter stayed at zero. This reproduces one failure mode and does not establish the cause on the phone.
+
+An isolated local preview now creates and resumes one AudioContext directly on **Check sound**, plays “Straight through!” (a whistle for crowd only), then resumes the same context on **Play the try** and passes it to [the engine](../../src/fx/audio.ts). It offers a retry if starting audio fails. A WebKit output meter on the same stricter test recorded nonzero sample peaks for the check (0.50) and the match (0.68). In a separate run the crowd bed, tackle, roar, surname and career phrase started. The control played the same effects without speech. Both stayed within two concurrent decodes. Replay worked at 568 × 320.
+
+The test is local and temporary. Phone speaker output, the original reset and lag reports and any change to the shipping game remain open.
