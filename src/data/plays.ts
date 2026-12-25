@@ -107,7 +107,7 @@ export const PLAY_LIST: readonly Play<BasePlayId>[] = [
   {
     id: 'block-play', name: 'Block play', short: 'Block play', style: 'grind', family: 'direct', from: ['ptb'],
     when: { zones: ['ownHalf', 'midfield', 'attackingHalf'], tackles: [1, 3] },
-    roles: [{ who: 5, job: 'caller', iq: 58 }, { who: 7, job: 'lead', iq: 50 }, { who: 8, job: 'receiver', iq: 52 }],
+    roles: [{ who: 5, job: 'caller', iq: 50 }, { who: 7, job: 'lead', iq: 42 }, { who: 8, job: 'receiver', iq: 44 }],
     script: [{ to: 5, latM: 4 }, { to: 8, latM: 6 }],
     decoys: [{ to: 7, latM: 2 }],
     holds: 7,
@@ -118,7 +118,7 @@ export const PLAY_LIST: readonly Play<BasePlayId>[] = [
   {
     id: 'inside-ball', name: 'Inside ball', short: 'Inside ball', style: 'grind', family: 'direct', from: ['ptb'],
     when: { zones: ['attackingHalf', 'redZone'], tackles: [1, 4] },
-    roles: [{ who: 5, job: 'caller', iq: 55 }, { who: 7, job: 'receiver', iq: 50 }],
+    roles: [{ who: 5, job: 'caller', iq: 49 }, { who: 7, job: 'receiver', iq: 44 }],
     script: [{ to: 5, latM: 5 }, { to: 7, latM: -3 }],
     decoys: [],
     holds: 5,

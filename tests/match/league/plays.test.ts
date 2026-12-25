@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 describe('the catalogue (plan §2.1)', () => {
-  it('has ten plays, two or three a style, every family, needs 48–70, flat one-off prices', () => {
+  it('has ten plays, two or three a style, every family, needs 42–70, flat one-off prices', () => {
     expect(PLAY_LIST).toHaveLength(10);
     expect(new Set(PLAY_IDS).size).toBe(10);
     for (const style of ['grind', 'expansive', 'kick-chase', 'all-out'] as const) {
@@ -40,7 +40,7 @@ describe('the catalogue (plan §2.1)', () => {
     expect(playsOfFamily('razzle').map((p) => p.id)).toEqual(['tap-rambo', 'long-ball']);
     for (const p of PLAY_LIST) {
       for (const r of p.roles) {
-        expect(r.iq, `${p.id} ${r.job}`).toBeGreaterThanOrEqual(48);
+        expect(r.iq, `${p.id} ${r.job}`).toBeGreaterThanOrEqual(42);
         expect(r.iq, `${p.id} ${r.job}`).toBeLessThanOrEqual(70);
       }
       expect(p.price).toBeGreaterThan(0);
@@ -90,10 +90,13 @@ describe('playOdds (plan §3.1)', () => {
   });
   it('the intercept band grows with the shortfall from the play’s own base, capped', () => {
     expect(playOdds(block, 0, 'balanced', 'rush').intercept).toBeCloseTo(PLAYS.interceptBase);
-    expect(playOdds(block, 20, 'balanced', 'rush').intercept).toBeCloseTo(PLAYS.interceptBase + 20 * PLAYS.interceptPerPoint);
+    expect(playOdds(block, 10, 'balanced', 'rush').intercept).toBeCloseTo(PLAYS.interceptBase + 10 * PLAYS.interceptPerPoint);
     expect(playOdds(PLAYS_BY_ID['tap-rambo'], 0, 'balanced', 'rush').intercept).toBeCloseTo(0.08);
     expect(playOdds(PLAYS_BY_ID['long-ball'], 0, 'balanced', 'rush').intercept).toBeCloseTo(0.1);
     expect(playOdds(block, 500, 'balanced', 'rush').intercept).toBe(PLAYS.interceptCap);
+  });
+  it('a kick play’s botches go straight to a defender at their own flat share', () => {
+    for (const short of [0, 30]) expect(playOdds(PLAYS_BY_ID['chip-chase'], short, 'balanced', 'rush').intercept).toBe(PLAYS.kickMishit);
   });
   it('one roll decides: under fail × intercept an intercept, under fail a breakdown, else it comes off', () => {
     const odds = { fail: 0.4, intercept: 0.25 };
@@ -194,8 +197,8 @@ describe('pickAutoPlay: the half’s own call (plan §3.1)', () => {
 
 describe('playFit: the fit line', () => {
   it('names each man against his need, sums the shortfall, and names the worst', () => {
-    const fit = playFit(PLAYS_BY_ID['block-play'], nine(60, { 5: 48, 7: 49 }));
-    expect(fit.roles.map((r) => [r.slot, r.iq, r.need, r.short])).toEqual([[5, 48, 58, 10], [7, 49, 50, 1], [8, 60, 52, 0]]);
+    const fit = playFit(PLAYS_BY_ID['block-play'], nine(60, { 5: 40, 7: 41 }));
+    expect(fit.roles.map((r) => [r.slot, r.iq, r.need, r.short])).toEqual([[5, 40, 50, 10], [7, 41, 42, 1], [8, 60, 44, 0]]);
     expect(fit.shortfall).toBe(11);
     expect(fit.worst.name).toBe('Man 5');
     const met = playFit(PLAYS_BY_ID['block-play'], nine(70));

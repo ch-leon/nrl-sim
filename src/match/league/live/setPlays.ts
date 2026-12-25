@@ -1051,7 +1051,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   }
 
   /** The play breaks down on `h`, its caller (plan §3.3): said, counted, and he tucks it and takes the tackle — the wasted tackle. */
-  protected breakDown(h: Player): void {
+  protected breakDown(h: Player, kickedTo?: Player): void {
     const s = this.scripted!;
     const toward = this.playTarget(s);
     this.recordCutOutStop(h, 'breakdown');
@@ -1059,9 +1059,11 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     const title = playTitle(livePlay(s.id));
     this.settleSpecial(s, false, 'breakdown');
     if (s.by === 'star') this.emit('signature-breakdown', `${h.name} tucks it up as ${title} breaks down`, h);
+    else if (kickedTo) this.emit('play-breaks-down', `${h.name} kicks it straight to ${kickedTo.name} — ${title} breaks down`, h);
     else this.emit('play-breaks-down', `${h.name} can't find ${toward ? toward.name : 'his man'} — ${title} breaks down`, h);
     this.events[this.events.length - 1]!.detail = s.id;
-    this.tucked = this.indexOf(h);
+    if (kickedTo) this.events[this.events.length - 1]!.toSlot = kickedTo.slot;
+    if (!kickedTo) this.tucked = this.indexOf(h);
   }
 
   /** The step bonus the play's last man carries (a short-side raid, the Rambo), until his first contact; 0 otherwise. */

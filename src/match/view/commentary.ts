@@ -244,6 +244,8 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'coach-call:play': ['{team} coach calls {play}.', 'From the {team} box: {play}.', 'A play from the box: {play}.'],
   'set-play': ['{player} calls {play}.', '{team} go to {play}.', 'Here comes {play}.'],
   'play-breaks-down': ['It breaks down: {player} tucks it.', 'Nobody there: {play} breaks down.', '{play} goes wrong for {team}.'],
+  // A botched kick play (#1818): he kicks it, straight to one of theirs.
+  'play-breaks-down:kick': ['{player} kicks it straight to them.', 'Straight to them! {play} goes wrong.', '{play} finds the wrong man.'],
   // Specials (specials.md): the coach sends for his man's own move, and it pays off. Posts charge by default; Flat chat its own.
   'coach-call:special': [
     `{team} coach wants the ${POSTS_CHARGE_PLAY.name}.`,
@@ -477,6 +479,8 @@ export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record
       return d === 'half' ? 'line-break:half' : 'line-break';
     case 'dummy-pass':
       return d === 'bite' || d === 'square' ? `dummy-pass:${d}` : 'dummy-pass';
+    case 'play-breaks-down':
+      return e.toSlot !== undefined ? 'play-breaks-down:kick' : 'play-breaks-down';
     case 'lapse':
       return d === 'caught' ? 'lapse:caught' : 'lapse';
     case 'break-tackle':
