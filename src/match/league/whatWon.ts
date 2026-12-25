@@ -19,7 +19,7 @@ import type { Side, SimEvent } from '../core/snapshot';
 import { PLAYS_BY_ID, type PlayId } from '../../data/plays';
 import type { PlayCredit, SpecialRecord, TeamSheet, TraitCredit, WhatWon } from '../../sim/events';
 import { matchSideActors } from '../../sim/matchActors';
-import { playOfDetail } from './plays';
+import { playOfDetail, sheetPlays } from './plays';
 
 /** Sim event kinds whose trait label is not a win for the player the event names. */
 const NOT_A_WIN: ReadonlySet<string> = new Set(['tackle', 'penalty', 'gamble']);
@@ -43,7 +43,7 @@ export class WhatWonTally {
 
   constructor(sheets?: Readonly<Record<Side, TeamSheet>>) {
     this.actors = { home: matchSideActors(sheets?.home), away: matchSideActors(sheets?.away) };
-    this.brought = { home: sheets?.home.plays ?? [], away: sheets?.away.plays ?? [] };
+    this.brought = { home: sheetPlays(sheets?.home.plays), away: sheetPlays(sheets?.away.plays) };
   }
 
   note(e: SimEvent): void {
