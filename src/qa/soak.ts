@@ -615,8 +615,8 @@ function trySign(p: Player): number | null {
 /** The attack coach whose plays suit the club's style, then his plays as the money allows, all taken in (#1821). */
 function managePlays(): void {
   const s = getState();
-  // It never changes from Balanced, whose plays are the direct ones.
-  const family = 'direct';
+  // It never changes from Balanced, whose plays are the width ones (STYLE_FAMILY).
+  const family = 'width';
   if (!attackCoach(s)) {
     if (s.money - STAFF_APPOINTMENT_PRICES[family] < MANAGED.STAFF_RESERVE) return;
     hireAttackCoach(family);
