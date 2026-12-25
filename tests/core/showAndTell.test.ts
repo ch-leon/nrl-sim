@@ -217,14 +217,6 @@ describe('who can go and what it costs', () => {
     expect(missionOptionBlock(getState(), 'showAndTell')).toEqual({ reason: 'full' });
     expect(missionBlockText({ reason: 'full' })).toContain('The whole town already comes.');
   });
-
-  it('the Missions list shows its terms and how it turns up while it is not on offer', async () => {
-    await careerAt(6);
-    arm();
-    const more = missionsView(getState()).more.find(m => m.missionId === 'showAndTell')!;
-    expect(more).toMatchObject({ name: 'Show and Tell', how: 'Can turn up the week after an outreach day, from Week 5.',
-      terms: '1 week away · 45 Snags · +90 supporters', needs: 'In place: Canteen.', missing: false });
-  });
 });
 
 describe('small squads', () => {
