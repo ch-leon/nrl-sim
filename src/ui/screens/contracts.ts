@@ -126,7 +126,7 @@ export function contractsSummary(players: readonly Pick<Player, 'contractWeeks' 
     if (next && season >= next.startSeason && season <= next.endSeason) return total + next.salary;
     return total;
   }, 0);
-  return `${players.length} players · ${soon} end within ${EXPIRY_WINDOW_WEEKS} wks · cap ${fmtMoney(cap)} this season`;
+  return `${players.length} ${players.length === 1 ? 'player' : 'players'} · ${soon} end within ${EXPIRY_WINDOW_WEEKS} wks · cap ${fmtMoney(cap)} this season`;
 }
 
 /** The season the club is signing for: the coming one while the coach chooses it, else the season after this. */
@@ -380,6 +380,18 @@ function ensureContractsStyles(): void {
   document.head.appendChild(style);
 }
 
+const STACKED_ROWS = `  .nrl-contracts-table :is(colgroup, thead th:last-child) { display: none; }
+  .nrl-contracts-table :is(thead, tbody) { display: block; }
+  .nrl-contracts-table thead { position: sticky; top: 0; z-index: 1; }
+  .nrl-contracts-table tr { display: grid; grid-template-columns: minmax(0, 1fr) 4rem 5rem; align-items: center; }
+  .nrl-contracts-table th { position: static; }
+  .nrl-contracts-table td { height: auto; padding-block: 4px; }
+  .nrl-contracts-table td.nrl-contract-info { max-width: none; width: auto; }
+  .nrl-contracts-table td:last-child { grid-column: 1 / -1; border-top: 0; }
+  .nrl-contracts-table .nrl-contract-gone .nrl-contract-info { grid-column: 1 / -1; }
+  .nrl-contract-actions .nrl-btn { flex: 1 1 0; min-height: 44px; padding: 0 4px; white-space: normal; }
+`;
+
 export const CONTRACTS_CSS = `
 .nrl-contracts-table th { font-size: 0.6875rem; padding: 2px 6px; }
 .nrl-contracts-table td { border-top-color: var(--nrl-button); }
@@ -419,22 +431,15 @@ export const CONTRACTS_CSS = `
   .nrl-contract-sub { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
   .nrl-contract-sub > .nrl-contract-pos { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nrl-contract-sub > .nrl-stars { flex: 0 0 auto; }
+  .nrl-contracts-table .nrl-contract-name { white-space: normal; line-height: 1.15; }
 }
 @media (max-height: 340px) {
   .nrl-contracts .nrl-screen-head { margin-bottom: 0; }
   .nrl-contracts-table th { padding-block: 0; line-height: 1.05; }
 }
-/* On upright sheets, keep the player's details above a full-width row of actions. */
+/* On upright sheets, and at 568px and 667px at Larger, where names were cut: the player's details above a full-width row of actions. */
 @media (max-width: 560px) {
-  .nrl-contracts-table :is(colgroup, thead th:last-child) { display: none; }
-  .nrl-contracts-table :is(thead, tbody) { display: block; }
-  .nrl-contracts-table thead { position: sticky; top: 0; z-index: 1; }
-  .nrl-contracts-table tr { display: grid; grid-template-columns: minmax(0, 1fr) 4rem 5rem; align-items: center; }
-  .nrl-contracts-table th { position: static; }
-  .nrl-contracts-table td { height: auto; padding-block: 4px; }
-  .nrl-contracts-table td.nrl-contract-info { max-width: none; width: auto; }
-  .nrl-contracts-table td:last-child { grid-column: 1 / -1; border-top: 0; }
-  .nrl-contracts-table .nrl-contract-gone .nrl-contract-info { grid-column: 1 / -1; }
-  .nrl-contract-actions .nrl-btn { flex: 1 1 0; min-height: 44px; padding: 0 4px; white-space: normal; }
-}
+${STACKED_ROWS}}
+@container (max-width: 27rem) {
+${STACKED_ROWS}}
 `;

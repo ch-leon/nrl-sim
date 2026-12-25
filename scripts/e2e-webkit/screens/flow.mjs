@@ -413,6 +413,9 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     const moved = after.findIndex((r, i) => Math.abs(r.top - before[i].top) > 1);
     if (moved >= 0) out.push(`row ${moved + 1} moved from ${before[moved].top} to ${after[moved].top}`);
     // The same spot again (a double tap): nobody else is renewed.
+    // The note that he signed can lie over it at Larger text; close it, so this tap lands on the row.
+    await page.locator('.nrl-toast').first().waitFor({ timeout: 2000 }).catch(() => {});
+    await clearToasts();
     const sameRow = await renew.evaluate((button, { x, y }) => !!button.closest('tr').contains(document.elementFromPoint(x, y)), point);
     if (!sameRow) out.push('the same spot no longer hits the renewed row');
     await page.touchscreen.tap(point.x, point.y);

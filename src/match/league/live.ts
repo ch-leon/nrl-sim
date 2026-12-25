@@ -63,12 +63,15 @@ export class LiveSim extends LivePositioning implements MatchSim {
   private phaseSeen: Phase | null = null;
   private phaseSince = 0;
   /** Retain the real call for the referee picture, including on a seek into the signal. */
-  private sixAgainTick: number | undefined;
-  private groundPickup?: GroundPickupSnap;
-  private touchJudges?: ReturnType<typeof startingTouchJudges>;
+  private sixAgainTick: number | undefined = undefined;
+  private groundPickup: GroundPickupSnap | undefined = undefined;
+  /** Players' looks stay as set at the kick-off: no snapshot of this match is drawn. */
+  private readonly unseen: boolean;
+  private touchJudges: ReturnType<typeof startingTouchJudges> | undefined = undefined;
 
   constructor(home: TeamSheet, away: TeamSheet, seed: number, opts: LiveOptions = {}) {
     super(home, away, seed, opts);
+    this.unseen = opts.unseen === true;
     if (opts.touchJudges) this.touchJudges = startingTouchJudges();
   }
 
@@ -208,7 +211,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
     }
     this.resolvePairings();
     if (this.touchJudges) this.moveTouchJudges(this.touchJudges);
-    this.moveLooks();
+    if (!this.unseen) this.moveLooks();
   }
 
   /** Each man's eased look, for the picture only. The defence keeps its eyes on a ball in hand or at the ruck. */

@@ -30,6 +30,7 @@ import { CONVENTIONAL_FINALS_SIZE, PLAYER_ID } from '../../systems/fixtures';
 import { seasonFormGuide, matchStage, nextFixture, nextMatchPreview, type ClubResult, type FormResult, type PreviewSide } from '../../systems/league';
 import { SEASON_ROUNDS } from '../../config';
 import { openRivalSquad } from './rivalSquad';
+import { PLAYS_BY_ID } from '../../data/plays';
 import { kickoffRoster, playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
 import { hasStaff } from '../../systems/staff';
 import { styleLine, whenBehindLine } from '../tacticsBlurbs';
@@ -601,7 +602,7 @@ function buildLadder(state: GameState): LeagueColumn {
   const head = el('tr', {},
     el('th', { attrs: { 'aria-label': 'Position' } }),
     el('th', { class: 'nrl-ladder-club-head', text: 'Club' }),
-    ...['P', 'W', ...(draws ? ['D'] : []), 'L', '+/−', 'Pts'].map((h) => el('th', { class: 'nrl-num', text: h })),
+    ...['P', 'W', ...(draws ? ['D'] : []), 'L', '+/−', 'Pts'].map((h) => el('th', { class: `nrl-num${h === '+/−' ? ' nrl-ladder-diff-head' : ''}`, text: h })),
     el('th', { class: 'nrl-ladder-form', text: 'Form' }),
   );
   table.append(el('thead', {}, head));
@@ -831,8 +832,10 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
     const ours = kickoffRoster(state);
     const context = playerRivalContext(state, ours);
     const style = rivalStyle(oppClub, context);
-    const theirs = rivalSheet(oppClub, context).roster ?? [];
+    const sheet = rivalSheet(oppClub, context);
+    const theirs = sheet.roster ?? [];
     line('They play', `${styleLine(style)} · ${fitRead(theirs, style.attack).stars} / ${fitRead(theirs, style.defence).stars}`);
+    if (sheet.plays?.length) line('Plays', sheet.plays.map(id => PLAYS_BY_ID[id].short).join(' · '));
     line('Matchup', matchupRead(ours, theirs, validTactics(state.lineup.tactics), style));
     line('Counters', counterRead(ours, style.defence));
     // The Analyst (N14): what they step to when they go more open. Everyone else just sees how they play.
@@ -846,7 +849,8 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   }
   const old = formerPlayers(state).filter(f => f.club?.id === p.opponent.id);
   if (old.length) line('Old faces', `${old.slice(0, 3).map(f => `${f.player.name} (left Season ${f.left.end.season})`).join(' · ')}${old.length > 3 ? ` · and ${old.length - 3} more` : ''}`);
-  line('Head to head', fmtHeadToHead(p.headToHead));
+  // Nothing to say before they have met, and the card is full at Larger text (#1821).
+  if (p.headToHead.length) line('Head to head', fmtHeadToHead(p.headToHead));
   if (p.weather) line('Conditions', fmtWeather(p.weather));
   card.append(lines);
   const fatigue = fatigueBonusMatchNote(previewWeeklyFatigue(state, undefined, weekHeld()), state.squad);
@@ -1108,6 +1112,21 @@ button.nrl-fixture-row:focus-visible { outline: 2px solid var(--nrl-accent); out
    size) gives its room to the names, and the preview has both sides' form. */
 @container league (max-width: 600px) {
   .nrl-ladder-col-form, .nrl-ladder-table .nrl-ladder-form { display: none; }
+}
+/* The line over a match says its week, so on a narrow sheet the row's own W14 gives its room to the opponent. */
+@container league (max-width: 33rem) {
+  .nrl-calendar-fixture .nrl-fixture-rd { display: none; }
+  .nrl-calendar-fixture .nrl-fixture-row { gap: 6px; padding: 0 8px; }
+}
+/* 568px and 667px at Larger: the points difference goes too, or a club was "★…". */
+@container league (max-width: 26rem) {
+  .nrl-ladder-col-diff, .nrl-ladder-table .nrl-ladder-diff, .nrl-ladder-table .nrl-ladder-diff-head { display: none; }
+  .nrl-ladder-table .nrl-ladder-col-n { width: 24px; }
+  /* The title beside what the top four do, and an opponent beside his result, were cut to a few letters. */
+  .nrl-league .nrl-ladder-top { flex-wrap: wrap; gap: 0 10px; }
+  .nrl-calendar-fixture .nrl-fixture-row { height: auto; flex-wrap: wrap; justify-content: flex-end; gap: 0 6px; padding-block: 3px; }
+  .nrl-calendar-fixture .nrl-fixture-opp { flex: 1 0 100%; }
+  .nrl-league-calendar-fixtures .nrl-fixture-res { max-width: 80%; }
 }
 
 /* The next-match preview: a dialog over the League sheet. */

@@ -18,7 +18,9 @@ import { finalsSeeds, initLeague, isFinalsRound } from '../systems/fixtures';
 import { registerGameSystems } from '../systems/registerGameSystems';
 import { isFacilityOpen } from '../systems/unlocks';
 import { isTrainingFocus, setSpendMode, setTrainingFocus, weakestStat } from '../systems/training';
-import { hasStaff, hireStaff, type HireRole } from '../systems/staff';
+import { attackCoach, hasStaff, hireAttackCoach, hireStaff, type HireRole } from '../systems/staff';
+import { buyPlay, ownsPlay, takePlay } from '../systems/playbook';
+import { playsOfFamily } from '../data/plays';
 import { STAFF_APPOINTMENT_PRICES } from '../data/financeRules';
 import { classifyReason, homeGate, weeklyIncome, weeklyOverhead, weeklyUpkeep, weeklyWages } from '../systems/economy';
 import { signPlayer, signingFee } from '../systems/freeagency';
@@ -94,6 +96,8 @@ export interface SoakOptions {
    * uses. No Worker in Node: the round plays in place, about 2 s a week.
    */
   liveRivals?: boolean;
+  /** The managed club hires the attack coach of its style, buys his plays and takes them in (#1821). */
+  setPlays?: boolean;
 }
 
 /**
@@ -609,6 +613,21 @@ function trySign(p: Player): number | null {
   return r.ok ? before - getState().money : null;
 }
 
+/** The attack coach whose plays suit the club's style, then his plays as the money allows, all taken in (#1821). */
+function managePlays(): void {
+  const s = getState();
+  // It never changes from Balanced, whose plays are the width ones (STYLE_FAMILY).
+  const family = 'width';
+  if (!attackCoach(s)) {
+    if (s.money - STAFF_APPOINTMENT_PRICES[family] < MANAGED.STAFF_RESERVE) return;
+    hireAttackCoach(family);
+  }
+  for (const p of playsOfFamily(family)) {
+    if (!ownsPlay(getState(), p.id) && getState().money - p.price >= MANAGED.BUILD_RESERVE) buyPlay(p.id);
+    if (ownsPlay(getState(), p.id) && !getState().lineup.plays.includes(p.id)) takePlay(p.id);
+  }
+}
+
 /**
  * A plain, sensible manager: takes the first budget-safe card choice; builds a Training
  * Paddock then a Team Gym once it can keep a reserve; seats a sold-out crowd
@@ -619,7 +638,7 @@ function trySign(p: Player): number | null {
  * above −BURN_ALLOWED. Signing fees are read off the balance, so the tally
  * follows whatever the fee formula is.
  */
-function manage(): Signed {
+function manage(setPlays = false): Signed {
   const out: Signed = { count: 0, fees: 0, overall: 0 };
   const record = (p: Player, fee: number): void => {
     out.count++;
@@ -652,6 +671,7 @@ function manage(): Signed {
     if (st.money - STAFF_APPOINTMENT_PRICES[role] < MANAGED.STAFF_RESERVE) continue;
     hireStaff(role);
   }
+  if (setPlays) managePlays();
   let st = getState();
   while (st.squad.length < MANAGED.SQUAD_FLOOR) {
     const fits = discoveredFreeAgents(st)
@@ -841,7 +861,7 @@ export function runSoak(opts: SoakOptions): SoakResult {
       try {
         observer?.openWeek();
         if (opts.mode === 'managed' || manager) {
-          const w = manager ? manager.weekly() : manage();
+          const w = manager ? manager.weekly() : manage(opts.setPlays);
           signed = { count: signed.count + w.count, fees: signed.fees + w.fees, overall: signed.overall + w.overall };
         }
         manager?.prepareMatch();

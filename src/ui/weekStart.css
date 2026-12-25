@@ -56,13 +56,20 @@ button.nrl-resource-slot:focus-visible { outline: 2px solid var(--nrl-accent); o
 @media (max-width: 700px) {
   .nrl-resource-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-/* Larger text: the same on any phone, and the slots close up, so a red "1 TO ANSWER" beside it
-   does not push the last one onto a second line. */
+/* The same on any phone on its side: with a six-figure bank and a red "1 TO ANSWER" beside it,
+   the words push Snags onto a second line. At Larger text the slots close up too. */
 @media (max-height: 480px) {
-  [data-text-size] .nrl-resource-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nrl-resource-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-width: 740px) and (max-height: 480px) {
   [data-text-size="larger"] .nrl-resource-slot { padding: 0 .4em; gap: .25em; }
+  /* Four resources and "TO ANSWER" don't fit the line together; the red pill says enough, and its spoken name is whole. */
+  [data-text-size="larger"] .nrl-inbox-words { display: none; }
+}
+/* The smallest phones: still bigger than Normal's, but small enough for a six-figure bank on the one line. */
+@media (max-width: 600px) and (max-height: 480px) {
+  [data-text-size="larger"] .nrl-resource-slot { padding: 0 .35em; gap: .2em; font-size: .6875rem; }
+  [data-text-size="larger"] .nrl-resource-slot .nrl-loop-icon { font-size: .75rem; }
 }
 @media (max-width: 410px) {
   .nrl-resource-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -175,3 +182,24 @@ button.nrl-resource-slot:focus-visible { outline: 2px solid var(--nrl-accent); o
   text-align: left;
   cursor: pointer;
 }
+
+/* Mick's next step: his face and line, then what the tap does. The whole row is the button. */
+.nrl-week-tip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 0 0;
+  border: 0;
+  border-top: 1px solid var(--nrl-line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nrl-week-tip > .nrl-coach-line { flex: 1 1 210px; }
+.nrl-week-tip-go { margin-left: auto; color: var(--nrl-fit-ok); font-weight: 700; white-space: nowrap; }

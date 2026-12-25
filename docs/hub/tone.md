@@ -32,7 +32,7 @@ Use the existing line's job (warn, advise, offer a choice). Change the voice, no
 | Event comment | "A billboard pays once; weigh it against what the club stands for." | "Five grand for a billboard on the hill. Easy money. Just don't be surprised when the fans have opinions." |
 | Event, Coastal camp | "A beach resort offers the squad a cut-price training camp for $10,000." | "A beach place wants ten grand to take the boys away for a camp. Call it training if it makes the board happier." |
 | Event, Night out | Already close: "{player} wants a night out before the game. The group chat is already picking a karaoke bar." | Keep this shape. A beer or a pub is fine; don't add a bet or a pokie stop the player can fund. |
-| Expansion intro | "There is $X in the bank. Keep enough aside for the weekly bills." | "There's $X in the tin. Cover the weekly bills before anyone starts talking about a Friday shout." |
+| Expansion intro | "There is $X in the bank. Keep enough aside for the weekly bills." | "There's $X in the tin. Spend it on players and a paddock before anyone starts talking about a Friday shout." |
 | Coach says | "Get a Training Paddock down." | "Get a paddock down, coach. The boys can't train on a promise." |
 | Tutorial end | "That is the weekly job done. The Guide in Office covers the rest." | "That's the weekly job done. The Guide in Office has the rest when you want it." |
 | Title invitation | "The Championship would like you to join us next season" | "Championship footy wants you next year. Have a look before you knock it back." |

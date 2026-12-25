@@ -110,14 +110,15 @@ describe('career rival scrum plays (#327)', () => {
       const side = mySide(match) === 'home' ? 'away' : 'home';
       const theirs = match[side];
       expect(theirs.scrumPlays).toEqual(['tap-rambo', 'long-ball']);
-      expect(theirs.plays).toBeUndefined();
+      // His plays off a play-the-ball come with the difficulty (#1821); the scrum ones he always has.
+      expect(theirs.plays?.length ?? 0).toBeLessThanOrEqual({ easy: 0, normal: 1, hard: 3 }[difficulty]);
       expect(getState().playbook.owned).toEqual([]);
       expect(mine(match).plays).toBeUndefined();
       expect(mine(match).scrumPlays).toBeUndefined();
 
       const { events, result } = watch(match);
       const retained = new Set(events.filter(e => e.kind === 'scrum-win' && e.side === side && e.detail === 'retained').map(e => e.tick));
-      const moves = events.filter(e => e.kind === 'set-play' && e.side === side);
+      const moves = events.filter(e => e.kind === 'set-play' && e.side === side && !theirs.plays?.some(id => e.detail === id));
       for (const e of moves) {
         expect(retained.has(e.tick)).toBe(true);
         expect(theirs.scrumPlays).toContain(e.detail);
@@ -155,9 +156,9 @@ describe('hire the direct coach, buy the block play, take it in: the half calls 
     for (const l of calledLines) expect(l).toContain('the block play');
     // The rival's rehearsed scrum moves stay separate from its open-play sheet.
     const theirs = m.home.clubId === PLAYER_ID ? m.away : m.home;
-    expect(theirs).not.toHaveProperty('plays');
+    expect(theirs.plays).toHaveLength(1);
     const rivalMoves = events.filter(e => e.kind === 'set-play' && e.side !== side);
-    for (const e of rivalMoves) expect(theirs.scrumPlays).toContain(e.detail);
+    for (const e of rivalMoves) expect([...theirs.scrumPlays!, ...theirs.plays!]).toContain(e.detail);
     // The match on screen is the result, as with every live match.
     expect(result).toEqual(runMatch(m.home, m.away, { seed: m.live.seed, ...asPlayed(m.live) }));
   }, 60_000);

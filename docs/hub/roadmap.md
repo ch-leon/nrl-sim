@@ -175,8 +175,8 @@ live gameplay change; work still open below has not shipped.
     plays are unchanged; the save stayed at version 22.
   - Phase 2, the club screens: attack coaches, the Office Playbook and a Plays picker
     on Lineup, merged in [PR #516](https://github.com/ch-leon/nrl-sim/pull/516) on
-    7 Nov. A side runs plays only if it took some in, and rivals take none yet. This
-    took the save to version 23.
+    7 Nov. A side runs plays only if it took some in, and since #1821 so do
+    career rivals on Normal and Hard. This took the save to version 23.
   - The issue stays open for the live tray and pop-ups, rival plays and the balance
     pass.
 - **Strategy counters** ([tracker #470](https://github.com/ch-leon/nrl-sim/issues/470), closed):
@@ -227,12 +227,14 @@ live gameplay change; work still open below has not shipped.
 
 ## Later
 
+**Rugby union, Aussie rules and gridiron (parked until rugby league has launched).** Leon chose the formats on 25 December 2026 and asked for a plan only. Each will be a fork, as decided on 16 December. The plan proposes that order, and building each match in a lab before its club. [Plan](../plans/2026-12-three-sport-forks.md) · [Union](../specs/union-live-match.md) · [Aussie rules](../specs/aussie-rules-live-match.md) · [Gridiron](../specs/gridiron-live-match.md) · [#1903](https://github.com/ch-leon/nrl-sim/issues/1903)
+
 Open backlog checked on 7 Nov 2026; these are not newly scheduled:
 
 - Similar kits are hard to tell apart ([issue #340](https://github.com/ch-leon/nrl-sim/issues/340))
 - iOS and Android apps ([issue #335](https://github.com/ch-leon/nrl-sim/issues/335))
 - Judiciary and a club lawyer ([issue #328](https://github.com/ch-leon/nrl-sim/issues/328))
-- Set plays, what is left: plays that finish and are worth buying, and rivals running them, in nine steps, the first eight done: counting how each play ends (#1813), wide plays that finish (#1814), the half picking the play that suits (#1815), a kick-pass that isn't the obvious best buy (#1816), stronger direct plays, with a smaller lift for the razzle ones (#1817), low footy IQ that costs you (#1818), telling the coach how each one ended (#1819), and naming them in What won it (#1820) ([spec](../specs/326-set-plays-that-work.md); [plan](../plans/2026-12-set-plays.md); [issue #326](https://github.com/ch-leon/nrl-sim/issues/326); phases 1 to 3 merged)
+- Set plays, what is left: plays that finish and are worth buying, and rivals running them, in nine steps, all built: counting how each play ends (#1813), wide plays that finish (#1814), the half picking the play that suits (#1815), a kick-pass that isn't the obvious best buy (#1816), stronger direct plays, with a smaller lift for the razzle ones (#1817), low footy IQ that costs you (#1818), telling the coach how each one ended (#1819), naming them in What won it (#1820), and rivals bringing their own (#1821). Card Week and Roguelite rivals bring none, by the maintainer's choice ([spec](../specs/326-set-plays-that-work.md); [plan](../plans/2026-12-set-plays.md); [issue #326](https://github.com/ch-leon/nrl-sim/issues/326); phases 1 to 3 merged)
 - League progression and seasonal competition choice ([issue #323](https://github.com/ch-leon/nrl-sim/issues/323); expanded approved design in Now)
 - Expansive still under par ([issue #322](https://github.com/ch-leon/nrl-sim/issues/322); in Now)
 - App store builds with Capacitor ([issue #89](https://github.com/ch-leon/nrl-sim/issues/89))

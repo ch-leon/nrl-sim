@@ -29,13 +29,17 @@
 .nrl-run-leg { min-width: 0; border-radius: 14px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line); padding: 10px 6px; }
 .nrl-run-leg[data-now] { box-shadow: inset 0 0 0 2px var(--nrl-accent); }
 .nrl-run-leg h3 { margin: 0 0 10px; text-align: center; font: 600 0.9375rem/1.2 var(--nrl-f-label); letter-spacing: 0.04em; text-transform: uppercase; }
-.nrl-run-leg ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.nrl-run-leg li { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 0.75rem; line-height: 1.2; color: var(--nrl-text-2); }
+/* One club a row: three side by side left no room for a long town (Shellharbour), which ran over the next club. */
+.nrl-run-leg ol { list-style: none; margin: 0; padding: 0 4px; display: grid; gap: 8px; }
+.nrl-run-leg li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; font-size: 0.75rem; line-height: 1.2; color: var(--nrl-text-2); }
+.nrl-run-leg li > .nrl-run-badge { grid-row: span 2; }
+.nrl-run-leg li > :nth-child(2):not(:has(+ b)) { grid-row: span 2; }
+.nrl-run-leg li > span:empty { display: none; }
 .nrl-run-badge {
-  width: 46px; height: 46px; box-sizing: border-box; border-radius: 50%; border: 3px solid; display: flex; align-items: center; justify-content: center;
-  font: 700 0.875rem/1 var(--nrl-f-label);
+  width: 34px; height: 34px; box-sizing: border-box; border-radius: 50%; border: 2px solid; display: flex; align-items: center; justify-content: center;
+  font: 700 0.75rem/1 var(--nrl-f-label);
 }
-.nrl-run li[data-now] .nrl-run-badge { outline: 3px solid var(--nrl-accent); outline-offset: 2px; }
+.nrl-run li[data-now] .nrl-run-badge { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
 .nrl-run li[data-now] { color: var(--nrl-text); }
 .nrl-run li[data-done] .nrl-run-badge { opacity: 0.55; }
 .nrl-run li b[data-kind='win'] { color: var(--nrl-pos); }
@@ -65,7 +69,7 @@
 .nrl-run-over { margin: auto 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .nrl-run-panel { border-radius: 14px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line); padding: 14px; display: flex; flex-direction: column; gap: 6px; font-size: 0.9375rem; line-height: 1.4; }
 .nrl-run-panel h3 { margin: 0; font: 600 0.875rem/1.2 var(--nrl-f-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-text-2); }
-.nrl-run :is(.nrl-run-stop, .nrl-run-target):focus-visible { outline: 3px solid var(--nrl-accent); outline-offset: 2px; }
+.nrl-run :is(.nrl-run-stop, .nrl-run-target):focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
 
 /* The run's titles sit where the TEST CAREER tag does, and this sheet only exists in a test career. */
 .nrl-run-on .nrl-dev-marker { display: none; }

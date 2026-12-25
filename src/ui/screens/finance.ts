@@ -709,7 +709,6 @@ export const FINANCE_CSS = `
 .nrl-finance-making .nrl-finance-big { font-size: 1.375rem; color: var(--nrl-pos); }
 .nrl-finance-losing .nrl-finance-big { font-size: 1.375rem; color: var(--nrl-neg); }
 .nrl-finance-note { font-size: 0.75rem; color: var(--nrl-text-2); }
-.nrl-finance-warn .nrl-finance-note { color: var(--nrl-neg); }
 .nrl-finance-upgrade { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
 .nrl-finance-upgrade .nrl-btn { min-height: 44px; padding: 0 10px; }
 .nrl-finance-stand { color: var(--nrl-accent); }
@@ -810,9 +809,9 @@ button.nrl-finance-contracts.nrl-finance-contracts-due { box-shadow: inset 0 0 0
   .nrl-contracts-table tr:not(.nrl-contract-gone) > :is(th, td):nth-child(2) { display: none; }
   .nrl-contract-pos { display: block; }
 }
-/* Narrowest (568px at Larger): each action's label over its amount ("RENEW" over "$1,466",
+/* Narrowest (568px at Larger, and a notched phone up to 912px at Larger, where names were cut to a few letters): each action's label over its amount ("RENEW" over "$1,466",
    "REALLY" over "SELL?"), two short lines inside the 44px button, so the three fit the sheet. */
-@container (max-width: 27rem) {
+@container (max-width: 30rem) {
   .nrl-contract-actions { gap: 3px; }
   /* As wide as its longest word, and never less: sharing the squeeze by length cut RENEW, the one-word label. */
   .nrl-contract-actions .nrl-btn { flex: 0 0 auto; width: min-content; padding: 0 5px; white-space: normal; line-height: 1.05; }

@@ -246,7 +246,7 @@ describe('the league-wins quest in the League loop', () => {
     const offNotices = bus.on('ui:notify', n => { if (n.text.includes('Dummy-Half Pizza')) notices.push(n.text); });
     playSlot();
     expect(sponsorQuestDone(getState(), 'winDerby')).toBe(true);
-    expect(notices).toEqual(['Dummy-Half Pizza will take a sit-down now, coach. Club ▸ Sponsors, and bring a tray of snags.']);
+    expect(notices).toEqual(["Dummy-Half Pizza wants a sit-down, coach. Put up a Sponsor Board first, so there's somewhere to hang the sign."]);
     playSlot();
     expect(notices).toHaveLength(1);
     offNotices();

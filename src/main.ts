@@ -453,7 +453,7 @@ async function boot(): Promise<void> {
   // #368: the weekly summary, from the club as it stands now; its Play Week is the dock's.
   const weekSummary = initWeekSummary({
     onAdvance: () => advanceFromClub(advanceOneWeek, onChooseLeague), runwayWeeks, onPick: () => { openCardPick(); },
-    onClubWeek: createWeekStart(hud.resources, hud.finishPayout, hold => holdClubNotices('receipt', hold)),
+    onClubWeek: createWeekStart(hud.resources, hud.finishPayout, hold => holdClubNotices('receipt', hold), screen => { nav.open(screen); }),
     onClubWeekDeferred: hud.syncDeferredPayout,
     holdClubNotices: hold => holdClubNotices('settlement', hold),
   });
@@ -470,6 +470,8 @@ async function boot(): Promise<void> {
     // open), so clear any screen/dialog before the match takes over the view.
     closeScreen();
     closeModal();
+    // Continue into a saved match gets here before Phaser has added its scenes: nothing is setting up then.
+    if ((g.scene.getScene('Match') as MatchScene | null)?.settingUp(fixture)) return;
     g.scene.stop('IndividualChallenge');
     const play = () => {
       g.scene.stop('Grounds');

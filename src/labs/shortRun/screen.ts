@@ -92,6 +92,8 @@ export async function startShortRun(): Promise<void> {
   };
 
   const kickOff = (): void => {
+    // The match takes a moment to come up. A second tap would start its loading over.
+    if (playing) return;
     const match = runKickoff(getState(), run);
     if (typeof match === 'string') { problem = match; render(); return; }
     playing = match;

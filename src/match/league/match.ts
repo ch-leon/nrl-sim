@@ -149,6 +149,7 @@ export class MatchRecorder {
 /** Play a match to full time and report it. Same sheets and seed, same result. */
 export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions): MatchRunReply {
   const sim = new LiveSim(home, away, opts.seed, {
+    unseen: true,
     ...(opts.scuffles ? { scuffles:opts.scuffles } : {}),
     ...(opts.length ? { length: opts.length } : {}),
     ...(opts.weather ? { weather: opts.weather } : {}),

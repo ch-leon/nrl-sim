@@ -182,7 +182,7 @@ describe('booking a day', () => {
       .toBe('1,350 supporters. The Hill Has Regulars. The supporters\' club passed the hat: 20 Snags.');
     // The milestone, then the sponsor it opens (#1023).
     expect(toasts).toEqual([{ text: '1,350 supporters. The Hill Has Regulars. The supporters\' club passed the hat: 20 Snags.', kind: 'success' },
-      { text: 'The Wandering Dim Sim will take a sit-down now, coach. Club ▸ Sponsors, and bring a tray of snags.', kind: 'success', from: 'coach' }]);
+      { text: "The Wandering Dim Sim wants a sit-down, coach. Put up a Sponsor Board first, so there's somewhere to hang the sign.", kind: 'success', from: 'coach' }]);
     expect(getState().clubLoop.snags).toBe(20);
     q('[data-outreach-done]')!.click();
     expect(text('[data-supporters-reached]')).toBe('Reached: The Hill Has Regulars.');

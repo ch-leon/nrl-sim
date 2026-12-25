@@ -462,7 +462,7 @@ describe('boardVerdictReason (#1776)', () => {
     const { board, after, entry } = judge([FINALS, RIVAL, BUILD], 1, { ladderPosition: 9 });
     expect(board.sacked).toBe(true);
     expect(boardVerdictReason(entry)).toBe("The board's patience ran out after you finished 9th, 3 places short of the top 6, ended up below Redcliffe Reapers, and stopped short of 99 facilities.");
-    expect(sackedSummary(after).reason).toBe("The board's patience ran out after you failed to: finish in the top 6 (the grand final or the title counts); finish above redcliffe reapers; have 99 facilities built.");
+    expect(sackedSummary(after).reason).toBe("The board's patience ran out after you failed to: finish in the top 6 (the grand final or the title counts); finish above Redcliffe Reapers; have 99 facilities built.");
     // A goal that was met is in neither.
     const one = judge([FINALS, BUILD], 1);
     expect(boardVerdictReason(one.entry)).not.toContain('top 6');

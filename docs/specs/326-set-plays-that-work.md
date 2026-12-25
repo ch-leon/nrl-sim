@@ -134,7 +134,7 @@ It has to be readable at ×1 and ×2. The feel of the tap and the pay-off belong
 
 Easy rivals carry none, Normal rivals one and Hard rivals up to three, from the family that matches their attack style. The kicking and razzle families only have two plays each. They use the same picking rule and the same IQ odds as the player's side. The pre-match read names what they carry. Matches between two rivals carry no plays, so their results don't move.
 
-**Still open:** whether rivals in Card Week and Roguelite careers get plays. The default is no, until the soak shows the effect.
+**Decided 25 December 2026:** rivals in Card Week and Roguelite careers get none. The maintainer chose normal careers only, with the soak figures below in front of them.
 
 ## What must not change
 
@@ -255,6 +255,25 @@ Each position on both sides about ten points under what the family's plays ask o
 - One row, for the play with the most tries, then the most line breaks. Only the player's side, and only plays it brought: every club runs the ones off a scrum.
 - With the special and the trait that makes three rows, so all three can show. A lent-gear row would have to compete.
 - Nothing new is saved, and the result, the pins and the engine revision stay as they were.
+
+### What shipped in step 9 ([#1821](https://github.com/ch-leon/nrl-sim/issues/1821))
+
+- `withRivalPlays` puts `plays.aiPlays` plays (0 / 1 / 3) on a rival's sheet when he faces the player's club. They follow his attack style, and from Normal up he picks that to beat the defence the coach usually runs. So the plays follow the coach's defence too: direct plays against Slide (the default), kicking plays against Rush and width plays against Compressed. Next match lists them.
+- Card Week and Roguelite rivals bring none, and neither does either side of a match between two rivals.
+- Engine revision 59. Older pinned seasons keep their results with `plays.aiPlays.normal` at 0.
+
+20 managed careers of two seasons for each row, the same seeds with rivals' plays off and on (`npm run soak -- --managed-only`, `--set-plays` for a Balanced club with the width coach and his plays, which suit its style, `--tune plays.aiPlays.normal=0 --tune plays.aiPlays.hard=0` for off):
+
+| Difficulty | The club | Win rate, off | On | Change | Ladder finish, off to on |
+|---|---|---|---|---|---|
+| Normal | no plays | 59.9% | 57.3% | −2.6 ± 2.5 | 5.2 to 5.8 |
+| Normal | plays that suit its style | 62.0% | 62.1% | +0.1 ± 2.2 | 4.8 to 4.3 |
+| Normal | direct plays, which don't | 62.8% | 57.9% | −4.8 ± 2.8 | 4.2 to 5.8 |
+| Hard | no plays | 51.5% | 49.9% | −1.6 ± 2.8 | 8.3 to 8.6 |
+| Hard | plays that suit its style | 51.7% | 50.4% | −1.2 ± 2.2 | 7.8 to 8.8 |
+| Hard | direct plays, which don't | 48.5% | 49.7% | +1.1 ± 2.6 | 8.6 to 8.7 |
+
+The ± is one standard error, so each row on its own is within about two of no change. Easy rivals bring none, so Easy is unchanged.
 
 ### The trial before the build
 

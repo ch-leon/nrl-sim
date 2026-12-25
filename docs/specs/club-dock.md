@@ -43,7 +43,7 @@ OFFICE's other tiles leave it: Coach calls and Playbook go behind their MATCHDAY
 
 Top right:
 
-- **✉ Inbox** opens News with the decisions waiting at its top ("Needs you", then the news list). It replaces the News tile. While a decision is pending, the button becomes a red pill reading `✉ 1 TO ANSWER`; otherwise it is a plain ✉. Unread news alone shows no badge.
+- **✉ Inbox** opens News with the decisions waiting at its top ("Needs you", then the news list). It replaces the News tile. While a decision is pending, the button becomes a red pill reading `✉ 1 TO ANSWER` (at Larger text on a phone up to 740px wide, `✉ 1`, so the bank stays on one line; its spoken name is the same); otherwise it is a plain ✉. Unread news alone shows no badge.
 - **⚙** opens a small menu: Guide, Settings, Save & quit. Save & quit returns to the title after the current career
   is safely stored. If saving is blocked or fails, the career stays open with **Retry save & quit**
   and **Keep playing**. A held week must finish before it can be saved. If a failed interval can
@@ -160,3 +160,15 @@ None of these block the build, and each is easy to change after a play-test:
 - **#1378: SEASON's dot also lights for a mini mission on the go,** since its card moved there; its spoken label names what is open ("Season, 1 event open, 2 missions on offer").
 - **#1378: in the decisions popup opened from the red PLAY WEEK, "Take the default(s) and advance" stands where "Later" was** on each card, and the cards due this advance come first. If a mini mission's last chance is also at risk, the old combined "A decision is waiting" dialog still shows, so both warnings are read together.
 - **#1378: the inbox is titled "Inbox".** Its header reads Inbox (with the news filters), then the "Needs you" row (or "Nothing waiting."), then the news feed. The screen key stays `news`.
+
+## Mick's weekly line
+
+Added 25 December 2026. In a Management career the weekly payout (`src/ui/weekStart.ts`) ends with one line from Mick and one button. The rules are in `src/ui/coachTips.ts`; nothing is saved and no dice are rolled.
+
+- A league still to choose, an empty starting spot or a starter who can't play always comes first. Fitness is read as Lineup and kick-off read it, so a man due back by the match is left alone.
+- Everything else takes turns by the week: the game plan, stat points, a drill, a short position, a sponsor, a building, spare cash and the board's worst goal. Only lines the club can act on now are in the turn.
+- Stat points are left out when the payout already offers this week's.
+- A building is suggested only at half the bank or less. Spare cash is mentioned from $100,000, with at least 5% of the cap free.
+- Turning the weekly summary off in Settings turns this off too. Card Week and Roguelite careers keep their own summary.
+
+Game plan marks each plan ▲ Good or ▼ Risky from the same counter matrix the match uses (`planEdge`, `src/ui/matchupRead.ts`). A plan either side can't play earns no mark.

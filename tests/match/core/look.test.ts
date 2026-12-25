@@ -70,4 +70,22 @@ describe('a player’s look', () => {
     expect(before).toBeGreaterThan(20);
     expect(flicks(seen, false)).toBeLessThan(before / 2);
   });
+
+  it('is left alone in a match nobody sees, which plays out the same', () => {
+    const play = (unseen: boolean) => {
+      const sim = new LiveSim(labSheet('rival-reapers'), labSheet('rival-wolves'), 3, { unseen });
+      const looks = sim.snapshot().players.map(p => [p.lookX, p.lookY]);
+      const men: (number | undefined)[][] = [];
+      while (!sim.finished) {
+        sim.step();
+        if (sim.tick % 50 === 0) men.push(...sim.snapshot().players.map(p => [p.x, p.y, p.headX, p.headY, p.legs]));
+      }
+      return { men, points: sim.points, looked: sim.snapshot().players.some((p, i) => p.lookX !== looks[i]![0]) };
+    };
+    const seen = play(false), unseen = play(true);
+    expect(seen.looked).toBe(true);
+    expect(unseen.looked).toBe(false);
+    expect(unseen.men).toEqual(seen.men);
+    expect(unseen.points).toEqual(seen.points);
+  }, 30_000);
 });

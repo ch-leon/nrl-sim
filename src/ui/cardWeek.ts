@@ -573,18 +573,9 @@ export const CARD_CSS = `
 .nrl-card-pass-ask { flex: 1 1 100%; margin: 0; color: var(--nrl-text-2); font-size: 0.875rem; }
 .nrl-card-targets { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
 .nrl-card-mark { display: inline-block; padding: 0 5px; border-radius: 6px; font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-accent); border: 1px solid var(--nrl-accent); }
-.nrl-cards-content { display: grid; gap: 0.875rem; }
-.nrl-cards-content > h2 { margin: 0; padding-right: 44px; }
-.nrl-cards-content h3 { font-size: 1rem; margin: 0 0 0.375rem; }
-.nrl-cards-content p, .nrl-cards-content ul { margin: 0.25rem 0; }
-.nrl-cards-content ul { padding-left: 1.25rem; }
-.nrl-cards-content li { margin: 0.25rem 0; }
-.nrl-cards-content summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 700; }
 .nrl-cards-latest { margin-left: 0.375rem; font-size: 0.75em; color: var(--nrl-accent); }
-.nrl-cards-hand { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
 .nrl-card-hint { color: var(--nrl-muted); font-size: 0.8125rem; }
 @media (orientation: portrait) {
-  .nrl-cards-hand { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* A canvas paused by the rotate guard can retain its previous width. */
   body:has(.nrl-card-pick) #game-root { overflow: hidden; }
 }

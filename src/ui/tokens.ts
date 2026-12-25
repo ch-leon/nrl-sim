@@ -74,4 +74,6 @@ export const WEEK_START_MOTION = {
   flight: 620, countAt: 880, count: 460, glow: 450, coinGap: 60, cashGap: 150,
   levelAt: 2600, rise: 390, stampAt: 450, stamp: 230, squadAt: 1150, squadFlight: 490,
   receiptAt: 4400, receiptFade: 280, receiptHold: 4000,
+  // Mick's line takes longer to read than the figures alone.
+  tipHold: 3000,
 } as const;

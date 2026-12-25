@@ -220,7 +220,7 @@ function metLadderGoal(objectives: readonly { text: string; met: boolean }[]): b
 
 /** Why the board pulled the trigger, for the game-over summary. */
 export function sackingReason(review: Pick<BoardReview, 'objectives'>): string {
-  const missed = review.objectives.filter((o) => o.status === 'missed').map((o) => o.text.toLowerCase());
+  const missed = review.objectives.filter((o) => o.status === 'missed').map((o) => `${o.text.charAt(0).toLowerCase()}${o.text.slice(1)}`); // the rest may name a club
   return missed.length > 0
     ? `The board's patience ran out after you failed to: ${missed.join('; ')}.`
     : 'The board has lost patience with your results.';

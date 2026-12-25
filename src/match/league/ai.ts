@@ -11,6 +11,8 @@ export interface RivalPlanContext {
   difficulty: Difficulty;
   recentPlans: readonly TeamTactics[];
   playerRoster: readonly StyleEntry[];
+  /** He brings set plays, by difficulty (#1821). Off in Card Week and Roguelite careers. */
+  setPlays?: boolean;
 }
 
 /** Only Normal/Hard player-match callers use habit counters. */

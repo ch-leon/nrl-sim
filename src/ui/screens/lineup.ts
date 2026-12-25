@@ -30,10 +30,11 @@ import { BENCH, ROTATIONS, type Rotation } from '../../match/league/bench';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL, type AttackPreset, type DefencePreset } from '../../match/league/presets';
 import { PLAN_SHEET_CSS } from '../planSheet';
 import { renderPlanFit, PLAN_FIT_CSS } from '../planFit';
+import { planEdge } from '../matchupRead';
 import { TACTIC_BLURB, styleLine } from '../tacticsBlurbs';
 import { nextFixture } from '../../systems/league';
 import { PLAYER_ID } from '../../systems/fixtures';
-import { playerRivalContext, rivalStyle } from '../../systems/rivalRound';
+import { playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
 import { kickerAndCaptain } from '../../match/league/sheets';
 import {
   LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, setRotation, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, playerFit,
@@ -310,13 +311,23 @@ ${TWO_ROW_HEAD}
 @container nrl-lineup (min-width: 400px) and (max-width: 30.5rem) {
   .nrl-lineup .nrl-pcard-face { display: none; }
 }
+@container nrl-lineup (max-width: 38rem) {
+  /* A swap row's tag goes under the name, which it cut to "B. DUN…". */
+  .nrl-lineup .nrl-swap-row { grid-template-columns: 28px minmax(0, 1fr); gap: 2px 6px; padding-inline: 6px; }
+  .nrl-lineup .nrl-swap-row > .nrl-swap-meta { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .nrl-lineup .nrl-swap-row .nrl-lineup-row-name { white-space: normal; overflow-wrap: anywhere; }
+}
+/* 568px at Larger: AUTO PICK and the bench tabs ran off the sheet. */
+@container nrl-lineup (max-width: 24rem) {
+  .nrl-lineup .nrl-screen-head .nrl-btn { padding-inline: 5px; font-size: 0.8125rem; letter-spacing: 0; }
+  .nrl-lineup .nrl-side-tabs > .nrl-btn { padding: 0 1px; font-size: 0.625rem; }
+}
 /* MATCHDAY ▸ Game plan and Plays (#342, #326; screens since #1377): the half-time sheet's rows (3r). */
 .nrl-lineup-plan { display: flex; flex-direction: column; gap: 4px; }
-.nrl-matchday-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.nrl-matchday-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; container: nrl-matchday / inline-size; }
 .nrl-matchday-body.nrl-lineup-plays { overflow: hidden; }
 .nrl-matchday-body .nrl-lineup-plays-list { flex: 1 1 auto; min-height: 0; max-height: none; }
 .nrl-lineup-plan-head { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
-.nrl-lineup-plan-title { flex: 0 0 auto; font-family: var(--nrl-f-label); font-size: 1.5rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--nrl-accent); }
 .nrl-lineup-plan-sub { flex: 0 1 auto; min-width: 0; font-size: 0.8125rem; color: var(--nrl-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-lineup-opp { margin-left: auto; flex: 0 1 auto; min-width: 0; font-size: 0.75rem; color: var(--nrl-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-lineup-opp[hidden] { display: none; }
@@ -372,6 +383,15 @@ ${PLAN_FIT_CSS}
   .nrl-lineup-plan .nrl-seg > .nrl-btn { font-size: 0.9375rem; padding: 0 4px; }
 }
 ${PLAN_SHEET_CSS}
+/* Large text on a small phone: the match and how they play take a line each, and each row's label goes over its picks. */
+@container nrl-matchday (max-width: 38rem) {
+  .nrl-lineup-plan-head { flex-wrap: wrap; gap: 0 12px; }
+  .nrl-lineup-plan-sub, .nrl-lineup-opp { margin-left: 0; white-space: normal; }
+}
+@container nrl-matchday (max-width: 22rem) {
+  .nrl-lineup-plan-rows { grid-template-columns: minmax(0, 1fr); }
+  .nrl-lineup-plan .nrl-seg > .nrl-btn { letter-spacing: 0; }
+}
 `;
 
 /** Human label for a position (title-cased, hyphens kept). */
@@ -1013,7 +1033,6 @@ export function openPlanScreen(): HTMLElement {
     const lineup = s.lineup;
     const nine = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningProp(s)) }] : []));
     const tactics = validTactics(lineup.tactics);
-    for (const seg of [attack, defence]) for (const [p, b] of seg.buttons) renderPlanFit(b, nine, p);
     attack.set(tactics.attack);
     defence.set(tactics.defence);
     rotation.set(lineup.rotation);
@@ -1026,9 +1045,13 @@ export function openPlanScreen(): HTMLElement {
     const next = league ? nextSeasonFixture(s) : nextFixture(s.league.fixtures, s.week, PLAYER_ID);
     const opp = next ? s.league.clubs.find((c) => c.id === (next.homeId === PLAYER_ID ? next.awayId : next.homeId)) : undefined;
     planSub.textContent = next && opp ? `${league?.next ? `${league.next.dateLabel} · ${league.next.stageLabel}` : roundLabel(next.round)} · v ${opp.name} · ${league?.next?.fixture.neutral ? 'neutral' : next.homeId === PLAYER_ID ? 'home' : 'away'}` : league?.choiceRequired ? 'Choose a league before the next match' : 'Before kick-off';
+    const context = opp && playerRivalContext(s);
+    const theirs = opp && rivalSheet(opp, context);
+    const style = opp && rivalStyle(opp, context);
+    for (const seg of [attack, defence]) for (const [p, b] of seg.buttons) renderPlanFit(b, nine, p, style ? planEdge(nine, theirs?.roster ?? [], p, style) : null);
     oppLine.hidden = !opp;
-    if (opp) {
-      oppLine.textContent = `${opp.name} play ${styleLine(rivalStyle(opp, playerRivalContext(s)))}`;
+    if (opp && style) {
+      oppLine.textContent = `${opp.name} play ${styleLine(style)}`;
       oppLine.title = oppLine.textContent;
     }
   };

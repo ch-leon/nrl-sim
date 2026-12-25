@@ -50,11 +50,11 @@ function sitDownPrice(def: SponsorDef): CardCurrencyAmount {
 
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
-/** The Office tile's line: "1 of 3 signs up · 14 Snags", or "No Sponsor Board · 14 Snags". */
+/** The Office tile's line: "1 of 3 signs up · 14 Snags", or "No board · 14 Snags" (the tile cut the longer name). */
 export function sponsorsStatus(state: Pick<GameState, 'clubLoop' | 'facilities'>): string {
   const spaces = signSpaces(state);
   const signed = state.clubLoop.sponsors.signed.length;
-  return `${spaces ? `${Math.min(signed, spaces)} of ${plural(spaces, 'sign')} up` : 'No Sponsor Board'} · ${state.clubLoop.snags} Snags`;
+  return `${spaces ? `${Math.min(signed, spaces)} of ${plural(spaces, 'sign')} up` : 'No board'} · ${state.clubLoop.snags} Snags`;
 }
 
 /** The match base of the league the club is in: what the sponsors' percentages are of. */
