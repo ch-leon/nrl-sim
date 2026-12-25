@@ -5,7 +5,7 @@ import { missionFinds } from '../../systems/playerCareer';
 // his face, age, traits or what he grows to, stars, fee and cap, and SIGN inline.
 // Built on the DOM UI kit (src/ui/dom.ts). No Phaser imports.
 
-import { el, button, closeModal, guardDoubleTap, hintScroll, openModal, openScreen, RAIL_QUERY, segmented } from '../dom';
+import { el, button, closeModal, guardDoubleTap, hintScroll, openModal, openScreen, RAIL_QUERY, segmented, keepScroll } from '../dom';
 import { settledRender } from '../settledRender';
 import { getState, stateInstallation, type GameState, type Player } from '../../core/state';
 import { headlineTrait, traitLabel } from '../../data/traits';
@@ -714,7 +714,7 @@ export function openRecruitScreen(): void {
     const key = (n: Element): string | null => n.getAttribute('data-recruit-card') ?? (n.hasAttribute('data-recruit-more') ? 'more' : null);
     const boxes = new Map<string, DOMRect>();
     if (!reduced) for (const n of Array.from(list.children)) { const k = key(n); if (k) boxes.set(k, n.getBoundingClientRect()); }
-    render();
+    redraw();
     if (reduced) return;
     for (const n of Array.from(list.children) as HTMLElement[]) {
       const k = key(n);
@@ -950,10 +950,12 @@ export function openRecruitScreen(): void {
     if (layout === 'list') fitChips(list);
     fitted = list.clientWidth;
   };
+  /** The same list drawn again (a signing, a turn of the phone) stays where the coach had it. */
+  const redraw = (): void => keepScroll(catalog, render);
   // The phone turned or the window moved: the chips fold again for the room the cells have now (#617; as Squad, #614).
   // The width is read after fitChips, so a redraw that settles at a new width does not wake it again.
   let fitted = 0;
-  const turned = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (layout === 'list' && list.clientWidth !== fitted) render(); }) : null;
+  const turned = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (layout === 'list' && list.clientWidth !== fitted) redraw(); }) : null;
 
   sort.button.classList.add('nrl-btn-outline');
   const tabs = squadTabs('recruit');
@@ -991,7 +993,7 @@ export function openRecruitScreen(): void {
     onRecruitClosed();
   }, 'recruit');
   render();
-  const { flush, stop } = settledRender(screen, render);
+  const { flush, stop } = settledRender(screen, redraw);
   const offSigned = bus.on('player:signed', flush); // the signing's own motion reads the redrawn cards
   turned?.observe(list);
   unsub = () => { stop(); offSigned(); turned?.disconnect(); cancelSigningMotion(); };

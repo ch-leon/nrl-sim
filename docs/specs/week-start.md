@@ -90,7 +90,7 @@ Decided on 24 December 2026, after play-testing: spending a point took four taps
 
 - **Stat points** in Squad and Lineup, and the points link on the week-start receipt, open Spend points. ◂ goes back to Lineup when it was opened there, otherwise to Squad.
 - Every player who can spend a point has a row with his four shown stats. One tap puts one point into that stat. A stat at its ceiling reads **Max** and is shut.
-- A row holds its place once its points are spent, until the screen closes, so the next tap can't land on a different player.
+- A row holds its place once its points are spent, until the screen closes, so the next tap can't land on a different player. The list stays scrolled where it was after a tap, Undo or Auto-spend rest.
 - **Undo** takes back spends made on this screen, newest first. It refuses if anything else has changed that player since. Leaving the screen clears it.
 - **Auto-spend rest** spends every point left by the training focus. One Undo takes it all back. This is the [spend by focus button](../project/records/decision-log/manual-stat-point-spending-with-a-spend-by-focus-button.md) agreed on 10 November.
 - A spend that would cut a mini mission's promised bonus asks first, as it does on the player page. The question covers the header, so the rows stay put, and a double tap can't answer it or spend another player's point.

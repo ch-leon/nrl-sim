@@ -251,8 +251,24 @@ export async function runWeekStart(browser) {
         await page.evaluate(() => {
           const s = window.__nrlState();
           s.miniMissions.active = null;
-          for (const p of s.squad) p.unspentPoints = 0;
+          for (const p of s.squad) { p.unspentPoints = 2; for (const k in p.ceilings) p.ceilings[k] = p.stats[k] + 4; }
         });
+        await page.locator('.nrl-spend [data-back]').tap();
+        // Safari sends a list back to its top when its rows are replaced: each way of spending must
+        // leave the coach on the row he was on. A new mark each time, so nothing passes by luck.
+        await page.getByRole('button', { name: /^Spend stat points/ }).tap();
+        const list = page.locator('.nrl-spend-list');
+        const place = () => list.evaluate(node => node.scrollTop);
+        const spendable = page.locator('[data-spend-row]:last-child [data-spend-to]:enabled').first();
+        await spendable.tap({ trial: true });
+        for (const [what, target] of [['a point', spendable], ['Undo', page.locator('[data-spend-undo]')], ['Auto-spend rest', page.locator('[data-spend-rest]')]]) {
+          const [at, had] = [await place(), await banked()];
+          assert.ok(at > 40, `The list is scrolled down before ${what} (${at})`);
+          await target.tap();
+          assert.notEqual(await banked(), had, `${what} changes the points`);
+          assert.equal(await place(), at, `The list stays where it was after ${what}`);
+        }
+        await page.evaluate(() => { for (const p of window.__nrlState().squad) p.unspentPoints = 0; });
         await page.locator('.nrl-spend [data-back]').tap();
       }
       await openNav(page, 'club');

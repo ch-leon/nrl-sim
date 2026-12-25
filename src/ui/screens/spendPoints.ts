@@ -4,7 +4,7 @@
 // Rows hold their place as they are spent, so the next tap never lands on a different player.
 // DOM UI kit only; no Phaser.
 
-import { armedTap, backButton, button, el, hintScroll, openScreen, screenHead } from '../dom';
+import { armedTap, backButton, button, el, hintScroll, keepScroll, openScreen, screenHead } from '../dom';
 import { bus } from '../../core/events';
 import { getState, stateInstallation, type GameState, type Player, type PlayerStats } from '../../core/state';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
@@ -117,7 +117,9 @@ export function openSpendPointsScreen(from: SpendOrigin = { label: 'Squad', open
     return btn;
   };
 
-  const render = (): void => {
+  // Every redraw leaves the list on the row it was on, so the next player is still under the finger.
+  const render = (): void => keepScroll(list, draw);
+  const draw = (): void => {
     const s = getState();
     // Another career is in: nothing here belongs to it.
     if (stateInstallation() !== installation) { spends.length = 0; listed.clear(); ask = null; }
