@@ -1,11 +1,12 @@
 import type { AudioEngine } from './audio';
 import type { CallerCue, CallerName } from './callerC';
+import type { CallerTitle } from './callerCTitle';
 import type { CallerRoutine } from './callerCGeneral';
 import { hasCallerClip } from './callerCAssets';
 
 const routines: readonly CallerRoutine[] = ['bomb', 'intercept', 'held', 'scrum', 'scrum-joke'];
 const shared = ['try', 'first', 'hundred', 'hat', 'break', 'payoff'] as const;
-type Clip = typeof shared[number] | CallerName | CallerRoutine | 'former';
+type Clip = typeof shared[number] | CallerName | CallerRoutine | CallerTitle | 'former';
 type Loader = Pick<AudioEngine, 'loadCommentaryClip' | 'commentarySampleRate'>;
 const gapSeconds = { first: .13, hundred: .19, hat: .22, former: .16 };
 const sampleLimit = 12_000_000;
@@ -35,7 +36,7 @@ export class CallerCCache {
   private readonly controller = new AbortController();
   private started = false;
 
-  constructor(private readonly audio: Loader, private readonly names: readonly CallerName[], private readonly former = false) {
+  constructor(private readonly audio: Loader, private readonly names: readonly CallerName[], private readonly former = false, private readonly finals = false) {
     this.pool = pools.get(audio) ?? new Pool();
     pools.set(audio, this.pool);
   }
@@ -45,6 +46,10 @@ export class CallerCCache {
     this.started = true;
     const clips = new Set<Clip>([...shared, ...this.names]);
     if (this.former) clips.add('former');
+    if (this.finals) {
+      clips.add('redemption');
+      clips.add('repeat');
+    }
     for (const key of routines) clips.add(key);
     for (const key of clips) {
       if (!hasCallerClip(key)) continue;
@@ -67,7 +72,7 @@ export class CallerCCache {
     return this.select(false, name ? { milestone: 'hat', name } : { milestone: 'hat' }, 4);
   }
 
-  selectRoutine(key: CallerRoutine, limit: number) {
+  selectRoutine(key: CallerRoutine | CallerTitle, limit: number) {
     const phrase = this.buffers.get(key);
     return phrase && phrase.duration <= limit ? { phrase, seconds: phrase.duration } : undefined;
   }

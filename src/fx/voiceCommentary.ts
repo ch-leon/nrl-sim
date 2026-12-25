@@ -1,4 +1,7 @@
 import { bus } from '../core/events';
+import { getState, type Fixture } from '../core/state';
+import { watchTitle, type CallerTitle } from './callerCTitle';
+import { hasCallerClip } from './callerCAssets';
 import type { CallerName } from './callerC';
 import { callerInterruption, callerRoutine, type CallerLine } from './callerCGeneral';
 import { CallerCCache } from './callerCCache';
@@ -60,20 +63,23 @@ export class VoiceCommentary {
   private readonly caller?: CallerCCache;
   private nextRoutine = 0;
 
-  constructor(private readonly mode: Exclude<CommentaryMode, 'off'>, private readonly audio: VoiceAudio, names: readonly CallerName[] = [], former = false) {
+  constructor(private readonly mode: Exclude<CommentaryMode, 'off'>, private readonly audio: VoiceAudio, names: readonly CallerName[] = [], former = false, final?: Fixture) {
     this.volume = audio.commentaryVolume;
     const offState = bus.on('state:changed', () => this.syncVolume());
     const offStalled = audio.onStalled(() => this.stop());
     document.addEventListener('visibilitychange', this.onVisibility);
     window.addEventListener('pagehide', this.stop);
+    const watch = mode === 'caller-c' && final && (hasCallerClip('repeat') || hasCallerClip('redemption'))
+      ? watchTitle(final, getState(), getState, key => this.title(key)) : undefined;
     this.unsubscribe = () => {
+      watch?.();
       offState();
       offStalled();
       document.removeEventListener('visibilitychange', this.onVisibility);
       window.removeEventListener('pagehide', this.stop);
     };
     if (mode === 'caller-c') {
-      this.caller = new CallerCCache(audio, names, former);
+      this.caller = new CallerCCache(audio, names, former, !!watch);
       if (this.volume > 0) this.caller.warm();
     }
     if (mode === 'stock') {
@@ -83,6 +89,14 @@ export class VoiceCommentary {
           .then(buffer => { if (buffer && !signal.aborted) this.buffers.set(id, buffer); });
       }
     }
+  }
+
+  private title(key: CallerTitle): void {
+    if (this.pending || this.active || this.loading.signal.aborted || document.hidden || !this.audio.commentaryVolume) return;
+    const clip = this.caller?.selectRoutine(key, 4);
+    if (!clip) return;
+    this.pending = { priority: 4, seconds: clip.seconds, play: end => this.audio.playCommentaryClip(clip.phrase, end) };
+    this.flush();
   }
 
   private onVisibility = (): void => {

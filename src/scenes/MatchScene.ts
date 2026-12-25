@@ -712,7 +712,8 @@ export class MatchScene extends Phaser.Scene {
           onStep: this.playerArt.onStep,
         } } : {}),
         ...(voiceMode === 'off' || (voiceMode === 'caller-c' && !caller) ? {}
-          : { voice: new VoiceCommentary(voiceMode, initAudio(), caller?.names, caller?.former) }),
+          : { voice: new VoiceCommentary(voiceMode, initAudio(), caller?.names, caller?.former,
+            caller && this.fixture?.stageId === 'finals' ? this.fixture : undefined) }),
         ...(caller ? { caller } : {}),
         ...(caller && !hasCallerClip('scrum-joke') ? { callerScrum: 'straight' as const } : {}),
         home: this.home,

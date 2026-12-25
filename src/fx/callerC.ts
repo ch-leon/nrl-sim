@@ -92,7 +92,7 @@ export function callerContext(
   const former = new Set<string>();
   const names = { home: new Map<string, CallerName>(), away: new Map<string, CallerName>() };
   const heard = new Set<string>(), ambiguous = new Set<string>();
-  for (const side of [mine, rival]) {
+  for (const side of [mine, rival] as const) {
     const sheet = sheets[side];
     for (const actor of [...(sheet.roster ?? []), ...(sheet.bench ?? [])]) {
       const squad = side === mine ? own : other;
