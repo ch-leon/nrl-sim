@@ -28,7 +28,7 @@ import { quotePlayerSale } from '../../systems/playerTransfers';
 import { saleConfirmation } from '../saleConfirmation';
 import { dealIsOver, ensureRenewalStyles, openReceipt, renewalReview, seasonsWord } from '../renewalReview';
 import { fmtMoneyShort } from '../../utils/money';
-import { ARMED_CLASS, armGuard, armedTap, el, button, openScreen, screenHead, backButton } from '../dom';
+import { ARMED_CLASS, armGuard, armedTap, el, button, openScreen, screenHead, backButton, keepScroll } from '../dom';
 import { EXPIRY_WINDOW_WEEKS, ensureFinanceStyles, fmtMoney, openFinanceScreen } from './finance';
 
 /** Why a Renew is off, short enough for the row's second line (the long reason stays in the button's title). */
@@ -310,7 +310,9 @@ function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): vo
         ...(receipt || letGo.has(p.id) ? [change()] : over ? signedElsewhere(p.id) ? [] : [leave()] : [release, sell]))),
     ));
   }
-  tbody.replaceChildren(...rows);
+  const scroller = tbody.parentElement?.parentElement;
+  if (scroller) keepScroll(scroller, () => tbody.replaceChildren(...rows));
+  else tbody.replaceChildren(...rows);
 }
 
 /**

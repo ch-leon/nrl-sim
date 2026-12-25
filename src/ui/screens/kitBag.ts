@@ -6,7 +6,7 @@ import { previewGear, wornGear, type GearPreview } from '../../systems/gear';
 import { captureGearPreview, confirmGear } from '../../systems/gearCommit';
 import { cardFace, ensureCardPartStyles } from '../cards';
 import { gearIcon } from '../clubLoop';
-import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
+import { backButton, button, closeModal, el, openModal, openScreen, screenHead, keepScroll } from '../dom';
 import { trainingTabs } from '../dockTabs';
 import { gearReviewCopy, gearSourceText, gearTier } from '../gearCopy';
 import { ensurePlayerTableStyles, posShort } from '../playerTable';
@@ -42,14 +42,16 @@ export function openKitBagScreen({ back, backLabel = 'Back', gearId, playerId }:
   give.setAttribute('aria-describedby', 'nrl-kit-why');
   const takeOff = button('Take off', () => { if (selected) review(selected, null, takeOff); }, { class: 'nrl-btn-outline' });
   takeOff.setAttribute('aria-describedby', 'nrl-kit-why');
+  const body = el('div', { class: 'nrl-kit-bag-body' }, catalogue, players);
   const screen = el('div', { class: 'nrl-screen nrl-kit', attrs: { 'data-kit-bag': '', 'data-screen-action-bar': '' } },
     screenHead('', { lead: [...(back ? [backButton(backLabel, back)] : []), trainingTabs('kitbag')], controls: [count] }),
-    el('div', { class: 'nrl-kit-bag-body' }, catalogue, players),
+    body,
     el('div', { class: 'nrl-kit-bar' },
       el('div', { class: 'nrl-kit-bar-info' }, selection, why, status),
       el('div', { class: 'nrl-kit-bar-actions' }, takeOff, give)));
 
-  function render(): void {
+  const render = (): void => keepScroll(body, draw);
+  function draw(): void {
     const state = getState();
     const bag = state.clubLoop.gear;
     const ownedIds = new Set(bag.owned.map(item => item.gearId));
