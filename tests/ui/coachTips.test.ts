@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { getState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { setTactics } from '../../src/systems/lineup';
+import { kickoffRoster } from '../../src/systems/rivalRound';
 import { STAT_POINTS_SCREEN, weeklyCoachTip, type CoachTip } from '../../src/ui/coachTips';
 import { leagueCareer } from '../helpers/clubLoopCareer';
 import { installCupTestHooks } from '../helpers/openCupCareer';
@@ -36,9 +37,20 @@ describe('weeklyCoachTip', () => {
   it('names a starter who can’t play before anything that can wait', () => {
     s.money = 500_000;
     const starter = s.squad.find(p => p.id === s.lineup.starters[0])!;
-    starter.injuredWeeks = 2;
+    starter.injuredWeeks = 4;
     expect([...turns(s).keys()]).toEqual(['unfit']);
     expect(weeklyCoachTip(s)).toMatchObject({ screen: 'lineup', text: `${starter.name} can't play. Get someone else in the nine.` });
+  });
+
+  it('leaves a starter alone when he is due back by kick-off, as Lineup does', () => {
+    const starter = s.squad.find(p => p.id === s.lineup.starters[0])!;
+    starter.injuredWeeks = 1;
+    expect(kickoffRoster(s).some(p => p.name === starter.name)).toBe(true);
+    expect(turns(s).has('unfit')).toBe(false);
+    // Nor is his position short, with nobody else in the squad who plays it.
+    s.squad.forEach(p => { if (p !== starter && p.position === starter.position) p.position = 'prop'; });
+    const short = turns(s).get('short');
+    expect(short?.text ?? '').not.toContain(starter.position);
   });
 
   it('offers stat points on the stat points screen, but not twice on one payout', () => {

@@ -4,20 +4,20 @@ import type { GameState } from '../core/state';
 import { DRILLS } from '../data/drills';
 import { FACILITY_CATALOG } from '../data/facility';
 import { SPONSOR_IDS, SPONSORS } from '../data/sponsors';
-import { PRESET_LABEL, type AttackPreset, type TeamTactics } from '../match/league/presets';
 import { worstObjective } from '../systems/board';
 import { buildPrice } from '../systems/buildPrice';
 import { capRoomFor, publishedCap } from '../systems/cap';
 import { canAfford, drillBlock, drillClub, drillUnlocked } from '../systems/drills';
 import { leagueSeasonView, nextSeasonFixture } from '../systems/leagueSeasonView';
 import { isFieldable, isSelectable, LINEUP_SLOTS, validTactics } from '../systems/lineup';
-import { awayPlayerIds } from '../systems/playerAvailability';
+import { kickoffSquad } from '../systems/kickoffFitness';
+import { lineupAbsences } from '../systems/playerAvailability';
 import { kickoffRoster, playerRivalContext, rivalSheet } from '../systems/rivalRound';
 import { cheapestSitDown, sponsorBoardLevel, sponsorSigned, sponsorUnlocked } from '../systems/sponsors';
 import { playersWithSpendablePoints } from '../systems/training';
 import { isFacilityOpen, isScreenOpen } from '../systems/unlocks';
 import { fmtMoney } from '../utils/money';
-import { attacksThatSuit } from './matchupRead';
+import { attackAdvice } from './matchupRead';
 
 /** The stat points list opens from Squad, not from a tile, so it has no screen key of its own. */
 export const STAT_POINTS_SCREEN = 'statPoints';
@@ -41,9 +41,11 @@ function urgentTip(s: GameState): CoachTip | null {
   if (leagueSeasonView(s)?.choiceRequired) {
     return { id: 'league', text: 'Pick our league, coach. Nobody kicks off till you do.', screen: 'ladder', action: 'Choose a league' };
   }
-  const away = awayPlayerIds(s);
+  // As Lineup and kick-off read it: a man due back by the match is fit to play in it.
+  const away = lineupAbsences(s);
+  const squad = kickoffSquad(s);
   for (const [i, position] of LINEUP_SLOTS.entries()) {
-    const p = s.squad.find(q => q.id === s.lineup.starters[i]);
+    const p = squad.find(q => q.id === s.lineup.starters[i]);
     if (!p) return { id: 'fill', text: `There's nobody at ${position}. Fill it before we run out.`, screen: 'lineup', action: 'Open Lineup' };
     if (!isSelectable(p, away)) return { id: 'unfit', text: `${p.name} can't play. Get someone else in the nine.`, screen: 'lineup', action: 'Open Lineup' };
   }
@@ -56,10 +58,9 @@ function planTip(s: GameState): CoachTip | null {
   if (!opp) return null;
   const ours = kickoffRoster(s);
   const sheet = rivalSheet(opp, playerRivalContext(s, ours));
-  const them: TeamTactics = validTactics(sheet.tactics);
-  const suits: AttackPreset[] = attacksThatSuit(ours, sheet.roster ?? [], them);
-  if (!suits.length || suits.includes(validTactics(s.lineup.tactics).attack)) return null;
-  return { id: 'plan', text: `${opp.name} defend ${PRESET_LABEL[them.defence]}. ${suits.map(p => PRESET_LABEL[p]).join(' or ')} should suit us.`,
+  const advice = attackAdvice(ours, sheet.roster ?? [], validTactics(s.lineup.tactics), validTactics(sheet.tactics));
+  if (!advice) return null;
+  return { id: 'plan', text: `${opp.name} ${advice}`,
     screen: 'plan', action: 'Set the game plan' };
 }
 
@@ -93,8 +94,9 @@ function buildTip(s: GameState): CoachTip | null {
 /** Everything worth saying that can wait a week, in a fixed order. */
 function waitingTips(s: GameState, pointsShown: boolean): CoachTip[] {
   const ready = pointsShown ? [] : playersWithSpendablePoints(s);
+  const squad = kickoffSquad(s);
   const short = [...new Set(LINEUP_SLOTS)].find(position =>
-    s.squad.filter(p => p.position === position && isFieldable(p)).length < LINEUP_SLOTS.filter(p => p === position).length);
+    squad.filter(p => p.position === position && isFieldable(p)).length < LINEUP_SLOTS.filter(p => p === position).length);
   const board = isScreenOpen(s, 'staff') ? worstObjective(s) : null;
   const tips: (CoachTip | null)[] = [
     planTip(s),

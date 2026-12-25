@@ -165,7 +165,7 @@ None of these block the build, and each is easy to change after a play-test:
 
 Added 25 December 2026. In a Management career the weekly payout (`src/ui/weekStart.ts`) ends with one line from Mick and one button. The rules are in `src/ui/coachTips.ts`; nothing is saved and no dice are rolled.
 
-- A league still to choose, an empty starting spot or a starter who can't play always comes first.
+- A league still to choose, an empty starting spot or a starter who can't play always comes first. Fitness is read as Lineup and kick-off read it, so a man due back by the match is left alone.
 - Everything else takes turns by the week: the game plan, stat points, a drill, a short position, a sponsor, a building, spare cash and the board's worst goal. Only lines the club can act on now are in the turn.
 - Stat points are left out when the payout already offers this week's.
 - A building is suggested only at half the bank or less. Spare cash is mentioned from $100,000, with at least 5% of the cap free.

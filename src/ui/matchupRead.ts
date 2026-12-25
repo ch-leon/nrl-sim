@@ -55,6 +55,12 @@ export function attacksThatSuit(yours: readonly RosterEntry[], theirs: readonly 
   const fit = styleFit(yours);
   return ATTACK_PRESETS.filter(p => planEdge(yours, theirs, p, them) === 'good').sort((a, b) => fit[b] - fit[a]);
 }
+/** What to change our attack to, or null when nothing suits or the coach has already picked one that does. */
+export function attackAdvice(yours: readonly RosterEntry[], theirs: readonly RosterEntry[], you: TeamTactics, them: TeamTactics): string | null {
+  const suits = attacksThatSuit(yours, theirs, them);
+  if (!suits.length || suits.includes(you.attack)) return null;
+  return `defend ${PRESET_LABEL[them.defence]}. ${suits.map(p => PRESET_LABEL[p]).join(' or ')} should suit us.`;
+}
 export function counterRead(yours: readonly RosterEntry[], defence: DefencePreset): string {
   return `Try ${ATTACK_PRESETS.filter(p => MATRIX[p][defence] > 0).map(p => `${PRESET_LABEL[p]} ${fitRead(yours, p).stars}`).join(' or ')}.`;
 }
