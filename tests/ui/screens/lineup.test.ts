@@ -71,6 +71,23 @@ describe('A redraw of the bench', () => {
   });
 });
 
+describe('A redraw of the pitch', () => {
+  it('keeps its place when Safari 26.0 would send it to its top', () => {
+    openLineupScreen();
+    const body = document.body as unknown as StubNode;
+    const field = body.querySelector('.nrl-lineup-field') as StubNode & { scrollTop: number };
+    const replace = field.replaceChildren.bind(field);
+    field.replaceChildren = (...nodes: Parameters<typeof replace>) => { replace(...nodes); field.scrollTop = 0; };
+    field.scrollTop = 92;
+    bus.emit('state:changed', getState());
+    expect(field.scrollTop).toBe(92);
+    for (let tap = 0; tap < 2; tap++) { // into a swap, and out again
+      body.querySelector('[data-swap-start]')!.click();
+      expect(field.scrollTop).toBe(92);
+    }
+  });
+});
+
 describe('Long press to swap on touch (#731 review)', () => {
   /** Fire `ev`'s listeners on a stub node, as the browser would. */
   const fire = (node: StubNode, ev: string): void => {

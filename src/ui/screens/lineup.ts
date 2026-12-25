@@ -20,7 +20,7 @@ import { roundLabel } from '../../systems/matchday';
 // screens of their own below. Saved at once, so a side picked and then
 // the app closed is not lost. DOM UI kit only; the rules are pure and tested
 // in systems/lineup.ts. No Phaser.
-import { RAIL_QUERY, el, button, hintScroll, openScreen, openModal, closeModal, screenHead, segmented } from '../dom';
+import { RAIL_QUERY, el, button, hintScroll, keepScroll, openScreen, openModal, closeModal, screenHead, segmented } from '../dom';
 import { matchdayTabs } from '../dockTabs';
 import { openCoachCallsScreen } from './coachCalls';
 import { getState, type GameState, type Player, type Position } from '../../core/state';
@@ -657,7 +657,9 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     return c;
   };
 
-  const render = (): void => {
+  // A redraw leaves the pitch where it was: on a short phone the notes under the nine make it scroll.
+  const render = (): void => keepScroll(field, draw);
+  const draw = (): void => {
     const s = getState();
     mission = activeMiniMission(s);
     // A man who has left the club is replaced in the saved lineup as soon as the screen sees it.
