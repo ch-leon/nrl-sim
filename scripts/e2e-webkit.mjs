@@ -94,7 +94,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //   npm run e2e:webkit -- --size 956x330           (or E2E_SIZES="956x330 844x390")
 //   WEBKIT_PATH=/path/to/pw_run.sh npm run e2e:webkit
 //   E2E_URL=http://localhost:5173/ npm run e2e:webkit   (against a server you started)
-//   npm run e2e:webkit -- --group text              (one CI shard: match, text, screens, portrait;
+//   npm run e2e:webkit -- --group text              (one CI shard: match, text, screens, portrait, finals, league;
 //                                                    see GROUPS at the end of this file)
 //   npm run e2e:webkit -- --group text --lanes 2    (two sections at a time, each lane in its own browser; CI does this)
 //
@@ -241,28 +241,33 @@ const SECTIONS = [
  */
 const GROUPS = {
   match: [
-    'runDecisionsTraits', 'runCardTray', 'runExpansionIntro', 'runSponsorCards', 'runPlaytest',
-    'runPauseSettings', 'runScrums', 'runLabReplay', 'runMatchWeather', 'runTryShot', 'runFullTimeBeat', 'runMatchIntro', 'runCornerScrumLab', 'runTutorialWalk', 'runSquadDialog',
-    'runBuildCards', 'runClubSetup', 'runCoachName', 'runCoachCalls', 'runLabsControls',
-    'runPlaybook', 'runMatchPlays', 'runGrandFinalWeek',
+    'runPlaytest', 'runPauseSettings', 'runScrums', 'runLabReplay', 'runMatchWeather', 'runCornerScrumLab',
+    'runSquadDialog', 'runBuildCards', 'runClubSetup', 'runFlow', 'runCoachName', 'runCoachCalls',
+    'runPlaybook', 'runMatchPlays',
   ],
   text: [
-    'runLastMatchImpact', 'runRoguelite', 'runEventOpportunities', 'runCounterText', 'runTrials',
-    'runPlayerSales', 'runManagementCards', 'runScouts', 'runClubOfferCards', 'runMissions',
-    'runUnlocks', 'runScreens', 'runLargeTextTargets', 'runLadderForm',
+    'runLastMatchImpact', 'runCounterText', 'runTrials', 'runPlayerSales', 'runManagementCards',
+    'runScouts', 'runClubOfferCards', 'runUnlocks', 'runTutorialWalk', 'runLargeTextTargets',
+    'runLadderForm', 'runLongNames',
   ],
   screens: [
-    'runWhatsNew',
-    'runCardMotion', 'runCardWeek', 'runCardPlayReview', 'runRogueliteOpening', 'runLeagueSelection',
-    'runOpenCupEntry', 'runWeekStart', 'runDrills', 'runKitBag', 'runSupporters',
-    'runSponsors', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runRecruitSignBar', 'runFlow',
-    'runDifficulty',
+    'runCardMotion', 'runCardWeek', 'runCardPlayReview', 'runOpenCupEntry', 'runPlayerAssignments',
+    'runWhatsNew', 'runWeekStart', 'runDrills', 'runSupporters', 'runScreens', 'runLabsControls',
   ],
   portrait: [
-    'runCardParts', 'runChibiLineup', 'runPlayerAssignments', 'runIndividualChallenges', 'runFormerDerby', 'runSize',
-    'runPortrait', 'runGrounds', 'runSquadCards', 'runSheetNames', 'runDockTextSize', 'runOfficeUnlocks', 'runCoachSays',
-    'runCoachVoice', 'runDevSettings', 'runDevUnlock', 'runStaffPlaybookCards', 'runLongNames',
-    'runSignBuildReload',
+    'runCardParts', 'runChibiLineup', 'runDecisionsTraits', 'runSize', 'runPortrait', 'runGrounds',
+    'runTryShot', 'runSquadCards', 'runSheetNames', 'runSignBuildReload', 'runDockTextSize',
+    'runOfficeUnlocks', 'runDifficulty', 'runCoachSays', 'runCoachVoice', 'runDevSettings', 'runDevUnlock',
+    'runStaffPlaybookCards',
+  ],
+  finals: [
+    'runRogueliteOpening', 'runCardTray', 'runRoguelite', 'runEventOpportunities', 'runExpansionIntro',
+    'runMissions', 'runSponsorCards', 'runSponsors', 'runFormerDerby', 'runFullTimeBeat',
+    'runGrandFinalWeek',
+  ],
+  league: [
+    'runLeagueSelection', 'runIndividualChallenges', 'runKitBag', 'runMatchIntro', 'runRecruit',
+    'runRecruitTutorial', 'runRecruitCards', 'runRecruitSignBar',
   ],
 };
 

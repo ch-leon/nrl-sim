@@ -100,7 +100,7 @@ jobs:
   # sleeps the loop, and turning sideways (844×390) wakes it with the canvas
   # filling the screen, mid-match and with a parked match. The runner has no
   # WebKit, so these jobs fetch Playwright's (the only jobs that download a browser).
-  # Sharded four ways by section (scripts/e2e-webkit.mjs, GROUPS; the script fails if a
+  # Sharded six ways by section (scripts/e2e-webkit.mjs, GROUPS; the script fails if a
   # section is in no group), and each shard plays two sections at a time (--lanes 2: one keeps
   # about two of the runner's four cores busy); `webkit` below is their verdict.
   webkit-shard:
@@ -120,7 +120,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [match, text, screens, portrait]
+        group: [match, text, screens, portrait, finals, league]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
