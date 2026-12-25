@@ -667,7 +667,7 @@ function migrateChecked(raw: unknown): MigrateResult {
   if (version < BOOT_DEAL_SAVE_VERSION && hasBootDealFields(cur))
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a boot deal from a later format.'};
   if (version < MINI_MISSIONS_SAVE_VERSION && 'miniMissions' in cur)
-    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains mini missions from a later format.'};
+    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains goals from a later format.'};
   if (version < ECONOMY_SINKS_SAVE_VERSION && hasEconomySinkFields(cur))
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains sponsor renewals or camp data from a later format.'};
   if (version < TITLE_SQUAD_SAVE_VERSION && hasTitleSquadFields(cur))

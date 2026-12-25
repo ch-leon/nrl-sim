@@ -54,7 +54,7 @@
   /* The tray belongs on the grounds. Let the mission and its linked
      sheets use that space above the dock on a short Card Week screen. */
   #ui-root:has(.nrl-mini-detail,[data-mini-edit],[data-missions-screen],.nrl-screen-region [data-mini-comparison]) .nrl-card-tray { display: none; }
-  /* The normal lane below the sheet would use the entire Mission log
+  /* The normal lane below the sheet would use the entire Goal log
      on a small phone. Card Week has room beside its cash balance. */
   #ui-root:has([data-card-career]):has(.nrl-mini-detail,[data-mini-edit],[data-missions-screen],.nrl-screen-region [data-mini-comparison])
     .nrl-toast-lane[data-lane="dock"]:has(> .nrl-toast-long:first-child) {

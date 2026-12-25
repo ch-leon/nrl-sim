@@ -20,7 +20,7 @@ export function miniMissionFixture(s: GameState, f: Fixture): MissionFixture | u
 export function miniMissionReport(fixture: MissionFixture | undefined, route: MiniMissionOrigin | ((then: () => void) => void)) {
   if (!fixture || !fixture.owns()) return;
   const {runKey, key, owns} = fixture;
-  const row = el('div',{attrs:{'data-mini-report':'', role:'status'}, text:'Mini mission · Pending save'});
+  const row = el('div',{attrs:{'data-mini-report':'', role:'status'}, text:'Goal · Pending save'});
   const refresh = (settled = false) => {
     if (!owns()) { row.remove(); return; }
     if (pendingLeagueSaveProblem()) return;

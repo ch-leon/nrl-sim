@@ -4,6 +4,8 @@
 
 A mini mission is a commitment a coach can choose when answering a club decision. For example, *Give me three games* asks the coach to start a particular youngster three times in four available League games. One story can run at a time. The away job keeps its own slot in `clubLoop.missions`.
 
+**On screen this is a goal.** Since 25 December 2026 the game no longer says "mini mission". A decision offers a goal: **See the goal**, **Start goal**, **End goal**, **Goal log**, then *Goal reached!* or *Goal missed*. "Mission" on screen now means only an away job. This page, the code and the saves keep the name mini mission. A run the coach calls off is still saved as "The coach ended the mission.", because older careers hold that line and promises are read from it; `miniMissionReason` turns it into "You ended the goal." wherever it shows.
+
 ## Save format 64
 
 Every career has a separate `miniMissions` record. New games and older saves start empty in the saved season. Migration keeps pending decisions, the Card Week hand and the original recovery copy. Previous selections and season totals give no credit. A save that claims an older version while carrying this record is refused. Version 63 belongs to the Champions Series score. Loading a scored career preserves its original result. Version 64 requires all fields, including empty lists and explicit nulls.
@@ -51,7 +53,7 @@ A successful start consumes the decision, applies its immediate effects and save
 
 [Issue #1357](https://github.com/ch-leon/nrl-sim/issues/1357) adds the shared screens on 13 December 2026. The [tracker tests](../../tests/ui/miniMissionTracker.test.ts) exercise them with saved commitments and a test invitation.
 
-An invitation counts as one Decision. **View mini mission** opens the people, alternatives, goal, dates and terms inside that decision. Back returns to the original replies and Later. Starting requires the priced confirmation. If the quote changes, the coach must check the new terms and confirm again. An active mission adds no Decision.
+An invitation counts as one Decision. **See the goal** opens the people, alternatives, goal, dates and terms inside that decision. Back returns to the original replies and Later. Starting requires the priced confirmation. If the quote changes, the coach must check the new terms and confirm again. An active mission adds no Decision.
 
 The current task heads SEASON ▸ Events and opens in one tap, above the ordinary event deadlines. SEASON’s dot shows while a mission is running or a result waits to be read. Nothing sits on the grounds: that card moved here with the [five-tab dock](club-dock.md) in [#1378](https://github.com/ch-leon/nrl-sim/issues/1378). SEASON’s Missions also puts the task above the away jobs. Card Week uses the same detail and log without those jobs. On short phones its card tray gives the mission sheet more room and returns on the grounds. The usual bottom tabs stay in place.
 
@@ -112,7 +114,7 @@ The [reader](../../src/systems/miniMissions/promises.ts) uses the twelve saved r
 
 **The old head offers a hand** can feature a fit veteran aged 30 or older. A fit first-grader aged 21 or younger needs a matching position and room to learn the skill. The veteran can teach a skill he already has even if it usually suits another position. The [trait definitions](../../src/data/traits.ts) match Offload King to forwards including hookers, Big Boot to halves and Finisher to outside backs. Both ordinary replies and the default team talk stay available.
 
-When several veterans qualify, **Switch mentor** saves the new subject for the story and its ordinary replies. The draw, expiry and price stay fixed. **View mini mission** compares that veteran’s available pupil and skill combinations. The preview shows the teacher’s actual level and the pupil’s expected weekly XP at today’s rate. It applies the two ordinary training awards in order to show whether the pupil would miss a level.
+When several veterans qualify, **Switch mentor** saves the new subject for the story and its ordinary replies. The draw, expiry and price stay fixed. **See the goal** compares that veteran’s available pupil and skill combinations. The preview shows the teacher’s actual level and the pupil’s expected weekly XP at today’s rate. It applies the two ordinary training awards in order to show whether the pupil would miss a level.
 
 The club pays $3,000 once. The young group gives up the ordinary 20 base XP and the mentor gives up +5 morale. Both players can still play. Each training week, including pre-season, the pupil forgoes just the normal weekly award. If either partner cannot train the lesson pauses and normal training rules apply. A competing award for that same skill asks the coach to end the lesson first. Ending early or losing a participant keeps spent cash and earlier sacrifices on the record.
 

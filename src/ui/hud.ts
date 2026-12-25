@@ -456,7 +456,7 @@ export function createHud(opts: HudOpts = {}): Hud {
   /** PLAY WEEK's sub-line: the decision to answer, a mini mission's risk, or who is next. */
   function renderSub(s: GameState, answer = answerFirst(s)): void {
     const mission = advanceInProgress() ? undefined : trackedMiniMissionView(s);
-    const risk = mission?.irreversible ? 'Mission ends' : mission?.spendsSpare ? 'Uses last spare' : '';
+    const risk = mission?.irreversible ? 'Goal ends' : mission?.spendsSpare ? 'Uses last spare' : '';
     const next = answer ? undefined : nextDockMatch(s);
     advanceSub.textContent = answer ? answer.title : risk || playWeekText(s, next);
     advanceSub.toggleAttribute('data-mini-risk', !answer && !!risk);

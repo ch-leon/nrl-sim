@@ -111,7 +111,7 @@ export function seasonDotLabel(state: GameState, miniMission = false): string | 
   const missions = openMissionOffers(state).length;
   if (events) parts.push(events === 1 ? '1 event open' : `${events} events open`);
   if (missions) parts.push(missions === 1 ? '1 mission on offer' : `${missions} missions on offer`);
-  if (miniMission) parts.push('a mini mission on the go');
+  if (miniMission) parts.push('a goal on the go');
   const finals = clubFinalsStatus(state);
   if (finals?.live) parts.push(`${finals.title}: ${finals.detail}`);
   return parts.length ? `Season, ${parts.join(', ')}` : null;
