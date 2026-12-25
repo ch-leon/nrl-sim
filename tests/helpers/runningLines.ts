@@ -21,7 +21,7 @@ export const BEFORE_PLAYS_FINISH = { ...BEFORE_PICK_SUITS, ...BEFORE_RUNNERS_TIM
 export const BEFORE_RUNNING_LINES = {
   ...BEFORE_PLAYS_FINISH,
   'touch.autoGround': 1,
-  'live.holdGoalLine': 0, 'live.shortLineBust': 0, 'dhCover.on': 0, 'live.restartChaseOn': 0,
+  'live.holdGoalLine': 0, 'live.meetPassM': 0, 'live.shortLineBust': 0, 'dhCover.on': 0, 'live.restartChaseOn': 0,
   'runningLines.on': 0, 'live.fullbackEarlyPull': 0.6, 'gas.tankBase': 0.5, 'gas.breakRefill': 0,
 };
 

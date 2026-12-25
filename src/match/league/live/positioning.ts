@@ -724,12 +724,16 @@ export abstract class LivePositioning extends LiveScrums {
     // A wrestle on: the free defenders close by come in to help finish it.
     const w = ph.kind === 'tackle' ? ph.wrestle : null;
     const wrestling = w && ph.kind === 'tackle' ? this.players[ph.carrier]! : null;
+    // Close to their own line, the nearest defender goes to meet the man a pass is for while it is in the air (#1629).
+    const meeting = LIVE.meetPassM > 0 && ph.kind === 'play' && !carrier && flight?.via === 'pass' && receiver && receiver.side === atk
+      && this.toLineFor(atk, flight.to) <= LIVE.meetPassM ? receiver : null;
     const committed = ph.kind === 'play' && carrier
       ? this.committed(carrier, defenders)
+      : meeting ? this.committed(meeting, defenders).slice(0, 1)
       : w && wrestling
         ? this.committed(wrestling, defenders).filter((d) => dist(d.body.pos, wrestling.body.pos) < LIVE.joinM).slice(0, WRESTLE.maxMen - w.men.length)
         : [];
-    const target = carrier ?? wrestling;
+    const target = carrier ?? wrestling ?? meeting;
     const dummy = carrier && this.activeDummy(carrier);
     // Markers stand over the mark through the ruck and hold there until released.
     const markers: Player[] = inRuck

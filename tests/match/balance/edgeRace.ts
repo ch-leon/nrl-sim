@@ -1,4 +1,4 @@
-// The #322 edge-race rate is one number over seeds 1..400 (both orientations).
+// The #322 edge-race rate is one number over seeds 1..1200 (both orientations).
 import { MATCH_MINUTES, measureCell } from '../../../src/match/balance/measure';
 import type { Overrides } from '../../../src/match/league/tuning';
 
@@ -7,16 +7,20 @@ import type { Overrides } from '../../../src/match/league/tuning';
 // +0.77 at 100 seeds and +1.62 at 400). At 400 seeds/orientation main gives 2.869 (SE .065)
 // → 3.401 (.073) tracked busts per five minutes, +1.49/14 min (SE .272): nearly two SE clear.
 // The margin stays 1: the larger fixed sample roughly halves the SE, it does not move the bar.
-export const EDGE_RACE_SEEDS = 400;
+// By engine revision 55 main read +1.34 on those seeds, and meeting the pass near the line (#1629,
+// revision 57) read +0.95 on them, then +1.49 (SE .16) on seeds 401..1200, where the rules before it
+// gave +1.23 (SE .20). The race still works; 400 seeds were too few to say so every time. So the
+// sample tripled to 1200, about +1.31 pooled. The margin still stays 1.
+export const EDGE_RACE_SEEDS = 1200;
 /** Extra busts per fourteen minutes for the tracked side; keep the historical rate threshold. */
 export const EDGE_RACE_MARGIN = 1;
 
-/** Seeds 1..400, in four equal ranges. Together they are exactly the old single sample. */
+/** Seeds 1..1200, in four equal ranges. Together they are exactly the old single sample. */
 export const EDGE_RACE_RANGES = [
-  { seedStart: 1, seeds: 100 },
-  { seedStart: 101, seeds: 100 },
-  { seedStart: 201, seeds: 100 },
-  { seedStart: 301, seeds: 100 },
+  { seedStart: 1, seeds: 300 },
+  { seedStart: 301, seeds: 300 },
+  { seedStart: 601, seeds: 300 },
+  { seedStart: 901, seeds: 300 },
 ] as const;
 
 const ON: Overrides = { 'race.on': 1, 'race.single': 0, 'counters.slide.expansiveSigned': 1, 'counters.compressed.expansiveRelative': 1 };
@@ -58,9 +62,9 @@ export function measureEdgeRacePart(seedStart: number, seeds: number): EdgeRaceP
 }
 
 /**
- * The 400-seed rate. Each part's mean is the mean of its own matches, and the
- * parts partition seeds 1..400, so the match-weighted mean is the mean of the
- * concatenated matches: the same figure one `measureCell(..., 400)` call
+ * The 1200-seed rate. Each part's mean is the mean of its own matches, and the
+ * parts partition seeds 1..1200, so the match-weighted mean is the mean of the
+ * concatenated matches: the same figure one `measureCell(..., 1200)` call
  * returns. These sides are rating sheets, so the seed picks the match and not
  * the players, and every range uses the same sheets as that single call.
  * Equal match counts make the pool the plain average of the part means.

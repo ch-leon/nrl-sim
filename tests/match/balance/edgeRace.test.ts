@@ -2,7 +2,7 @@
 // the signed Slide v Expansive response, the relative Compressed edge term) are
 // relative and roll-free, so a flat 60 v 60 match plays bit for bit the same with
 // them on or off (at Speed 60 the relative Compressed term equals the old Speed / 60;
-// at other flat Speeds it does not). The bust-rate sample, seeds 1..400 at
+// at other flat Speeds it does not). The bust-rate sample, seeds 1..1200 at
 // margin 1, is checked separately in edgeRace.sample.test.ts.
 import { describe, expect, it } from 'vitest';
 import { BalanceSim, sideSheet } from '../../../src/match/balance/measure';
@@ -46,7 +46,7 @@ describe('the #322 Speed levers', () => {
     }
   }, 240_000);
 
-  it('splits seeds 1..400 into four ranges that still meet as one sample at margin 1', () => {
+  it('splits seeds 1..1200 into four ranges that still meet as one sample at margin 1', () => {
     const seeds = EDGE_RACE_RANGES.flatMap((r) => Array.from({ length: r.seeds }, (_, i) => r.seedStart + i));
     expect(seeds).toEqual(Array.from({ length: EDGE_RACE_SEEDS }, (_, i) => i + 1));
     expect(new Set(seeds).size).toBe(EDGE_RACE_SEEDS);

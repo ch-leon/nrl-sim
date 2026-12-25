@@ -103,6 +103,8 @@ export const LIVE = {
   shortLineBust: 0.6,
   /** Cap the line at its own goal after a play-the-ball (#1629). */
   holdGoalLine: 1,
+  /** A pass coming down this close to the try line is met: the nearest free defender goes to the receiver while the ball is in the air (#1629). 0 = off. */
+  meetPassM: 10,
   /** A big hit drives the carrier back this far. */
   driveBack: 2.5,
   /** A support runner this close can take an offload. */
