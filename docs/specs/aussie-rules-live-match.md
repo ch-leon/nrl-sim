@@ -154,9 +154,9 @@ front. It is the match's dunk: slow motion, crowd, and a still for the full-time
 
 ### 5.3 The loose ball
 
-The nearest two or three race to it, then one roll. Two even players the same distance away are 50/50.
-Each metre closer is worth 10 points and Ground ball moves it up to 15. For three contenders compare the two closest first, then the winner against the third using the original distances. Break equal-distance order with a seeded shuffle. The winner is under pressure at
-once, which sets up the tackle.
+The nearest two or three race to the ball. For a pair, give each player a 50% starting chance, ten percentage points per metre closer and half a point per Ground ball rating advantage, with the skill shift capped at ±15 points. Clamp to 0–100%. The opponent gets the remainder.
+
+For three players calculate each player's mean chance against the other two. Divide each mean by the sum of the three means (always 1.5), then make one seeded draw in stable ID order. Equal players at 1.0, 1.1 and 1.2 m get 34⅓%, 33⅓% and 32⅓%. At equal distances and skill each gets one third. Reordering the input cannot change the winner and moving a player closer cannot reduce his chance. The winner is under pressure at once.
 
 ### 5.4 The tackle
 

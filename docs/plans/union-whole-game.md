@@ -46,7 +46,7 @@ Turn the training field into a strip with a wheel-mounted sled and lineout flags
 
 Choose one specialist focus, Bind Up or Read the Lift, per week. Ordinary drills remain available. Hire a forwards coach to train a second eligible link in Bind Up or a backs coach to show the rival's recent kick-return lanes. Only one specialist staff seat initially. Validate that a coach investing in the backs can win without maxing out pack cohesion.
 
-Start with the shared annual caps and $60k Normal cash. A $15k weights room plus a $21k recruitment fee leaves $24k before other costs. Show the salary commitment separately. Compare the cost of an established prop against training an academy reserve and extending the hooker. Audit how many clubs can sign a third prop and an independent kicker without exhausting renewal room. Later spending should compete between a physio upgrade for the veterans, a replacement unit and a bigger stand.
+Start with the shared annual caps and $60k Normal cash. An $18k video room plus a $21k recruitment fee leaves $21k before other costs. Show the salary commitment separately. Compare the cost of an established prop against training an academy reserve and extending the hooker. Audit how many clubs can sign a third prop and an independent kicker without exhausting renewal room. Later spending should compete between a physio upgrade for the veterans, a replacement unit and a bigger stand.
 
 ## Rivals, seasons and stories
 

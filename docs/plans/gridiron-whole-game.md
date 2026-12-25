@@ -65,7 +65,7 @@ Convert the home field, goalposts, yard markers, lights, stands, film room, trai
 
 For the recovery experiment carry at most 15 energy deficit into the next fixture, equal to half the amount below 40 at the end, rounded down. Clear it after a bye. Staff choice is an offensive coordinator for extra calls or a defensive coach who recommends rest and coverage matchups. A basic coordinator and six starting calls always work.
 
-Trial annual caps of $320k, $420k and $560k, $60k Normal cash and the common income rules. An $18k film room and two $6k calls leave $30k before other charges. Check that a roster-first club can compete with six calls and a playbook-first club can still replace its quarterback. Keep a reason to spend after all eleven calls are owned through depth, staff, upgrades and renewals.
+Trial annual caps of $320k, $420k and $560k, $60k Normal cash and the common income rules. With the coordinator already on staff, an $18k film room and two $6k calls leave $30k of a $60k balance before other charges. Check that a roster-first club can compete with six calls and a playbook-first club can still replace its quarterback. Keep a reason to spend after all eleven calls are owned through depth, staff, upgrades and renewals.
 
 ## A season under lights
 
