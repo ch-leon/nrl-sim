@@ -15,6 +15,7 @@ import { normaliseContractForAction } from '../cap';
 import { LINEUP_SLOTS } from '../lineup';
 import { plausibleLessonXp } from '../training';
 import { discoveryUpgrade } from '../potential';
+import { isTwin, twinId } from './twinBond';
 import { conversionAgreement, conversionAvailable } from './conversion';
 import { CONDITIONING_FEE, CONDITIONING_MAX_AGE, STAMINA_GAIN, conditioningTrainingXp } from './conditioning';
 import { curfewEligible } from './curfew';
@@ -145,6 +146,14 @@ function validTerms(s: GameState, t: MiniMissionTerms): boolean {
     }
     case 'preseasonCamp':
       return fields('slots') && ids.length === 2 && Array.isArray(t.slots) && t.slots.length === 2 && t.slots.every(role) && unique(t.slots);
+    case 'twinTrial': {
+      const {twin} = t;
+      if (!fields('twin') || ids.length !== 2 || !count(t.cost,1) || isTwin(ids[0]) || ids[1] !== twinId(ids[0])
+        || !record(twin) || !exact(twin,'age','position','stats','ceilings') || !count(twin.age,1)) return false;
+      const {position,stats,ceilings} = twin;
+      const week = offerWeek(t);
+      return validBars({position,stats,ceilings}) && !!miniMissionMember(s,ids[0]) && playedHere(s,ids[0],week,week,t.season);
+    }
     case 'specialistCoach': {
       const player = miniMissionMember(s,ids[0]);
       const week = offerWeek(t);
@@ -306,7 +315,7 @@ function conditioningGamesPlayed(s: GameState, season: number, week: number) {
 
 function validFactKey(s: GameState, t: MiniMissionTerms, row: MiniMissionLogEntry): boolean {
   const {slot,key} = row;
-  const dated = t.kind === 'tvFeature' || t.kind === 'specialistCoach' || t.kind === 'unhappyTalk' || t.kind === 'rivalUnsettled' || t.kind === 'missedCurfew';
+  const dated = t.kind === 'tvFeature' || t.kind === 'specialistCoach' || t.kind === 'unhappyTalk' || t.kind === 'rivalUnsettled' || t.kind === 'missedCurfew' || t.kind === 'twinTrial';
   if (t.kind === 'veteranMentor' && row.proof === 'lesson') {
     if (typeof row.xp !== 'number' || !plausibleLessonXp(row.xp,1)) return false;
   } else if ('xp' in row) return false;
@@ -325,7 +334,7 @@ function validFactKey(s: GameState, t: MiniMissionTerms, row: MiniMissionLogEntr
   try {
     const tuple: unknown = JSON.parse(key);
     return !!year && Array.isArray(tuple) && text(tuple[2]) && key === miniMissionFixtureKey(t.runKey, year.instanceId, tuple[2])
-      && (t.kind !== 'rivalUnsettled' && t.kind !== 'missedCurfew' && t.kind !== 'specialistCoach' && t.kind !== 'tvFeature' || archivedRegularFixture(s,t.season,slot - year.startInterval,tuple[2]));
+      && (t.kind !== 'rivalUnsettled' && t.kind !== 'missedCurfew' && t.kind !== 'specialistCoach' && t.kind !== 'tvFeature' && t.kind !== 'twinTrial' || archivedRegularFixture(s,t.season,slot - year.startInterval,tuple[2]));
   } catch { return false; }
 }
 
@@ -432,6 +441,13 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
     const week = r.acceptedAt - season.startInterval + 1;
     if (!t.people.every(p => playedHere(s,p.id,week,week,t.season)) || !validRunEpisodes(s,r,season.startInterval)) return false;
   }
+  if (t.kind === 'twinTrial') {
+    // He joined with this very run, for the fee it quoted.
+    const week = r.acceptedAt - season.startInterval + 1;
+    const first = miniMissionMember(s,t.people[1].id)?.clubHistory?.spells[0];
+    if (!first || first.clubId !== t.clubId || first.arrival !== 'signing' || first.transferFee !== t.cost
+      || first.start.season !== t.season || first.start.week !== week || !playedHere(s,t.people[0].id,week,week,t.season)) return false;
+  }
   if (t.kind === 'missedCurfew' && !validCurfewRun(s,r,season.startInterval,now)) return false;
   if (t.kind === 'veteranMentor') {
     const acceptedWeek = r.acceptedAt - season.startInterval + 1;
@@ -474,6 +490,13 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
       if (!vote || !playedHere(s,vote.reserveId,week,week,t.season)) return false;
       if (sheet && (row.proof === 'pause' ? sheet.starters.includes(vote.reserveId) || sheet.bench.includes(vote.reserveId)
         : (row.proof === 'vote') !== (sheet.starters[vote.slot] === vote.reserveId))) return false;
+    }
+    if (t.kind === 'twinTrial') {
+      const week = row.slot - season.startInterval;
+      const sheet = m.sheets.find(f => f.slot === row.slot);
+      if (!t.people.every(p => playedHere(s,p.id,week,week,t.season)) || row.proof !== 'pause' && row.proof !== 'miss' && row.proof !== goals[won]) return false;
+      if (sheet && (row.proof === 'pause' ? t.people.every(p => sheet.starters.includes(p.id) || sheet.bench.includes(p.id))
+        : (row.proof === 'pair') !== t.people.every(p => sheet.starters.includes(p.id)))) return false;
     }
     if (t.kind === 'rivalUnsettled') {
       const sheet = m.sheets.find(f => f.slot === row.slot);

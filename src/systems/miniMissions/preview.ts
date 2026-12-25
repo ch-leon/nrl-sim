@@ -17,6 +17,7 @@ import { miniMissionSelection } from './offers';
 import { conditioningPrice } from './conditioning';
 import { curfewCover } from './curfew';
 import { miniMissionBenchSwap, miniMissionSelectionView, projectedMissionPlayers, type MiniMissionSelection } from './selection';
+import { acceptTwin, twinFee } from './twins';
 import { closeMiniMission, miniMissionRoster } from './participants';
 import { COACH_ENDED, COACH_ENDED_ABSENT, miniMissionReason } from './progress';
 import { miniMissionOpportunities } from './settle';
@@ -36,6 +37,7 @@ function acceptDecision(s: GameState, t: MiniMissionTerms, variant: MiniMissionV
   const now = elapsedInterval(s);
   if (t.kind === 'rivalUnsettled' || t.kind === 'specialistCoach' || t.kind === 'missedCurfew')
     return resolveEvent(s, t.eventId, t.kind === 'missedCurfew' ? 1 : 0, now);
+  if (t.kind === 'twinTrial') return acceptTwin(consumeDecision(s, t.eventId), t);
   const effects = variant.immediate?.(s, t) ?? [];
   const card = cardById(t.kind)!;
   const applied = applyEffects(consumeDecision(s, t.eventId), effects, {
@@ -82,6 +84,11 @@ export function quoteMiniMission(s: GameState, eventId: string, choice: number |
     }
     if (typeof choice !== 'number') choice = {...choice,cost};
   }
+  if (t.kind === 'twinTrial') {
+    const cost = twinFee(s,t);
+    options = options.map(o => ({...o,cost}));
+    if (typeof choice !== 'number') choice = {...choice,cost};
+  }
   // A departure can remove an earlier option. Confirm follows the frozen
   // people and terms even when somebody else now occupies the old index.
   const key = typeof choice === 'number' ? null : canonicalLeagueJson(choice);
@@ -118,6 +125,8 @@ export function quoteMiniMission(s: GameState, eventId: string, choice: number |
     ...(cover ? {cover,curfew:selection.run.curfew} : {}),
     ...(terms.kind === 'rivalUnsettled' ? { transfer:transferCommitments(s,s.clubId,people[0].before)
       .map(row => ({...row,before:commitment(s.squad,row.season)})) } : {}),
+    ...(terms.kind === 'twinTrial' ? {signing:{salary:people[1].after.deal!.salary,squad:after.squad.length,
+      committed:commitment(s.squad,s.season)}} : {}),
     ...(paidSide ? {conditioning:{...conditioningPrice(s,people[0].before,people[0].after),
       cover:benchCover(after,paidSide,people[0].after.id)}} : {}),
     ...(terms.kind === 'veteranMentor' ? { lesson:lessonPrice(s,people[1].before) } : {}),

@@ -43,6 +43,7 @@ export function miniMissionGoal(t: MiniMissionTerms, people: MiniMissionPerson[]
     case 'rivalUnsettled': return `Start ${first!.name} at second-row beside ${other!.name} at prop. Then start him twice at prop. You have up to four League games.`;
     case 'missedCurfew': return `Leave ${first!.name} out of the squad, name him on the bench, then start him. Three available League games in order.`;
     case 'preseasonCamp': return `Start ${first!.name} at ${slotName(t.slots[0])} and ${other!.name} at ${slotName(t.slots[1])} together twice in three games.`;
+    case 'twinTrial': return `Sign ${other!.name}, then start him and ${first!.name} together in two of the next three League games.`;
     case 'specialistCoach': return `Name ${first!.name} on the bench twice in three games.`;
     case 'tvFeature': return 'Start two of the three fan picks in the spot they were voted into. You have three League games. A loss or a Skip still counts.';
     case 'homesick': return `Give ${first!.name} two games of leave, then start him at home.`;
@@ -71,12 +72,12 @@ function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelecti
   const start = (slot: number, next: string, partnerId?: string): Instruction => ({
     ...subject, next, action:'swap', spot:{kind:'starter', slot}, ...(partnerId ? {partnerId} : {}),
   });
-  const bestSlot = () => {
-    const current = starters.indexOf(a!.id);
-    const p = s.squad.find(p => p.id === a!.id);
+  const bestSlot = (who = a!, taken = -1) => {
+    const current = starters.indexOf(who.id);
+    const p = s.squad.find(p => p.id === who.id);
     if (current >= 0) return current;
     if (!p) return 0;
-    const fits = LINEUP_SLOTS.map(slot => playerFit(p,slot));
+    const fits = LINEUP_SLOTS.map((position,slot) => slot === taken ? -1 : playerFit(p,position));
     return fits.indexOf(Math.max(...fits));
   };
   switch (MINI_MISSIONS[t.kind].goals[won]) {
@@ -99,6 +100,11 @@ function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelecti
     }
     case 'prop': return start(LINEUP_SLOTS.indexOf('prop'), `Start ${a!.name} at prop`);
     case 'pair': {
+      if (t.kind === 'twinTrial') {
+        // Send the coach to whichever brother isn't in the nine yet.
+        const [out,mate] = starters.includes(a!.id) ? [b!,a!] : [a!,b!];
+        return {...start(bestSlot(out,starters.indexOf(mate.id)),`Start ${a!.name} and ${b!.name} together`,mate.id),subjectId:out.id};
+      }
       if (t.kind !== 'preseasonCamp') break;
       const [left,right] = t.slots;
       const next = `${a!.name} at ${slotName(left)} with ${b!.name} at ${slotName(right)}`;

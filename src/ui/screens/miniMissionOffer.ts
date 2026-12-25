@@ -13,6 +13,7 @@ import { currentMiniMissionPeople, miniMissionGoal, miniMissionView } from '../.
 import type { MiniMissionPreview } from '../../systems/miniMissions/preview';
 import { effectiveRating, LINEUP_SLOTS, playerFit } from '../../systems/lineup';
 import { fmtMoney } from '../../utils/money';
+import { SQUAD_CAP } from '../../config';
 import { button, closeModal, el, onDialogChange } from '../dom';
 import { miniMissionOwner } from '../miniMission';
 import { benchXp, curfewComparison, miniDates, miniHeader, miniPerson, miniVotes } from './miniMissionParts';
@@ -41,7 +42,7 @@ function previewPeople(terms: MiniMissionTerms, people: MiniMissionPerson[], pre
     const p = quoted?.before ?? miniMissionRoster(s, terms, i)?.find(p => p.id === who.id);
     const slot = preview?.starters.findIndex(p => p?.id === who.id) ?? -1;
     const current = slot >= 0 ? `Starting at ${LINEUP_SLOTS[slot]}` : preview?.bench.some(p => p.id === who.id) ? 'Bench'
-      : terms.kind === 'rivalUnsettled' && i === 0 ? 'Joining' : preview ? 'Reserve' : undefined;
+      : terms.kind === 'rivalUnsettled' && i === 0 || terms.kind === 'twinTrial' && i === 1 ? 'Joining' : preview ? 'Reserve' : undefined;
     const gear = quoted?.gear?.item.name;
     const after = quoted?.after;
     const change = after && p && after.morale !== p.morale ? `Morale ${p.morale} → ${after.morale}` : undefined;
@@ -186,6 +187,19 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
             text:`Cap S${row.season} · ${fmtMoney(row.before)} → ${fmtMoney(row.used)} of ${fmtMoney(row.cap)}`})),
           el('strong',{attrs:{'data-mini-deadline':''},text:`By Week ${preview.dates[preview.dates.length-1].week} · ${preview.dates.length === 3
             ? 'Only three games left. He must start all three.' : 'A second missed start ends it.'}`}),
+          miniDates(s,preview.dates,unit));
+      } else if (terms.kind === 'twinTrial' && preview.signing) {
+        const {salary,squad,committed} = preview.signing;
+        const [brother,twin] = people;
+        termsPanel.prepend(el('strong',{class:'nrl-mini-reward',text:view.reward!}));
+        termsPanel.append(el('p',{text:'Leave one out, lose him to injury or sell him, and the boost goes quiet.'}));
+        details.append(el('h3',{text:`Fee ${fmtMoney(preview.cost)} · ${fmtMoney(preview.balanceAfter)} left`}),
+          ...(preview.cost === invitation.terms.cost ? [] : [el('p',{class:'nrl-mini-alert',text:`Signing fee updated from ${fmtMoney(invitation.terms.cost)}.`})]),
+          el('strong',{attrs:{'data-mini-deal':''},text:`${fmtMoney(salary)} for the rest of the season · Squad ${squad} of ${SQUAD_CAP}`}),
+          el('p',{attrs:{'data-mini-cap':''},text:`Cap ${fmtMoney(committed)} → ${fmtMoney(preview.committed)} of ${fmtMoney(preview.cap)}`}),
+          el('strong',{attrs:{'data-mini-deadline':''},text:`By Week ${preview.dates[preview.dates.length-1].week} · ${preview.dates.length === 2
+            ? 'Only two games left. They must start both.' : 'One spare game.'} Forced absences pause it.`}),
+          el('p',{text:`If it doesn’t come off, ${twin.name} stays signed and the fee stays spent. ${brother.name} will hear about it at home.`}),
           miniDates(s,preview.dates,unit));
       } else if (terms.kind === 'unhappyTalk') {
         const [kid,starter] = preview.people;

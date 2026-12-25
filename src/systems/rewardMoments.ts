@@ -18,6 +18,7 @@ import { CHALLENGE_GEAR } from './individualChallenges';
 import { fixtureMatchBase } from './matchIncome';
 import { curfewLabels } from './miniMissions/curfew';
 import { miniMissionReason } from './miniMissions/progress';
+import { TWIN_BOOST, twinBond } from './miniMissions/twinBond';
 import { programmeReward } from './miniMissions/television';
 import { missionGearBrought, missionReturnText } from './missions';
 import { isOpenCupInstance } from './openCup';
@@ -186,6 +187,7 @@ function miniPrize(terms: MiniMissionResult['terms']): RewardPrize[] {
     case 'veteranMentor': return tile(traitLabel({ id: terms.skill, level: 1 }), `for ${terms.people[1].name}`);
     case 'specialistCoach': return tile('Workhorse and Stamina', `for ${terms.people[0].name}`);
     case 'rivalUnsettled': return tile('Prop', `new position for ${terms.people[0].name}`);
+    case 'twinTrial': return tile(`+${TWIN_BOOST} each`, 'when both twins start');
     case 'unhappyTalk': return tile('Ability and potential', `up for good for ${terms.people[0].name}`);
     case 'missedCurfew': return tile(curfewLabels(terms).to, `if you swap ${curfewLabels(terms).from}`);
     default: return [];
@@ -197,7 +199,8 @@ function miniGranted(state: GameState, run: MiniMissionResult): boolean {
   const { lessons, conditioning, discoveries } = state.miniMissions;
   const mine = (record: { runKey: string } | undefined): boolean => record?.runKey === run.terms.runKey;
   return !!lessons?.some(mine) || !!conditioning?.some(mine) || !!discoveries?.some(mine)
-    || state.squad.some(p => mine(p.learnedProp)) || run.curfew?.decision === 'pending';
+    || state.squad.some(p => mine(p.learnedProp)) || run.curfew?.decision === 'pending'
+    || twinBond(state)?.[1].id === run.terms.people[1]?.id;
 }
 
 function miniMoment(after: GameState, run: MiniMissionResult): RewardMoment {

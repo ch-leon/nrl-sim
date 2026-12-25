@@ -96,6 +96,7 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
     if (!captured.ok) { notice.textContent = captured.message; return; }
     const cost = v.run.terms.kind === 'rivalUnsettled'
       ? `${v.people[0].name} stays signed. The ${fmtMoney(v.cost)} fee stays spent. He loses the prop reward.`
+      : v.run.terms.kind === 'twinTrial' ? `${v.people[1].name} stays signed. The ${fmtMoney(v.cost)} fee stays spent. No boost for the twins.`
       : v.run.terms.kind === 'specialistCoach' ? `The ${fmtMoney(v.cost)} stays spent. He keeps the paid Workhorse level and ordinary XP. No further upgrade or Stamina bonus.`
       : v.run.terms.kind === 'missedCurfew' ? 'The ruling stands. Any voluntary omission ends and he keeps his trait.'
       : v.votes ? 'No payment and no new supporters. Any episode already filmed stays in History.'

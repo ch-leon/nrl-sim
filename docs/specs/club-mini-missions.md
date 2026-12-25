@@ -16,7 +16,7 @@ Every career has a separate `miniMissions` record. New games and older saves sta
 - **Accepted run.** The invitation and pending card are gone. Keep the terms, acceptance date, successes, opportunities spent and dated log. The next goal is the first one still outstanding. A miss spends an opportunity. A pause retains both counters. A fixture key combines run, competition and fixture. A weekly key combines run, season and settled interval. Dates count settled calendar intervals across seasons.
 - **History and choices.** Keep the newest twelve outcomes with reasons and review status, even when a player has left. The current season fits within that history limit. An outstanding choice links to its completed result independently of the active slot. Curfew gives the named squad member until the next advance. A departure clears that choice and preserves the result. The clinic keeps two named prospects for up to two normal picks outside the hand. Results survive annual entry, while seasonal counters and team sheets start fresh.
 
-The [version-one definitions](../../src/data/miniMissions.ts) list all eleven sources and their ordered goals. Most use regular games. *Pass it on* uses training ticks and *Who spotted him?* uses Card Week recovery ticks. The [save checks](../../src/systems/miniMissions/validation.ts) verify identity, dates, limits and counters against the log. Reading a save never pays a reward.
+The [version-one definitions](../../src/data/miniMissions.ts) list all twelve sources and their ordered goals. Most use regular games. *Pass it on* uses training ticks and *Who spotted him?* uses Card Week recovery ticks. The [save checks](../../src/systems/miniMissions/validation.ts) verify identity, dates, limits and counters against the log. Reading a save never pays a reward.
 
 ## How the week counts
 
@@ -33,7 +33,7 @@ On a Card Week reload, the saved kick-off sheet takes priority. If a regular Lea
 
 A voluntary miss uses one opportunity. A forced absence pauses the count. Idle dates never supply match evidence. A story can record a separate weekly pause to explain the gap. The remaining dates come from the actual draw, including known bookings, recovery and suspensions. Injury recovery continues on byes. A ban counts down once after a club fixture, including a trial, Cup game or final. A pending draw cannot serve a ban. A ban counts as the agreed curfew omission only when it came from the same incident. A return from leave needs a home game after both absences. A run ends with a reason as soon as the required steps cannot fit. The last eligible date can still complete the run. Closing the season clears pending choices and invitations, keeps the outcomes and leaves the next year’s team sheets empty on entry.
 
-The [proof checks](../../src/systems/miniMissions/facts.ts) cover all eleven stories. A booking or film session must belong to this run, player and date. A drill alone never advances a captain’s mission. Story-specific bookings, selection controls, rewards and presentation will arrive with their individual stories.
+The [proof checks](../../src/systems/miniMissions/facts.ts) cover all twelve stories. A booking or film session must belong to this run, player and date. A drill alone never advances a captain’s mission. Story-specific bookings, selection controls, rewards and presentation will arrive with their individual stories.
 
 ## Invitations and commitments
 
@@ -206,6 +206,20 @@ The result separates the Stamina bar from the fit training calculation. The firs
 **Episodes.** Every honoured vote saves the player, spot, opponent, score and the first thing the match recorded him doing. The [match recorder](../../src/match/league/match.ts) resolves that by player ID as the event happens. A play called back after advantage doesn’t count, so the next thing he does takes its place. The match stats still count it. It can be a tackle, a try or a knock-on. It is the same whether the game is watched, skipped, resumed or played in a worker. With nothing recorded, or evidence that names another man, fixture or an impossible clock, the episode keeps the verified start and score and says so. Episodes stay in History ▸ Records and on the player’s Record tab, including after a sale, an unfinished programme or the twelve-entry log moving on.
 
 The [season test](../../tests/systems/miniMissionTelevision.test.ts) starts 18-year-old Beau Edmunds, rated 30, ahead of Reece Rewiti.
+
+## Two for one
+
+[Issue #1890](https://github.com/ch-leon/nrl-sim/issues/1890) adds **The twins want a trial** on 25 December 2026, in standard League only. A fit starter’s twin brother turns up at training. The coach can give him a run and send him home, say there’s no room for two, or take the mission and sign him.
+
+**The brother.** He plays a spot next to his twin’s, so the two can start together. He is the same age, has the same face and surname, and his four main stats land about three points below his brother’s. Both are drawn from the career’s own seed, so no match or deck dice move. The invitation carries him, and he joins the squad only when the coach signs.
+
+**What it costs.** The ordinary signing fee and wage for a player that good, under the ordinary squad and salary cap limits. The deal runs to the end of the season. The offer shows the fee, the salary, the squad count and the cap before and after. It is quoted again when the coach confirms.
+
+**Start them both in two of the next three League games.** The team sheet at kick-off counts, even on a loss or a Skip. Leaving a fit twin out spends the spare game. An injury or a suspension pauses the mission. Selling either of them ends it. If it doesn’t come off he stays signed and the fee stays spent.
+
+**The boost.** Once it’s done, each twin gets +6 to his four main stats in any match they both start, until the season ends. It goes on in the match only, so his own stats, wage and rating never move. Leave one out and it goes quiet. Bring him back and it returns. Nothing extra is saved: the finished mission is the record. Lineup says whether it is on and who is missing, and each twin’s page names the other.
+
+**Where it lives.** The card has its own rule, `when.mission`: it is only drawn when the brother can be offered with it. The size is `TWIN_BOOST` in [the tuning reference](BAK-208-tuning.md#the-twins-boost-1890). The [season test](../../tests/systems/miniMissionTwins.test.ts) plays it through a real career.
 
 ## Next steps
 

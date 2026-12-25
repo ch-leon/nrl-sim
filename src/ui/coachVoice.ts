@@ -63,6 +63,7 @@ export const EVENT_COMMENTS: Readonly<Record<string, string>> = {
   matchDayStorm: 'Good news. The line marking\'s still above water.',
   captainFuming: 'The bin\'s declined to comment.',
   jetSki: 'He finally took a day off. We\'re about to put it on the club roster.',
+  twinTrial: 'I\'ve told the same bloke to do ten push-ups twice. One of them owes me ten.',
   missedCurfew: 'Ask him who won the meat tray while he\'s here.',
   dodgyTattoo: 'He\'ll be wearing it a fair bit longer than the boys will be laughing.',
   baliTrip: 'I\'ve seen the shirt order. Has anybody booked the way home?',
