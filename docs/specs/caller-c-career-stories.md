@@ -30,6 +30,25 @@ Give both sides the same attention. Use the [live event keys](../../src/match/vi
 - **Read the room.** Follow the [club’s tone](../hub/tone.md). Keep it warm. Skip the joke during injuries, foul play, coach prompts, golden point and close finishes. No invented off-field stories. Avoid calling a spill and the resulting scrum twice. Let the whistle land.
 - **Give way immediately.** A score or milestone can interrupt routine commentary or banter. A joke never uses the career-story slot. At ×4 and ×8 drop routine chatter and jokes. Keep eligible short scores and important confirmed outcomes. Use silence if the right clip is missing.
 
+## Spoken nicknames in the player editor
+
+**25 December 2026 · Proposal following Leon’s question.** The current pilot drops an unrecognised surname after a rename. Give the coach a way to choose what Caller C says in its place.
+
+| Player → Rename | Example |
+| --- | --- |
+| Player name | Leon Baker |
+| Commentary nickname | Rocket ▾ |
+| Hear a sample | ▶ “Rocket! That’s his hat-trick!” |
+| Actions | Save · Cancel |
+
+The squad, scoreboard and reports use **Leon Baker** for new text. Caller C can say **Rocket** wherever a name already fits. The sample is a listening preview only. A real hat-trick still needs three awarded tries by that player. Existing reports keep their original wording.
+
+- Offer **Automatic** (default), **No spoken name** and a small list of recorded nicknames. Audition *Rocket*, *Chook* and *Big Red* first. These are examples for feedback. Keep free typing for the written name. Never send typed names to a speech service.
+- **Automatic** uses an approved, unambiguous pronunciation of the current name or just the phrase. A selected nickname takes precedence, even if a surname exists. **No spoken name** keeps the phrase. Never fall back to an old surname. If two players on either match sheet, including reserves, would sound the same, omit the ambiguous audio name for both.
+- Preview only on tap and respect mute. Saving can change either field or both together. Cancel discards both drafts and stops the preview. A later rename shows the existing choice so the coach can keep, change or clear it. A names-file import changes written names only.
+- Keep the choice with the player ID in this career through reloads and transfers. Old saves default to Automatic. Freeze choices with the match sheets. A missing, retired or overlong nickname clip leaves the earned phrase intact. Never infer a scorer from a nickname.
+- Reuse one short recording per nickname across all players and phrases. Warm only selected clips for the current match, within the pilot limits. Keep ordinary renaming available with commentary off. Show the trial controls only in a build that supports them.
+
 ## Six seasons with one player
 
 You sign a 17-year-old Academy kid. He drops the ball twice on debut. In week three he finally gets over. **“Marlow! His first career try!”** Six seasons later he scores in a Grand Final. The lead changes twice. Caller C waits for the result. **“Marlow! From the Academy to a premiership!”**
@@ -50,7 +69,7 @@ Start with watched Australian League Career regular rounds and finals. Use the c
 | Club record | “A new club record for tries in a season!” | First try that takes this player strictly past the best complete prior season **and** the current club high, counting only tries for this club. | Equalled record, further tries extending his own new mark, imported tries, missing coverage or no prior benchmark. “Fifty for this club” needs a separate verified club career total. |
 | Academy graduate | “Marlow! From the Academy to a premiership!” | Recorded graduate of this club, credited with a try in this Grand Final and confirmed a winner with this club. Pick the first qualifying scorer in event order. | Youth, a discount, a squad photo or a trophy earned elsewhere. A substitute who actually scored qualifies. |
 
-The multi-season example is fictional. Never attach Academy or transfer history to a catalogue name. A changed name keeps the same player history. It loses the spoken surname if its new pronunciation is unavailable or ambiguous.
+The multi-season example is fictional. Never attach Academy or transfer history to a catalogue name. A changed name keeps the same player history. The [commentary nickname](#spoken-nicknames-in-the-player-editor) affects pronunciation only.
 
 ## Who gets the microphone
 

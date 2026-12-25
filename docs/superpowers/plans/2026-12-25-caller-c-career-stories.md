@@ -19,6 +19,7 @@
 | 1 · Phone baseline | Marlow scores with the ordinary match mix on. | The affected transitions, sound and frame times pass on device. |
 | 2A · Former club | Compare the same try with and without a verified former spell. | One new phrase earns its place in a full match. Saves stay identical. |
 | 2B · General calls and banter | Hear a scoreless passage with crowd alone, straight calls, then a cheeky alternative. | Both sides get calls without career facts. No stale lines, repeated gags or lost scoring calls. |
+| 2C · Spoken nicknames (proposed) | Rename a player, preview a nickname and hear it on his next milestone. | Written name, player history and speech choice remain independent through save and resume. |
 | 3 · Finals and rivalries | The club’s history changes the call. | A confirmed title can speak once. A loss never borrows a winner’s line. |
 | 4 · Longer memories | Academy, then drought, then season record. | Each fact survives a career test before it gets audio. |
 
@@ -96,6 +97,17 @@ it.each(['home', 'away'] as const)('calls a completed opponent spell once at %s'
 - [ ] Compare three mixes of one seeded scoreless passage at ×1 on the phone. Use identical play, gaps and crowd settings. Change only the scrum take between the two voiced runs. Follow with three full fixtures and rerun the phone checks. Record missed events, interruptions, repeated lines, listener preferences and measured bytes. Commit the private integration and evidence without media.
 
 **Done when** the listener can follow an ordinary passage by ear, hear the crowd between calls and compare the straight and cheeky versions. A try or milestone always wins over a joke. An uneventful half is allowed to have no joke.
+
+## 2C · Choose a spoken nickname when editing a player
+
+**Scope** — [Proposed editor behaviour](../../specs/caller-c-career-stories.md#spoken-nicknames-in-the-player-editor). The [rename issue #398](https://github.com/ch-leon/nrl-sim/issues/398) and [merged PR #401](https://github.com/ch-leon/nrl-sim/pull/401) cover written names. Main at `2da8d3387` stores a string per player in the names file. Preserve that format. This step depends on the phone baseline and agreement on a recorded list and save behaviour. It can proceed independently of the new story types.
+
+- [ ] In `tests/systems/rename.test.ts` and `tests/ui/screens/player.test.ts`, cover nickname-only edits, changing both fields, invalid written names, Cancel, clearing and a second rename. Run `npx vitest run tests/systems/rename.test.ts tests/ui/screens/player.test.ts`. Expect the new picker and independent save cases to fail initially.
+- [ ] Extend the player form in `src/ui/screens/player.ts` and the edit patch in `src/systems/rename.ts`. Keep the club form in `src/ui/rename.ts` unchanged. Save one optional, validated choice on the player in `src/core/state.ts`. Store a stable clip key or explicit silence. Absence means Automatic. Check `src/core/save.ts` and `src/core/saveValidation.ts` for compatibility. Cover older saves, save export and reload, names-file imports, separate careers and transfers in `tests/core/playerPopulationSave.test.ts` and the rename suite.
+- [ ] In `src/fx/callerC.ts`, resolve the match actor first and the spoken key second. Check both sheets for duplicate pronunciations. Extend `src/fx/callerCCache.ts`, `scripts/caller-c-lines.json` and `scripts/check-caller-c.mjs` for approved private takes. Use the same recorded name and phrase for preview and in-game joins. Release preview audio on close. Keep the editor usable if a clip fails.
+- [ ] Run `npx vitest run tests/systems/rename.test.ts tests/ui/screens/player.test.ts tests/core/playerPopulationSave.test.ts tests/fx/callerC.test.ts tests/fx/callerCPlayback.test.ts`. Require the correct player’s tally with duplicate nicknames, no stale surname, no preview writes, no off-mode requests and phrase-only fallback. Repeat the phone checks including mute, landscape keyboard, save, resume and memory use.
+
+**Done when** renaming Finn Marlow to Leon Baker and selecting Rocket produces “Rocket! That’s his hat-trick!” on his third try with Leon Baker credited on screen. Clearing the choice removes Rocket without changing his stats. A second player called Rocket never inherits his tries.
 
 ## 3 · Give the Grand Final a memory
 

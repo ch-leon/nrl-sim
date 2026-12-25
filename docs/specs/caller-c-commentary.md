@@ -4,6 +4,8 @@
 
 **Next proposal** — [Career stories](caller-c-career-stories.md) builds on the three pilot milestones after the full-match phone checks.
 
+**Edited names** — The pilot uses the unnamed phrase for unrecognised names. The [nickname picker proposal](caller-c-career-stories.md#spoken-nicknames-in-the-player-editor) would let the coach choose a recorded name when editing a player.
+
 **24 December 2026 · Reusable names selected by Leon. Private developer pilot.** No change to the live game. Evidence comes from the three-way listening session and Leon's follow-up about player names, career history and performance. Code references use [main at ea346f8fd](https://github.com/ch-leon/nrl-sim/tree/ea346f8fdb2d6589378719f567168bb6c8fed322).
 
 ## What a coach should hear
