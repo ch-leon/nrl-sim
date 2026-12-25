@@ -5,14 +5,14 @@ import { commitLineup, LINEUP_SLOTS, placeAt, playerFit } from '../../src/system
 import { captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { miniMissionView } from '../../src/systems/miniMissions/view';
 import { leagueCareer, playSlot } from './clubLoopCareer';
-import { dealClubStories } from './clubStories';
+import { dealClubStory } from './clubStories';
 import { limitMissionDraws } from './miniMissionDraw';
 import { reload } from './miniMissionMentoring';
 
 /** Seed 9 has cash and cap for the brother when he turns up. */
 export async function drawTwins(seed = 9) {
   await leagueCareer(seed);
-  dealClubStories();
+  dealClubStory('twinTrial');
   limitMissionDraws(20,['twinTrial']);
   while (!getState().miniMissions.invitation && getState().week < 14) playSlot();
   const saved = reload();

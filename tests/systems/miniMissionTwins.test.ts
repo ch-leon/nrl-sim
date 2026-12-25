@@ -17,7 +17,7 @@ import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { settledMoments } from '../../src/systems/rewardMoments';
 import { kickoffSheet } from '../../src/systems/rivalRound';
 import { leagueCareer, playSlot, sampleLeagueDraw } from '../helpers/clubLoopCareer';
-import { dealClubStories } from '../helpers/clubStories';
+import { dealClubStory } from '../helpers/clubStories';
 import { active, drawTwins, dropTwin, game, nextGame, pair, signBrother, startBoth, terms, twinQuote } from '../helpers/miniMissionTwins';
 import { clone, installCupTestHooks } from '../helpers/openCupCareer';
 
@@ -156,7 +156,7 @@ describe('Two for one (#1890)', () => {
 
   it('never turns up without its goal', async () => {
     await leagueCareer(9);
-    dealClubStories();
+    dealClubStory('twinTrial');
     const s = getState();
     const broke = {...s,money:0};
     const now = s.competitions!.calendar!.elapsedIntervals + 1;

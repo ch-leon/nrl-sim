@@ -1,7 +1,7 @@
 import { confirmStartingLeague, playTrials } from '../common.mjs';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openDecisionsFromInbox, setupStep, slotMenu, holdDate } from '../common.mjs';
+import { OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openDecisionsFromInbox, setupStep, slotMenu, holdDate, closeRewardCards } from '../common.mjs';
 
 // ── The flow fixes, end to end (#350) ────────────────────────────────────────
 // At 667×375 and at an iPhone SE's 568×320, with Settings › Text size on Larger
@@ -59,6 +59,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
   // No closeWeekSummary here: the weekly card must wait behind a decision card on its own.
   const page = await ctx.newPage();
   page.setDefaultTimeout(15000);
+  await closeRewardCards(page); // a prize card can open a moment after any week's play
   page.on('pageerror', (e) => report.errors.push(`pageerror: ${e.message}`));
   let n = 0;
   let stop = false;

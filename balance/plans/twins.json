@@ -8,8 +8,11 @@
       "home": {
         "rating": 60,
         "boost": {
-          "five-eighth": 6,
-          "halfback": 6
+          "points": 6,
+          "positions": [
+            "five-eighth",
+            "halfback"
+          ]
         }
       },
       "away": {
@@ -19,12 +22,15 @@
       "bothWays": true
     },
     {
-      "name": "twin forwards +6",
+      "name": "twin prop and second-row +6",
       "home": {
         "rating": 60,
         "boost": {
-          "prop": 6,
-          "second-row": 6
+          "points": 6,
+          "positions": [
+            "prop",
+            "second-row"
+          ]
         }
       },
       "away": {
@@ -38,7 +44,11 @@
       "home": {
         "rating": 60,
         "boost": {
-          "winger": 6
+          "points": 6,
+          "positions": [
+            "winger",
+            "winger"
+          ]
         }
       },
       "away": {
@@ -48,12 +58,15 @@
       "bothWays": true
     },
     {
-      "name": "twin halves +4",
+      "name": "twin fullback and winger +6",
       "home": {
         "rating": 60,
         "boost": {
-          "five-eighth": 4,
-          "halfback": 4
+          "points": 6,
+          "positions": [
+            "fullback",
+            "winger"
+          ]
         }
       },
       "away": {
@@ -63,12 +76,15 @@
       "bothWays": true
     },
     {
-      "name": "twin forwards +4",
+      "name": "twin centre and winger +6",
       "home": {
         "rating": 60,
         "boost": {
-          "prop": 4,
-          "second-row": 4
+          "points": 6,
+          "positions": [
+            "centre",
+            "winger"
+          ]
         }
       },
       "away": {
@@ -78,12 +94,27 @@
       "bothWays": true
     },
     {
-      "name": "twin wingers +4",
+      "name": "twin hooker and second-row +6",
       "home": {
         "rating": 60,
         "boost": {
-          "winger": 4
+          "points": 6,
+          "positions": [
+            "hooker",
+            "second-row"
+          ]
         }
+      },
+      "away": {
+        "rating": 60
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "no twins",
+      "home": {
+        "rating": 60
       },
       "away": {
         "rating": 60
