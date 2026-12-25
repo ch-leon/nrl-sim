@@ -125,3 +125,17 @@ it('opens the player page from his name, ready to spend there', () => {
   q(`[data-spend-player="${at(0).id}"]`)!.click();
   expect(q(`[data-player-page="${at(0).id}"]`)!.querySelector('[data-spend-stat]')).toBeTruthy();
 });
+
+it('stays on the row he is on when Safari would send the redrawn list to its top', () => {
+  bank(2, 2, 2);
+  openSpendPointsScreen();
+  const list = q('.nrl-spend-list')! as StubNode & { scrollTop: number };
+  const replace = list.replaceChildren.bind(list);
+  list.replaceChildren = (...nodes: Parameters<typeof replace>) => { replace(...nodes); list.scrollTop = 0; };
+  const p = at(1);
+  for (const tap of [() => cell(p, shownStats(p.position)[0]!), () => q('[data-spend-undo]')!, () => q('[data-spend-rest]')!]) {
+    list.scrollTop = 120;
+    tap().click();
+    expect(list.scrollTop).toBe(120);
+  }
+});

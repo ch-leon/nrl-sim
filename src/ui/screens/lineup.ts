@@ -840,9 +840,12 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       const empty = sideTab === 'reserves' && cards.length === 0
         ? el('p', { class: 'nrl-lineup-pick', text: 'No reserves. Everyone in the squad is in the nine or on the bench. Sign more from Recruit.' })
         : null;
-      const list = el('div', { class: 'nrl-lineup-bench nrl-side-cards' }, ...cards, ...(empty ? [empty] : []));
+      const list = el('div', { class: 'nrl-lineup-bench nrl-side-cards', attrs: { 'data-side-list': sideTab } }, ...cards, ...(empty ? [empty] : []));
       hintScroll(list);
+      // The same tab drawn again stays where it was; the other tab starts at its top.
+      const keep = side.querySelector<HTMLElement>(`[data-side-list="${sideTab}"]`)?.scrollTop ?? 0;
       side.replaceChildren(tabs.el, list);
+      if (keep) list.scrollTop = keep;
     }
 
     const fitCount = squad.filter((p) => isSelectable(p, away)).length;
