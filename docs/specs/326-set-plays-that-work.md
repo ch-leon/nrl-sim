@@ -134,7 +134,7 @@ It has to be readable at ×1 and ×2. The feel of the tap and the pay-off belong
 
 Easy rivals carry none, Normal rivals one and Hard rivals up to three, from the family that matches their attack style. The kicking and razzle families only have two plays each. They use the same picking rule and the same IQ odds as the player's side. The pre-match read names what they carry. Matches between two rivals carry no plays, so their results don't move.
 
-**Still open:** whether rivals in Card Week and Roguelite careers get plays. The default is no, until the soak shows the effect.
+**Decided 25 December 2026:** rivals in Card Week and Roguelite careers get none. The maintainer chose normal careers only, with the soak figures below in front of them.
 
 ## What must not change
 
