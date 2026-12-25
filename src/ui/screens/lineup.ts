@@ -328,7 +328,6 @@ ${TWO_ROW_HEAD}
 .nrl-matchday-body.nrl-lineup-plays { overflow: hidden; }
 .nrl-matchday-body .nrl-lineup-plays-list { flex: 1 1 auto; min-height: 0; max-height: none; }
 .nrl-lineup-plan-head { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
-.nrl-lineup-plan-title { flex: 0 0 auto; font-family: var(--nrl-f-label); font-size: 1.5rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--nrl-accent); }
 .nrl-lineup-plan-sub { flex: 0 1 auto; min-width: 0; font-size: 0.8125rem; color: var(--nrl-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-lineup-opp { margin-left: auto; flex: 0 1 auto; min-width: 0; font-size: 0.75rem; color: var(--nrl-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-lineup-opp[hidden] { display: none; }

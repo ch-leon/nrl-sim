@@ -709,7 +709,6 @@ export const FINANCE_CSS = `
 .nrl-finance-making .nrl-finance-big { font-size: 1.375rem; color: var(--nrl-pos); }
 .nrl-finance-losing .nrl-finance-big { font-size: 1.375rem; color: var(--nrl-neg); }
 .nrl-finance-note { font-size: 0.75rem; color: var(--nrl-text-2); }
-.nrl-finance-warn .nrl-finance-note { color: var(--nrl-neg); }
 .nrl-finance-upgrade { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
 .nrl-finance-upgrade .nrl-btn { min-height: 44px; padding: 0 10px; }
 .nrl-finance-stand { color: var(--nrl-accent); }

@@ -81,7 +81,6 @@ export class ControlsLayer {
       .nrl-labs-hint { position:fixed; inset:0; z-index:24; display:flex; align-items:center; justify-content:center; padding:24px; background:rgba(5,7,13,0.78); color:var(--nrl-text); font:1rem var(--nrl-f-body); line-height:1.5; border:0; }
       @media(max-width:720px) {
         .nrl-mo-controls:has(.nrl-mo-labs-skip) { gap:0; padding:0; }
-        .nrl-mo-controls:has(.nrl-mo-labs-skip) .nrl-mo-pill-div { display:none; }
         .nrl-mo-controls .nrl-btn.nrl-mo-labs-skip { width:44px; max-width:44px; padding:0; font-size:0.625rem; }
       }
       @media(max-width:600px) { .nrl-mo-bar:has(.nrl-mo-labs-skip) { gap:4px; } }

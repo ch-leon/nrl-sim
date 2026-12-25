@@ -294,18 +294,12 @@ export const DRILLS_CSS = `
 .nrl-drills-bank-label, .nrl-drills-sumlabel { font-family: var(--nrl-f-num); font-size: 0.625rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-drills-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
 .nrl-drills-list, .nrl-drills-players { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 4px; }
-.nrl-drills-drill, .nrl-drills-player {
+.nrl-drills-player {
   pointer-events: auto; cursor: pointer; font: inherit; color: var(--nrl-text); text-align: left;
   border: 0; border-radius: 10px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line);
   min-height: 44px; padding: 6px 10px; box-sizing: border-box; flex: 0 0 auto;
 }
-.nrl-drills-drill { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: baseline; }
-.nrl-drills-drill .nrl-drills-why, .nrl-drills-drill .nrl-loop-balance { grid-column: 1 / -1; }
-.nrl-drills-name { font-family: var(--nrl-f-label); font-weight: 700; font-size: 0.9375rem; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.15; }
-.nrl-drills-effect { font-size: 0.75rem; color: var(--nrl-text-2); text-align: right; }
-.nrl-drills-drill .nrl-loop-balance { font-size: 0.75rem; }
 .nrl-drills-on { box-shadow: inset 0 0 0 2px var(--nrl-accent); }
-.nrl-drills-locked .nrl-drills-name, .nrl-drills-locked .nrl-drills-effect, .nrl-drills-locked .nrl-loop-balance { opacity: 0.55; }
 .nrl-drills-why { font-size: 0.75rem; color: var(--nrl-neg); }
 .nrl-drills-phead { display: flex; justify-content: space-between; gap: 8px; font-family: var(--nrl-f-num); font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nrl-muted); padding: 2px 4px; position: sticky; top: 0; background: var(--nrl-sheet); z-index: 1; }
 .nrl-drills-player { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) auto; gap: 8px; align-items: center; }
@@ -337,7 +331,7 @@ export const DRILLS_CSS = `
 .nrl-drills-dline { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 10px; min-height: 32px; box-sizing: border-box; border-radius: 10px; background: var(--nrl-panel); flex: 0 0 auto; }
 .nrl-drills-dialog .nrl-drills-summary, .nrl-drills-dialog .nrl-drills-actions, .nrl-drills-dialog .nrl-drills-foot, .nrl-drills-dialog .nrl-drills-status { flex: 0 0 auto; }
 @media (max-height: 340px) {
-  .nrl-drills-drill, .nrl-drills-player { padding: 4px 8px; }
+  .nrl-drills-player { padding: 4px 8px; }
   .nrl-drills .nrl-screen-head { margin-bottom: 4px; }
 }
 

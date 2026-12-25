@@ -362,8 +362,6 @@ ${MOTION_CSS}
 .nrl-title-summary-name { font-family: 'Oswald', 'Arial Narrow', sans-serif; font-size: 1.25rem; font-weight: 700; line-height: 1.15; letter-spacing: 0.03em;
   text-transform: uppercase; overflow-wrap: anywhere; }
 .nrl-title-summary-line { font-size: 0.75rem; color: ${C.text2}; overflow-wrap: anywhere; }
-.nrl-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.nrl-title-choices { display: flex; flex-wrap: wrap; gap: 6px; }
 .nrl-title-pick { background: ${C.raised}; }
 .nrl-title-pick[aria-pressed="true"], .nrl-title-pick[aria-pressed="true"]:hover, .nrl-title-pick[aria-pressed="true"]:active:not(:disabled) { background: ${C.text}; color: ${C.onAccent}; }
 .nrl-title-difs { display: flex; gap: 8px; }

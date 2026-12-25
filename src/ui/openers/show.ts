@@ -37,8 +37,6 @@ export interface Look {
 }
 
 export const SIDES = ['home', 'away'] as const;
-/** How far up the words can sit: clear of Skip and its margin. */
-export const skipTop = (s: Stage): number => s.h - Math.ceil(s.css(62));
 /** The width Skip takes off the right-hand edge. */
 export const skipWide = (s: Pick<Stage, 'css' | 'right'>): number => Math.ceil(s.css(96)) + s.right;
 /** A line along the bottom, between the notch and Skip: its middle, and the most its words can take. */
