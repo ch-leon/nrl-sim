@@ -460,12 +460,20 @@ is known enough, either a rival or a building goal.
 
 The ladder finish is met by the table target, by reaching the grand final, or by
 winning the title. In a League career the same rule uses that league’s final and
-its finals title. A title season is never a sacking, in Classic or in League
-career, even when another goal is missed and patience lands on zero. Patience
-still moves: a miss costs one, a clean sweep returns one, and the cap stays at
-five. With solvency gone a season has one or two goals, so a bad year costs one
-or two points rather than three. Five points is still several poor seasons. The
-next season starts from whatever patience the title season left, including zero.
+its finals title. Patience moves like this: a miss costs one, a clean
+sweep returns one, and the cap stays at five.
+
+The ladder finish comes first. A season that meets it loses no patience over a
+missed rival or building goal and is never a sacking, so a title season never is
+either, in Classic or in League career. The missed goal still pays no grant and
+no supporters, and there is no clean sweep to win patience back. A season that
+misses the ladder finish loses one for every goal missed, so a bad year costs one
+or two points. The next season starts from whatever patience is left. Before this
+rule ([#1901](https://github.com/ch-leon/nrl-sim/issues/1901)) only a title
+stopped a sacking, and side goals always cost patience. In 128 test careers (some
+coached by players who never build) coaches missed the building goal 283 times and
+the ladder finish 168 times. Replayed with this rule, sackings fell from 53 to 22:
+on Easy 11 to 1, Normal 24 to 11, Hard 18 to 10.
 
 The building goal asks for up to two facilities beyond the count already built
 (`BOARD.BUILD_TARGET_EXTRA`). Each must be open, unbuilt and fit on an available

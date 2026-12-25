@@ -6,6 +6,7 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **25 December 2026 · Approved (Leon).** [The board's ladder finish comes first](../../../specs/finance-prototype.md#board-objectives-692): a season that meets it loses no patience over a building or rival goal and is never a sacking. In 128 test careers the building goal cost more patience than the ladder did, and 10 of the 53 sacked coaches had met their ladder goal that season. [#1901](https://github.com/ch-leon/nrl-sim/issues/1901). It widens the title-only rule from [#692](https://github.com/ch-leon/nrl-sim/issues/692).
 - **25 December 2026 · Formats and timing approved (Leon); the rest proposed.** [Three more sports](three-more-sports-formats-and-timing.md): rugby union at ten a side, Aussie rules at twelve, gridiron at eight with two-way players. Plan only until rugby league has launched. [Plan](../../../plans/2026-12-three-sport-forks.md) · [#1903](https://github.com/ch-leon/nrl-sim/issues/1903)
 
 - **24 December 2026 · Direction agreed; the numbers wait on a play-test.** [A Big Three club can bid for your star](../../../specs/career-competitions.md#rival-bids-for-your-star), at most once a season after a strong year. The coach sells, matches the pay, or says no and risks losing him. A forced sale was turned down: in a trial it took a win a season and sacked 2 of 8 coaches against 0. [#832](https://github.com/ch-leon/nrl-sim/issues/832) · [#1872](https://github.com/ch-leon/nrl-sim/issues/1872)
