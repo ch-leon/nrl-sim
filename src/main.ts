@@ -470,7 +470,8 @@ async function boot(): Promise<void> {
     // open), so clear any screen/dialog before the match takes over the view.
     closeScreen();
     closeModal();
-    if ((g.scene.getScene('Match') as MatchScene).settingUp(fixture)) return;
+    // Continue into a saved match gets here before Phaser has added its scenes: nothing is setting up then.
+    if ((g.scene.getScene('Match') as MatchScene | null)?.settingUp(fixture)) return;
     g.scene.stop('IndividualChallenge');
     const play = () => {
       g.scene.stop('Grounds');
