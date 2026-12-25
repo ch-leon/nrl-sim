@@ -429,7 +429,7 @@ export class LivePlayback {
     this.controls = opts.controls ?? [];
     this.recorder = new MatchRecorder({ home: home.clubId, away: away.clubId }, home.mission ?? away.mission, { home, away });
     this.highlights = new HighlightCalls(opts.seed);
-    if (opts.caller) this.callerGeneral = new CallerCGeneral(opts.seed);
+    if (opts.caller) this.callerGeneral = new CallerCGeneral(opts.seed, NINES.halfMinutes);
     this.commentator = new Commentator(opts.seed, { home: home.name, away: away.name }, { home, away }, { knockout: !!opts.knockout });
     // Exactly the sim runMatch would play: same sheets, seed, weather, injury rate, difficulty and calls.
     const simOpts: LiveOptions = { touchJudges: true, ...(opts.scuffles ? { scuffles:opts.scuffles } : {}), weather: opts.weather, calls: opts.calls, plans: this.plans, controls: this.controls, ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}), ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}), ...(opts.ratingSpread !== undefined ? { ratingSpread: opts.ratingSpread } : {}), ...(opts.aiCoach?.length ? { aiCoach: opts.aiCoach } : {}), ...(opts.aiRival ? { aiRival: opts.aiRival } : {}), ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}), ...(opts.goldenPoint ? { goldenPoint: true } : {}) };
