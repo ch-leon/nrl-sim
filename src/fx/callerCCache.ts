@@ -1,10 +1,13 @@
 import type { AudioEngine } from './audio';
 import type { CallerCue, CallerName } from './callerC';
+import type { CallerRoutine } from './callerCGeneral';
+import { hasCallerClip } from './callerCAssets';
 
+const routines: readonly CallerRoutine[] = ['bomb', 'intercept', 'held', 'scrum', 'scrum-joke'];
 const shared = ['try', 'first', 'hundred', 'hat', 'break', 'payoff'] as const;
-type Clip = typeof shared[number] | CallerName;
+type Clip = typeof shared[number] | CallerName | CallerRoutine | 'former';
 type Loader = Pick<AudioEngine, 'loadCommentaryClip' | 'commentarySampleRate'>;
-const gapSeconds = { first: .13, hundred: .19, hat: .22 };
+const gapSeconds = { first: .13, hundred: .19, hat: .22, former: .16 };
 const sampleLimit = 12_000_000;
 const bytes = (buffer: AudioBuffer) => buffer.length * buffer.numberOfChannels * 4;
 
@@ -13,7 +16,7 @@ const bytes = (buffer: AudioBuffer) => buffer.length * buffer.numberOfChannels *
 class Pool {
   used = 0;
   running = 0;
-  jobs: { owner: CallerCCache; run: () => Promise<void> }[] = [];
+  jobs: { owner: CallerCCache; run: () => Promise<void>; cancel?: () => void }[] = [];
 
   pump(): void {
     while (this.running < 2 && this.jobs.length) {
@@ -25,14 +28,14 @@ class Pool {
 }
 const pools = new WeakMap<Loader, Pool>();
 
-/** Nine possible recordings. Keep the six shared phrases and only the names on these sheets. */
+/** Warm core calls first, then only the names on these sheets and available pickups. */
 export class CallerCCache {
   private readonly pool: Pool;
   private readonly buffers = new Map<Clip, AudioBuffer>();
   private readonly controller = new AbortController();
   private started = false;
 
-  constructor(private readonly audio: Loader, private readonly names: readonly CallerName[]) {
+  constructor(private readonly audio: Loader, private readonly names: readonly CallerName[], private readonly former = false) {
     this.pool = pools.get(audio) ?? new Pool();
     pools.set(audio, this.pool);
   }
@@ -40,10 +43,33 @@ export class CallerCCache {
   warm(): void {
     if (this.started || this.controller.signal.aborted || !this.audio.commentarySampleRate) return;
     this.started = true;
-    for (const key of new Set<Clip>([...shared, ...this.names])) {
+    const clips = new Set<Clip>([...shared, ...this.names]);
+    if (this.former) clips.add('former');
+    for (const key of routines) clips.add(key);
+    for (const key of clips) {
+      if (!hasCallerClip(key)) continue;
       this.pool.jobs.push({ owner: this, run: () => this.load(key) });
     }
     this.pool.pump();
+  }
+
+  /** A short-lived editor cache uses the match pool, never the whole match pack. */
+  async preview(name?: CallerName) {
+    if (this.started || this.controller.signal.aborted || !this.audio.commentarySampleRate) return;
+    this.started = true;
+    const keys: Clip[] = name ? ['hat', name] : ['hat'];
+    const jobs = keys.filter(hasCallerClip).map(key => new Promise<void>(resolve => {
+      this.pool.jobs.push({ owner: this, run: () => this.load(key).finally(resolve), cancel: resolve });
+    }));
+    this.pool.pump();
+    await Promise.all(jobs);
+    if (this.controller.signal.aborted || !this.buffers.has('hat')) return;
+    return this.select(false, name ? { milestone: 'hat', name } : { milestone: 'hat' }, 4);
+  }
+
+  selectRoutine(key: CallerRoutine, limit: number) {
+    const phrase = this.buffers.get(key);
+    return phrase && phrase.duration <= limit ? { phrase, seconds: phrase.duration } : undefined;
   }
 
   private async load(key: Clip): Promise<void> {
@@ -67,12 +93,13 @@ export class CallerCCache {
 
   /** Keep the milestone if the surname is missing or the combination is too long. */
   select(isBreak: boolean, cue: CallerCue, limit: number) {
-    const key = isBreak ? 'break' : cue.milestone ?? (cue.payoff ? 'payoff' : 'try');
+    const personal = cue.milestone ?? cue.story;
+    const key = isBreak ? 'break' : personal ?? (cue.payoff ? 'payoff' : 'try');
     const phrase = this.buffers.get(key);
     if (phrase && phrase.duration <= limit) {
-      if (!isBreak && cue.milestone && cue.name) {
+      if (!isBreak && personal && cue.name) {
         const name = this.buffers.get(cue.name);
-        const gap = gapSeconds[cue.milestone];
+        const gap = gapSeconds[personal];
         if (name && name.duration + gap + phrase.duration <= limit) {
           return { phrase, name, gap, seconds: name.duration + gap + phrase.duration };
         }
@@ -85,7 +112,11 @@ export class CallerCCache {
 
   destroy(): void {
     this.controller.abort();
-    this.pool.jobs = this.pool.jobs.filter(job => job.owner !== this);
+    this.pool.jobs = this.pool.jobs.filter(job => {
+      if (job.owner !== this) return true;
+      job.cancel?.();
+      return false;
+    });
     for (const clip of this.buffers.values()) this.pool.used -= bytes(clip);
     this.buffers.clear();
   }

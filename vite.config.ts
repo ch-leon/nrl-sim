@@ -135,6 +135,7 @@ export default defineConfig(({ command }) => ({
     rollupOptions: { output: { chunkFileNames: (chunk) => capacitorChunk(chunk) ? 'assets/capacitor-[name]-[hash].js' : 'assets/[name]-[hash].js' } },
   },
   define: {
+    __NRL_CALLER_CLIPS__: JSON.stringify(callerManifest.lines.map(line => line.key)),
     __NRL_CLOSED_TEST__: JSON.stringify(closedTest),
     __NRL_BUILD__: JSON.stringify(BUILD_LABEL),
     // #89: src/fx/pwa.ts skips service-worker registration in the native app.

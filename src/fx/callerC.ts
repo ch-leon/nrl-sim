@@ -6,10 +6,11 @@ import type { Commentator, Said } from '../match/view/commentary';
 import { matchActors, type MatchSide } from '../sim/matchActors';
 import { calendarFixtureContext } from '../systems/competitionCalendar';
 
-export type CallerName = 'marlow' | 'barrow' | 'sampson';
+export type CallerName = 'marlow' | 'barrow' | 'sampson' | 'rocket' | 'chook' | 'big-red';
 export interface CallerCue {
   name?: CallerName;
   milestone?: 'first' | 'hundred' | 'hat';
+  story?: 'former';
   payoff?: boolean;
 }
 
