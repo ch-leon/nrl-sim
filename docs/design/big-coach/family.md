@@ -42,4 +42,4 @@ Straight Cooked makes the Big Coach games. Each is the same club-manager core wi
 
 The Soccer, Basketball and Hockey icons and surface tokens are concepts from one template, not final art. Hockey is read as field hockey, as played in Australia.
 
-Rugby Union, Aussie Rules and Gridiron are planned, not designed ([plan](../../plans/2026-12-three-sport-forks.md#names-and-brand)). The names are working names. All three are played on grass, and union shares rugby league's H posts, so their icons need something other than the surface to tell them apart.
+Rugby Union, Aussie Rules and Gridiron have whole-game plans and still need final identities ([plan](../../plans/2026-12-three-sport-forks.md#names-and-brand)). The names are working names. All three are played on grass, and union shares rugby league's H posts, so their icons need something other than the surface to tell them apart.

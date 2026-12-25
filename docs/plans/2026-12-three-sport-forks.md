@@ -1,21 +1,14 @@
 # Rugby union, Aussie rules and gridiron: the fork plan
 
-**25 December 2026 · Plan only. Nothing here is built, and none of it starts until rugby league has
-launched** (Leon, 25 December). Issue [#1903](https://github.com/ch-leon/nrl-sim/issues/1903).
+**Updated 26 December 2026 · Planning only until rugby league launches.** Follow-up to [#1903](https://github.com/ch-leon/nrl-sim/issues/1903) and [PR #1905](https://github.com/ch-leon/nrl-sim/pull/1905). The three games are in scope. No new build has been authorised by this plan.
 
-Match designs: [Rugby union](../specs/union-live-match.md) ·
-[Aussie rules](../specs/aussie-rules-live-match.md) ·
-[Gridiron](../specs/gridiron-live-match.md)
+| Order | Whole game | Decision to prove on a phone | Match |
+|---|---|---|---|
+| 1 | [Rugby Union](union-whole-game.md) | Break up a settled pack for a stronger newcomer? | [U1–U9](../specs/union-live-match.md) |
+| 2 | [Aussie Rules](aussie-rules-whole-game.md) | Swing the intercept defender forward and leave their star loose? | [A1–A9](../specs/aussie-rules-live-match.md) |
+| 3 | [Gridiron](gridiron-whole-game.md) | Use the tired receiver who has to defend the next drive? | [G1–G8](../specs/gridiron-live-match.md) |
 
-## The short version
-
-1. **Make them in this order: rugby union, Aussie rules, gridiron.** Union is the cheapest,
-   in the match and even more in the club. Gridiron is a real project of its own.
-2. **Strip the club game once, not three times.** Make a clean base with the side modes and old saves
-   removed, and fork each sport from it.
-3. **Build each match in a lab first,** as basketball did. If it is not worth watching on a phone,
-   stop there, with nothing spent on the club.
-4. **One new sport at a time.** The next one starts after the last one's match is signed off.
+Each whole-game plan owns its club design, first ten minutes and ordered backlog through release. Its match spec owns contests and play flow. Apply the [career, balance and launch tests](2026-12-three-sport-careers.md) to all three. These plans supersede the initial stage order and recurring base merges proposed on 25 December.
 
 ## What Leon decided
 
@@ -26,8 +19,9 @@ Match designs: [Rugby union](../specs/union-live-match.md) ·
 | 25 December | Aussie rules is **twelve a side** |
 | 25 December | Gridiron is **eight a side, with most players playing both attack and defence** |
 | 25 December | **Plan only** until rugby league has launched |
+| 26 December | [Direction endorsed for planning](../project/records/decision-log/three-more-sports-formats-and-timing.md): finish all three, prove the club decision early and play a season before advancing to the next sport |
 
-Everything else on this page is a recommendation. The ones that need Leon are in
+The order above follows that direction. Numerical settings, working names and release choices remain proposals. See
 [Questions for Leon](#questions-for-leon).
 
 ## What already exists
@@ -43,7 +37,7 @@ Everything else on this page is a recommendation. The ones that need Leon are in
   uses its lineout idea and starting numbers, so nothing depends on the branch surviving.
 - **Nothing** for Aussie rules or gridiron.
 
-## What basketball really cost
+## What basketball cost up to its first playable season
 
 Measured from its repository on 25 December, at `5b0d5b81`.
 
@@ -58,7 +52,7 @@ Measured from its repository on 25 December, at `5b0d5b81`.
 
 Three lessons:
 
-- **The match is the work.** The club switch-over was mostly deleting.
+- **The match was the biggest addition in this diff.** The club switch-over deleted substantial code. Follow the [whole-game backlog](https://github.com/ch-leon/big-coach-basketball/issues/129) and [economy retest](https://github.com/ch-leon/big-coach-basketball/issues/161) for what came afterwards. In one test 104 of 150 clubs ended season five below twelve players without space under the cap for another. Test roster depth again after changes to match outcomes.
 - **The shared match code held.** The engine, bodies, knobs and balance loop, separated out in
   December, needed almost nothing. Only the ball had to be written again, because a basketball bounces
   and shoots and does not get kicked.
@@ -69,15 +63,17 @@ Three lessons:
 
 ## How the three compare
 
+These counts describe the original sources, before mode removals. Match-day numbers are full selections. Each whole-game plan gives a separate rule for starting short.
+
 | | Rugby union | Aussie rules | Gridiron |
 |---|---|---|---|
 | On screen (league: 18) | 20 | 24 | 16 |
-| Match day squad (league: 9 + 4) | 10 + 5 | 12 + 4 | 10 + 5 |
+| Match day squad (league: 9 + 4) | 10 + 5 | 12 + 4 | 8 + 2 specialists + 5 |
 | Squad cap (league: 30) | 30 | 32 | 20 |
 | Match sim | New flow, on league's tackles, kicks and set plays | New, on basketball's structure | New, on basketball's structure plus league's tackle |
 | Match view | About half may carry over | Mostly new | Mostly new |
 | Positions | Nine, each a rename of a league one | Seven, new | Seven, new |
-| The 814 fixed players | Renamed by a script, with some stats rolled again | Rebuilt by a script | Rebuilt, with American names |
+| The 816 fixed profiles before removals | Renamed by a script, with some stats rolled again | Rebuilt by a script | Rebuilt, with American names |
 | Stats | Same six | Same six, plus height | Same six, with one label changed and two ratings a player |
 | Ground art | New markings | New oval, stands and posts | New field and markings |
 | Setting and jokes | Mostly carry over | Mostly carry over | All new |
@@ -93,9 +89,9 @@ carry over, it is nearer 16,000 to 18,000, so slice U1 checks that first.
 
 **Why gridiron is last,** although its match is the easiest to structure:
 
-- Its reason to exist is American players, so every town, name, joke and event card is new.
+- Its proposed American setting requires new towns, names, jokes and event cards. Demand is unverified.
 - The lineup screen, squad size and player card all change shape.
-- None of that work helps another Big Coach game.
+- Budget separately for specialist testing of the two-way lineup and the American voice.
 
 ## The approach
 
@@ -104,19 +100,15 @@ carry over, it is nearer 16,000 to 18,000, so slice U1 checks that first.
 | | How | For | Against |
 |---|---|---|---|
 | A | Fork each sport straight from this repository | What basketball did; nothing new to look after | The same six removal steps three times |
-| **B** | **Make one stripped base, then fork each sport from it** | Removals done and tested once; each sport starts clean | One more repository |
+| **B** | **Pin one league revision and its tested removal commits** | Removals done and tested once; each sport starts clean | Must track fixes explicitly |
 | C | Fork from basketball | Already stripped | Its positions, stats, squads, weather, draws, grass and posts have been changed or removed. Union would have to put most of that back |
 | D | One shared codebase with sport settings | Fixes land everywhere | Turned down on 16 December, and nothing since has changed the reasons |
 
-**Recommendation: B.** It keeps the 16 December decision: each sport is still its own fork.
+**Working approach B.** After the launch hold, pin the exact league revision. Keep the league remote and separate game repositories. Disable copied deployments, store access and analytics first. Use private test identities before any save. Apply B1–B7 once as small reusable commits in an isolated fork. Record the resulting starting revision before adding the first sport. No continuously merged base repository. Reapply reviewed fixes by patch with a per-game record of what landed or was deliberately skipped.
 
 ### The base
 
-A new repository, `big-coach-base`, cloned from this one with its history.
-
-**The rule: it only removes.** No sport settings, no new layers, no renaming for some future sport.
-The moment it starts to generalise it has become option D. B7 is the one exception, and it only moves
-names and keys into one place.
+Serialise the removals and lab entry. Both touch [main.ts](../../src/main.ts). After each removal, check imports, menus, old links, settings, reward sources, saves, tests and a smoke career. Keep the post-removal game playable for comparison. Avoid building a shared sport abstraction.
 
 | Step | Removes | Size today | Done when |
 |---|---|---|---|
@@ -124,17 +116,11 @@ names and keys into one place.
 | B2 | The old 16-club season | About half of `src/systems/fixtures.ts`, by basketball's count | A League career plays two seasons |
 | B3 | The UK pack | 17 files mention it | A new career starts |
 | B4 | One-on-one challenges | 14 files, mentioned in 38 | No challenge is offered, saved or drawn |
-| B5 | Grand Final Week and BIFF | 27 files | The title opens a League career |
+| B5 | Grand Final Week and BIFF | 27 files | Reach and resolve a final without a deleted route, reward or button |
 | B6 | Roguelite, then Card Week | 25 files, mentioned in over 100 | Neither is offered, saved or drawn |
-| B7 | Nothing. Gathers the name, app id, save key prefix and Flag prefix so a fork changes them in one place | `src/brand.ts` holds the name and `src/core/storageKeys.ts` the save keys; the app id and Flag prefix sit elsewhere | Changing one file renames the game, and its saves are not seen by another game on the same web address |
+| B7 | Audit the isolated identity before cutting the reusable starting point | Brand, storage, workflows, native projects, worker and Flag | Two games coexist at one origin. A name change preserves existing slots. Neither can deploy into the other. |
 
-After B7 the base is still rugby league and still plays. That is the test that nothing was broken.
-
-Basketball did all this in one commit, `696d061c`. Use it as the checklist for what to delete.
-
-**Keeping it fresh.** The base merges this repository's `main` regularly. A file the base has deleted
-stays deleted, which a script can settle. Each sport merges the base until its own switch-over, and
-after that takes fixes one at a time by patch, as basketball does.
+Recheck the list against the chosen league revision. Basketball commit `696d061c` is a deletion checklist only. Hold the resulting revision fixed. Record new critical fixes for each active fork.
 
 **What stays that basketball removed:** the club's playbook, the coach-call screen and specials. All
 three went at its switch-over, though its match has plays and calls of its own. Union can use the
@@ -142,38 +128,37 @@ club's versions, so the base keeps them.
 
 ## Stages, for each sport
 
-| Stage | What happens | Gate to pass |
+| Stage | Deliverable | Exit evidence |
 |---|---|---|
-| **0. Wait** | Nothing | Rugby league has launched: the paid game is live on the web, iPhone or Android ([#1679](https://github.com/ch-leon/nrl-sim/issues/1679), [#1678](https://github.com/ch-leon/nrl-sim/issues/1678), [#1677](https://github.com/ch-leon/nrl-sim/issues/1677)) |
-| **1. First passage** | Fork. One passage of play in the lab, with today's player art | Leon follows ten in a row on a phone. **If not, stop or change the format** |
-| **2. The match** | The other slices in that sport's design | Every balance band holds, and Leon watches a full match and signs it off |
-| **3. The club** | The switch-over below | A season plays start to finish on a phone |
-| **4. The game** | What the sport adds to the club, play-testing, five seasons that hold up | Leon plays a season and wants another |
-| **5. Launch** | Name, app ids, stores | Its own decision |
+| 0 · Wait | Planning only. Track [web #1679](https://github.com/ch-leon/nrl-sim/issues/1679), [iPhone #1678](https://github.com/ch-leon/nrl-sim/issues/1678) and [Android #1677](https://github.com/ch-leon/nrl-sim/issues/1677). | Confirm launch definition with Leon and verify that launch. A test site alone does not qualify. |
+| 1 · First passage | Isolate the fork, finish the base checklist if needed, preset teams and a coaching choice. | Ten readable situations plus a visible cost. Rework a failed prototype before continuing. A format change needs Leon. |
+| 2 · The match | Deliver the match slices with representative career inputs and the saved result contract. | Pass the balance, replay, automation and phone tests with real choices. |
+| 3 · One week | Convert the club in the order below. Connect the defining feature before bulk content. | Both user and rival fixtures settle once through save, interrupt, reload and recovery. |
+| 4 · One season | Complete facilities, rivals, progression, stories and onboarding. | Leon signs off a phone season and wants to start another. Only now can the next lab begin, provided the remaining career testing has an owner. |
+| 5 · A career | Recheck money, progression, AI, longevity and previous saves. | Pass the multi-season tests and manual return into season three. |
+| 6 · Launch | Complete independent identity, storefront, purchase, support, release and rollback checks. | Separate approval with tested release evidence. |
 
-**The base (B1 to B7) can be built beside union's stage 1.** They do not touch the same files: a
-sport's first two stages only add a new folder, plus one line in `src/main.ts` for its lab.
-
-**Stage 1 is cheap on purpose.** Basketball's took a day. It is worth running union's as soon as
-stage 0 passes, even if stage 2 has to wait for attention.
+For each stage estimate work only after inspecting the pinned revision. Track engine, art and sound, club systems, writing, device tests and release separately. Reforecast after the first passage and after a complete week. The line estimates above are a way to size the match investigation. They cannot predict release dates.
 
 ## The club switch-over
 
-The same nine steps for each sport, starting from the base. "Same" means no change beyond words.
+Follow these steps in order from the isolated starting point. Each sport needs its own bridge, screen tests and evidence.
 
 | Step | Union | Aussie rules | Gridiron |
 |---|---|---|---|
 | **1. Identity** | Name, app id, icon | Same work | Same work |
 | **2. Players** | Rename positions in one pass; new shown stat for props and locks, and higher hidden stats | Seven positions, height, new catalogue | Seven positions, two ratings, new catalogue |
-| **3. Squad sizes** | 10 on, 5 on the bench, minimum 15 | 12 on, 4 on the bench, minimum 16, cap 32 | 8 on plus 2 specialists, 5 on the bench, minimum 15, cap 20 |
+| **3. Squad sizes** | 10 on, 5 on the bench, full group 15 | 12 on, 4 on the bench, full group 16, cap 32 | 8 on plus 2 specialists, 5 on the bench, full group 15, cap 20 |
 | **4. Join the match to the club** | Sheets in; result, events and tallies out | Same work | Same work |
 | **5. Match, lineup and tactics screens** | Same shape; the pack grows; one new setting | Oval lineup, and the magnet board | A two-sided lineup and the play book |
 | **6. Season and ladder** | Win 4, draw 2, bonus points | Win 4, draw 2, percentage | Win and loss record, overtime |
 | **7. Money** | Check the cap for one more on the field and one more on the bench | Re-tune for 32 | Re-tune for 20 |
 | **8. Words, drills, facilities, sound** | Light edit | Medium: new drills and match calls | Everything |
-| **9. Delete rugby league's match** | After step 5 | After step 5 | After step 5 |
+| **9. Delete rugby league's match** | After steps 1–8 | After steps 1–8 | After steps 1–8 |
 
-What that touches in this repository today, outside `src/match/`:
+For steps 1–3 prove coexistence, legal stats and opening squads on every difficulty. For 4–5 reconcile a full fixture and interrupted save from the actual screens. For 6–7 replay a finals cutoff and balance the week ledger. For 8–9 run a terminology sweep and retire all league-specific imports, fixtures and unsupported rewards. Replace the sport boundary test with the new dependency rule.
+
+What that touched at the original count, outside `src/match/`:
 
 | | Files |
 |---|---|
@@ -190,24 +175,11 @@ the rugby league match is deleted last, because the screens and words import it.
 basketball's count, plus the club pitch. Union needs almost nothing there. Aussie rules needs an
 oval and four posts. Gridiron needs its own field.
 
-## What each game adds to the club
-
-A re-skin is not enough to sell a second game to somebody who owns the first. Each sport gets one
-club feature that only makes sense there.
-
-| Game | The feature | Why it fits |
-|---|---|---|
-| Union | **The pack.** Front row, lock and flanker build a shared rating from weeks played together, seen in every scrum | Partner drills already pair players; this makes the pair matter |
-| Aussie rules | **The magnet board.** Swap any two players' spots, in the week or mid-match | It is the picture of a footy coach, and it suits a touch screen |
-| Gridiron | **The play book.** Buy, practise and call plays; rivals learn the ones you overuse | Set plays already exist and gridiron is built out of them |
-
-These are proposals for stage 4. None is designed in detail yet.
-
 ## Names and brand
 
 "AFL" and "NFL" are the names of leagues and are likely to be protected as trade marks. They should
 not be in a title, an icon or an app id. This is a caution, not legal advice, and a name check
-belongs in stage 5.
+belongs before any shared installation.
 
 | Game | Working name | App id, following [the family rule](../design/big-coach/family.md#naming) |
 |---|---|---|
@@ -228,23 +200,23 @@ yard lines for gridiron, and probably a scrum or a lineout lift for union.
 |---|---|
 | **Attention.** Rugby league, basketball and Knights are all being built now, and each needs Leon's eye | Stage 0, and one new sport at a time |
 | **Union feels like league** | Slice U1's test is that it does not. If it fails, union should not go on |
-| **Aussie rules cannot be followed on a phone** at twelve a side | Slice A1 is go or no-go, with nine a side as the fallback |
+| **Aussie rules cannot be followed on a phone** at twelve a side | Slice A1 is go or no-go, followed by camera, contrast and landing-cue tests. Keep twelve unless Leon reopens the format |
 | **Union and league compete for the same buyers** | Not known. Ask rugby league's players after launch before stage 2 |
 | **Frame rate with 24 players** | Simpler far-off players; measured in A1, not at the end |
-| **Fixes stop crossing between games** once each has switched over | Accepted. It is the price of forks, and basketball pays it now |
-| **The base drifts into a shared codebase** | The "only removes" rule, and a review that rejects anything else past B7 |
+| **Fixes stop crossing between games** once each has switched over | Log critical save, accessibility and platform fixes against each repository and verify the applicable patches |
+| **The base drifts into a shared codebase** | Use the fixed starting revision and document each subsequent patch |
 
 ## Questions for Leon
 
-None of these holds anything up today.
+These decisions have working defaults so the documents can be completed now.
 
-| # | Question | Recommendation | Needed by |
-|---|---|---|---|
-| Q1 | Does the stripped base go ahead (option B)? | Yes | End of stage 0 |
-| Q2 | Does "launched" mean live on any one of web, iPhone or Android? | Yes, any one | End of stage 0 |
-| Q3 | Is gridiron worth it, given an American setting and all-new writing? | Decide after Aussie rules' match is signed off. Do not start it before then | Before slice G1 |
-| Q4 | Free and paid: is each game its own purchase? | Yes, its own one-off unlock, the same model as rugby league | Stage 5 |
-| Q5 | The three names | Use the working names until stage 5, except the app ids, which must be right before the first tester build | Stage 3 |
+| Question | Recommendation | Needed by |
+|---|---|---|
+| What counts as launched? | Paid league game verified live on one approved platform | End of stage 0 |
+| Which gridiron setting? | Small American town, tested with a local reader before bulk writing | Before G1 |
+| Names and IDs | Use the working names for planning. Check identity, domains and icons before any shared installation | Before preview |
+| Save support | Preserve every career from season sign-off onwards | Before stage 4 sign-off |
+| Demo and payment | Trials plus three league rounds, one unlock per game. Decide cross-platform scope and cloud saves | Before commercial integration |
 
 Each match design has its own short list of open questions.
 
@@ -255,7 +227,7 @@ Each match design has its own short list of open questions.
 - Whether half of the league's match view really carries over to union. It is judged from imports.
 - Whether there are enough buyers for any of the three. No market research has been done.
 - The real-game figures behind the balance bands. They are from general knowledge and each sport's
-  second slice checks them.
+  second slice tests pacing. Simulation cannot validate real-world figures. Check authoritative rules where needed and label house rules.
 
 ## Where the numbers come from
 
@@ -266,7 +238,7 @@ Counts are from `main` at `e8cc17554` and basketball at `5b0d5b81`, both on 25 D
 find src/match/league -name '*.ts' | xargs cat | wc -l        # 14,575
 cat src/match/league/live.ts src/match/league/live/*.ts | wc -l   # 8,838
 grep -LE "from '\.\./league/" src/match/view/*.ts | xargs cat | wc -l   # 4,364 of 8,633
-grep -oE '"position":"[a-z-]+"' src/content/career/players.v1.ts | sort | uniq -c   # 814 in all
+grep -oE '"position":"[a-z-]+"' src/content/career/players.v1.ts | sort | uniq -c   # 814 inline, plus two imports. See tests/content/playerCatalogue.test.ts
 grep -rlE '[Ff]ooty|[Rr]ugby' src --include='*.ts' | grep -v '^src/match/' | wc -l
 grep -c -- '->' tests/qa/sportBoundary.pinned.json             # 128
 

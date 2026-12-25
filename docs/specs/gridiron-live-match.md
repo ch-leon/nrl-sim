@@ -1,17 +1,18 @@
 # Gridiron: live match design
 
-**25 December 2026 · Design. Nothing is built.** Leon chose eight a side with two-way players on 25
+**26 December 2026 · Revised design. Implementation on hold.** Leon chose eight a side with two-way players on 25
 December. Every number is a starting point until its slice is signed off in the match lab; the ones
 about the real game are from general knowledge and have not been looked up. Slice G2 measures the
 first of them.
 
+[Whole-game plan](../plans/gridiron-whole-game.md) · [Contest limits and tests](../plans/2026-12-three-sport-careers.md#contests-and-balance) ·
 [The three-sport plan](../plans/2026-12-three-sport-forks.md) ·
 [Basketball's match design](basketball-live-match.md) ·
 [Rugby league rules](BAK-208-match-rules-and-skills.md)
 
 ## 1. What makes it gridiron
 
-1. **The coach calls every play.** No other sport gives the coach this much to do, and it is what
+1. **The coach can call every offensive play.** No other sport gives the coach this much to do, and it is what
    this kind of game is about.
 2. **Four downs to make ten yards.** Every snap has a small question in it.
 3. **The pass.** A few seconds of protection, players running routes, and a ball in the air.
@@ -29,10 +30,10 @@ seconds. It is the hardest to put a club around, because of squads and setting.
 | Downs | Four to make ten yards | |
 | Length | Four quarters of 2:00, with the clock run down between plays | Aims at about 40 plays. G2 decides (O1) |
 | Points | Touchdown 6, extra point 1 (kick) or 2 (play), field goal 3, safety 2 | |
-| Level at full time | One possession each, repeated until someone leads | |
+| Level at full time | Paired overtime with a bounded decider in §4 | |
 
 **Left out of v1:** penalties other than offside, holding and pass interference; onside kicks;
-challenges; laterals; fake kicks.
+challenges, unscripted laterals and fake kicks. The designed flea flicker is the sole scripted backward exchange after a handoff.
 
 ## 3. The squad
 
@@ -51,8 +52,7 @@ are the model: the same players attack and defend, with a few named specialists.
 | Kicker | Kicks only | | 1 |
 
 That is eight on attack (1 + 1 + 2 + 1 + 3) and eight on defence (three rushing, two linebackers, two
-cornerbacks, one safety). The quarterback jogs off and the safety jogs on when the ball changes
-hands. **Ten players do the main jobs, with a bench of five: 15 on match day and a squad cap of 20.**
+cornerbacks, one safety). The quarterback jogs off and the safety jogs on at the dead ball following a change of possession. The same eight stay on for a live return. **Ten players do the main jobs, with a bench of five: 15 on match day and a squad cap of 20.**
 
 **Why it makes a good club game.** Every signing is a two-sided question. A quick receiver who
 cannot tackle wins you points and costs you points. A squad of twenty stays small enough to know.
@@ -81,8 +81,7 @@ label is already a content setting (`iqStat`).
 Hidden stats start at 35 to 50, as basketball measured. A receiver's hidden Stamina of 15 would
 finish him by half-time when he plays every snap.
 
-**Each player card shows two ratings, attack and defence,** made from the same stats with different
-weights. This is the one real addition to the player model.
+Show two-way players both ratings and workload. Show specialists their actual job. Stamina is visible and trainable for every two-way player, including receivers. Use the [roster weights](../plans/gridiron-whole-game.md#one-roster-three-unit-cards) for pricing and selection.
 
 ## 4. A play
 
@@ -94,13 +93,22 @@ the call (attack card, defence plan) → line up → snap
          → or scramble · sack
   → whistle → spot the ball → next down
 fourth down → go for it · punt · field goal
-score → extra point → kick-off
+touchdown → one or two point attempt → kick-off
+field goal → kick-off · safety → conceding side kicks from its 20
 ```
 
 Each play is a short script with roles, then contests decide it. The league's set plays already
 work this way: named steps, roles, one roll at the launch, and a visible success or breakdown.
 
 **Dead time is cut.** About five seconds from whistle to snap, enough to read the next call.
+
+### Field position and clock
+
+House rules for the 80-yard field. Measure progress before rounding the display. At or beyond the line earns a new first down. Within ten of goal, use goal-to-go. Short on fourth gives the opponent the spot. A loose fumble uses the nearest eligible player from each team, even odds shifted by Handling difference × 0.5 points, capped at ±15. A live recovery or interception can be returned. A punt into the end zone or a knee there starts at the 20. A missed field goal gives possession at the previous snap or receiving 20, whichever benefits the receiver. A one-point kick starts at the three, a two-point play at the two. No clock runoff on either. A safety scores two for the defence.
+
+For v1 enforce offside for five yards and replay, offensive holding for ten back and replay, defensive interference at the spot with first down, capped at the one. Use half the remaining distance for fixed penalties near a goal line. Roll at most one per snap, initially 1%, 2% and 2% respectively, the last on contested passes only. The beneficiary can keep a better play. Replay an accepted defensive foul at expiry as an untimed down.
+
+Run the clock during play. Use seven seconds of simulated runoff after an in-bounds tackle, none after an incompletion, boundary exit, score or possession change. Keep real choice time separate. Carry the drive across quarters one and three. Alternate the opening receiver at halftime. Finish a live snap and earned conversion after expiry. Tied games get alternating pairs of possessions from the opponent's 20, switching order each round and finishing both attempts even after a first score. No kick-offs in overtime. Cap at four pairs. If still level, use one paired two-point attempt per side for up to three rounds, then a seeded lot with an explicit decider, retaining actual totals and a separate winner. Log this fallback and review any occurrence before release.
 
 ## 5. Contests
 
@@ -158,13 +166,12 @@ shows three cards: the coordinator's pick, one safe option and one shot. One tap
 | Quarterback sneak | Deep shot | |
 | | Play action | |
 
-A club starts with six plays and buys the rest from the attack coach, as set plays work now.
+A club starts with six plays and buys the rest from the offensive coordinator, as set plays work now.
 
 - **Repeating a play makes it worse.** The defence reads the third run in a row. A play that has
   worked sets up the fake.
-- **Fourth down always asks,** with the chance of each option shown. It is the best moment the sport has.
-- **Watching highlights,** the coordinator calls everything except fourth downs, the last two minutes
-  of a half, and plays inside the ten.
+- **Fourth down** offers go, punt or field goal with conversion chance, expected field position or kicking chance. A valid coordinator choice is always preselected.
+- **Highlights** offers at most two optional prompts total. Reserve the first for a close fourth down and the second for a one-score possession in the final 30 seconds. Otherwise run automatically. Show the outcome before skipping. Allow five real seconds in Full or at an offered Highlights choice, with pause. Suspend the countdown when backgrounded. Result Only asks nothing.
 
 ### 6.1 Game plans
 
@@ -195,8 +202,7 @@ Same acceptance test: a counter is worth 4 to 6 points of win share, and no plan
 
 ## 7. Legs
 
-Two-way players make fatigue the hidden story. A long drive rests your defence's opponents and tires
-your own line, which then has to rush the passer. Subs are free between plays. The coach's rotation
+Two-way players make fatigue the hidden story. A long drive tires the two-way players on both sides. Rest follows actual time off, including special teams. Subs are free between plays. The coach's rotation
 preset decides who rests on which side of the ball.
 
 ## 8. Traits
@@ -247,7 +253,7 @@ For 60 v 60, Balanced against Man. The counts are arithmetic from about 40 plays
 ## 11. The setting
 
 The other games are Australian, and most of their charm is in the towns, names, jokes and event cards.
-Gridiron in an Australian country town would lose the American players who are the reason to make it.
+An American setting could help the game reach new players. Test this assumption with readers before committing to the rewrite.
 
 **Recommendation: a small American town** and a semi-pro club that plays under the high school's lights.
 Everything a player reads then has to be written new: towns, names, sponsors, event cards, commentary,
@@ -272,7 +278,7 @@ plus phase modules, as basketball. Distances are metres in the sim and yards on 
 
 | Slice | Builds | Done when |
 |---|---|---|
-| **G1** Ten snaps | One run and two pass plays, blocking, coverage, catch, tackle | On a phone, Leon can say what the play was and why it worked or failed for ten snaps in a row |
+| **G1** Ten snaps | Rough helmets and numbers, run, two passes, punt, turnover and a defensive series | On a phone, Leon can say what the play was and why it worked or failed for ten snaps in a row and recognise the receiver on defence |
 | **G2** A whole game | Downs, drives, clock, scoring, kick-offs, punts, field goals | A headless match finishes, is deterministic, and is measured against [§9](#9-balance-targets). O1 is decided |
 | **G3** Both ways | Two-way roles, specialists, subs, legs, injuries | A thin squad fades in the last quarter |
 | **G4** The call | The play book, the three-card strip, fourth downs, the coordinator | A match can be played by tapping, or by not tapping, and both are fair |
@@ -288,5 +294,5 @@ plus phase modules, as basketball. Distances are metres in the sim and yards on 
 | O1 | How long is a match? | About 40 plays; set the clock to give that | G2 |
 | O2 | American or Australian setting | American, for the reason in [§11](#11-the-setting) | Before G1, because it decides if this is worth making |
 | O3 | Does the coach also call the defence? | A plan and one "blitz now" tap. Calling both sides of every snap is too much | G4 |
-| O4 | Two ratings on each player card | Yes, attack and defence | Club switch-over |
-| O5 | Who checks the American voice? | Leon to name somebody before any of it is written | Club switch-over |
+| O4 | Two ratings on each player card | Both for two-way players, one for specialists | Club switch-over |
+| O5 | Who checks the American voice? | A local reader reviews the sample before bulk writing | Before G1 |
