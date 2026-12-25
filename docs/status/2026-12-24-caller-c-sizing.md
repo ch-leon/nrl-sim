@@ -93,3 +93,23 @@ Three fresh browser pairs in desktop WebKit on the same machine used the first-t
 Median paired p95 difference was 0 ms. The 123 ms frame did not repeat. The full test suite was active in the background and its load varied. Treat these figures as a desktop spot check. Repeat under controlled conditions before deciding whether any clips need trimming.
 
 **Still open.** A primed count does not exercise a real mid-match save. Compare the full event log, stats, progression, save and RNG through resume, and collect paired frame times, memory, thermal behaviour and listening feedback on physical phones. General performance checks run with the pilot off. No expansion, public rollout or production tags.
+
+## 25 December · iPhone playtest follow-up
+
+**Reported by Leon.** The private preview repeatedly returned to the title screen and the match he reached was laggy. Treat this as a failed physical playtest. There is no phone crash log, confirmed trigger or completed on-device retest yet. Keep expansion on hold.
+
+**Coverage gap.** The original desktop WebKit tests ran under automation. The [music guard](../../src/fx/titleMusic.ts) also suppresses [general sample loading](../../src/fx/audio.ts) there. Those runs exercised speech without the normal music and effects load. The two concurrent loads reported for the voice cache remain accurate for that cache alone. They did not bound the whole engine.
+
+**Reproduction.** On the original local HTTP preview of `c5c8f4965`, a fresh WebKit session reached the first regular match after four weeks with one document load and no page error. A synthetic Marlow save and live record from that fixture at tick 2260 allowed a repeatable resume shortly before the award at 2449. The comparison used desktop WebKit at 844 × 390, DPR 3, ×1 speed. For the full-mix baseline a local test route enabled the game's audio guard in the automated browser. A probe counted pending Web Audio decodes, summed the returned sample lengths × channels × 4 and observed buffer-source starts. Bytes below are cumulative decoded PCM for this short test, not peak process memory or a device memory limit.
+
+| First 12.7 s after match controls appeared | Decoded buffers | Peak concurrent decodes | Sample bytes | Frame p95 / longest |
+| --- | ---: | ---: | ---: | ---: |
+| Normal automation, speech only | 7 | 2 | 2,337,216 | 25 / 44 ms |
+| Original preview with music and effects enabled | 47 | 40 | 40,135,832 | 25 / 43 ms |
+| Same audio, earlier player art and 1× render density | 47 | 40 | 40,135,832 | 25 / 33 ms |
+| Isolated lighter preview, Caller C on | 15 | 2 | 13,786,176 | 25 / 43 ms |
+| Isolated lighter preview, Caller C off | 8 | 2 | 11,448,960 | 25 / 46 ms |
+
+**Private diagnostic only.** An isolated local copy capped combined loads at two, prioritised speech, omitted music, kept the crowd and selected match effects with one take each, and used the earlier art and 1× render density. Each launch used the same disposable in-memory save in a separate browser origin. Both versions played crowd bed, tackle and roar. Only the enabled version started Marlow and the first-try phrase. No media, save, network address or temporary server configuration is checked in. The ordinary game and original pilot are unchanged.
+
+**Open.** The audio burst is confirmed. The cause of the title reset and lag is still unknown. The desktop samples show no change to p95. Compare the same passage on the affected iPhone with Caller C on and off, noting whether the page reloads, a message appears, or the game navigates back. Then isolate audio and rendering separately before applying a game-wide change.
