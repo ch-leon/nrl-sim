@@ -67,6 +67,7 @@ Live separation uses on-field players in their existing order, with locked playe
 | `dhCover.lastHalfM` | `dummyHalfCover.ts` | 12 m | The same for a half on the last tackle, when he is wanted for the kick. |
 | `live.onsideM` | `live/knobs.ts` | 10 | The defensive line stands 10 m off the ruck. |
 | `live.holdGoalLine` | `live/knobs.ts` | 1 | Cap the line and winger cover at their own try line on a play-the-ball and the ensuing rush. The fullback still sweeps behind. Set to 0 to replay pre-revision-44 matches (#1629; it shipped as revision 44 after #1625 took 43). |
+| `live.meetPassM` | `live/knobs.ts` (`positioning.ts` `assignTargets`) | 10 | Meet the pass (#1629, revision 57). While a pass is in the air to a receiver this close to the try line, the nearest free defender goes to him instead of holding his lane. Before this, nobody reacted until the catch, and most close-range tries were runners reaching the line untouched. 400 seeds, even 60 v 60, 60 m field, no set plays: the next play scores from inside 5 m 20.9% of the time (was 33.2%) and from inside 10 m 17.5% (was 24.7%); 4.52 → 4.19 tries and 23.1 → 21.5 points a match. Two men going gave 17.2%, 14.5% and 4.05 tries, too near the bottom of the 4–7 target. The style, set-play and uneven-side rows of `balance/plans/meet-the-pass.json` moved by 3 points of win share or less. 0 is off and replays the matches from before it. |
 | `live.shortLineBust` | `live/knobs.ts` (`noteShortLine`, used in `contact.ts` `contest`) | 0.6 | Caught short (#1630, revision 46). After a quick play-the-ball, each defender still short of the 10 m line as the ball is played is noted with how far short he was (a share of `live.onsideM`, 0–1). Until the next tackle, kick or restart, a tackle he makes adds `0.6 × that share` to the contest's break chance. Normal and slow rucks are untouched. 400 seeds, even 60 v 60, 60 m field: the play after a quick play-the-ball goes from 6.19 to 7.93 m and line breaks from 7.7% to 15.2% (normal 5.17 m, 9.0%); 4.15 → 4.21 tries a match. 1.0 gives 9.7 m and about 20% breaks; 0 is off and replays revision 44's matches. |
 | `live.markerReleaseTicks` | `live/knobs.ts` | 14 | Markers hold at the ruck this long after the heel (× defence preset `markerHold`). Dropped marker tackles from ~50% to ~25%. |
 | `live.markerStandM` / `live.markerGapM` | `live/knobs.ts` | 1.8 / 1.8 m | First marker stands this far toward the defending goal line from the mark; second stands this much farther behind him. Both stay on the mark's lateral coordinate. Each default gap is one body diameter, avoiding separation pushing a settled ruck sideways. See BAK-208 §5.2 and `tests/match/league/markers.test.ts`. |
@@ -2073,7 +2074,8 @@ as a new draw). Phase 5 adds the per-play table and the balance runs.
 | `plays.failCap` | 0.65 | The fail odds never go above this |
 | `plays.interceptBase` | 0.05 | Of the botches, this share is an intercept (a play may set its own: the Rambo 0.08, the long ball 0.10) |
 | `plays.interceptPerPoint` | 0.005 | Added to the intercept share per IQ point short |
-| `plays.interceptCap` | 0.30 | The intercept share never goes above this |
+| `plays.interceptCap` | 0.12 | The intercept share never goes above this (0.30 before #1818, when most rolled intercepts had nobody in the lane and turned into breakdowns) |
+| `plays.kickMishit` | 0.5 | Of a kick play's botches, this share is kicked straight to a defender (#1818), whatever the IQ; the rest a wasted tackle |
 | `plays.styleFail` | −0.05 | On the fail odds when the side's attack preset is the play's style |
 | `plays.counterFail.against` / `.for` | +0.05 / −0.03 | On the fail odds when their defence reads the play's style (`COUNTER_MATRIX` −1) / leaves room for it (+1) |
 | `plays.bonusByFit` | 1 | 1 scales a play's success mods by the side's `planFit.attack` when it plays the play's style |
@@ -2106,7 +2108,11 @@ bust bonus (`mods.broken`) is 0.16 on the block play, 0.14 on the inside ball an
 
 A botched play is mostly a wasted tackle: its caller tucks it (no step, no
 offload, no kick) and takes the tackle. The intercept band (fail × intercept)
-throws the pass to the lane defender; with nobody in the lane it is a breakdown.
+throws the pass to the lane defender, or to the nearest one who can get to it;
+while nobody can, he holds on and throws it late, into the line (#1818; before, it
+was a breakdown, and off a scrum it still is). On a kick play the same share
+(`plays.kickMishit`) is kicked straight to a defender. Block play's needs are 50, 42
+and 44, and the inside ball's 49 and 44 (#1818; 8 and 6 higher before).
 
 ### Posts charge (#663)
 

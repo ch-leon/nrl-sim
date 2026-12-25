@@ -234,6 +234,7 @@ describe('the deck at the League choice (#837)', () => {
       const state = structuredClone(src), row = state.history[0]!;
       const prize = row.league!.titlePrize;
       delete row.league!.titlePrize;
+      delete row.league!.titleSquad; // Saves this old never named the title squad.
       state.money -= prize?.amount ?? 0;
       if (prize) {
         state.finance.find(b => b.season === row.season)!.prize = prize.prizeBefore;

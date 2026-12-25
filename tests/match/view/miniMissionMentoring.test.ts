@@ -86,8 +86,8 @@ it.each([
 
 it('records only decisive skills with real identities, without changing scores, events or RNG', () => {
   const home = sheet('H',true), away = sheet('A');
-  // The kick-off chase (engine revision 51) moved seed 2's decisive Big Boot; the test is about the evidence.
-  onTestFinished(applyTuning({ 'live.restartChaseOn': 0 }));
+  // The kick-off chase (engine revision 51) moved seed 2's decisive Big Boot; so did meeting the pass (revision 57). The test is about the evidence.
+  onTestFinished(applyTuning({ 'live.restartChaseOn': 0, 'live.meetPassM': 0 }));
   const opts = {seed:2}; // Seed 1 has no decisive Big Boot since dummy-half cover (engine revision 48).
   const {missionEvidence,featuredPlay,...ordinary} = runMatch(home,away,opts);
   // Everybody shares a name here. The fans' pick is still the right man.

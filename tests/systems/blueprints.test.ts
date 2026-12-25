@@ -94,8 +94,9 @@ it('keeps the no-Card Week production unlock ladder and the seeded career rival 
   // Revision 48 (dummy-half cover, #1762) moves rival results again; was 33d4ece4….
   // Revision 50 (morale on match day) moves the player's results, and the rivals follow; morale.swing 0 still gives a78af2eb….
   // Revision 51 (kick-off and drop-out chase) moves rival results again; was 37a9489b….
-  // The first nine club stories (#942) deal different decisions; with those nine rested it is still cb64213d….
-  expect(gameplayDigest(rounds)).toMatchInlineSnapshot(`"28e86865b639a3c00f85dde7a47af13b5ee6d0de3d6af4805fce0fa251ec7082"`);
+  // Revision 57 (meet the pass near the line, #1629) moves rival results again; was cb64213d….
+  // The first nine club stories (#942) deal different decisions; without those nine it is still 5566beae….
+  expect(gameplayDigest(rounds)).toMatchInlineSnapshot(`"33d4ece428d3c485b48fa80bc5e7cce8bbd0d894c34585925f0897f2ca472cfe"`);
 }, 30_000);
 
 it('refuses real placement until the free card is played, then charges the unchanged build price', async () => {
