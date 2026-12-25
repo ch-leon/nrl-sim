@@ -1114,10 +1114,15 @@ button.nrl-fixture-row:focus-visible { outline: 2px solid var(--nrl-accent); out
   .nrl-calendar-fixture .nrl-fixture-rd { display: none; }
   .nrl-calendar-fixture .nrl-fixture-row { gap: 6px; padding: 0 8px; }
 }
-/* 568px at Larger: the points difference goes too, or a club was "★…". */
-@container league (max-width: 24rem) {
+/* 568px and 667px at Larger: the points difference goes too, or a club was "★…". */
+@container league (max-width: 26rem) {
   .nrl-ladder-col-diff, .nrl-ladder-table .nrl-ladder-diff, .nrl-ladder-table .nrl-ladder-diff-head { display: none; }
   .nrl-ladder-table .nrl-ladder-col-n { width: 24px; }
+  /* The title beside what the top four do, and an opponent beside his result, were cut to a few letters. */
+  .nrl-league .nrl-ladder-top { flex-wrap: wrap; gap: 0 10px; }
+  .nrl-calendar-fixture .nrl-fixture-row { height: auto; flex-wrap: wrap; justify-content: flex-end; gap: 0 6px; padding-block: 3px; }
+  .nrl-calendar-fixture .nrl-fixture-opp { flex: 1 0 100%; }
+  .nrl-league-calendar-fixtures .nrl-fixture-res { max-width: 80%; }
 }
 
 /* The next-match preview: a dialog over the League sheet. */

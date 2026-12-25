@@ -2470,7 +2470,7 @@ ${KIT_ONE_VIEW}
 .nrl-guide-tab::after { content: '▸'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--nrl-muted); }
 .nrl-guide-tabs > .nrl-btn.nrl-guide-tab[aria-pressed="true"] { background: var(--nrl-raised); box-shadow: inset 0 0 0 1px var(--nrl-accent); }
 .nrl-guide-tab-name { font-family: var(--nrl-f-label); font-size: 1rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.15; }
-.nrl-guide-tab-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; font-weight: 400; color: var(--nrl-text-2); }
+.nrl-guide-tab-title { max-width: 100%; overflow-wrap: anywhere; white-space: normal; text-align: left; line-height: 1.2; font-size: 0.75rem; font-weight: 400; color: var(--nrl-text-2); }
 .nrl-btn.nrl-guide-back { display: none; align-self: flex-start; margin: 0 0 4px; }
 /* A narrow window (a phone upright, a small desktop pane) shows the topics, or the page once one is picked, with ◂ Topics back. */
 @media (max-width: 560px) {

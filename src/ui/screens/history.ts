@@ -541,6 +541,9 @@ export const HISTORY_CSS = `
   .nrl-history-tools { gap: 4px; }
   .nrl-history-tools > .nrl-seg { flex-shrink: 1; max-width: 100%; }
 }
+/* The career's line and the views share a row only where both fit; it was cut to "2 …". */
+.nrl-history-tools { flex-wrap: wrap; row-gap: 2px; }
+.nrl-history-tools > .nrl-screen-sub { flex: 1 0 auto; max-width: 100%; }
 /* A short screen (568×320, or a toast under the sheet): the body scrolls as one, the views with the seasons. */
 @media (max-height: 400px) {
   .nrl-history-body > .nrl-history-table, .nrl-history-body .nrl-history-rows { flex: none; min-height: auto; overflow: visible; }

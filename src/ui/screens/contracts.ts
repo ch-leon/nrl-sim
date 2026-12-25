@@ -436,9 +436,9 @@ export const CONTRACTS_CSS = `
   .nrl-contracts .nrl-screen-head { margin-bottom: 0; }
   .nrl-contracts-table th { padding-block: 0; line-height: 1.05; }
 }
-/* On upright sheets, and at 568px at Larger, where names were cut to a letter: the player's details above a full-width row of actions. */
+/* On upright sheets, and at 568px and 667px at Larger, where names were cut: the player's details above a full-width row of actions. */
 @media (max-width: 560px) {
 ${STACKED_ROWS}}
-@container (max-width: 22rem) {
+@container (max-width: 27rem) {
 ${STACKED_ROWS}}
 `;
