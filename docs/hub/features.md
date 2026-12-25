@@ -47,7 +47,7 @@ What's in the game, with the PR that added each.
 ## Events
 
 - Events deck ([PR](https://github.com/ch-leon/nrl-sim/pull/117)); wildcards, Bali trip ([PR](https://github.com/ch-leon/nrl-sim/pull/332))
-- The club decision deck has 27 cards. The current rules cover choice effects, deadlines and saved follow-ups. [Club decisions spec](../specs/club-decisions.md)
+- The club decision deck has 36 cards, nine of them the first [club stories](../specs/club-decisions.md#club-stories-first-batch) ([#942](https://github.com/ch-leon/nrl-sim/issues/942)). The current rules cover choice effects, deadlines and saved follow-ups. [Club decisions spec](../specs/club-decisions.md)
 
 ## UI and accessibility
 
@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Nine new club stories.** The gear bag on the wrong bus, a veteran's homemade pies, the jersey nobody wants and six more now turn up in Decisions. Some wait for the right moment: a three-game run, an away trip, a Grandstand or a Canteen. You still get about the same number of decisions a season. [Club stories](../specs/club-decisions.md#club-stories-first-batch), [#942](https://github.com/ch-leon/nrl-sim/issues/942)
+- **Every decision's choices fit the smallest phone.** At Larger text on a 568×320 screen, eight decision cards ran off the bottom and words like "supporters" split in two. The choices now have more room and stay whole. [#942](https://github.com/ch-leon/nrl-sim/issues/942)
 - **Goal-line defence steps up.** Near their own line, the nearest defender now goes to meet a pass while it's in the air, so runners can't stroll over untouched. Expect fewer soft tries from close range. [#1629](https://github.com/ch-leon/nrl-sim/issues/1629)
 - **Win the Premier League and the Big Three come after you.** The three top clubs now fill their squads every pre-season instead of running on 13 players with millions in the bank. Each Premier title you win makes them aim 3 points higher the next season, up to 84. The league chooser warns you, and a card before Week 1 shows how each club's rating moved and who it signed. Every other club now starts a season with at least 15 players, so an injury no longer means a forfeit. [How the chase works](../specs/career-competitions.md#the-big-threes-chase) [#1871](https://github.com/ch-leon/nrl-sim/issues/1871)
 - **Who stays?** Keeping a player now costs a signing-on fee, and you pick one, two or three seasons. A longer deal costs more today and locks his pay, even if he fades. The fee moves with what he thinks of you: morale, how often you picked him, promises kept or broken, long service, titles together, and whether he's loyal or money first. Every reason sits beside the price. At season's end the best players come first, each to keep or let go. A player you've just kept can't be sold until halfway through the season, so there's no quick flip. [Keeping a player](../specs/finance-prototype.md#keeping-a-player)

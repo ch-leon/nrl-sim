@@ -23,6 +23,7 @@ const SIGNED = ['billboardSponsor', 'shortsSponsor', 'foodTruck'];
 const BOOKED = ['fanDay', 'councilClinics'];
 /** The cards still offered in a club loop career. */
 const OTHERS = EVENT_CARDS.filter(c => !SIGNED.includes(c.id) && !BOOKED.includes(c.id));
+const SITUATIONAL = ['bestMan', 'borrowedBoots', 'cursedJersey', 'everybodysTipping', 'pieTrial', 'seatNumberOne'];
 type Card = typeof EVENT_CARDS[number];
 const unmarked = (c: Card): Card => { const { signedAsSponsor: _s, ...rest } = c; return rest; };
 
@@ -64,8 +65,8 @@ describe('the club loop deck after sponsors', () => {
     }
     // The definitions and ids stay.
     expect(SIGNED.map(id => cardById(id)!.title)).toEqual(['Car yard on the hill', 'Pizza on the shorts', 'A feed by the gate']);
-    expect(EVENT_CARDS.length).toBe(27);
-    expect(OTHERS.length).toBe(22);
+    expect(EVENT_CARDS.length).toBe(36);
+    expect(OTHERS.length).toBe(31);
   });
 
   it.each([41, 42, 43, 44, 45])('on seed %i still draws every ordinary eligible card except named sponsors and outreach', async (seed) => {
@@ -81,13 +82,14 @@ describe('the club loop deck after sponsors', () => {
     const drawn = tally(s, now, 4000, seed);
     for (const id of [...SIGNED, ...BOOKED]) expect(drawn.has(id)).toBe(false);
     const weekly = OTHERS.filter(c => !c.when?.offer);
-    expect(weekly.filter(c => !drawn.has(c.id)).map(c => c.id)).toEqual([]);
+    // A story waiting on a building, a run of results or an away trip (#942) is drawn when that holds.
+    expect(weekly.filter(c => !drawn.has(c.id) && (isEligible(c, s, now) || !SITUATIONAL.includes(c.id))).map(c => c.id)).toEqual([]);
     expect(OTHERS.filter(c => c.when?.offer === 'followUp').every(c => !drawn.has(c.id))).toBe(true);
     for (const c of OTHERS.filter(o => o.when?.offer === 'rollover')) {
       expect(isEligible(c, s, now, { rollover: true })).toBe(isEligible(c, card, now, { rollover: true }));
       expect(isEligible(c, s, now, { rollover: true })).toBe(true);
     }
-    expect(weekly).toHaveLength(19);
+    expect(weekly).toHaveLength(28);
   }, 30_000);
 
   it('a Card Week career draws all three at the same rate as before', async () => {
