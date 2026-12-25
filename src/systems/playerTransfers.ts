@@ -135,6 +135,10 @@ export function transferBetweenClubs(state: GameState, sellerId: string, buyerId
     const held = rosterIntervalProblem(state);
     if (held) return refuse('match-active',held);
   }
+  return projectTransfer(state, sellerId, buyerId, playerId, fee);
+}
+/** The same transfer without asking whether the week is still being played, so a tick can see if one would work. */
+export function projectTransfer(state: GameState, sellerId: string, buyerId: string, playerId: string, fee: number): SaleTransition {
   const blocked = check(state, sellerId, buyerId, playerId, fee); if (blocked) return blocked;
   const seller = club(state, sellerId)!; const p = seller.squad.find(x => x.id === playerId)!;
   const offer = offerFor(state, sellerId, buyerId, p, fee);

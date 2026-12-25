@@ -3,7 +3,8 @@
 // section is not there at all.
 import { describe, expect, it } from 'vitest';
 import { WON_ROWS_MAX, buildWhatWonIt, whatWonItEl } from '../../../src/ui/screens/whatWonIt';
-import type { MatchResult, TeamSheet } from '../../../src/sim/events';
+import { PLAY_WON_LINES } from '../../../src/data/plays';
+import type { MatchResult, PlayCredit, TeamSheet } from '../../../src/sim/events';
 import { SPECIALS_BY_ID, TRAIT_LINES } from '../../../src/data/specials';
 
 type Won = NonNullable<MatchResult['whatWon']>;
@@ -42,6 +43,25 @@ describe('buildWhatWonIt', () => {
     const r = buildWhatWonIt({ traits: [], specials: [special({ player: 'Ben Rowe', byCoach: false }), special({ byCoach: true })] }, ctx)!;
     expect(r.won).toHaveLength(1);
     expect(r.won[0]).toMatchObject({ name: 'Sione Taufa' });
+  });
+
+  describe('a set play (#1820)', () => {
+    const play = (o: Partial<PlayCredit> = {}): PlayCredit => ({ side: 'home', play: 'cut-out-winger', launched: 4, cameOff: 3, tries: 1, breaks: 1, player: 'Ben Rowe', ...o });
+    it('names the play, the man and what it led to, between the special and the trait, in three rows at most', () => {
+      const r = buildWhatWonIt({ traits: [credit('Ben Rowe', 'Dancing Feet I', 9)], specials: [special({ byCoach: true })], plays: [play()] }, ctx)!;
+      expect(r.won.map((x) => x.kind)).toEqual(['special', 'play', 'trait']);
+      expect(r.won.length).toBeLessThanOrEqual(WON_ROWS_MAX);
+      expect(r.won[1]).toMatchObject({ name: 'Ben Rowe', move: 'Cut-out to the winger', verdict: 'Came off 3 of 4 · 1 try' });
+      expect(said(PLAY_WON_LINES.try, 'Rowe')).toContain(r.won[1]!.line);
+    });
+    it('takes the play with the most tries, then line breaks, and never the rival’s', () => {
+      const won = (...plays: PlayCredit[]) => buildWhatWonIt({ traits: [], specials: [], plays }, ctx)?.won;
+      expect(won(play({ tries: 0, breaks: 5 }), play({ play: 'block-play' }))).toMatchObject([{ move: 'Block play' }]);
+      // He went over himself before the play finished: no "came off 0 of 1" beside a try.
+      expect(won(play({ launched: 1, cameOff: 0 }))).toMatchObject([{ verdict: 'Led to 1 try' }]);
+      expect(won(play({ tries: 0, breaks: 2 }))).toMatchObject([{ verdict: 'Came off 3 of 4 · 2 line breaks' }]);
+      expect(won(play({ side: 'away', player: 'Mo Kali' }))).toBeUndefined();
+    });
   });
 
   it('says when the player called it himself', () => {

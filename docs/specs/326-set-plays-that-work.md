@@ -248,6 +248,14 @@ Each position on both sides about ten points under what the family's plays ask o
 - A half's own play off a scrum stays quiet when the side brought no plays. Every club runs those, and matches without plays must not change.
 - No dice and no scores move: with the two events left out, both plays-on pins are the step 6 matches.
 
+### What shipped in step 8 ([#1820](https://github.com/ch-leon/nrl-sim/issues/1820))
+
+- What won it gets a set play row between the special and the trait: "Cut-out to the winger · Came off 3 of 4 · 1 try", over the man who scored off it, else the man who broke the line.
+- A try or a line break (a half break counts) is the play's until the next tackle, turnover, stoppage or kick. A kicking play runs on through its own kick. One called back for a penalty doesn't count.
+- One row, for the play with the most tries, then the most line breaks. Only the player's side, and only plays it brought: every club runs the ones off a scrum.
+- With the special and the trait that makes three rows, so all three can show. A lent-gear row would have to compete.
+- Nothing new is saved, and the result, the pins and the engine revision stay as they were.
+
 ### The trial before the build
 
 These numbers come from flat 60-rated squads on both sides, Slide defence, home and away swapped. The fix was tried in a throwaway copy that is not in the repo. Step 1 ([#1813](https://github.com/ch-leon/nrl-sim/issues/1813)) reproduces the baseline with the harness: `balance/plans/plays.json`, with the runs on the `balance-log` branch. Read those before these figures.

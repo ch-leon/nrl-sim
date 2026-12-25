@@ -980,6 +980,10 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   if (version >= 10 && (!Array.isArray(v.finance) || !v.finance.every(e => isSeasonFinance(e, version)))) return fail('finance');
   if (version >= 21 && record(v.eventDeck) && !strings(v.eventDeck.flags)) return fail('eventDeck.flags');
   if (record(v.eventDeck) && v.eventDeck.drawnSeason !== undefined && (!record(v.eventDeck.drawnSeason) || !Object.values(v.eventDeck.drawnSeason).every(n => integer(n, 1)))) return fail('eventDeck.drawnSeason');
+  if (record(v.eventDeck) && v.eventDeck.refusedBid !== undefined) {
+    const bid = v.eventDeck.refusedBid;
+    if (!record(bid) || !integer(bid.season, 1) || !text(bid.playerId) || !text(bid.clubId) || !integer(bid.fee, 0) || typeof bid.leaves !== 'boolean') return fail('eventDeck.refusedBid');
+  }
   if (v.lineup !== undefined && !record(v.lineup)) return fail('lineup');
   if (version >= 16 && (!record(v.training) || !oneOf(v.training.focus, ['balanced', ...stats]))) return fail('training');
   if (version >= 18 && (!record(v.boardLoan) || !range(v.boardLoan.owed, 0))) return fail('boardLoan');

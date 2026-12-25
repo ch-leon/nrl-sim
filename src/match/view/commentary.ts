@@ -23,7 +23,7 @@ import { TRAITS } from '../../data/traits';
 import type { MatchResult, MissionFixture, MissionPlay, TeamSheet } from '../../sim/events';
 import { matchActorIdentity, matchActors, matchSideActors } from '../../sim/matchActors';
 import { CALL_LABEL, callIsPenalty, isCoachCall } from '../league/calls';
-import { PLAYS, POSTS_CHARGE_PLAY, playOfDetail, playShortTitle } from '../league/plays';
+import { PLAYS, POSTS_CHARGE_PLAY, playOfDetail, playShortTitle, sheetPlays } from '../league/plays';
 import type { Play } from '../../data/plays';
 import { MID_Y } from '../core/field';
 import { NINES } from '../league/rules';
@@ -664,7 +664,7 @@ export class Commentator {
     /** `knockout`: a final (finals lines; golden point is the sim's, not this); `matchMinutes`: its length, for "n to play". */
     opts: { knockout?: boolean; matchMinutes?: number } = {},
   ) {
-    this.brought = sheets ? { home: sheets.home.plays ?? [], away: sheets.away.plays ?? [] } : null;
+    this.brought = sheets ? { home: sheetPlays(sheets.home.plays), away: sheetPlays(sheets.away.plays) } : null;
     this.tryActors = { home: matchSideActors(sheets?.home), away: matchSideActors(sheets?.away) };
     this.knockout = !!opts.knockout;
     this.matchMinutes = opts.matchMinutes ?? 2 * NINES.halfMinutes;
