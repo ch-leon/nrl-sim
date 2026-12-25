@@ -1,5 +1,4 @@
 import type { Snapshot } from '../match/core/snapshot';
-import { NINES } from '../match/league/rules';
 import { CLOSE_LATE_MINUTES, CLOSE_MARGIN, variantIndex } from '../match/view/commentary';
 import type { CallerCue } from './callerC';
 
@@ -27,7 +26,7 @@ export class CallerCGeneral {
   private readonly used = new Set<'payoff' | 'scrum'>();
   private lastHalf = 0;
 
-  constructor(private readonly seed: number) {}
+  constructor(private readonly seed: number, private readonly halfMinutes: number) {}
 
   choose(key: string, picture: Picture, cue?: CallerCue, trial?: 'straight' | 'cheeky'): CallerLine | undefined {
     const scrum = key === 'scrum:knock-on';
@@ -35,7 +34,7 @@ export class CallerCGeneral {
     const { clock, score, tick, events } = picture;
     const joke = scrum ? 'scrum' : 'payoff';
     if (!clock || !score || clock.half > 2 || clock.half === this.lastHalf || this.used.has(joke)
-      || (2 * NINES.halfMinutes - clock.minute <= CLOSE_LATE_MINUTES && Math.abs(score.home - score.away) <= CLOSE_MARGIN)
+      || (2 * this.halfMinutes - clock.minute <= CLOSE_LATE_MINUTES && Math.abs(score.home - score.away) <= CLOSE_MARGIN)
       || events.some(e => callerInterruption(e.kind))) return;
     if (scrum && (trial === 'straight' || (!trial && variantIndex(3, this.seed, key, tick, 0) !== 0))) return;
     this.lastHalf = clock.half;
