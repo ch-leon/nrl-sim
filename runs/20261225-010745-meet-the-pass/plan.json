@@ -1,0 +1,238 @@
+{
+  "name": "meet-the-pass",
+  "description": "Near the try line the nearest defender goes to meet the receiver while a pass is in the air (#1629). The baseline is the game as it plays; 'before' turns it off. Does it move the attack and defence styles, sides with set plays, or a better side against a weaker one?",
+  "seeds": 400,
+  "scenarios": [
+    {
+      "name": "even 60 v 60",
+      "home": {
+        "rating": 60
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "65 v 60",
+      "home": {
+        "rating": 65
+      },
+      "away": {
+        "rating": 60
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "70 v 50",
+      "home": {
+        "rating": 70
+      },
+      "away": {
+        "rating": 50
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "grind v balanced",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "grind"
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "expansive v balanced",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "kick-chase v balanced",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "kick-chase"
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "all-out v balanced",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "rush v slide",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "defence": "rush"
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "compressed v slide",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "defence": "compressed"
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "Balanced, direct plays, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "balanced"
+        },
+        "plays": [
+          "block-play",
+          "inside-ball",
+          "short-side-raid"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "balanced"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Tight, direct plays, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "grind"
+        },
+        "plays": [
+          "block-play",
+          "inside-ball",
+          "short-side-raid"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "grind"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Expansive, width plays, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "expansive"
+        },
+        "plays": [
+          "cut-out-winger",
+          "second-man",
+          "block-shift"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Kick-chase, kicking plays, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "kick-chase"
+        },
+        "plays": [
+          "kick-pass",
+          "chip-chase"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "kick-chase"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "All-out, razzle plays, IQ 60",
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "all-out"
+        },
+        "plays": [
+          "tap-rambo",
+          "long-ball"
+        ]
+      },
+      "away": {
+        "rating": 60,
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "track": "home",
+      "bothWays": true
+    }
+  ],
+  "variants": [
+    {
+      "name": "before",
+      "tuning": {
+        "live.meetPassM": 0
+      }
+    }
+  ]
+}
