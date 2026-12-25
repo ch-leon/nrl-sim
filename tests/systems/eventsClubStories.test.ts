@@ -1,4 +1,4 @@
-// tests/systems/eventsClubStories.test.ts — the first ten club stories (#942): when each can turn up,
+// tests/systems/eventsClubStories.test.ts — the first nine club stories (#942): when each can turn up,
 // and that both answers do what the card says.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';

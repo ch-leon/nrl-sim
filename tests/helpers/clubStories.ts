@@ -1,7 +1,7 @@
 import { getState, setState } from '../../src/core/state';
 
 /** The first club stories (#942). */
-export const CLUB_STORIES = ['twinTrial', 'bestMan', 'cursedJersey', 'luckyBoots', 'seatNumberOne', 'muralMixUp', 'pieTrial',
+export const CLUB_STORIES = ['bestMan', 'cursedJersey', 'luckyBoots', 'seatNumberOne', 'muralMixUp', 'pieTrial',
   'fenceSigns', 'borrowedBoots', 'everybodysTipping'] as const;
 
 /** Keep the club stories out of this career's weekly draw, so a seeded scenario or an older pin

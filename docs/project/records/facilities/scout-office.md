@@ -13,7 +13,7 @@ Scout Office occupies 2 × 2 tiles. Special-effect category: <code>recruitQualit
 - Build level 1: \$25,000.
 - Upgrade into level 2: \$50,000; into level 3: \$75,000. These are individual upgrade costs, not cumulative totals.
 - Weekly upkeep at levels 1 / 2 / 3: \$250 / \$375 / \$500.
-- Does not contribute to the facility XP boost or direct stat training. Adjacency is unused. Recruit-quality special effect is unchanged. Scout fog is not shipped.
+- Does not contribute to the facility XP boost or direct stat training. Adjacency is unused. Recruit-quality special effect is unchanged. Scout fog shipped later: see the [spec](../../../specs/scout-fog.md).
 
 New-career unlocks can delay availability; this catalogue describes the facility definition.
 

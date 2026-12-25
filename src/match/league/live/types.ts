@@ -203,6 +203,8 @@ export interface ScriptedPlay {
   fromScrum?: boolean;
   signatureCredited?: boolean;
   until: number;
+  /** The defender the play's lead man took with him, and till when. */
+  held?: { defender: number; runner: number; until: number };
   /** How it ended, once that is known: a play that came off stays scripted while its last man runs. */
   ended?: PlayEnding;
   /** A special (specials.md): which, whether the coach called it (else the player himself), and whether its verdict is in. */
@@ -266,6 +268,8 @@ export interface LiveOptions {
   aiRival?: { side: 'home' | 'away'; difficulty: import('../../../config').Difficulty };
   /** The difficulty (N12.2): rating points the player's rival plays with on every stat, after the spread (spread.ts). Absent on Normal. */
   difficultyEdge?: DifficultyEdge;
+  /** Share of the rating gap this match keeps (spread.ts). Absent: RATING.spread. The short run (labs) sets it. */
+  ratingSpread?: number;
 }
 
 /** A change of plan at a break (N11): the side's presets from the next restart. A match is { seed, sheets, calls[], plans[] }. */

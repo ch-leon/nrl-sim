@@ -41,6 +41,7 @@
 .nrl-reward-modal .nrl-reward { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
 .nrl-reward-modal .nrl-reward:has(.nrl-reward-prizes li:only-child) { grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; }
 .nrl-reward-modal .nrl-reward h2 { font: 400 clamp(1.4rem, 5vw, 2rem) / 1.05 var(--nrl-f-display); }
+.nrl-reward-list:has(> :nth-child(2)) .nrl-reward h2 { font-size: 1.35rem; }
 .nrl-reward-modal .nrl-reward-why { font-size: .9375rem; }
 #ui-root:has(> .nrl-modal-backdrop .nrl-reward-card) > .nrl-toast-lane { visibility: hidden; }
 @media (max-width: 560px) { .nrl-reward, .nrl-reward-modal .nrl-reward:has(.nrl-reward-prizes li:only-child) { grid-template-columns: minmax(0, 1fr); } }
@@ -54,6 +55,14 @@ html[data-text-size="larger"] .nrl-ft-card .nrl-reward { gap: 4px; padding-block
 :is(html[data-text-size="larger"], .nrl-season-moment) .nrl-reward-art { height: 22px; }
 :is(html[data-text-size="larger"], .nrl-season-moment) .nrl-reward-art :is(img, .nrl-loop-icon, .nrl-loop-icon svg) { height: 22px; min-width: 0; }
 :is(html[data-text-size="larger"], .nrl-season-moment) .nrl-reward-text { text-align: left; }
+
+/* A signing: the pay, perk and gear lines under it are the prize. */
+.nrl-drills-dialog > .nrl-reward { grid-template-columns: minmax(0, 1fr); }
+@media (max-height: 400px) {
+  .nrl-drills-dialog > .nrl-reward { padding: 4px 10px; }
+  .nrl-drills-dialog > .nrl-reward .nrl-reward-kicker { display: none; }
+  .nrl-drills-dialog > .nrl-reward h2 { margin-block: 0; }
+}
 
 .nrl-reward-burst { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .nrl-reward-burst i {

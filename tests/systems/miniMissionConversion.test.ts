@@ -583,7 +583,7 @@ describe('role proof on the player', () => {
     const planning = reload();
     expect(planning.season).toBe(1);
     expect(careerActionClock(planning)).toMatchObject({phase:'next-season-choice',season:2});
-    expect(renewEarly(planning,id)).toEqual({ok:true});
+    expect(renewEarly(planning,id)).toMatchObject({ok:true});
     const renewed = getState();
     const deal = hunter(renewed).deal!;
     expect(deal).toMatchObject({startSeason:2,endSeason:2});

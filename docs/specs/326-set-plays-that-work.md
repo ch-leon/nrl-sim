@@ -99,8 +99,9 @@ No dice are rolled for this. The cap of four plays a half and the two-set cooldo
 Every family lands in the 52–56% band when the side has the IQ for it.
 
 - **Kicking comes down.** The kick-pass goes on tackle 5 only, inside 20 m of the line. It was tackles 4 and 5 inside 25 m.
-- **Direct plays go up.** Like for like, block play gains about a metre less than an ordinary run (6.7 m against 7.7 m) and the inside ball gains nothing (5.9 m against 6.2 m). Taking both means more such runs: 5.7 a match instead of about 3.6. In a trial that pair won only 44.0%.
-- **Razzle is checked** once the rules above are in.
+- **Direct plays go up.** Like for like, block play gained about a metre less than an ordinary run (6.7 m against 7.7 m) and the inside ball gained nothing (5.9 m against 6.2 m). Nobody held the defender the lead runner is there to hold, and the last man took the ball too deep. So as the last pass goes, the defender nearest the lead runner stays with him for 40 ticks (`plays.holdTicks`) and makes no tackle on the ball, and the last man takes it 1 m behind him instead of 2.5 m (`plays.runOnM`). The bust bonus goes up too: 0.16 on the block play, 0.14 on the inside ball, 0.12 on the short-side raid.
+- **Razzle goes up.** On a long throw the winger ran past the ball and it went to ground, so a man who is early now checks at the catch point on throws of 16 m or more (`plays.timeRunM`). The long ball can go on tackles 1 and 2. The tap Rambo's runner holds a defender as well.
+- **Plays off a scrum are left as they were.** Every club carries those, so changing them would change every match.
 - **Ordinary attacking shapes stay switched off for a side that carries plays**, as now. Two trials that switched them back on lowered three of the four families tested.
 
 ### R5. Low footy IQ costs you
@@ -122,7 +123,7 @@ Card levels II and III are built from the same base needs, so Card Week and Rogu
 | Fell apart | A muted pop-up, a commentary line and a tag on the tray tile |
 | Tackled first | Commentary line only |
 
-It has to be readable at ×1 and ×2. The feel of the tap and the pay-off belongs to [#825](https://github.com/ch-leon/nrl-sim/issues/825).
+It has to be readable at ×1 and ×2. The feel of the tap and the pay-off belongs to [#825](https://github.com/ch-leon/nrl-sim/issues/825): the moment a coach-called play busts a tackle, breaks the line (a half break counts) or scores, it slows the match, pulls the camera in and shows a PLAY CALLED banner, or a credit on the try's banner. A verdict of a line break or a try then drops the COACH'S CALL! pop-up, which would say it twice; a play that comes off on ground alone keeps it.
 
 ### R7. Full time says what the plays did
 
@@ -189,6 +190,39 @@ Kick-chase against the same side without plays, flat 60-rated squads, home and a
 - ±1.1 is 2,000 matches and ±0.8 is 4,000.
 - Tackle 5 on its own left the kick-pass alone on the 56% limit, so it also has to be closer to the line. Taking away the winger's chance under the ball (`plays.kickPassChase` 0) made no difference: 56.0% against 56.1% on the same 2,000 matches.
 - The kick-pass goes 0.77 times a match beside the chip (1.69 before) and 0.97 times on its own (1.91 before).
+
+### What step 5 measured ([#1817](https://github.com/ch-leon/nrl-sim/issues/1817))
+
+**Why block play lost ground.** Nobody held the defender, so a block play that came off made 4.1–4.5 m before contact against about 5.7 m for an ordinary carry, and its last man took the ball too deep. Which way the block play runs made no difference. On long throws the winger ran past the ball: 73 of 258 long balls went loose, against 9 of 249 with his run timed, and 30 of 251 cut-outs against 5 of 244.
+
+Each style with its own plays against the same side without them, flat 60-rated squads, home and away swapped, 2,000 matches a row (±1.1), on top of step 4. Points share:
+
+| | IQ 60 | IQ 70 |
+|---|---|---|
+| Balanced, direct plays | 53.0% | 55.0% |
+| Tight, direct plays | 55.3% | not run |
+| Expansive, wide plays | 53.8% | 52.7% |
+| Kick-chase, kicking plays | 55.5% | not run |
+| All-out, razzle plays | 51.7% | 54.1% |
+| Block play alone | 53.7% | not run |
+| Inside ball alone | 52.2% | not run |
+| Short-side raid alone | 52.3% | not run |
+| Cut-out alone | 53.9% | 55.2% |
+| Long ball alone | 51.8% | not run |
+
+Metres a launch at IQ 60, against the other side's ordinary plays from the same restart, tackle and field position:
+
+| | Balanced | Tight |
+|---|---|---|
+| Block play | 10.7 against 8.6 | 10.7 against 8.0 |
+| Inside ball | 8.4 against 7.4 | 8.8 against 6.9 |
+| Short-side raid | 9.6 against 7.6 | 9.6 against 7.1 |
+
+- **Razzle is only a small lift.** All-out at IQ 60 took 51.7% here and 50.2% ±1.7 in the reviewer's 800 matches on fresh seeds, about 51.3% together, so it is not shown to be worth buying until IQ 70. The Rambo still gains less than an ordinary run (7.1 m against 7.7 m here).
+- The same review had Tight's direct plays at 51.2% ±1.7 at IQ 70, which was not run here.
+- The three direct plays together do no worse than block play or the inside ball alone, within luck.
+- Timing the run on short passes as well lifted All-out but cost Expansive (54.0% to 51.4% at IQ 70), so only throws of 16 m or more are timed.
+- The long ball off a scrum still has the overrun. Fixing it would change every match, so it is left alone.
 
 ### The trial before the build
 

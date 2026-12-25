@@ -3,9 +3,10 @@
 //
 // Two ways to buzz, tried in order: the Capacitor Haptics plugin, when the native app is built
 // with it (read off the bridge's global, so the web bundle carries no plugin code), then
-// `navigator.vibrate` (Android browsers). iPhone Safari and desktops have neither, and there
-// every call here is a quiet no-op. Nothing buzzes under prefers-reduced-motion or with
-// Settings ▸ Vibration off. It never throws, and it is never a match event.
+// `navigator.vibrate` (Android browsers, and the Android app, whose manifest asks for VIBRATE).
+// iPhones and desktops have neither, and there every call here is a quiet no-op. Nothing buzzes
+// under prefers-reduced-motion or with Settings ▸ Vibration off. It never throws, and it is
+// never a match event.
 //
 // Taps are felt from one listener on the document (listenForHaptics), which reads what was
 // tapped from the classes the screens already use, so a new tab, card or primary button buzzes
@@ -79,12 +80,12 @@ function mediaMatches(query: string): boolean {
 
 /**
  * Whether this device can be expected to buzz, for showing the Settings switch. Desktop Chrome
- * has `navigator.vibrate` but no motor, so the web needs a touch screen too; the native app
- * needs the plugin (its web view may not vibrate without the permission).
+ * has `navigator.vibrate` but no motor, so that way needs a touch screen too. The Android app
+ * buzzes the same way, so it gets the switch as well.
  */
 export function hapticsAvailable(): boolean {
   try {
-    if (capacitor()?.isNativePlatform?.()) return nativeHaptics() !== null;
+    if (nativeHaptics()) return true;
     return canVibrate() && mediaMatches('(pointer: coarse)');
   } catch {
     return false;

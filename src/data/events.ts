@@ -519,17 +519,6 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
   },
   // ── Club stories, first batch (#942) ──
   {
-    id: 'twinTrial',
-    title: 'The twins want a trial',
-    text: '{player}\'s twin has turned up to training with his own boots. The trainer has already strapped the wrong one.',
-    weight: 5, cooldown: 60, subject: 'any',
-    choices: [
-      { label: 'Trial him in the same spot', effects: [{ kind: 'playerMorale', amount: 12 }], outcome: 'The twin had a run in {player}\'s spot and went home happy. {player} drove him. We think.' },
-      { label: 'Put one on each edge', effects: [{ kind: 'trainingXp', group: 'squad', amount: 6 }, { kind: 'playerMorale', amount: -5 }], outcome: 'The twins ran at each other for an hour and the boys got a proper session out of it. {player} says he won. So does the other one.' },
-    ],
-    defaultChoice: 0,
-  },
-  {
     id: 'bestMan',
     title: 'The best man',
     text: '{player} is best man at a wedding and the away bus leaves during his speech. He\'s shown us the speech. The bus might be back before he\'s done.',

@@ -72,6 +72,8 @@ export const ACADEMY_PIN_KEY = 'nrl-sim-roguelite-pin:academy';
  * test write: `nrl-sim-devtest:nrl-sim-save-slot-1` and so on.
  */
 export const DEV_TEST_PREFIX = 'nrl-sim-devtest:';
+/** The short Roguelite run in the playtest career (labs/shortRun), always under DEV_TEST_PREFIX. */
+export const SHORT_RUN_KEY = 'nrl-sim-short-run';
 /** The normal career's keys, byte for byte, as they were when a playtest career was set up (#519). */
 export const DEV_TEST_BACKUP_KEY = 'nrl-sim-devtest-backup';
 /** A normal key found changed on the way back, kept here before the backup is put back (#519). */

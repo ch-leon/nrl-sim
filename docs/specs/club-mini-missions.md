@@ -92,7 +92,7 @@ In the [Australian example](../../tests/systems/miniMissionDiscovery.test.ts), E
 
 ### What he says at renewal
 
-[Issue #1777](https://github.com/ch-leon/nrl-sim/issues/1777) adds one line on 23 December 2026. While a player's renewal is open, he mentions his latest finished *Give me three games*. The full line sits beside **Renew** on the Deal tab with the season and week it ended. A phone held sideways at Larger text shows the short version there, so **Renew** stays on screen. Contracts has a short version under his name. The line goes once the renewal is queued, and is hidden while the renewal is shut.
+[Issue #1777](https://github.com/ch-leon/nrl-sim/issues/1777) adds one line on 23 December 2026. While a player's renewal is open, he mentions his latest finished *Give me three games*. The full line sits beside **Renew** on the Deal tab with the season and week it ended. A phone held sideways at Larger text shows the short version there, so **Renew** stays on screen. Contracts has a short version under his name. The line goes once the renewal is queued, and is hidden while the renewal is shut. Since 24 December 2026 a kept or broken promise also moves his signing-on fee ([Keeping a player](finance-prototype.md#keeping-a-player)).
 
 | He remembers it as | When | Deal tab | Contracts |
 | --- | --- | --- | --- |

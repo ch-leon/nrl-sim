@@ -20,6 +20,7 @@ import { leagueCloseFacts, leagueEntryReceiptId, leagueHistoryFacts, leagueTitle
 import { buildSavedLeagueSchedule } from '../data/leagueSchedule';
 import type { BasePlayId } from '../data/plays';
 import { generateLeagueObjectives } from '../systems/board';
+import { settleMilestones } from '../systems/clubLoop';
 import { competitionLadder } from '../systems/competitionCalendar';
 import { prepareDivisionFinals } from '../systems/divisionCareer';
 import { acceptLeagueEntry, previewLeagueEntry } from '../systems/leagueEntry';
@@ -204,12 +205,13 @@ function establishedClub(state: GameState, rng: Rng): GameState {
   if (captain) lineup = setCaptain(lineup, captain);
   if (kicker) lineup = setKicker(lineup, kicker);
   const { unlocks: _unlocks, ...open } = state;
-  const club: GameState = { ...open, facilities, reputation: 85, boardPatience: 2, money: 120_000,
+  // The club walked in with these supporters: their milestones are behind it, not news after the semi.
+  const club: GameState = settleMilestones({ ...open, facilities, reputation: 85, boardPatience: 2, money: 120_000,
     clubLoop: openClubLoop(state.season), miniMissions: openMiniMissions(state.season),
     playbook: { owned: [...PLAYBOOK] }, lineup: { ...lineup, tactics: { attack: 'expansive', defence: 'slide' }, plays: ['second-man'] },
     finance: state.finance.map(f => f.season === state.season ? { ...f, gate: 142_000, sponsor: 96_000, facilities: -118_000 } : f),
     settings: { ...state.settings, tutorialDone: true, hintsSeen: [] },
-  };
+  });
   const name = () => `${rng.pick(AU_PACK.names.first)} ${rng.pick(AU_PACK.names.last)}`;
   return { ...club, staff: [newStaffMember(club, 'assistantCoach', name()), newStaffMember(club, { attackCoach: 'width' }, name())] };
 }

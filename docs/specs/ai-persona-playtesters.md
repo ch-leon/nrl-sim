@@ -102,9 +102,9 @@ spends that player's points on random shown stats or leaves them unspent.
 Facilities are neglected (there is no upkeep toggle). Newcomer keeps defaults,
 first-button cards and Balanced training, skipping decisions through inaction;
 it signs only below the playable minimum, never opens coach/playbook menus, and
-spends half of each player's banked points. Potential is visible on every player.
-There is no scout-fog concealment; the Scout Office changes the free-agent pool
-and the signing fee.
+spends half of each player's banked points. The personas do
+not read potential when they recruit, so [scout fog](scout-fog.md) (display only)
+does not change them; the Scout Office changes the free-agent pool and the signing fee.
 
 Persona weeks use `advanceWeekAsTapped`, the existing headless tapped-week driver,
 so actual kickoff sheets and results are observable. Rivals keep the normal cheap

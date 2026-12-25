@@ -9,7 +9,7 @@ import { leagueEntryReceiptId } from '../../../src/data/leagueCareer';
 import { getState, setState, type GameState } from '../../../src/core/state';
 import { validateInput } from '../../../src/core/saveValidation';
 import { bus } from '../../../src/core/events';
-import { contractsEndingSoon } from '../../../src/systems/contracts';
+import { contractsEndingSoon, renewalQuote } from '../../../src/systems/contracts';
 import { openSquadScreen } from '../../../src/ui/screens/squad';
 import { openPlayerPage } from '../../../src/ui/screens/player';
 import { closeModal } from '../../../src/ui/dom';
@@ -92,7 +92,7 @@ describe('League Squad contracts and dock alert', () => {
 });
 
 describe('League Contracts annual cap cells', () => {
-  it('shows zero for expired source salary and the signed target salary for a consumed renewal', () => {
+  it('shows what a player whose deal is over wants, and the signed target salary for a consumed renewal', () => {
     const s = fixture(true); const expired = s.squad[0]!; const queued = s.squad[1]!;
     expired.deal!.endSeason = 1;
     queued.deal = { salary: 1000, startSeason: 1, endSeason: 1, renewal: { salary: 2000, startSeason: 2, endSeason: 2 } };
@@ -100,10 +100,63 @@ describe('League Contracts annual cap cells', () => {
     const expiredRow = body().querySelector(`[data-contract="${expired.id}"]`)!;
     const queuedRow = body().querySelector(`[data-contract="${queued.id}"]`)!;
     expect(expiredRow.children[3]!.textContent).toBe('0 wks');
-    expect(expiredRow.children[4]!.textContent).toBe('$0');
+    expect(expiredRow.children[4]!.textContent).toBe(`$${renewalQuote(getState(), getState().squad.find(p => p.id === expired.id)!).salary.toLocaleString('en-US')}`);
     // A queued renewal's row says when that deal ends (SuperCOOKED §6 "Ends season n"); weeks show only near the end.
     expect(queuedRow.children[3]!.textContent).toBe('S2');
     expect(queuedRow.children[4]!.textContent).toBe('$2,000');
+  });
+});
+
+describe('Who stays? (end of the season)', () => {
+  const q = (sel: string): StubNode => body().querySelector(sel)!;
+  function open(money = 500_000): string {
+    const s = fixture(true); const p = s.squad[0]!;
+    p.deal!.endSeason = 1; s.money = money;
+    install(s); openContractsScreen({ label: 'League', run: () => {} });
+    return p.id;
+  }
+  const deal = (id: string) => getState().squad.find(p => p.id === id)!.deal!;
+
+  it('keeps a player for the seasons picked, charges the shown fee, and changes it without paying twice', () => {
+    const id = open(); const before = getState();
+    const fee = (n: 1 | 2 | 3) => renewalQuote(before, before.squad.find(p => p.id === id)!, n).fee;
+    expect(body().words()).toContain('Who stays?');
+    q(`[data-contract-renew="${id}"]`).click();
+    q('[data-renewal-length="3"]').click();
+    expect(getState().money).toBe(500_000); // picking is not paying
+    q('[data-renewal-confirm]').click();
+    expect(getState().money).toBe(500_000 - fee(3));
+    expect(deal(id)).toMatchObject({ startSeason: 2, endSeason: 4 });
+    q(`[data-contract-change="${id}"]`).click();
+    q('[data-renewal-length="1"]').click();
+    q('[data-renewal-confirm]').click();
+    expect(getState().money).toBe(500_000 - fee(1));
+    expect(deal(id)).toMatchObject({ startSeason: 2, endSeason: 2 });
+    q(`[data-contract-change="${id}"]`).click();
+    q('[data-renewal-leave]').click(); // let him go after all
+    expect(getState().money).toBe(500_000);
+    expect(deal(id).endSeason).toBe(1);
+    expect(q(`[data-contract="${id}"]`).words()).toContain('LEAVING');
+  });
+
+  it('will not sell a player it has just kept, and says when it can', () => {
+    const id = open();
+    q(`[data-contract-renew="${id}"]`).click(); q('[data-renewal-confirm]').click();
+    const review = saleConfirmation(id, { onCancel: vi.fn(), onSold: vi.fn() }) as unknown as StubNode;
+    expect(review.querySelector('[data-sale-refusal]')!.textContent).toBe('He only just signed to stay. You can sell him from week 13.');
+    expect(review.querySelector('[data-sale-confirm]')).toBeNull();
+  });
+
+  it('closes off the lengths the bank cannot cover, and going back changes nothing', () => {
+    const id = open(); const before = getState();
+    const p = before.squad.find(x => x.id === id)!;
+    setState({ money: renewalQuote(before, p, 2).fee });
+    const held = getState();
+    q(`[data-contract-renew="${id}"]`).click();
+    expect((q('[data-renewal-length="2"]') as unknown as HTMLButtonElement).disabled).toBe(false);
+    expect((q('[data-renewal-length="3"]') as unknown as HTMLButtonElement).disabled).toBe(true);
+    q('[data-renewal-cancel]').click();
+    expect(getState()).toEqual(held);
   });
 });
 
@@ -111,7 +164,7 @@ describe('League sale review terms', () => {
   it('reviews the effective target-year agreement and explicit cap years before committing the same sale', () => {
     const s=fixture(true);const p=s.squad[0]!;
     p.stats={speed:85,strength:85,stamina:85,handling:85,kicking:85,footyIQ:85};
-    p.deal={salary:1000,startSeason:1,endSeason:1,renewal:{salary:2000,startSeason:2,endSeason:2}};
+    p.deal={salary:2000,startSeason:1,endSeason:2}; // a player just kept is held, so his deal is already running
     s.league.clubs.forEach(c=>{if(c.squad)c.cash=1_000_000;});
     install(s);const sold=vi.fn();
     const review=saleConfirmation(p.id,{onCancel:vi.fn(),onSold:sold}) as unknown as StubNode;
@@ -121,7 +174,7 @@ describe('League sale review terms', () => {
     review.querySelector('[data-sale-confirm]')!.click();
     expect(sold).toHaveBeenCalledOnce();
     const moved=getState().league.clubs.flatMap(c=>c.squad??[]).find(x=>x.id===p.id)!;
-    expect(moved.deal).toEqual({salary:2000,startSeason:2,endSeason:2});
+    expect(moved.deal).toEqual({salary:2000,startSeason:1,endSeason:2});
     expect(moved.clubHistory!.spells.slice(-1)[0]!.start).toEqual({season:2,week:1});
     expect(getState()).toMatchObject({season:1,week:25});
   });

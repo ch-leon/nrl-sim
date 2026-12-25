@@ -388,17 +388,25 @@ export interface Said {
   counter?: boolean;
   /** The coach's set play just came off (#825). The playback's pay-off reads this; the sim does not. */
   playHit?: PlayHit;
+  /** The play that came off, by its short name, for the PLAY CALLED banner. */
+  play?: string;
   /** The coach's set play broke down (#825). A muted read, not a pay-off. */
   playMiss?: boolean;
 }
 
-/** What a called play coming off looks like (#825): a bust, a clean line break, or a try. */
+/** What a called play coming off looks like (#825): a bust, a line break, or a try. */
 export type PlayHit = 'bust' | 'break' | 'try';
 
-/** The event that is a called play coming off, or null. A half break is the plain thing. */
-export function playHitOf(kind: string, detail?: string): PlayHit | null {
+/** Later in a play beats earlier: a bust that turns into a break, then a try, lands each time it gets better. */
+const HIT_RANK: Readonly<Record<PlayHit, number>> = { bust: 1, break: 2, try: 3 };
+
+/**
+ * The event that is a called play coming off, or null. A half break (#638) counts here: nearly every
+ * break off a play is one, and the coach's call is judged a line break either way.
+ */
+export function playHitOf(kind: string): PlayHit | null {
   if (kind === 'break-tackle') return 'bust';
-  if (kind === 'line-break' && detail !== 'half') return 'break';
+  if (kind === 'line-break') return 'break';
   if (kind === 'try') return 'try';
   return null;
 }
@@ -611,7 +619,7 @@ export class Commentator {
   private readonly calledPlay: Record<Side, Play | null> = { home: null, away: null };
   private readonly lastCalledPlay: Record<Side, Play | null> = { home: null, away: null };
   /** The coach's play from its launch until the script ends (#825). Not read by the sim. */
-  private livePlay: { side: Side; play: Play; tick: number; credited: boolean } | null = null;
+  private livePlay: { side: Side; play: Play; tick: number; credited: PlayHit | null } | null = null;
   /**
    * The match so far: only what the events, the score and the clock after each one
    * say, so a resumed or skipped stretch heard in order leaves the same memory as a
@@ -665,7 +673,7 @@ export class Commentator {
     const feel = this.noteLivePlay(e);
     const out: Said[] = main.text ? [{ text: main.text, important: isImportantKey(main.key, e.detail), ...(main.key.startsWith('counter:') ? { counter: true } : {}), ...(feel.miss ? { playMiss: true } : {}) }] : [];
     for (const text of this.remember(e, score, minute)) out.push({ text, important: true });
-    if (feel.hit) out.push({ text: feel.hit.text, important: true, playHit: feel.hit.how });
+    if (feel.hit) out.push({ text: feel.hit.text, important: true, playHit: feel.hit.how, play: feel.hit.play });
     return out;
   }
 
@@ -790,29 +798,27 @@ export class Commentator {
   }
 
   /**
-   * The coach's play, once it has been launched (#825). A bust, a clean break or a try
-   * inside the script is "PLAY CALLED". A breakdown is a miss. Anything that ends the
-   * script (a tackle, a turnover, the next set) forgets it. The half's own launch never
-   * arms it. None of this picks a line, so the seed's choices stay put.
+   * The coach's play, once it has been launched (#825). A bust, a break or a try
+   * inside the script is "PLAY CALLED", once each and only as it gets better. A breakdown
+   * is a miss. Anything that ends the script (a tackle, a turnover, the next set) forgets
+   * it. The half's own launch never arms it. None of this picks a line, so the seed's choices stay put.
    */
-  private noteLivePlay(e: SimEvent): { hit: { how: PlayHit; text: string } | null; miss: boolean } {
+  private noteLivePlay(e: SimEvent): { hit: { how: PlayHit; text: string; play: string } | null; miss: boolean } {
     if (e.kind === 'set-play') return { hit: null, miss: false };
     const live = this.livePlay;
     if (!live) return { hit: null, miss: false };
-    if (e.tick - live.tick > PLAYS.scriptTicks) {
+    // Once it has come off, the run it opened is still the play's until somebody ends it.
+    if (!live.credited && e.tick - live.tick > PLAYS.scriptTicks) {
       this.livePlay = null;
       return { hit: null, miss: false };
     }
-    const hit = e.side === live.side ? playHitOf(e.kind, e.detail) : null;
+    const hit = e.side === live.side ? playHitOf(e.kind) : null;
     if (hit) {
-      if (live.credited) {
-        if (hit === 'try') this.livePlay = null;
-        return { hit: null, miss: false };
-      }
+      if (live.credited && HIT_RANK[hit] <= HIT_RANK[live.credited]) return { hit: null, miss: false };
       const text = playCalledCredit(playShortTitle(live.play));
       if (hit === 'try') this.livePlay = null;
-      else this.livePlay = { ...live, credited: true };
-      return { hit: { how: hit, text }, miss: false };
+      else this.livePlay = { ...live, credited: hit };
+      return { hit: { how: hit, text, play: live.play.short }, miss: false };
     }
     const theirs = e.side !== undefined && e.side !== live.side;
     const miss = e.kind === 'play-breaks-down' && e.side === live.side;
@@ -844,7 +850,7 @@ export class Commentator {
       const p = playOfDetail(e.detail);
       const coach = !!p && !!side && this.calledPlay[side] === p;
       this.calledPlay[side] = null;
-      this.livePlay = coach && side && p ? { side, play: p, tick: e.tick, credited: false } : null;
+      this.livePlay = coach && side && p ? { side, play: p, tick: e.tick, credited: null } : null;
       return { key: coach ? 'set-play' : 'set-play:half', paid: null };
     }
     // Not knowing the play (a stretch it never heard), the call's own pay-off line.

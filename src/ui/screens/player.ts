@@ -1,6 +1,7 @@
 import { careerActionClock } from '../../core/season';
 import { quotePlayerSale } from '../../systems/playerTransfers';
 import { saleConfirmation } from '../saleConfirmation';
+import { renewalReview } from '../renewalReview';
 import { playerHistory } from '../playerHistory';
 import { discoveredFreeAgents } from '../../systems/playerCareer';
 // src/ui/screens/player.ts — the player page (N7, GitHub #185).
@@ -29,10 +30,10 @@ import { activeMiniMission, miniMissionComparison, miniMissionLink, miniMissionP
 import { curfewLabels } from '../../systems/miniMissions/curfew';
 import { PROGRESSION, MORALE, SQUAD_CAP } from '../../config';
 import { moralePoints } from '../../data/morale';
-import { renewEarly, renewalRefusal, sellPlayer } from '../../systems/contracts';
+import { renewalQuote, renewalRefusal, sellPlayer } from '../../systems/contracts';
 import { releasePlayer, signingFee, signingFeeBasis } from '../../systems/freeagency';
-import { capRoomFor, releaseTerms, renewalAsk, salaryDemand, contractActionView, activeSalary } from '../../systems/cap';
-import { hasStaff } from '../../systems/staff';
+import { capRoomFor, releaseTerms, salaryDemand, contractActionView, activeSalary } from '../../systems/cap';
+import { ATTITUDE_WORDS, attitudeOf } from '../../systems/renewalReasons';
 import { signWithUndo } from '../../systems/undo';
 import { activePack } from '../../content';
 import { PLAYER_ID } from '../../systems/fixtures';
@@ -59,7 +60,7 @@ import { episodeText } from '../../systems/miniMissions/television';
 import { xpText, focusLabel, spendPoint, spendPointBlock, spendSquadPoint } from '../../systems/training';
 import { LINEUP_SLOTS, commitLineup, effectiveRating, resolveLineup, setCaptain, setKicker, learningProp, statsAt } from '../../systems/lineup';
 import { kickerAndCaptain } from '../../match/league/sheets';
-import { potentialText } from '../../systems/potential';
+import { potentialView, potentialViewText } from '../../systems/scouting';
 import { renamePlayer } from '../../systems/rename';
 import { nameField, renameButton } from '../rename';
 import { awayPlayerIds, campDisposalProblem } from '../../systems/playerAssignments';
@@ -200,10 +201,9 @@ export function playerActions(p: Player, ctx: PlayerContext, state: GameState): 
         : {}),
     }];
   }
-  const ask = renewalAsk(p, hasStaff(state, 'welfare'));
+  const quote = renewalQuote(state, p);
   const queued = p.deal?.renewal;
-  const start = queued?.startSeason ?? (p.deal && p.deal.endSeason >= clock.season ? p.deal.endSeason + 1 : clock.season);
-  const changed = p.deal && ask.salary !== p.deal.salary ? ` ${ask.why}.` : '';
+  const changed = p.deal && quote.salary !== p.deal.salary ? ` ${quote.why}.` : '';
   const blocked = renewalRefusal(state, p);
   const terms = releaseTerms(p, clock.season, clock.week, clock.duration);
   const short = state.money < terms.payout;
@@ -214,16 +214,16 @@ export function playerActions(p: Player, ctx: PlayerContext, state: GameState): 
       id: 'renew',
       label: 'Renew',
       detail: queued
-        ? `From season ${queued.startSeason} at ${fmtMoney(queued.salary)} a season. No fee.`
+        ? `From season ${queued.startSeason} at ${fmtMoney(queued.salary)} a season.`
         : blocked
           ? blocked.message
-          : `From season ${start} at ${fmtMoney(ask.salary)} a season. No fee.${changed}`,
+          : `${fmtMoney(quote.salary)} a season from season ${quote.startSeason}. Signing-on fee from ${fmtMoney(quote.fee)}.${changed}`,
       enabled: !blocked,
       ...(blocked ? { why: blocked.message } : {}),
     },
     {
       id: 'sell',
-      label: sale.ok ? `Sell +${fmtMoney(sale.offer.fee)}` : 'No buyer',
+      label: sale.ok ? `Sell +${fmtMoney(sale.offer.fee)}` : sale.reason === 'just-kept' ? 'Sell later' : 'No buyer',
       enabled: sale.ok,
       ...(sale.ok ? { detail: `Review offer from ${state.league.clubs.find(c => c.id === sale.offer.buyerId)!.name}.` } : { why: sale.message }),
     },
@@ -301,6 +301,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
   const clock = careerActionClock(state);
   p = contractActionView(state, p);
   const squad = ctx.kind === 'squad';
+  const known = potentialView(state, p).exact;
   const headline = headlineTrait(p.position, p.traits);
   const queuedDeal = p.deal?.renewal;
   const annual = clock.structural ? activeSalary(p, clock.season) : p.deal?.salary ?? salaryDemand(p);
@@ -327,7 +328,8 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
       label: key === 'footyIQ' ? activePack().vocab.iqStat : STAT_LABELS.find(([k]) => k === key)![1],
       value: Math.round(p.stats[key]),
       key,
-      ceiling: Math.round(p.ceilings[key] ?? p.stats[key]),
+      // Under scout fog the ceilings would add up to his exact potential (#544).
+      ...(known ? { ceiling: Math.round(p.ceilings[key] ?? p.stats[key]) } : {}),
       focus: squad && focus === key,
     })),
     trainingFocus: squad ? focusLabel(focus) : null,
@@ -357,7 +359,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
       ? { games: p.seasonStats.games, tries: p.seasonStats.tries, tackles: p.seasonStats.tackles, lineBreaks: p.seasonStats.lineBreaks }
       : squad ? { games: 0, tries: 0, tackles: 0, lineBreaks: 0 } : null,
     career: p.career ?? null,
-    potential: potentialText(p),
+    potential: potentialViewText(state, p),
     actions: playerActions(p, ctx, state),
   };
 }
@@ -601,17 +603,14 @@ const FAILURE: Record<string, string> = {
   'insufficient-funds': 'Not enough cash.',
   'over-cap': 'Not enough salary-cap room.',
   'not-found': 'That player is no longer there.',
-  'already-renewed': 'A renewal is already queued.',
-  'not-final-season': 'A renewal waits until the last season of his deal.',
   'no-buyer': 'No club has bought him. Nothing was changed.',
 };
 
 /** Run an action through the system function that owns it. */
-function runAction(id: PlayerActionId, playerId: string): { ok: boolean; reason?: string; message?: string } {
+function runAction(id: Exclude<PlayerActionId, 'renew'>, playerId: string): { ok: boolean; reason?: string; message?: string } {
   const s = getState();
   switch (id) {
     case 'sign': return signWithUndo(playerId); // with a 5-second Undo (#370)
-    case 'renew': return renewEarly(s, playerId);
     case 'sell': return sellPlayer(s, playerId);
     case 'release': return releasePlayer(s, playerId);
   }
@@ -744,6 +743,12 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
           });
           render(); saleReview.querySelector<HTMLButtonElement>('[data-sale-cancel]')?.focus(); return;
         }
+        if (a.id === 'renew') {
+          arm(null);
+          const close = (): void => { saleReview = null; render(); content.querySelector<HTMLButtonElement>('[data-player-action="renew"]')?.focus(); };
+          saleReview = renewalReview(p.id, { onClose: close, onSigned: close });
+          render(); saleReview.querySelector<HTMLButtonElement>('[data-renewal-cancel]')?.focus(); return;
+        }
         if (a.confirm && armed !== a.id) { arm(a.id); render(); return; }
         if (a.confirm && !armedTap(performance.now() - armedAt)) return;
         arm(null);
@@ -767,7 +772,9 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       : opened;
     const p = findPlayer(player.id, ctx, state);
     if (!p) { finish(); return; }
-    content.classList.toggle('nrl-player-sale', saleReview !== null);
+    const renewing = saleReview?.hasAttribute('data-renewal-review') === true;
+    content.classList.toggle('nrl-player-sale', saleReview !== null && !renewing);
+    content.classList.toggle('nrl-player-renewal', renewing);
     if (saleReview) {
       content.replaceChildren(saleReview);
       return;
@@ -995,10 +1002,14 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         else if (a.detail) notes.push({ text: `${verb}: ${a.detail}`, attn: false });
       }
       if (ctx.kind === 'rival') notes.push({ text: `Plays for ${ctx.club.name}: not for sale`, attn: false });
+      const attitude = attitudeOf(p);
       const card = el('div', { class: 'nrl-player-contract' },
         el('h3', { text: ctx.kind === 'freeAgent' ? 'To sign him' : 'Contract' }),
         ...(m.endSeason ? [el('div', { class: 'nrl-player-contract-ends', text: `Ends season ${m.endSeason}` })] : []),
         el('div', { class: `nrl-player-deal${m.contract.expiring ? ' nrl-player-expiring' : ''}`, text: ctx.kind === 'freeAgent' ? m.contract.text : `Contract: ${m.contract.text}` }),
+        // What he is like about money (renewalReasons.ts), before the coach signs him as well as after.
+        ...(attitude ? [el('div', { class: 'nrl-player-deal', attrs: { 'data-player-attitude': attitude } },
+          `${ATTITUDE_WORDS[attitude].name}: ${ATTITUDE_WORDS[attitude].blurb}`)] : []),
         ...(m.tenure ? [el('div', { class: 'nrl-player-deal', text: m.tenure })] : []));
       // What each deal costs sits under the contract; why one is shut (§3.2: disabled says why) goes
       // above the deals in the foot, so players can see it on a phone without a tooltip.

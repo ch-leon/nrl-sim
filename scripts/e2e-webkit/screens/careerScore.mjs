@@ -1,4 +1,4 @@
-import { BASE, openNav, skipFromPill } from '../common.mjs';
+import { BASE, openNav, skipFromPill, skipGuidance } from '../common.mjs';
 
 const assert = (ok, message) => { if (!ok) throw new Error(message); };
 
@@ -14,7 +14,7 @@ export async function checkCareerScore(page, source, shot, quit) {
   const resume = async () => {
     await page.locator('[data-nrl-continue-1]').tap();
     await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
-    await page.locator('[data-expansion-work]').tap({ timeout: 1500 }).catch(() => {});
+    await skipGuidance(page);
   };
   await resume();
   await openNav(page, 'club');

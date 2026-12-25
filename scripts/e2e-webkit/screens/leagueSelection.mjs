@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openDecisionsFromInbox, openNav, openLeaguePanel, reachProblems, skipFromPill, log, setupStep, toGrounds, holdDate } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openDecisionsFromInbox, openNav, openLeaguePanel, reachProblems, skipFromPill, log, setupStep, toGrounds, holdDate, resizeScreen, skipGuidance } from '../common.mjs';
 
 const CHOOSER = '[data-nrl-league-selection]';
 const CONFIRM = '[data-nrl-league-confirm]';
@@ -60,10 +60,6 @@ async function openChoice(page) {
   await page.locator('[data-hud="advance"]').tap();
   await page.locator(CHOOSER).waitFor();
 }
-async function skipIntro(page) {
-  await page.locator('[data-expansion-work]').tap({ timeout: 1500 }).catch(() => {});
-  await page.locator('.nrl-tutorial-skip').tap({ timeout: 1500 }).catch(() => {});
-}
 async function confirmAnnualChoice(page, source, shot) {
   await page.locator(CONFIRM).tap();
   await page.locator(CHOOSER).waitFor({ state: 'detached' });
@@ -81,6 +77,17 @@ async function confirmAnnualChoice(page, source, shot) {
   await shot('contract-expiry');
   await warning.locator(actions[1]).tap();
   await warning.waitFor({ state: 'detached' });
+}
+/** The Big Three's summer card (#1871): it names all three clubs, its button is in reach, and closing it leaves the club on screen. */
+async function closeBigThreeNews(page, shot) {
+  const card = page.locator('[data-big3-news]');
+  await card.waitFor();
+  const reports = (await state(page)).competitions.leagueCareer.accepted.annualChanges.bigThree;
+  assert(await card.locator('[data-big3-club]').count() === reports.length && reports.length === 3, 'The Big Three card omits a club');
+  assert(!(await reachProblems(page, '[data-big3-news]', ['[data-big3-close]'])).length, 'The Big Three card cannot be closed');
+  if (shot) await shot('big-three-news');
+  await card.locator('[data-big3-close]').tap();
+  await card.waitFor({ state: 'detached' });
 }
 async function inspectChoice(page, shot) {
   const source = await state(page);
@@ -193,11 +200,11 @@ export async function runLeagueSelection(browser) {
       assert(JSON.stringify(await state(page)) === JSON.stringify(initial), 'Initial gate reload changed people, money or phase');
       await page.locator(CONFIRM).tap();
       await page.locator(CHOOSER).waitFor({ state: 'detached' });
-      await skipIntro(page);
+      await skipGuidance(page);
       const accepted = await state(page);
       assert(progress(accepted).phase === 'active' && progress(accepted).accepted.leagueId === initial.competitions.world.profile.startingDivisionId,
         'Explicit Local confirmation failed');
-      await resume(page); await skipIntro(page);
+      await resume(page); await skipGuidance(page);
       await page.locator('[data-nrl-league-loading]').waitFor({ state: 'detached' });
       assert(JSON.stringify(progress(await state(page))) === JSON.stringify(progress(accepted)), 'Accepted entry changed on reload');
       // #1378: the career path lives on SEASON's league sheet (the grounds' shortcut card is gone).
@@ -252,8 +259,10 @@ export async function runLeagueSelection(browser) {
       await page.goto(BASE);
       await page.locator('[data-nrl-continue-1]').tap();
       await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
-      await skipIntro(page);
-      if (!(await page.locator(CHOOSER).isVisible())) await openChoice(page);
+      await skipGuidance(page);
+      // A choice that is due opens by itself, its panel a frame before its contents. Looking just once
+      // could fall in between, and the dock behind is already shut to taps.
+      await page.locator(CHOOSER).waitFor();
       await closeChoice(page);
       await openNav(page, 'ladder'); // the career path, on SEASON's league sheet (#1378)
       await openLeaguePanel(page, 'about'); // behind the strip's Career path chip (#1651)
@@ -274,7 +283,9 @@ export async function runLeagueSelection(browser) {
       assert((await invitation.innerText()).includes('Week 3 away'), 'Premier preview omitted the away game');
       assert(!(await reachProblems(page, CHOOSER, [CONFIRM])).length, 'Series confirmation is unreachable');
       await shot('premier-series-invitation');
+      assert((await page.locator('[data-nrl-league-chase]').innerText()).includes('78 → 81'), 'The chooser omits the Big Three aiming higher');
       await confirmAnnualChoice(page, source, shot);
+      await closeBigThreeNews(page, shot);
       const played = await state(page);
       const series = played.competitions.instances.find(i => i.season === 4 && i.definition.format.kind === 'series');
       assert(series?.entrantIds[1] === rivalId, 'Confirmation changed the invited rival');
@@ -298,7 +309,7 @@ export async function runLeagueSelection(browser) {
       await page.goto(BASE);
       await page.locator('[data-nrl-continue-1]').tap();
       await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
-      await skipIntro(page);
+      await skipGuidance(page);
       await openNav(page, 'ladder'); // the career path, on SEASON's league sheet (#1378)
       await openLeaguePanel(page, 'about'); // behind the strip's Career path chip (#1651)
       await page.getByRole('button', { name: 'View first Series win' }).tap();
@@ -316,7 +327,8 @@ export async function runLeagueSelection(browser) {
       await page.locator('[data-nrl-continue-1]').tap();
       const gateHasPennant = () => page.evaluate(() => window.__nrlGame?.scene.getScene('Grounds').entrance?.texture.key === 'decor-gate-pennant-s2');
       await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
-      await skipIntro(page);
+      await closeBigThreeNews(page);
+      await skipGuidance(page);
       assert(await gateHasPennant(), 'Championship season is missing from the entrance pennant');
       await shot('championship-pennant');
       await openNav(page, 'history');
@@ -331,7 +343,9 @@ export async function runLeagueSelection(browser) {
       await page.locator('[data-history-season="3"] .nrl-history-review').tap();
       assert((await page.locator('[data-nrl-title-reward-earned]').innerText()).includes('The Big Tin Lid'),
         'Premier season review omits the trophy');
-      await resume(page); await skipIntro(page);
+      await resume(page);
+      await closeBigThreeNews(page); // Back on Continue until Week 1 is played.
+      await skipGuidance(page);
       assert(await gateHasPennant(), 'Reload removed the gate pennant');
       await openNav(page, 'build');
       await page.locator('[data-build-card="grandstand"]').tap();
@@ -379,7 +393,7 @@ export async function runLeagueSelection(browser) {
       await page.goto(BASE);
       await page.locator('[data-nrl-continue-1]').tap();
       await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
-      await skipIntro(page);
+      await skipGuidance(page);
       await openNav(page, 'club');
       await page.locator('[data-hud="advance"]').tap();
       await page.waitForFunction(() => document.querySelector('[data-ask-proceed]') || document.querySelector('.nrl-mo-controls'));
@@ -422,7 +436,7 @@ export async function runLeagueSelection(browser) {
       await page.addInitScript(([key, raw]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, raw); }, [SAVE, JSON.stringify(source)]);
       await page.goto(BASE); await page.locator('[data-nrl-continue-1]').tap();
       await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
-      await skipIntro(page);
+      await skipGuidance(page);
       assert(!(await page.locator(CHOOSER).count()), 'Review setup prematurely opened an annual chooser');
       await page.locator('[data-hud="advance"]').tap();
       await page.waitForFunction(() => document.querySelector('[data-ask-proceed]') || document.querySelector('.nrl-mo-controls'));
@@ -446,12 +460,12 @@ export async function runLeagueSelection(browser) {
       const receipts = closed.matchIncome.filter(r => r.fixture.id === expectedFixture.id);
       assert(receipts.length === 1 && receipts[0].receipt, 'Real final payment did not settle exactly once');
       await checkFinalsOutcome(page);
-      await page.setViewportSize({ width: 568, height: 320 });
+      await resizeScreen(page, { width: 568, height: 320 });
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.evaluate(() => document.documentElement.setAttribute('data-text-size', 'larger'));
       await checkFinalsOutcome(page);
       await shot('finals-outcome-larger');
-      await page.setViewportSize({ width: 844, height: 390 });
+      await resizeScreen(page, { width: 844, height: 390 });
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await page.evaluate(() => document.documentElement.setAttribute('data-text-size', 'normal'));
       await page.locator('.nrl-mo-ft [data-back-to-club]').tap();
@@ -554,7 +568,10 @@ export async function runLeagueSelection(browser) {
       const back = sheet.locator('[data-back]').first();
       assert((await back.textContent()).includes('League'), 'Contracts does not lead back to the league');
       await sheet.locator(`[data-contract-renew="${leaving[0].id}"]`).tap();
-      // A deal in its last season is replaced on the spot (no queued renewal): it now ends after this season.
+      await page.locator('[data-renewal-review]').waitFor();
+      await shot('new-deal');
+      await page.locator('[data-renewal-confirm]').tap();
+      // A deal that is over is replaced on the spot (no queued renewal): it now ends after this season.
       await page.waitForFunction(([id, season]) => {
         const deal = window.__nrlState().squad.find(p => p.id === id)?.deal;
         return !!deal && (deal.endSeason > season || !!deal.renewal);
@@ -657,7 +674,7 @@ export async function runLeagueSelection(browser) {
           const reloaded = await state(page);
           assert(reloaded.money === acceptedMoney && JSON.stringify(progress(reloaded).accepted) === JSON.stringify(receipt),
             'Accepted annual entry changed on normal reload');
-          await skipIntro(page);
+          await skipGuidance(page);
           await openNav(page, 'fixtures'); await shot('accepted-schedule');
           if (season >= 3) { await openNav(page, 'finance'); await shot('accepted-finance'); }
           report.season = season; report.leagueId = target.id; report.cap = receipt.quote.commitments[0].cap;

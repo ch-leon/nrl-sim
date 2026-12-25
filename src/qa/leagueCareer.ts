@@ -1,6 +1,7 @@
 // Production League careers through the existing registered-system QA harness.
 // This module is never imported by the game. No developer constructor or namespace.
 import { SQUAD_MIN } from '../config';
+import { RIVAL_SQUAD_MIN } from '../systems/rivals';
 import { bus, type Events } from '../core/events';
 import { advanceUntil } from '../core/advance';
 import { __setStorage, __unlockSaves, flushSaveMeta, importSave, loadSlot, saveIfChanged, setActiveSlot } from '../core/save';
@@ -20,7 +21,7 @@ import { finaliseCalendarFixture } from '../systems/competitionCalendar';
 import { getCurrentFixture } from '../systems/fixtures';
 import { closingEventOpportunities } from '../systems/eventOpportunities';
 import { renewEarly } from '../systems/contracts';
-import { publishedCap, salaryDemand } from '../systems/cap';
+import { publishedCap } from '../systems/cap';
 import { advanceWeekAsTapped, checkState, registerAllSystems, tallyNet } from './soak';
 
 export interface LeagueQASample {
@@ -274,8 +275,13 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
       for (const person of retired) assert(person.age === oldPeople.get(person.id)!.player.age + 1, `${person.id} retired at the wrong age`);
       for (const club of next.league.clubs.filter(c => c.id !== next.clubId)) {
         const before = closed.league.clubs.find(c => c.id === club.id)!;
-        const incoming = club.squad!.filter(p => oldPeople.has(p.id) && oldPeople.get(p.id)!.owner !== club.id);
-        const fees = incoming.reduce((sum, p) => sum + signingFeeQuote(salaryDemand(p), false), 0);
+        // Fees go on the pay he signed for (a chasing club trains him up afterwards), on every signing this
+        // summer: from another club, from the new intake, or back from the market to the club that let him go.
+        const incoming = club.squad!.filter(p => {
+          const last = p.clubHistory!.spells.slice(-1)[0];
+          return last?.arrival === 'signing' && last.start.season === next.season;
+        });
+        const fees = incoming.reduce((sum, p) => sum + signingFeeQuote(p.deal!.salary, false), 0);
         assert(club.cash === before.cash! - fees, `${club.id} wallet changed outside funded annual recruitment`);
       }
       const births = people(next).length - surviving.length;
@@ -288,7 +294,7 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
         `${birth.player.id} has no genuine minimum-roster vacancy`);
       assert(retired.length === annual.retirements, 'retirement receipt differs from archived people');
       assert(surviving.length + retired.length === oldPeople.size, 'people disappeared during annual work');
-      assert(annual.marketBirths <= 12 && annual.academyBirths <= 18 && rivalEmergency.length <= (next.league.clubs.length - 1) * SQUAD_MIN, 'annual population growth exceeds bounded market/academy/vacancy intake');
+      assert(annual.marketBirths <= 12 + Object.keys(next.competitions!.world?.bigThree ?? {}).length * RIVAL_SQUAD_MIN && annual.academyBirths <= 18 && rivalEmergency.length <= (next.league.clubs.length - 1) * SQUAD_MIN, 'annual population growth exceeds bounded market/academy/vacancy intake');
       const history = closed.history.find(h => h.season === year)!;
       assert(Number.isInteger(history.wins) && Number.isInteger(history.draws) && Number.isInteger(history.losses), 'completed history lacks its actual record');
       assert(history.wins! + history.draws! + history.losses! === history.league!.regularRounds, 'completed record disagrees with saved regular rounds');

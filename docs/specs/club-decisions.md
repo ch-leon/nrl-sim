@@ -60,13 +60,12 @@ Standard League careers use bookable outreach and named sponsor deals in place o
 
 ## Club stories, first batch
 
-**24 December 2026. Built, waiting on a review of the wording and prices.** Ten of the 52 stories in [#942](https://github.com/ch-leon/nrl-sim/issues/942) that the deck's existing effects can represent. Amounts are playtest proposals. They join the same weekly draw, so the number of decisions a season doesn't change. All ten can turn up in every League career, Management or Roguelite; whether they should be Roguelite only is open.
+**24 December 2026. Built, waiting on a review of the wording and prices.** Nine of the 52 stories in [#942](https://github.com/ch-leon/nrl-sim/issues/942) that the deck's existing effects can represent. Amounts are playtest proposals. They join the same weekly draw, so the number of decisions a season doesn't change. All nine can turn up in every League career, Management or Roguelite; whether they should be Roguelite only is open.
 
 A story can wait for a building (`facility`) or for the club's last three League results to all be wins or all be losses (`streak`). A story about the very next match gives one week to answer instead of two (`answerWeeks`).
 
 | Card and save ID | When | Default | Other choice |
 | --- | --- | --- | --- |
-| The twins want a trial · `twinTrial` | Any week | Trial him in the same spot. +12 player morale. | Put one on each edge. +6 base XP for eligible players and −5 player morale. |
 | The best man · `bestMan` | Away match next | Let him travel later. +12 player morale and −2 for the rest of the squad. | Keep him on the bus. −8 player morale and +3 for the rest of the squad. |
 | The jersey nobody wants · `cursedJersey` | Three straight losses | Find him another one. +12 player morale. | Make the captain wear it. +3 squad morale. |
 | Boots on the auction block · `luckyBoots` | Any week, about the star | Raffle a signed jumper. +$400 and +30 supporters. | Auction the boots. +$1,800 and −6 player morale. |
@@ -77,6 +76,6 @@ A story can wait for a building (`facility`) or for the club's last three League
 | The borrowed boots · `borrowedBoots` | Away match next | Borrow the spares. −3 squad morale and +60 supporters. | Chase the bag. −$900 and +2 squad morale. |
 | Everybody's tipping us · `everybodysTipping` | Three straight wins and a match next | Send Mick instead. +6 base XP for eligible players. | Put the captain on. At the next match a win adds 120 supporters and a loss costs 60. |
 
-Remembering which stories a coach has seen in earlier careers, and stories that follow an earlier answer, are still to come in #942.
+**The twins want a trial** is held back to become a story with a goal: sign the brother, start both, and earn a boost while they play together (a proposal, not built). Remembering which stories a coach has seen in earlier careers, and stories that follow an earlier answer, are still to come in #942.
 
 The deck and Mick's reactions are authored in the game data. The regression tests cover fees and live quotes, precise fixture closure, saved stories, clean and incident outcomes, and unavailable or retired offers. [Deck](../../src/data/events.ts) · [Mick's lines](../../src/ui/coachVoice.ts) · [Resolver tests](../../tests/systems/events.test.ts) · [Incident tests](../../tests/systems/wildcards.test.ts) · [Choice UI tests](../../tests/ui/decisions.test.ts) · [Club story tests](../../tests/systems/eventsClubStories.test.ts)

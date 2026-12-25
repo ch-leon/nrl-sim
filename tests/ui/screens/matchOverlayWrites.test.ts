@@ -388,3 +388,25 @@ describe('calls around the score bug', () => {
     expect(all('.nrl-mo-replay')).toHaveLength(0);
   });
 });
+
+describe('a called play on the key-moment banner (#825)', () => {
+  it('says CALLED on the tap, PLAY CALLED when it comes off, and credits one try', () => {
+    const o = mountLive();
+    const banner = one('.nrl-mo-banner');
+    o.flashCalled?.('Block play');
+    expect(banner.textContent).toBe('CALLEDBlock playNext play-the-ball');
+    o.flashPlayHit?.('break', 'Block play', 'Stampton');
+    expect(banner.textContent).toBe('PLAY CALLEDBlock playStampton breaks the line');
+    o.flashPlayHit?.('try', 'Block play', 'Stampton');
+    emit('try', H, { player: 'Deakin Stampton' });
+    vi.advanceTimersByTime(1);
+    expect(banner.textContent).toContain('Block play called');
+    // The next bust leaves the try's banner up.
+    o.flashPlayHit?.('bust', 'Block play', 'Stampton');
+    expect(banner.textContent).toContain('TRY');
+    vi.advanceTimersByTime(BANNER_MS.try);
+    emit('try', H, { player: 'Deakin Stampton' });
+    vi.advanceTimersByTime(1);
+    expect(banner.textContent).toContain('Harbour City');
+  });
+});

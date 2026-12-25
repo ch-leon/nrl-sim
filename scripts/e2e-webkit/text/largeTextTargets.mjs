@@ -37,11 +37,19 @@ const HEADER_SCREENS = ['squad', 'lineup', 'recruit', 'build', 'contracts', 'his
  * Problems with each `sel` as a finger finds it: on screen and out of the unsafe bands,
  * what a tap at its middle hits, and (`band`) what taps 21px above, below and to each side
  * of the middle hit too, which a 44px hit area round the middle takes. Each is scrolled
- * into view inside its own panel first. Runs in the page.
+ * into view inside its own panel first. Runs in the page. A `band` check first lets the
+ * sheet finish sliding in: partway, a card at a fraction of a pixel gives its edge to its
+ * neighbour, and a slow runner can still be there after a fixed wait.
  */
 function targetProblems(page, sel, safe, band = true) {
-  return page.evaluate(([sel, safe, band]) => {
+  return page.evaluate(async ([sel, safe, band]) => {
     const out = [];
+    if (band) {
+      const all = [...document.querySelectorAll(sel)];
+      await Promise.all(document.getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity && all.some((e) => a.effect?.target?.contains(e)))
+        .map((a) => a.finished.catch(() => {})));
+    }
     const els = [...document.querySelectorAll(sel)].filter((e) => e.getBoundingClientRect().width > 0);
     if (!els.length) return [`${sel} not shown`];
     for (const e of els) {
@@ -312,7 +320,7 @@ export async function runLargeTextTargets(browser) {
             if (c.scrollHeight > c.clientHeight + 1 && oy !== 'auto' && oy !== 'scroll') out.push(`${c.className}: ${c.scrollHeight - c.clientHeight}px cut off, no scroll`);
           }
           const potential = document.querySelector('[data-potential]');
-          if (!potential || !/^Potential: ★*(?:½)?$/.test(potential.textContent)) {
+          if (!potential || !/^Potential: ★*½?(?: to ★*½? · .+)?$/.test(potential.textContent)) {
             out.push('missing plain Potential star line');
           } else {
             potential.scrollIntoView({ block: 'nearest' });
@@ -332,17 +340,18 @@ export async function runLargeTextTargets(browser) {
           const selector = '[data-player-page] .nrl-player-why .nrl-attn';
           const reasons = await page.locator(selector).allTextContents();
           if (reasons.length !== 2 || !reasons.some((reason) => reason.startsWith('Roles: starters only')) ||
-              !reasons.some((reason) => reason.startsWith('Renew: A renewal can be queued in season '))) {
+              !reasons.some((reason) => reason.startsWith('Renew: He can sign a new deal in season '))) {
             out.push(`expected the reserve and renewal explanations, got ${JSON.stringify(reasons)}`);
           }
           out.push(...await targetProblems(page, selector, safe, false));
           if (!(await page.locator('[data-player-action="release"]').isEnabled())) out.push('Release should be available');
         }
         out.push(...await targetProblems(page, '[data-player-page] :is(.nrl-back, [data-player-tab], [data-player-action])', safe, false));
-        // #420: renew him (to a full-length deal); the greyed Renew then carries no price.
+        // #420: sign him for a season; the greyed Renew then carries no price.
         const renew = page.locator('[data-player-action="renew"]');
         if (await renew.isEnabled()) {
           await renew.tap();
+          await page.locator('[data-renewal-confirm]').tap();
           await page.waitForTimeout(200);
         }
         const label = (await renew.textContent()).trim();

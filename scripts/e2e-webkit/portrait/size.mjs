@@ -162,13 +162,17 @@ export async function runSize(browser, W, H) {
     }));
     return out;
   });
-  // A renewal re-renders the page from state: the ✕ and the actions must survive it.
+  // The new deal's review keeps its way out and its button on screen, and signing it
+  // re-renders the page from state: the ✕ and the actions must survive it.
   await step('player-page-renewed', async (rec) => {
     const renew = page.locator('[data-player-action="renew"]');
     if (await renew.isDisabled()) { rec.notes.push('renew not offered for this player'); return []; }
     await renew.tap();
+    await page.locator('[data-renewal-review]').waitFor();
+    const review = await reachProblems(page, '.nrl-player-modal', ['[data-renewal-cancel]', '[data-renewal-confirm]']);
+    await page.locator('[data-renewal-confirm]').tap();
     await page.waitForTimeout(300);
-    return reachProblems(page, '.nrl-player-modal', ['.nrl-player-modal [data-back]', '[data-player-action="release"]']);
+    return [...review, ...await reachProblems(page, '.nrl-player-modal', ['.nrl-player-modal [data-back]', '[data-player-action="release"]'])];
   });
   await step('player-page-closed', async () => {
     await tap('.nrl-player-modal [data-back]');

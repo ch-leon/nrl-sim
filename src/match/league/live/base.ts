@@ -371,7 +371,7 @@ export abstract class LiveBase {
     // How much the rating gap between the sides counts (Phase 3): stats drawn toward the match average;
     // then each man's morale, and the difficulty's edge to the player's rival (N12.2): the spread would
     // mostly cancel either.
-    [home, away] = edgeSheets(...moraleSheets(...spreadSheets(home, away)), opts.difficultyEdge);
+    [home, away] = edgeSheets(...moraleSheets(...spreadSheets(home, away, opts.ratingSpread)), opts.difficultyEdge);
     this.matchSeed = seed;
     this.scuffles = opts.scuffles ?? (SCUFFLE.on ? {mode:'occasional'} : undefined);
     this.rng = makeRng(seed);
@@ -639,6 +639,12 @@ export abstract class LiveBase {
   /** He is the man ball-watching and the lapse holds: the line still counts him on his man, but he makes no tackle. */
   protected lapsed(d: Player): boolean {
     return this.lapse !== null && this.lapse.defender === d && this.lapseHolds();
+  }
+
+  /** A set play's lead man has him (`plays.holdTicks`): he stays with the runner and makes no tackle on the ball. */
+  protected playHolds(d: Player): Player | null {
+    const held = this.scripted?.held;
+    return held && this.tick < held.until && this.players[held.defender] === d ? this.players[held.runner]! : null;
   }
 
   /** The men who can actually make the tackle: `committed` without the man ball-watching (the same array when nobody is). */

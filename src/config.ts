@@ -115,6 +115,24 @@ export const MORALE = {
   EXPIRING_PENALTY: -1,
 } as const;
 
+/** What moves a renewal's signing-on fee off the usual rate (systems/renewalReasons.ts), as shares of that fee. */
+export const RENEWAL_REASONS = {
+  MIN: -0.3, MAX: 0.4,         // all the reasons together stay between these
+  MORALE: 0.15,                // at MORALE_SPAN points from neutral: cheaper when happy, dearer when not
+  MORALE_SPAN: 30,
+  MORALE_MIN: 0.03,            // under this he says nothing about it
+  REGULAR: -0.1,               // started at least REGULAR_SHARE of the games he was fit for
+  REGULAR_SHARE: 0.6,
+  FORGOTTEN: 0.15,             // one of the best 13, picked for under FORGOTTEN_SHARE of them
+  FORGOTTEN_SHARE: 0.4,
+  MIN_GAMES: 5,                // too early in the season to have a view before this many
+  PROMISE_KEPT: -0.1, PROMISE_BROKEN: 0.15, // Give me three games (#1777)
+  LONG_SERVICE: -0.05, LONG_SEASONS: 3,
+  TITLE: -0.05,                // a premiership since he joined
+  LOYAL: -0.1, LOYAL_SHARE: 20, // attitude: how many players in 100 have it
+  MONEY: 0.1, MONEY_SHARE: 20,
+} as const;
+
 /** Random events deck (GitHub #75, systems/events.ts). With a 2-week gap and a
  *  40% weekly chance after it, a card turns up about every 3.5 weeks. */
 export const EVENTS = {

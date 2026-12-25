@@ -9,7 +9,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function rig(pending?: () => boolean) {
+function rig(pending?: () => boolean, covered?: () => boolean) {
   const original = vi.fn((_t: number, _d: number) => {});
   const groundsEvents = new EventEmitter();
   const g = {
@@ -19,7 +19,7 @@ function rig(pending?: () => boolean) {
     scene: { isActive: (name: string): boolean => name === 'Grounds', getScene: () => ({ events: groundsEvents, cameras: { main: { renderList: list } } }) },
   };
   const list: number[] = [];
-  const hold = firstClubBackdrop(g as unknown as Phaser.Game, pending);
+  const hold = firstClubBackdrop(g as unknown as Phaser.Game, pending, covered);
   return { g, list, groundsEvents, hold, original, paint: () => g.events.emit('postrender') };
 }
 
@@ -138,5 +138,46 @@ it('leaves a live match, a contest and an active drag at full rate', () => {
   g.loop.callback(performance.now(), 16);
   expect(g.loop.callback).toBe(original);
   paint();
+  expect(g.loop.callback).toBe(original);
+});
+
+it('slows the grounds behind an open club screen and is back at full rate on the frame it closes', () => {
+  let open = false;
+  const { g, list, original, paint } = rig(undefined, () => open);
+  list.push(1);
+  paint();
+  expect(g.loop.callback).toBe(original);
+  open = true;
+  paint();
+  const slowed = g.loop.callback;
+  expect(slowed).not.toBe(original);
+  const t = performance.now() + 1;
+  for (let ms = 0; ms < 480; ms += 16) slowed(t + ms, 16);
+  expect(original).not.toHaveBeenCalled();
+  slowed(t + 510, 16);
+  expect(original).toHaveBeenCalledOnce();
+  // The strip of grounds beside the screen still answers a drag.
+  g.input.pointers[0]!.isDown = true;
+  slowed(t + 520, 16);
+  expect(original).toHaveBeenCalledTimes(2);
+  expect(g.loop.callback).toBe(original);
+  g.input.pointers[0]!.isDown = false;
+  paint();
+  open = false;
+  g.loop.callback(t + 530, 16);
+  expect(original).toHaveBeenCalledTimes(3);
+  expect(g.loop.callback).toBe(original);
+  g.events.emit('destroy');
+  expect(g.events.listenerCount('postrender')).toBe(0);
+});
+
+it('never slows a match, even with a screen still marked open', () => {
+  const { g, list, original, paint } = rig(undefined, () => true);
+  list.push(1);
+  paint();
+  expect(g.loop.callback).not.toBe(original);
+  g.scene.isActive = name => name === 'Match';
+  g.loop.callback(performance.now(), 16);
+  expect(original).toHaveBeenCalledOnce();
   expect(g.loop.callback).toBe(original);
 });

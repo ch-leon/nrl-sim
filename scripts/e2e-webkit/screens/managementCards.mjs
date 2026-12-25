@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, log, openNav, pictureProblems, reachProblems } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, log, openNav, pictureProblems, reachProblems, resizeScreen } from '../common.mjs';
 
 const SAVE = readFileSync(new URL('../../../tests/fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
 
@@ -80,7 +80,7 @@ export async function runManagementCards(browser) {
       const textScale = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--nrl-text-scale'));
       assert.equal(Number(textScale || 1), scale);
 
-      await page.setViewportSize({ width, height });
+      await resizeScreen(page, { width, height });
       await openNav(page, 'drills'); // TRAINING ▸ Drills (#1377)
 
       const drills = '[data-drills-screen]';

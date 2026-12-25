@@ -26,6 +26,7 @@
 //
 //   npm run soak -- --personas all --career-mode league --climb --seasons 4   each season in the highest
 //                                        league the club has opened, not always its first (#1769)
+//   npm run soak -- --personas min-maxer --career-mode league --seeds 1 --first-seed 2   only the second seed (15838)
 //
 // Since the switch-over to the live match sim (BAK-207 Phase 4) every match the
 // player's club plays is a whole live match, about 15 s a season headless, so the
@@ -61,7 +62,7 @@ import { leaguePersonaMarkdown, runLeaguePersona, type LeaguePersonaResult } fro
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const agency = args.includes('--career-agency');
-if (agency && ['seasons', 'seeds', 'weeks', 'pack', 'personas', 'managed-only', 'difficulties', 'live-rivals', 'shard', 'tune', 'career-mode', 'card-week', 'bonus-events', 'observe-fatigue', 'missions', 'climb', 'buildings'].some(name => args.includes(`--${name}`))) {
+if (agency && ['seasons', 'seeds', 'first-seed', 'weeks', 'pack', 'personas', 'managed-only', 'difficulties', 'live-rivals', 'shard', 'tune', 'career-mode', 'card-week', 'bonus-events', 'observe-fatigue', 'missions', 'climb', 'buildings'].some(name => args.includes(`--${name}`))) {
   throw new Error('--career-agency uses the complete fixed two-season AU Normal cohort; tuning, sizing, mode, pack, difficulty and shard options cannot be combined with it');
 }
 const opt = (name: string, dflt: number): number => {
@@ -70,6 +71,7 @@ const opt = (name: string, dflt: number): number => {
 };
 const seasons = agency ? 2 : opt('seasons', 5);
 const seeds = agency ? 44 : opt('seeds', 20);
+const firstSeed = opt('first-seed', 1);
 const str = (name: string): string | undefined => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 ? args[i + 1] : undefined;
@@ -105,7 +107,7 @@ if (args.includes('--bonus-events') && (!leaguePersonas || !bonusEvents || !BONU
 if (leaguePersonas && ['baseline', 'write-baseline', 'diary'].some(name => args.includes(`--${name}`))) {
   throw new Error('League persona observations have no Classic baseline or Classic diary');
 }
-for (const name of ['seasons', 'seeds', 'weeks', 'jobs']) {
+for (const name of ['seasons', 'seeds', 'first-seed', 'weeks', 'jobs']) {
   if (args.includes(`--${name}`) && (!Number.isInteger(opt(name, 0)) || opt(name, 0) < 1)) throw new Error(`--${name} must be a positive integer`);
 }
 const pack = str('pack') ?? 'au';
@@ -150,7 +152,7 @@ if (childIn) {
 const live = liveRivals ? { liveRivals: true } : {};
 const specs: SoakOptions[] = [];
 if (agency) specs.push(...careerAgencyCases());
-else for (let seed = 1; seed <= seeds; seed++) {
+else for (let seed = firstSeed; seed < firstSeed + seeds; seed++) {
   if (personaConfigs) {
     for (const config of personaConfigs) for (const difficulty of difficulties ?? config.difficulties) {
       specs.push({ seed: seed * 7919, seasons, mode: 'persona', persona: config.id, difficulty, pack, ...(leaguePersonas ? {careerMode:'league' as const, cardWeek, ...(bonusEvents ? {bonusEvents} : {}), ...(observeFatigue ? {observeFatigue} : {}), ...(missions ? {missions} : {}), ...(climb ? {climb} : {}), ...(buildings ? {buildings} : {})} : {}), ...live, ...(str('weeks') ? { weeks: opt('weeks', 1) } : {}) });

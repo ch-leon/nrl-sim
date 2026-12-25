@@ -32,7 +32,7 @@ describe('the club loop deck', () => {
     expect(EVENT_CARDS.filter(c => c.bookedAsOutreach).map(c => [c.id, c.bookedAsOutreach])).toEqual([['fanDay', 'sausageSizzle'], ['councilClinics', 'chaosHour']]);
     expect(cardById('charityGala')!.bookedAsOutreach).toBeUndefined();
     expect(cardById('tvFeature')!.bookedAsOutreach).toBeUndefined();
-    expect(EVENT_CARDS.length).toBe(37);
+    expect(EVENT_CARDS.length).toBe(36);
   });
 
   it.each([41, 42, 43])('on seed %i never draws them, and every other card is as eligible as outside the loop', async (seed) => {
