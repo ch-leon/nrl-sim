@@ -241,6 +241,8 @@ export interface LiveOptions {
   controls?: ControlInput[] | undefined;
   /** Track the touch judges' presentation positions for a watched match or replay. */
   touchJudges?: boolean;
+  /** Nobody will see this match (Skip, a rival round, the balance harness): leave out the picture-only work. Same match. */
+  unseen?: boolean;
   /** Lab and tests: start everyone on these legs (1 = a kick-off). */
   energy?: number;
   /** Two Nines halves unless told otherwise (the balance harness plays single stretches). */

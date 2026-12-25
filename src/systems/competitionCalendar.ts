@@ -232,24 +232,27 @@ export interface RoundResult { bridge: Fixture; score: { homeScore: number; away
 /**
  * A round of results with the whole save checked before the round and once after
  * it, not before each result. Each result still passes every other gate of
- * `finaliseCalendarFixture` and its own competition check; the states between
- * results are never installed or saved. If the round ends invalid, it is played
- * again result by result, so a refusal lands exactly where it always did.
+ * `finaliseCalendarFixture`; the states between results are never installed or
+ * saved. In a League career the check after the round covers the competitions
+ * too, so they are not checked again at each result. If the round ends invalid,
+ * it is played again result by result, so a refusal lands exactly where it
+ * always did.
  */
 export function finaliseCalendarRound(state: GameState, results: readonly RoundResult[]): GameState {
   if (!results.length) return state;
   if (blockCalendarResults) throw new Error('Invalid result transition: result commit failed');
   if (!hasStructuralCalendar(state) || structuralAdvanceProblem(state)) return state;
+  const checkedAfter = !!state.competitions?.leagueCareer;
   let next = state;
   for (const { bridge, score } of results) {
     if (advanceProblem(next, false)) break;
-    next = commitFixtureResult(next, bridge, score, false);
+    next = commitFixtureResult(next, bridge, score, false, undefined, undefined, undefined, checkedAfter);
   }
   if (next === state || !next.competitions?.leagueCareer || savePasses(next)) return next;
   return results.reduce((s, { bridge, score }) => finaliseCalendarFixture(s, bridge, score), state);
 }
 
-function commitFixtureResult(state: GameState, bridge: Fixture, score: { homeScore: number; awayScore: number }, forfeit: boolean, fulfilment?: {kind: 'open-cup-withdrawal'; offerId: string}, youngStarters?: number, sponsorFacts?: SponsorFacts): GameState {
+function commitFixtureResult(state: GameState, bridge: Fixture, score: { homeScore: number; awayScore: number }, forfeit: boolean, fulfilment?: {kind: 'open-cup-withdrawal'; offerId: string}, youngStarters?: number, sponsorFacts?: SponsorFacts, checkedAfter = false): GameState {
   if (![score.homeScore, score.awayScore].every(n => Number.isSafeInteger(n) && n >= 0)) return state;
   const context = calendarFixtureContext(state, bridge);
   if (!context) {
@@ -275,7 +278,7 @@ function commitFixtureResult(state: GameState, bridge: Fixture, score: { homeSco
       fulfilled:{fixtureId:fixture.id,slot:state.week,result:{...result}}}}};
   }
   const runningCamp = runningCampContext(state);
-  const problem = validateCompetitions(competitions, { pack: state.pack ?? 'au', season: state.season, week: state.week, clubIds: state.league.clubs.map(c => c.id), runningChallenge:runningChallengeContext(state), ...(runningCamp ? {runningCamp} : {}) });
+  const problem = checkedAfter ? null : validateCompetitions(competitions, { pack: state.pack ?? 'au', season: state.season, week: state.week, clubIds: state.league.clubs.map(c => c.id), runningChallenge:runningChallengeContext(state), ...(runningCamp ? {runningCamp} : {}) });
   if (problem) throw new Error(`Invalid result transition: ${problem}`);
   const stage = instance.definition.stages.find(s => s.id === fixture.stageId)!;
   // A compatibility read model for the player's own league. Cup results never change it.
