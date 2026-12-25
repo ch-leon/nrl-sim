@@ -574,7 +574,7 @@ describe('measuring and reporting', () => {
     try {
       const home = { ...sideSheet('H', { rating: 60 }), plays: ['block-play' as const, 'cut-out-winger' as const, 'kick-pass' as const] };
       const sim = new LiveSim(home, sideSheet('A', { rating: 60 }), 1, { aiCoach: ['home'] });
-      expect((await liveFingerprint(sim)).pin).toBe('1-0:144:74a11af0f394ead7');
+      expect((await liveFingerprint(sim)).quietPin).toBe('1-0:144:74a11af0f394ead7');
     } finally {
       restore();
     }
