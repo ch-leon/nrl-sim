@@ -24,8 +24,9 @@ export const PLAN_FIT_CSS = `
 .nrl-fit-edge[data-plan-edge="risky"] { color: var(--nrl-neg); }
 [data-fit][aria-pressed="true"] .nrl-fit-edge { color: inherit; }
 .nrl-lineup-plan .nrl-seg:has(> [data-fit]) { align-items: stretch; }
-/* The shortest phones have room for three lines: the mark takes the name's, which the label still reads out. */
-@media (max-height: 340px) { .nrl-lineup-plan [data-fit]:has(.nrl-fit-edge) .nrl-fit-reason { display: none; } }
+/* Short phones have room for three lines, and taller ones too at Larger text: the mark takes the name's, which the label still reads out. */
+@media (max-height: 380px) { .nrl-lineup-plan [data-fit]:has(.nrl-fit-edge) .nrl-fit-reason { display: none; } }
+@media (max-height: 440px) { [data-text-size="larger"] .nrl-lineup-plan [data-fit]:has(.nrl-fit-edge) .nrl-fit-reason { display: none; } }
 /* Long player names can need a second line in the narrow half-time attack row, and on MATCHDAY ▸ Game plan (#1377). */
 .nrl-mo-plan .nrl-fit-reason, .nrl-lineup-plan .nrl-fit-reason { white-space: normal; overflow-wrap: anywhere; }
 .nrl-lineup-plan .nrl-seg > .nrl-btn[data-fit], .nrl-mo-plan .nrl-seg > .nrl-btn[data-fit] { height: auto; min-height: 54px; padding: 4px 2px; }
