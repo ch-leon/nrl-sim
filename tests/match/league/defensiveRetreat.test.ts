@@ -63,11 +63,12 @@ class RetreatSim extends LiveSim {
   x(index = 14) { return this.players[index]!.body.pos.x; }
   onside(index = 14) { return (this.x(index) - this.spot) * this.direction >= Math.min(LIVE.onsideM, this.direction > 0 ? FIELD_LENGTH - this.spot : this.spot); }
   /** A pass in the air to the home prop, ten metres across from the ruck and level with it. */
-  passInAir() {
+  passInAir(overLine = false) {
     this.release();
     const to = this.players[1]!;
-    to.body.pos = { x: this.spot, y: 24 };
-    this.ball = passFlight({ x: this.spot, y: 34 }, { x: this.spot, y: 24 }, this.tick, 1);
+    const x = overLine ? (this.direction > 0 ? FIELD_LENGTH + 0.5 : -0.5) : this.spot;
+    to.body.pos = { x, y: 24 };
+    this.ball = passFlight({ x: this.spot, y: 34 }, { x, y: 24 }, this.tick, 1);
     this.position(4, 10); this.position(5, 14);
     this.players[10]!.body.pos.y = 26; this.players[14]!.body.pos.y = 50;
     this.retreat = null;
@@ -211,7 +212,12 @@ describe('defensive retreat', () => {
       expect(near().passInAir()).toEqual([10]);
       expect(new RetreatSim(dir, goal - dir * 14).passInAir()).toEqual([]);
       const undo = applyTuning({ 'live.meetPassM': 0 });
-      try { expect(near().passInAir()).toEqual([]); } finally { undo(); }
+      try {
+        expect(near().passInAir()).toEqual([]);
+        // Off means off, even for a pass coming down over the line.
+        expect(near().passInAir(true)).toEqual([]);
+      } finally { undo(); }
+      expect(near().passInAir(true)).toHaveLength(1);
     });
     it(`uses the goal line when ten metres would enter in-goal in direction ${dir}`, () => {
       const sim = new RetreatSim(dir, dir > 0 ? FIELD_LENGTH - 5 : 5);

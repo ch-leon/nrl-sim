@@ -725,7 +725,7 @@ export abstract class LivePositioning extends LiveScrums {
     const w = ph.kind === 'tackle' ? ph.wrestle : null;
     const wrestling = w && ph.kind === 'tackle' ? this.players[ph.carrier]! : null;
     // Close to their own line, the nearest defender goes to meet the man a pass is for while it is in the air (#1629).
-    const meeting = ph.kind === 'play' && !carrier && flight?.via === 'pass' && receiver && receiver.side === atk
+    const meeting = LIVE.meetPassM > 0 && ph.kind === 'play' && !carrier && flight?.via === 'pass' && receiver && receiver.side === atk
       && this.toLineFor(atk, flight.to) <= LIVE.meetPassM ? receiver : null;
     const committed = ph.kind === 'play' && carrier
       ? this.committed(carrier, defenders)
