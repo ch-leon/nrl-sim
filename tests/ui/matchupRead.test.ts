@@ -37,7 +37,7 @@ function expectScoutingMatchesKickoff(rival: RivalClub) {
   expect(fixture.querySelector('[data-preview-line="Matchup"]')?.textContent).toBe(`Matchup${read}`);
   // The set plays he brings (#1821), one on Normal.
   expect(kickoff.plays).toHaveLength(1);
-  expect(fixture.querySelector('[data-preview-line="Set plays"]')?.textContent).toBe(`Set plays${PLAYS_BY_ID[kickoff.plays![0]!].name}`);
+  expect(fixture.querySelector('[data-preview-line="Plays"]')?.textContent).toBe(`Plays${PLAYS_BY_ID[kickoff.plays![0]!].short}`);
   openRivalSquad(rival);
   const body = document.body as unknown as StubNode;
   expect(body.querySelector('[data-usual-fit]')?.textContent).toContain(stars.replace(' / ', '/'));

@@ -835,7 +835,7 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
     const sheet = rivalSheet(oppClub, context);
     const theirs = sheet.roster ?? [];
     line('They play', `${styleLine(style)} · ${fitRead(theirs, style.attack).stars} / ${fitRead(theirs, style.defence).stars}`);
-    if (sheet.plays?.length) line('Set plays', sheet.plays.map(id => PLAYS_BY_ID[id].name).join(' · '));
+    if (sheet.plays?.length) line('Plays', sheet.plays.map(id => PLAYS_BY_ID[id].short).join(' · '));
     line('Matchup', matchupRead(ours, theirs, validTactics(state.lineup.tactics), style));
     line('Counters', counterRead(ours, style.defence));
     // The Analyst (N14): what they step to when they go more open. Everyone else just sees how they play.
@@ -849,7 +849,8 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   }
   const old = formerPlayers(state).filter(f => f.club?.id === p.opponent.id);
   if (old.length) line('Old faces', `${old.slice(0, 3).map(f => `${f.player.name} (left Season ${f.left.end.season})`).join(' · ')}${old.length > 3 ? ` · and ${old.length - 3} more` : ''}`);
-  line('Head to head', fmtHeadToHead(p.headToHead));
+  // Nothing to say before they have met, and the card is full at Larger text (#1821).
+  if (p.headToHead.length) line('Head to head', fmtHeadToHead(p.headToHead));
   if (p.weather) line('Conditions', fmtWeather(p.weather));
   card.append(lines);
   const fatigue = fatigueBonusMatchNote(previewWeeklyFatigue(state, undefined, weekHeld()), state.squad);

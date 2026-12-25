@@ -235,11 +235,17 @@ function noAssignments(state: GameState) {
  * never a card's subject (`reservedIds` in systems/events.ts), so a card that falls on
  * the camper in the decline branch names somebody else in the camp branch (#1024: the
  * week's draw moved to "A week with the fitness guru", about the club's youngest).
+ * The same goes for the men a mini mission asks for (#1821).
  */
 function beforeDeparture(state: GameState, declineTrial: GameState, camperId: string) {
   const aboutCamper = new Set(declineTrial.eventDeck.pending.filter(p => p.subjectId === camperId).map(p => p.id));
   const pending = state.eventDeck.pending.map(p => aboutCamper.has(p.id) ? { ...p, subjectId: undefined, subjectName: undefined } : p);
-  return { ...noAssignments(state), eventDeck: { ...state.eventDeck, pending } };
+  const asked = declineTrial.miniMissions.invitation;
+  const asksCamper = !!asked && [asked.terms, ...(asked.alternatives ?? [])].some(t => t.people.some(p => p.id === camperId));
+  const invitation = state.miniMissions.invitation;
+  const miniMissions = asksCamper && invitation
+    ? { ...state.miniMissions, invitation: { ...invitation, alternatives: [], terms: { ...invitation.terms, people: [] } } } : state.miniMissions;
+  return { ...noAssignments(state), eventDeck: { ...state.eventDeck, pending }, miniMissions };
 }
 
 /** Sequential Node-only QA. The live game store, settlement hooks and save slot are singletons. */
