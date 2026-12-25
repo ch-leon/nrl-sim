@@ -432,7 +432,7 @@ const closingRewards = new WeakSet();
  * A week can win something by chance, such as gear for a long injury. Its card opens on the grounds
  * and holds the payout and the dock until closed, so close each one as a player would, reloads included.
  */
-async function closeRewardCards(page) {
+export async function closeRewardCards(page) {
   if (closingRewards.has(page)) return;
   closingRewards.add(page);
   const close = () => new MutationObserver(() => document.querySelector('[data-reward-close]')?.click())

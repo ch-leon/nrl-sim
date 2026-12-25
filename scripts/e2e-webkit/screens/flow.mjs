@@ -1,7 +1,7 @@
 import { confirmStartingLeague, playTrials } from '../common.mjs';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openDecisionsFromInbox, setupStep, slotMenu, holdDate } from '../common.mjs';
+import { OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openDecisionsFromInbox, setupStep, slotMenu, holdDate, closeRewardCards } from '../common.mjs';
 
 // ── The flow fixes, end to end (#350) ────────────────────────────────────────
 // At 667×375 and at an iPhone SE's 568×320, with Settings › Text size on Larger
@@ -59,6 +59,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
   // No closeWeekSummary here: the weekly card must wait behind a decision card on its own.
   const page = await ctx.newPage();
   page.setDefaultTimeout(15000);
+  await closeRewardCards(page); // a prize card can open a moment after any week's play
   page.on('pageerror', (e) => report.errors.push(`pageerror: ${e.message}`));
   let n = 0;
   let stop = false;
@@ -90,12 +91,10 @@ export async function runFlow(browser, { w: W, h: H, text }) {
       await page.locator('.nrl-toast').first().tap({ timeout: 2000 }).catch(() => {});
     }
   };
-  /** Back to the bare grounds: prize and weekly cards closed, no sheet, no dialog. */
+  /** Back to the bare grounds: the weekly card closed, no sheet, no dialog. */
   const club = async () => {
-    for (let i = 0; i < 5; i++) {
-      // A prize card can open after any week's play, over everything else.
-      if (await page.locator('[data-reward-close]').count()) await tap('[data-reward-close]');
-      else if (await page.locator('[data-summary-close]').count()) await tap('[data-summary-close]');
+    for (let i = 0; i < 3; i++) {
+      if (await page.locator('[data-summary-close]').count()) await tap('[data-summary-close]');
       else if (await page.locator('.nrl-dialog-region .nrl-screen-x').count()) await tap('.nrl-dialog-region .nrl-screen-x');
       else if (await page.locator('.nrl-screen-region, .nrl-nav-sheet:not([hidden])').count()) await toGrounds(page);
       else break;
