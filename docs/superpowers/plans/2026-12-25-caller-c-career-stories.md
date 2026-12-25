@@ -2,7 +2,7 @@
 
 > **For agentic workers** — Use `superpowers:subagent-driven-development` or `superpowers:executing-plans` for task-by-task implementation. Track each step with the checkboxes.
 
-**Goal** — Hear the same Barrow try three ways on a phone, prove the line belongs to his career and decide whether to expand.
+**Goal** — Compare a Barrow try and an ordinary scoreless passage on a phone. Prove the career line belongs, the play-by-play follows the ball and the banter leaves room for the crowd.
 
 **Architecture** — Keep match facts in the game. Freeze evidence once per watched fixture. Select one cue per event deterministically and offer it to the existing bounded voice cache. Extend the private pilot first. Separate any future save changes from playback.
 
@@ -17,7 +17,8 @@
 | Step | Playable outcome | Exit condition |
 | --- | --- | --- |
 | 1 · Phone baseline | Marlow scores with the ordinary match mix on. | The affected transitions, sound and frame times pass on device. |
-| 2 · Former club | Compare the same try with and without a verified former spell. | One new phrase earns its place in a full match. Saves stay identical. |
+| 2A · Former club | Compare the same try with and without a verified former spell. | One new phrase earns its place in a full match. Saves stay identical. |
+| 2B · General calls and banter | Hear a scoreless passage with crowd alone, straight calls, then a cheeky alternative. | Both sides get calls without career facts. No stale lines, repeated gags or lost scoring calls. |
 | 3 · Finals and rivalries | The club’s history changes the call. | A confirmed title can speak once. A loss never borrows a winner’s line. |
 | 4 · Longer memories | Academy, then drought, then season record. | Each fact survives a career test before it gets audio. |
 
@@ -48,7 +49,7 @@ VITE_CALLER_C=1 VITE_DEV_SETTINGS=1 npm run e2e:webkit -- --caller-c-only
 
 **Done when** the phone plays “Marlow! His first career try!” above the crowd, repeat navigation preserves the career and every paired performance gate passes. Log an unavailable device as untested. The successful “Straight through!” sound check proves only the first tap.
 
-## 2 · Let Barrow score against his old club
+## 2A · Let Barrow score against his old club
 
 **Baseline check · 25 December 2026.** Running the example below in a temporary copy of the pilot suite at `ea56afe3b` passed the existing 11 cases. Both new cases failed at the first try as expected. The pilot returned no story for Barrow at home or away.
 
@@ -82,6 +83,19 @@ it.each(['home', 'away'] as const)('calls a completed opponent spell once at %s'
 - [ ] In the WebKit fixture, give Barrow prior tries and fewer than 99 credited starts. Use the same player ID, seed and scoring event for all three listening takes. For the negative control remove only the former spell. Rerun step 1 with ten clips. Compare results, stats, RNG and save data with voice off. Commit the private integration and measured evidence without media.
 
 **Done when** Leon can compare ordinary, unnamed and named calls in the same passage, the negative control is ordinary, priority and resume tests pass, and the new line fits the phone budget. Record keep, trim or stop before growing the pack.
+
+## 2B · Call an ordinary game
+
+**Files** — Add `src/fx/callerCGeneral.ts` and `tests/fx/callerCGeneral.test.ts`. Use `src/match/view/commentary.ts` for event keys and match context. Connect `src/match/view/livePlayback.ts`, `src/fx/voiceCommentary.ts` and `src/fx/callerCCache.ts`. Exercise the [ordinary match brief](../../specs/caller-c-career-stories.md#an-ordinary-saturday) in `tests/fx/callerCPlayback.test.ts` and `scripts/e2e-webkit/match/callerC.mjs`. This trial only needs the phone baseline. It can proceed if the former-club take is cut.
+
+- [ ] Write failing tests with no recognised surnames, both sides and no career tallies. Expect a bomb, intercept, held-up tackle and knock-on scrum to qualify. Exclude a chip, missed intercept, ordinary tackle and forward-pass scrum. Count one scrum call for an error followed by the scrum.
+- [ ] Run `npx vitest run tests/fx/callerCGeneral.test.ts tests/fx/callerCPlayback.test.ts`. Check the missing general calls fail. Add a Caller C route before the stock `commentaryClipFor` lookup. The stock map lacks several live keys and the current pilot only accepts breaks and tries. Keep stock and phone voice unchanged. Never route an unknown key to “He’s in!”
+- [ ] Choose at most one eligible line per event using the existing seed and tick. Keep the half allowance and used jokes in match memory. Rebuild decisions silently on resume, including the coach joke. Enforce the eight-second real-time gap at playback. Reuse the ticker’s close-finish rule of six points or fewer in the last four minutes. Give scores priority over every routine line and cancel any stale take.
+- [ ] Prove the same scrum can receive either straight or cheeky delivery in a controlled comparison. Test two scrums in one half, the same joke after half-time, a coach payoff, replay, resume, a late close score, golden point and ×4/×8. Verify an intercept immediately followed by a milestone yields the milestone with no trailing joke.
+- [ ] Rerun the focused suites and `npx vitest run tests/fx/callerC.test.ts tests/fx/voiceCommentary.test.ts`. Commit the selection rules and tests. Add the five private takes through `scripts/caller-c-lines.json` and `scripts/check-caller-c.mjs` with measured metadata. Update `docs/audio-credits.md`. Keep priority clips ready first and stay inside the same memory and loading limits.
+- [ ] Compare three mixes of one seeded scoreless passage at ×1 on the phone. Use identical play, gaps and crowd settings. Change only the scrum take between the two voiced runs. Follow with three full fixtures and rerun the phone checks. Record missed events, interruptions, repeated lines, listener preferences and measured bytes. Commit the private integration and evidence without media.
+
+**Done when** the listener can follow an ordinary passage by ear, hear the crowd between calls and compare the straight and cheeky versions. A try or milestone always wins over a joke. An uneventful half is allowed to have no joke.
 
 ## 3 · Give the Grand Final a memory
 

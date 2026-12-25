@@ -4,6 +4,32 @@
 
 **25 December 2026 · Direction endorsed by Leon. Proposed rules for a private trial.** Leon liked the former-club, drought, rivalry, record, Academy and premiership ideas after hearing the reusable Caller C pilot. The examples below are scripts for audition. Thresholds, order, new save fields, recordings and public release remain open.
 
+**Same-day addition from Leon** — General commentary and banter are part of the brief. A tight game with no tries and no famous names should still sound like Caller C is watching it.
+
+## An ordinary Saturday
+
+The bomb goes up. **“Who wants it?”** The fullback takes it cleanly. Let the crowd settle. A few sets later the defence gets underneath a runner. **“Held up! How’d they stop him?”** Then a knock-on brings both packs together. **“Knock-on. That’s going straight in the group chat.”** When the game’s on the line, lose the grin and call the footy.
+
+Give both sides the same attention. Use the [live event keys](../../src/match/view/commentary.ts) so these calls work without a recognised name or a career record. The examples are alternatives. Pick one line for a moment.
+
+| Moment | Straight call | Occasional banter | Trial |
+| --- | --- | --- | --- |
+| High kick in flight · `kick:bomb` | “Up it goes! Who wants it?” | | First |
+| Intercept · `intercept` | “Picked off! Back the other way!” | | First |
+| Held up over the line · `held-up` | “Held up! How’d they stop him?” | | First |
+| Scrum awarded for a knock-on · `scrum:knock-on` | “Knock-on. Scrum down.” | “Knock-on. That’s going straight in the group chat.” | First |
+| Awarded 40/20 · `40-20` | “Forty-twenty! What a kick!” | “Forty-twenty! Give that boot a pay rise.” | Later |
+| Try-saving tackle · `tackle:try-saver` | “He’s saved one there!” | “Someone owes him a lift home.” | Later |
+| Level at the break · `half-time:level` | “All square at half-time.” | “All square. Might come down to who brought the better oranges.” | Later |
+| Successful field goal · `field-goal:good` | “He’s slotted it!” | | Later |
+
+### Leave room for the game
+
+- **Call the action first.** At ×1 and ×2, trial one routine call at most every eight real seconds, shared with clean breaks. Leave ordinary carries and most tackles to the crowd. An intercept promises no try. A field goal promises no win. Drop a call if the next phase has already begun.
+- **Keep the jokes scarce.** Trial at most one cheeky alternative per half, with no repeated punchline in a fixture. Count the existing coach joke towards that allowance. If the allowance is used, a later coach payoff gets a straight try call until there’s a straight payoff take. Rotate eligible lines by match seed and event, without touching simulation randomness. Never force a joke to fill a quota.
+- **Read the room.** Follow the [club’s tone](../hub/tone.md). Keep it warm. Skip the joke during injuries, foul play, coach prompts, golden point and close finishes. No invented off-field stories. Avoid calling a spill and the resulting scrum twice. Let the whistle land.
+- **Give way immediately.** A score or milestone can interrupt routine commentary or banter. A joke never uses the career-story slot. At ×4 and ×8 drop routine chatter and jokes. Keep eligible short scores and important confirmed outcomes. Use silence if the right clip is missing.
+
 ## Six seasons with one player
 
 You sign a 17-year-old Academy kid. He drops the ball twice on debut. In week three he finally gets over. **“Marlow! His first career try!”** Six seasons later he scores in a Grand Final. The lead changes twice. Caller C waits for the result. **“Marlow! From the Academy to a premiership!”**
@@ -54,11 +80,13 @@ Checked against [main on 25 December](https://github.com/ch-leon/nrl-sim/tree/2d
 
 For the first trial, use existing data only. Later, if approved, record compact facts with the existing career transactions. Keep Academy origin through transfers, count consecutive scoreless starts since a known try during a continuous spell, and keep a club-season high even if the leader leaves. A scoreless bench appearance, injury or bye leaves the count alone. A new spell needs a new anchor try. Preserve runs across seasons with continuous coverage. Update each accepted fixture once, including simulations, independently of the audio setting. Reject duplicate applications and roll back with the fixture. Old saves start unknown. Never convert missing history to zero or backfill a record from the current squad.
 
-## First listening session
+## Two listening comparisons
 
 Use the same seeded play, crowd, mix, speed and camera for each take. Keep the existing three names. Compare the ordinary try, the unnamed old-club phrase and the joined “Barrow!” version. Then play the identical finish with no former spell. It must sound ordinary. Ask Leon which take he’d keep and whether he could hear the name over the roar. Finish with a whole match to judge repetition.
 
 Add **one shared phrase** for this comparison. No per-player sentences, generated speech during play, uploaded saves or new public downloads. The [nine existing clips](../status/2026-12-24-caller-c-sizing.md#private-playback-pilot) total 111,278 encoded bytes. Measure the tenth before committing to more. Keep the [phone and memory limits](../superpowers/plans/2026-12-24-caller-c.md#acceptance-and-performance). Trim routine variations and preloaded names first. Preserve the earned phrase even when the name has to go.
+
+For an ordinary match, compare the **same scoreless passage** three ways. Play crowd and effects alone, then straight calls, then the same calls with the cheeky scrum alternative. Start with the five shared recordings marked First above. Keep the crowd level fixed. Listen for whether the action is clear, the joke lands and the caller knows when to stop. Then watch three different fixtures in a row, including one close finish, to catch repetition.
 
 ## Decisions before expanding
 

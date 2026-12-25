@@ -263,7 +263,8 @@ also covers a try in game 100 and a hat-trick. The iPhone sound check worked. Co
 a full match, navigation and lag on the phone before expanding.
 
 **[Caller C career stories](../specs/caller-c-career-stories.md) · 25 December 2026 · Proposed.**
-First compare Barrow scoring against his old club with the same try in an ordinary fixture.
+Compare Barrow scoring against his old club and a scoreless passage with
+[general commentary and banter](../specs/caller-c-career-stories.md#an-ordinary-saturday).
 Then test Grand Final history and rivalries. Academy graduates, droughts and club records
 need reliable career evidence. The [staged plan](../superpowers/plans/2026-12-25-caller-c-career-stories.md)
 keeps wider recording, downloads and public rollout open.

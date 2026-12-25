@@ -6,6 +6,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **25 December 2026 · Scope confirmed by Leon.** Include [general play-by-play and banter](../../../specs/caller-c-career-stories.md#an-ordinary-saturday) alongside personal milestones. Leon explicitly asked for both after reviewing the career plan. The five sample lines, frequency and listening test are proposals.
+
 - **25 December 2026 · Direction endorsed for planning.** [Caller C career stories](../../../specs/caller-c-career-stories.md). After the iPhone sound check, Leon welcomed calls about former clubs, scoring droughts, rivalries, club records, Academy graduates and Grand Final history, then asked for a plan. The [proposed sequence](../../../superpowers/plans/2026-12-25-caller-c-career-stories.md) starts with confirming full-match performance and comparing one reusable former-club line. Exact triggers, new saved facts and release remain open.
 
 - **24 December 2026 · Direction selected by Leon.** [Caller C and first career try](../../../specs/caller-c-commentary.md#what-a-coach-should-hear). Use the Straight Cooked audition as the voice reference. A first try belongs to the recorded career across all clubs and divisions. After hearing three blind pairs, Leon chose separate surname and milestone recordings to save space. The [listening report](../../../status/2026-12-24-caller-c-sizing.md#stage-1-player-names) records the evidence. Trial three names and trim content if performance suffers. Pilot budgets and release settings remain proposals.
