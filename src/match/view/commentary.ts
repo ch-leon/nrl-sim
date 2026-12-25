@@ -434,7 +434,7 @@ export const SPELL_MINUTES = 6;
 /** The last minutes in which a close margin is worth saying. */
 export const CLOSE_LATE_MINUTES = 4;
 /** A margin a converted try can wipe out. */
-const CLOSE_MARGIN = 6;
+export const CLOSE_MARGIN = 6;
 
 /** A count of tries in words ("four tries to three"). */
 function countWord(n: number): string {

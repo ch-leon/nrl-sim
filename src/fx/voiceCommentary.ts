@@ -1,5 +1,6 @@
 import { bus } from '../core/events';
-import type { CallerCue, CallerName } from './callerC';
+import type { CallerName } from './callerC';
+import { callerInterruption, callerRoutine, type CallerLine } from './callerCGeneral';
 import { CallerCCache } from './callerCCache';
 import type { AudioEngine } from './audio';
 import { commentaryClipFor, commentaryClips, type CommentaryClipId } from './commentaryClips';
@@ -28,7 +29,14 @@ export function unlockPhoneVoice(): void {
 }
 
 type VoiceAudio = Pick<AudioEngine, 'commentarySampleRate' | 'commentaryVolume' | 'loadCommentaryClip' | 'playCommentaryClip' | 'duckCrowdForCommentary' | 'onStalled'>;
-type Call = { priority: number; seconds: number; play: (end: () => void) => (() => void) | null };
+type Call = {
+  priority: number;
+  seconds: number;
+  /** A slow frame can leave a routine call behind the current phase. */
+  phaseStart?: number;
+  joke?: boolean;
+  play: (end: () => void) => (() => void) | null;
+};
 type ActiveCall = { call: Call; cancel: () => void; timeout: ReturnType<typeof setTimeout> };
 
 function durationLimit(priority: number, speed: number): number {
@@ -50,9 +58,9 @@ export class VoiceCommentary {
   private volume: number;
 
   private readonly caller?: CallerCCache;
-  private nextBreak = 0;
+  private nextRoutine = 0;
 
-  constructor(private readonly mode: Exclude<CommentaryMode, 'off'>, private readonly audio: VoiceAudio, names: readonly CallerName[] = []) {
+  constructor(private readonly mode: Exclude<CommentaryMode, 'off'>, private readonly audio: VoiceAudio, names: readonly CallerName[] = [], former = false) {
     this.volume = audio.commentaryVolume;
     const offState = bus.on('state:changed', () => this.syncVolume());
     const offStalled = audio.onStalled(() => this.stop());
@@ -65,7 +73,7 @@ export class VoiceCommentary {
       window.removeEventListener('pagehide', this.stop);
     };
     if (mode === 'caller-c') {
-      this.caller = new CallerCCache(audio, names);
+      this.caller = new CallerCCache(audio, names, former);
       if (this.volume > 0) this.caller.warm();
     }
     if (mode === 'stock') {
@@ -90,31 +98,54 @@ export class VoiceCommentary {
   }
 
   setSpeed(speed: number): void {
+    if (this.caller && this.speed !== speed) this.stop();
     this.speed = speed;
     if (this.pending && this.pending.seconds > durationLimit(this.pending.priority, speed)) this.pending = undefined;
     if (this.active && this.active.call.seconds > durationLimit(this.active.call.priority, speed)) this.stop();
   }
 
-  offer(key: string, text: string, cue: CallerCue = {}): void {
-    if (this.loading.signal.aborted || !text || document.hidden || this.audio.commentaryVolume === 0) return;
-    const clip = commentaryClipFor(key);
-    if (!clip || (this.pending && this.pending.priority > clip.priority)) return;
-    if (this.caller) {
-      if (clip.priority >= 3) { this.stop(); return; }
-      const isBreak = clip.id === 'line-break';
-      if (isBreak ? performance.now() < this.nextBreak : clip.id !== 'try' && clip.id !== 'bonus-try') return;
-      const selection = this.caller.select(isBreak, cue, durationLimit(clip.priority, this.speed));
-      if (!selection) return;
-      this.pending = {
-        priority: clip.priority, seconds: selection.seconds,
-        play: end => {
-          const cancel = this.audio.playCommentaryClip(selection.phrase, end, selection.name, selection.gap);
-          if (cancel && isBreak) this.nextBreak = performance.now() + 8000;
-          return cancel;
-        },
-      };
+  private offerCaller(cache: CallerCCache, key: string, cue: CallerLine, phaseStart?: number): void {
+    if (key.startsWith('half-time:') || key.startsWith('full-time:') || key === 'golden-point') {
+      this.stop();
       return;
     }
+    const score = key === 'try' || key === 'try:bonus';
+    // Even without an available recording, don't talk over a score or an injury.
+    if (score || key === 'conversion:good' || key === 'penalty-goal:good' || key === 'field-goal:good'
+      || callerInterruption(key.split(':', 1)[0]!)) {
+      if (this.active?.call.priority === 1 || this.active?.call.joke) this.stop();
+      if (this.pending?.priority === 1 || this.pending?.joke) this.pending = undefined;
+    }
+    const isBreak = key === 'line-break';
+    const routine = callerRoutine(key, cue);
+    if (!score && !isBreak && !routine) return;
+    const priority = score ? 2 : 1;
+    if (!score && (this.speed >= 4 || performance.now() < this.nextRoutine || this.pending?.priority === 2)) return;
+    const limit = durationLimit(priority, this.speed);
+    // Keep the score at fast speeds, even if a short joke would also fit.
+    const payoff = cue.payoff && !cue.milestone && !cue.story;
+    const line = this.speed >= 4 && payoff ? {} : cue;
+    const selection: ReturnType<CallerCCache['select']> = routine
+      ? cache.selectRoutine(routine, limit)
+      : cache.select(isBreak, line, limit);
+    if (!selection) return;
+    this.pending = {
+      priority, seconds: selection.seconds, joke: routine === 'scrum-joke' || (!!payoff && this.speed < 4),
+      ...(!score && phaseStart !== undefined ? { phaseStart } : {}),
+      play: end => {
+        const cancel = this.audio.playCommentaryClip(selection.phrase, end, selection.name, selection.gap);
+        if (cancel && !score) this.nextRoutine = performance.now() + 8000;
+        return cancel;
+      },
+    };
+  }
+
+  offer(key: string, text: string, cue: CallerLine = {}, phaseStart?: number): void {
+    if (this.loading.signal.aborted || document.hidden || this.audio.commentaryVolume === 0) return;
+    if (this.caller) return this.offerCaller(this.caller, key, cue, phaseStart);
+    if (!text) return;
+    const clip = commentaryClipFor(key);
+    if (!clip || (this.pending && this.pending.priority > clip.priority)) return;
     const buffer = this.buffers.get(clip.id);
     const call = this.mode === 'phone' ? this.phoneCall(clip.priority, text) : buffer && {
       priority: clip.priority,
@@ -124,10 +155,11 @@ export class VoiceCommentary {
     if (call && call.seconds <= durationLimit(call.priority, this.speed)) this.pending = call;
   }
 
-  flush(): void {
+  flush(phaseStart?: number): void {
     const call = this.pending;
     this.pending = undefined;
     if (!call || document.hidden || this.audio.commentaryVolume === 0) return;
+    if (call.phaseStart !== undefined && call.phaseStart !== phaseStart) return;
     if (this.active && this.active.call.priority >= call.priority) return;
     this.stop();
     const end = (): void => {

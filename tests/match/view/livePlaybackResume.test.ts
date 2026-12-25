@@ -4,6 +4,7 @@ import { createNewGame } from '../../../src/core/state';
 import { AudioEngine } from '../../../src/fx/audio';
 import { attachMatchFx } from '../../../src/fx/particles';
 import type { VoiceCommentary } from '../../../src/fx/voiceCommentary';
+import type { SimEvent } from '../../../src/match/core/snapshot';
 import { sideSheet } from '../../../src/match/balance/measure';
 import type { CallInput } from '../../../src/match/league/calls';
 import { runMatch } from '../../../src/match/league/match';
@@ -105,6 +106,45 @@ function voice() {
   const offer = vi.fn();
   return { offer, handle: { offer, flush() {}, setSpeed() {}, destroy() {}, stop() {} } as unknown as VoiceCommentary };
 }
+
+it('rebuilds the coach joke silently once per live event and keeps replays out of selection', () => {
+  // Seed 6 opens with a try, then a knock-on scrum before the close-finish window.
+  const cue = vi.fn((event: SimEvent) => event.kind === 'try' ? { payoff: true } : undefined);
+  const caller = { names: [], former: false, cue };
+  const speech = voice();
+  const overlay = overlayFor();
+  const replays = vi.spyOn(overlay, 'offerReplay');
+  const stop = vi.spyOn(speech.handle, 'stop');
+  const setup = { voice: speech.handle, caller, callerScrum: 'cheeky', speed: 2 } as const;
+  const baseline = new LivePlayback(scene(), options(6, { ...setup, overlay }));
+  let cut: number;
+  try {
+    watchUntil(baseline, () => baseline.recordedEvents.some(e => e.kind === 'try'));
+    expect(speech.offer.mock.calls.find(([key]) => key === 'try')?.[2]).toEqual({ payoff: true });
+    cut = baseline.tick;
+    const count = cue.mock.calls.length;
+    replays.mock.lastCall![0]();
+    expect(stop).toHaveBeenCalledOnce();
+    baseline.update(100);
+    expect(cue).toHaveBeenCalledTimes(count);
+  } finally {
+    baseline.destroy();
+  }
+  const selected = cue.mock.calls.map(([e]) => [e.tick, e.kind]);
+  cue.mockClear();
+  speech.offer.mockClear();
+  const resumed = new LivePlayback(scene(), options(6, { ...setup, overlay: null, resumeAt: cut }));
+  try {
+    expect(cue.mock.calls.map(([e]) => [e.tick, e.kind])).toEqual(selected);
+    expect(speech.offer).not.toHaveBeenCalled();
+    watchUntil(resumed, () => speech.offer.mock.calls.some(([key]) => key === 'scrum:knock-on'));
+    const scrums = speech.offer.mock.calls.filter(([key]) => key === 'scrum:knock-on');
+    expect(scrums).toHaveLength(1);
+    expect(scrums[0]![2]).toBeUndefined();
+  } finally {
+    resumed.destroy();
+  }
+});
 
 function overlayState() {
   return {
