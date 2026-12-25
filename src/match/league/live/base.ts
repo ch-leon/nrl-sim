@@ -39,6 +39,11 @@ import { TICK_S } from '../../core/engine';
 import { LIVE } from './knobs';
 import { other, STAND_INS, captainOf, benchOf, statsOf, type Player, type BenchMan, type Phase, type PendingKick, type LiveOptions, type PlanInput, type ScriptedPlay } from './types';
 
+/**
+ * The sim's state. Give every field a value where it is declared (`= undefined` for an empty one), here and in each
+ * class above this one, and never `delete` one: a field first set partway through a match gives that match its own
+ * object shape, the JS engine stops recognising the sim, and every match plays slower (tests/match/league/shape.test.ts).
+ */
 export abstract class LiveBase {
   tick = 0;
   finished = false;
@@ -301,11 +306,11 @@ export abstract class LiveBase {
   protected offloadReceiver: number | null = null;
   protected offloadUntil = -1;
   /** The trait to credit when the pass in the air is picked off. */
-  protected interceptTrait: string | undefined;
+  protected interceptTrait: string | undefined = undefined;
   protected events: SimEvent[] = [];
   protected readonly observing: Side | undefined;
   /** The exact flight must reach this teammate before an offload counts. */
-  protected lessonPass?: {ball:BallState; actorId:string; receiverId:string; side:Side};
+  protected lessonPass: {ball:BallState; actorId:string; receiverId:string; side:Side} | undefined = undefined;
   readonly tries: Record<Side, number> = { home: 0, away: 0 };
   readonly points: Record<Side, number> = { home: 0, away: 0 };
   /** Interchanges (2b): each side's bench and how hard its coach rotates it. */
@@ -494,12 +499,13 @@ export abstract class LiveBase {
       const traits = entry?.traits ? [...entry.traits] : [];
       const stamina = entry?.stats?.stamina ?? 50;
       const name = entry?.name ?? `${sheet.name} #${slot + 1}`;
+      // Every field is set here, even the empty ones, so all players keep one shape (see LiveBase).
       return {
         side,
         slot,
         name,
         key: entry?.id ?? name,
-        ...(entry?.id ? { id: entry.id } : {}),
+        id: entry?.id || undefined,
         injuryRisk: entry?.injuryRisk ?? DEFAULT_INJURY_RISK,
         hurt: false,
         stats,
@@ -511,7 +517,7 @@ export abstract class LiveBase {
         body: makeBody(absent ? { x: MID_X + (slot - 4) * 2, y: slot % 2 === 0 ? 1 : FIELD_WIDTH - 1 } : { x: MID_X, y: MID_Y }, maxSpeedFor(stats.speed), { x: this.dirOf(side), y: 0 }),
         odometer: 0,
         look: makeLook({ x: MID_X, y: MID_Y }, { x: this.dirOf(side), y: 0 }),
-        react: null, // set at build so every player has one shape: added later it slowed the whole sim by a third
+        react: null,
         pose: 'idle',
         poseUntil: 0,
         lockUntil: 0,
@@ -528,6 +534,7 @@ export abstract class LiveBase {
         wantsSprint: false,
         sprinting: false,
         catchTick: 0,
+        aerialCatchTick: undefined,
         decided: false,
         steppedOn: -1,
         jink: null,
@@ -720,7 +727,7 @@ export abstract class LiveBase {
   protected locked(p: Player): boolean {
     return this.tick < p.lockUntil;
   }
-  protected emit(kind: string, text: string, p?: Pick<Player, 'side' | 'slot' | 'name' | 'id'>, trait?: string): void {
+  protected emit(kind: string, text: string, p?: Pick<Player, 'side' | 'slot' | 'name'> & { id?: string | undefined }, trait?: string): void {
     this.events.push({ tick: this.tick, kind, text,
       ...(p ? { side: p.side, slot: p.slot, player: p.name } : {}),
       ...(trait ? { trait } : {}),

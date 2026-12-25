@@ -210,7 +210,7 @@ describe('the screen', () => {
 
   it('with no Sponsor Board the list is greyed under a line saying to build one, and still says how to unlock each', () => {
     install({ boardLevel: 0 });
-    expect(sponsorsStatus(getState())).toBe('No Sponsor Board · 15 Snags');
+    expect(sponsorsStatus(getState())).toBe('No board · 15 Snags');
     openSponsorsScreen();
     expect(text('[data-sponsors-noboard]')).toBe(NO_BOARD_TEXT);
     expect(text('[data-sponsors-spaces]')).toBe('No Sponsor Board, so no sign spaces. A level 1 board holds 3 signs.');

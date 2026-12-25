@@ -63,9 +63,9 @@ export class LiveSim extends LivePositioning implements MatchSim {
   private phaseSeen: Phase | null = null;
   private phaseSince = 0;
   /** Retain the real call for the referee picture, including on a seek into the signal. */
-  private sixAgainTick: number | undefined;
-  private groundPickup?: GroundPickupSnap;
-  private touchJudges?: ReturnType<typeof startingTouchJudges>;
+  private sixAgainTick: number | undefined = undefined;
+  private groundPickup: GroundPickupSnap | undefined = undefined;
+  private touchJudges: ReturnType<typeof startingTouchJudges> | undefined = undefined;
 
   constructor(home: TeamSheet, away: TeamSheet, seed: number, opts: LiveOptions = {}) {
     super(home, away, seed, opts);

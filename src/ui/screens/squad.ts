@@ -278,11 +278,11 @@ function openSquadRoster(view: 'cards' | 'list'): void {
     const out = s.squad.length - fit;
     // Wages sit on the salary cap, not the cash (as Finance says), so the line is the cap used (#1647).
     const cap = capTotals(s.squad, s.capAccount, careerActionClock(s).season);
-    summary.replaceChildren(`${s.squad.length} players · `,
+    summary.replaceChildren(`${s.squad.length} ${s.squad.length === 1 ? 'player' : 'players'} · `,
       el('span', { class: 'nrl-pos', text: `${fit} fit` }),
       ...(out ? [' · ', el('span', { class: 'nrl-squad-out', text: `${out} out` })] : []),
       ` · ${squadCapText(cap.current, cap.cap)}`);
-    sub.title = `${s.squad.length} players: ${fit} fit, ${out} injured or banned · ${squadCapText(cap.current, cap.cap)}. Wages sit on the salary cap, not your cash.`;
+    sub.title = `${s.squad.length} ${s.squad.length === 1 ? 'player' : 'players'}: ${fit} fit, ${out} injured or banned · ${squadCapText(cap.current, cap.cap)}. Wages sit on the salary cap, not your cash.`;
 
     const players = s.squad;
     if (players.length === 0) {

@@ -93,7 +93,7 @@ describe('League career presentation', () => {
   it.each(['initial-choice', 'next-season-choice'] as const)('shows %s without a next match and routes only the live gate to choice', phase => {
     const s = state(); s.competitions!.leagueCareer!.phase = phase; setState(s);
     expect(nextMatchPreview(s)).toBeNull(); expect(nextMatchChip(s)).toBeNull();
-    expect(playWeekSub(s)).toMatch(/Choose/i); expect(seasonWeekLabel(s)).toMatch(/Choose/);
+    expect(playWeekSub(s)).toBe('Before round 1'); expect(seasonWeekLabel(s)).toMatch(/Choose/);
     const choose = vi.fn(); const screen = openFixturesScreen({ onChooseLeague: choose }) as unknown as StubNode;
     const button = screen.querySelector('[data-choose-league]'); expect(button).not.toBeNull();
     button!.click(); expect(choose).toHaveBeenCalledTimes(1);

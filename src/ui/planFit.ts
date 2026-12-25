@@ -14,9 +14,10 @@ export function renderPlanFit(button: HTMLButtonElement, roster: readonly Roster
     ...(edge ? [el('span', { class: 'nrl-fit-edge', text: `${edge === 'good' ? '▲' : '▼'} ${EDGE_LABEL[edge]}`, attrs: { 'data-plan-edge': edge } })] : []));
 }
 export const PLAN_FIT_CSS = `
-[data-fit] { display: flex; flex-direction: column; gap: 0; justify-content: center; line-height: 1.15; white-space: nowrap; min-width: 0; }
+/* Its own buttons only: a recruit card has a data-fit line too, which stopped wrapping once Lineup had been open. */
+.nrl-btn[data-fit] { display: flex; flex-direction: column; gap: 0; justify-content: center; line-height: 1.15; white-space: nowrap; min-width: 0; }
 .nrl-fit-stars { display: block; font-size: 0.75rem; color: var(--nrl-accent); letter-spacing: 0; }
-[data-fit][aria-pressed="true"] .nrl-fit-stars { color: inherit; }
+.nrl-btn[data-fit][aria-pressed="true"] .nrl-fit-stars { color: inherit; }
 .nrl-fit-reason { display: block; max-width: 100%; font-family: var(--nrl-f-body); font-size: 0.6875rem; letter-spacing: 0; font-weight: 400; text-transform: none; }
 /* Words and an arrow as well as the colour. The pressed button's own ink wins, as the stars' does. */
 .nrl-fit-edge { display: block; font-family: var(--nrl-f-body); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0; text-transform: none; }

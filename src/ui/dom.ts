@@ -62,7 +62,8 @@ export function button(
   opts: { class?: string } = {},
 ): HTMLButtonElement {
   const cls = opts.class ? `nrl-btn ${opts.class}` : 'nrl-btn';
-  return el('button', { class: cls, text: label, onClick, attrs: { type: 'button' } });
+  // Without the click event: a screen's opener takes optional arguments, and would read the event as one of them.
+  return el('button', { class: cls, text: label, onClick: () => onClick(), attrs: { type: 'button' } });
 }
 
 /** Get (or lazily create) the #ui-root overlay container. */
@@ -1904,7 +1905,9 @@ body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100
 }
 .nrl-toast:first-child { display: flex; }
 .nrl-toast-text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.nrl-toast-long .nrl-toast-text { -webkit-line-clamp: 4; }
+/* Bigger text takes another line before it is cut: how a decision went is said here. */
+html[data-text-size] .nrl-toast-text { -webkit-line-clamp: 3; }
+.nrl-toast-long .nrl-toast-text, html[data-text-size] .nrl-toast-long .nrl-toast-text { -webkit-line-clamp: 4; }
 .nrl-toast-more { flex: 0 0 auto; padding: 0 6px; border-radius: 6px; background: var(--nrl-raised); color: var(--nrl-text-2); font-family: var(--nrl-f-num); font-size: 0.75rem; }
 .nrl-toast-more:empty { display: none; }
 /* SuperCOOKED §4: every toast is ink; its left bar's colour is its kind (info muted, good green,
@@ -2016,6 +2019,10 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   html:root .nrl-dock-advance { flex: 1 1 auto; min-width: 44px; max-width: none; padding: 4px 6px; }
   /* The rail takes a bounded slice of the view. Long Play Week labels wrap instead of widening it. */
   html:root .nrl-dock-advance-label { font-size: 1rem; white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; line-height: 1.05; }
+  /* The arrow wraps with the last word, never alone. */
+  html:root .nrl-dock-advance-arrow { white-space: nowrap; }
+  /* The count of decisions waiting takes the arrow's place, so PLAY WEEK stays on one line. */
+  html:root .nrl-dock-advance-label:has(> .nrl-hud-alert) > .nrl-dock-advance-arrow { display: none; }
   /* The sub-line takes PLAY WEEK's width without widening the rail. */
   html:root .nrl-dock-advance-sub { width: 0; min-width: 100%; max-width: none; }
   /* Cut at the end, not at a word: "Wk 26: v Bundab…" still says who, "Wk 26: v" doesn't. */
@@ -2170,7 +2177,7 @@ body.nrl-match-active .nrl-update-toast { display: none; }
 /* Nothing waiting: a quiet line, no banner. */
 .nrl-news-decisions[data-news-needs-none] { min-height: 24px; margin-bottom: 2px; background: none; border-color: transparent; padding-left: 2px; }
 .nrl-news-decisions[data-news-needs-none] .nrl-news-decisions-text b { color: var(--nrl-muted); }
-.nrl-news-decisions-text { flex: 1 1 auto; min-width: 0; color: var(--nrl-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nrl-news-decisions-text { flex: 1 1 auto; min-width: 0; color: var(--nrl-text-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .nrl-news-decisions-text b { font-family: var(--nrl-f-label); font-size: 0.875rem; letter-spacing: 0.06em; color: var(--nrl-accent); margin-right: 12px; }
 .nrl-news-answer { flex: 0 0 auto; min-height: 36px; }
 
@@ -2465,7 +2472,7 @@ ${KIT_ONE_VIEW}
 .nrl-guide-tab::after { content: '▸'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--nrl-muted); }
 .nrl-guide-tabs > .nrl-btn.nrl-guide-tab[aria-pressed="true"] { background: var(--nrl-raised); box-shadow: inset 0 0 0 1px var(--nrl-accent); }
 .nrl-guide-tab-name { font-family: var(--nrl-f-label); font-size: 1rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.15; }
-.nrl-guide-tab-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; font-weight: 400; color: var(--nrl-text-2); }
+.nrl-guide-tab-title { max-width: 100%; overflow-wrap: anywhere; white-space: normal; text-align: left; line-height: 1.2; font-size: 0.75rem; font-weight: 400; color: var(--nrl-text-2); }
 .nrl-btn.nrl-guide-back { display: none; align-self: flex-start; margin: 0 0 4px; }
 /* A narrow window (a phone upright, a small desktop pane) shows the topics, or the page once one is picked, with ◂ Topics back. */
 @media (max-width: 560px) {

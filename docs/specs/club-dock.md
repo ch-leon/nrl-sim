@@ -43,7 +43,7 @@ OFFICE's other tiles leave it: Coach calls and Playbook go behind their MATCHDAY
 
 Top right:
 
-- **✉ Inbox** opens News with the decisions waiting at its top ("Needs you", then the news list). It replaces the News tile. While a decision is pending, the button becomes a red pill reading `✉ 1 TO ANSWER`; otherwise it is a plain ✉. Unread news alone shows no badge.
+- **✉ Inbox** opens News with the decisions waiting at its top ("Needs you", then the news list). It replaces the News tile. While a decision is pending, the button becomes a red pill reading `✉ 1 TO ANSWER` (at Larger text on a phone up to 740px wide, `✉ 1`, so the bank stays on one line; its spoken name is the same); otherwise it is a plain ✉. Unread news alone shows no badge.
 - **⚙** opens a small menu: Guide, Settings, Save & quit. Save & quit returns to the title after the current career
   is safely stored. If saving is blocked or fails, the career stays open with **Retry save & quit**
   and **Keep playing**. A held week must finish before it can be saved. If a failed interval can
