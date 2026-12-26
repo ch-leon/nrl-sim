@@ -5,8 +5,7 @@ import { DIVISION_TIERS } from '../data/financeRules';
 import { supportedCampCalendar } from '../data/playerAssignments';
 import type { PlayerCareerHistory } from '../data/playerCareer';
 import { REP_RULES, REP_SIDES, type RepBooking, type RepGame, type RepPick, type RepReceipt, type RepSeries, type RepSide } from '../data/repFooty';
-import { DEFAULT_ROTATION } from '../match/league/bench';
-import { DEFAULT_TACTICS } from '../match/league/presets';
+import { validRepStart } from '../match/repFooty';
 import { MAX_MATCH_TICKS } from '../match/core/engine';
 import { isLiveMatchRecord } from './liveMatchRecord';
 import { matchIncomeTier } from './matchIncomeTier';
@@ -112,14 +111,11 @@ function validPlayback(state: GameState, s: RepSeries, g: RepBooking): boolean {
     const ids = new Set(players.map(p => p.id));
     const picks = g.travellers.filter(p => p.side === key);
     if (!fields(sheet, 'clubId name attack defense kicking fitness colors roster bench rotation tactics kicker captain')
-      || sheet.rotation !== DEFAULT_ROTATION || sheet.tactics?.attack !== DEFAULT_TACTICS.attack
-      || sheet.tactics.defence !== DEFAULT_TACTICS.defence || !starters.every(p => p.startingEnergy === 1)
-      || sheet.bench?.some(p => p.startingEnergy !== undefined)
-      || starters.length !== 9 || ids.size !== players.length || players.length !== picks.length
+      || !validRepStart(sheet) || ids.size !== players.length || players.length !== picks.length
       || !picks.every(p => ids.has(p.playerId)) || !starters.some(p => p.id === sheet.kicker)
       || !starters.some(p => p.id === sheet.captain)
       || !players.every(p => p.stats && p.injuryRisk !== undefined && p.injuryRisk <= 100
-        && p.boost === undefined && p.morale === undefined && (p.startingEnergy === undefined || p.startingEnergy === 1))) return false;
+        && p.boost === undefined && p.morale === undefined)) return false;
   }
   return true;
 }
