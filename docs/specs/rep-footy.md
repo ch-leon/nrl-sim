@@ -1,8 +1,8 @@
 # Rep footy: Bush v Beach for the Hotplate
 
-**26 December 2026. Design ready to build. Nothing is built.** The direction, a rep series
-that takes players away from the club, is agreed. Names, numbers and release timing are
-working defaults, listed under [Open choices](#open-choices).
+**26 December 2026. Design ready to build. Nothing is built.** Leon agreed on the
+call-up rules and honours in the review of [#1923](https://github.com/ch-leon/nrl-sim/pull/1923).
+Aim for the first update after launch, subject to [balance and branding checks](#open-choices).
 
 Rough screens: [`docs/design/rep-footy/screens.html`](../design/rep-footy/screens.html)
 (open it in a browser). They show layout and tone, not final art.
@@ -24,12 +24,13 @@ a club game that week, and you play it without them. So does everyone else.
 One rep week, as the coach sees it:
 
 1. **The selectors ring.** You see who they want, which side he plays for and who covers him.
-2. **You answer.** Let each player go, or keep him home and wear the sulking.
+2. **You answer.** Let everyone go or keep one man home and wear the sulking.
 3. **The rep match is played.** The score and your players' numbers come back.
 4. **You play your club game** without them. Your opponent is missing its own rep players.
 5. **They come back** the next week with experience, better morale and any injury they picked up.
 
-The test of part 1 is one full season: did losing players change who you signed and trained?
+A call-up should make you proud of the player you developed, even when you're worried about Saturday.
+After a full series, ask coaches which selection they remember and whether cover changed who they signed or trained.
 
 ## Build in three parts
 
@@ -78,6 +79,11 @@ always share a key and a side, even after one leaves. Nothing extra is saved. Do
 doesn't have one, and a player who joins later has a different `id` (`career-person:20`, say). That `id` is
 given when he's admitted to the career, so don't show a side on a recruit preview before then.
 
+Give both sides a following from the first series. Use ochre and cream for Bush, blue and white for
+Beach. Pair the colour with a side name and a distinct mark on every call and result. Give the supporters
+their own lines, like “Bush brought half the town. The other half's on the gate.” and “Beach have
+brought the towels. Reckon Bush are throwing one in.” Keep it friendly.
+
 On the first call-up the coach says whether he's Bush or Beach. In part 1 this only sets who he
 cheers for. Part 2 uses it for the job.
 
@@ -91,12 +97,14 @@ When the calendar enters a rep week, pick both sides once and save them.
    before the match, so use `fitByKickoff`. Rivals recover after it, so use `isFieldable` on their squad
    as it stands. A rival with one week left is out. Count each club's 13 fit players the same way.
 3. Rank by overall rating only. Don't add form in part 1: by default rivals have no season stats, so a
-   form bonus could only ever lift the coach's own players.
+   form bonus would favour the coach's own players. Use the same position fit and overall tie-breaks
+   in both simulation modes. Revisit form only with comparable stats and a picker that scores form too.
 4. Each side takes the best nine by position through the existing auto-pick, then the next four as
    its bench.
 5. Enforce the club limit across **both sides together**. A club loses at most **four**, and never so
    many that it drops below 13 fit players. While a club is over its limit, drop its
-   lowest-ranked pick and choose both sides again.
+   lowest-ranked pick from consideration and choose both sides again. Protect a starting nine
+   before filling benches. If a club can supply either side, favour a legal match over a higher rating.
 6. If a side can't reach 13, it plays with a short bench. If it can't field nine, call that match off
    and release everyone.
 
@@ -108,7 +116,9 @@ A pick for the coach's club shows his rating as the reason.
 ### The selectors' call
 
 - Show each named player with his side, rating, position and Saturday cover.
-- Each player starts on **Let him go**. The coach can switch any of them to **Keep him**.
+- Each player starts on **Let him go**. The coach can keep **one player per round**, across both sides.
+  Selecting another swaps the refusal. Show the exact morale cost, revised payment, cover and opposition
+  absences before confirmation. Reject a second refusal in the rules and on save import too.
 - Play Week is blocked until the coach confirms, and pressing it opens the call. A multi-week advance
   stops at an unanswered call. If nobody from the club is picked, there is nothing to answer.
 - Confirming saves the answers and reserves the players who are going. The lineup shows them away at once,
@@ -116,7 +126,10 @@ A pick for the coach's club shows his rating as the reason.
 - The answer is final once confirmed. A named player can't be sold, released or sent elsewhere until
   the week settles, unless he has been kept home. Say why when it is refused.
 - If a player is kept home or can't travel at departure, replace him with the next-ranked eligible player
-  **from another club**. The coach never gets a second call for the same match.
+  **on the same side from another club**. Never call up another of the coach's players. Recheck
+  eligibility, the combined four and the 13-fit floor at departure, including every replacement.
+  Keep unaffected picks. Fill starting gaps before benches. Play short or call off under the same rules
+  as the initial draw. The coach never gets a second call for the same match.
 - Rival clubs always let their players go.
 
 ### What it costs and pays
@@ -127,7 +140,7 @@ These are starting values. Keep them together in one data file.
 | --- | --- |
 | Player goes | 50 base XP, replacing that week's ordinary training XP, with age and trait modifiers but no facility bonus |
 | Player goes | +8 morale |
-| Player kept home | −10 morale, and he can play on Saturday |
+| Player kept home | −10 morale the first time, −20 the second, −30 the third for the same player this series. He can play on Saturday |
 | Club payment, per player who goes | A quarter of the division's match base: $2,000 Local, $3,000 Championship, $4,500 Premier |
 | Injury | The engine's ordinary rate, landing on the real player at any club |
 
@@ -135,7 +148,8 @@ These are starting values. Keep them together in one data file.
 tries or Player of the Match. Rival players get no XP, because their weekly development already covers it.
 
 Payment, XP, morale and injury land once, when the week settles. A called-off match pays nothing,
-costs no morale and leaves ordinary training in place.
+costs no morale and leaves ordinary training in place. Count only settled refusals in played matches,
+by player ID. Reset the count at the next series. A withdrawal through injury costs no refusal.
 
 ### Club games without them
 
@@ -165,11 +179,19 @@ week must give the same rep result.
 
 ### What the coach sees afterwards
 
-- **Weekly summary:** score, series tally and one line for each club player who went.
+- **First call-up.** Give a first-time representative his own news item when the final travelling side
+  plays. Keep the permanent side badge on his profile, including after a transfer. A refusal or a
+  cancellation earns no honours. An unused reserve gets the call-up badge but no appearance.
+- **Weekly summary.** Show the score, series tally and one line for each club player who went.
+  Acknowledge a returning representative in commentary at his next club appearance, once.
 - **SEASON ▸ Events:** the series, three results, the next date and "Your blokes".
-- **Player page:** side, rep games and rep tries, separate from club stats.
-- **SEASON ▸ History:** each season's Hotplate winner and result.
-- **Guide:** a short section on dates, selection, the four-player limit and keeping a player home.
+- **Player page:** lifetime side from admission, permanent honours, career rep appearances,
+  tries and series wins, separate from club stats. Count starters and reserves who took the field.
+  Award a series win once to each player who appeared for the outright winner. Retaining on a tie
+  doesn't count as a win.
+- **SEASON ▸ History:** the Hotplate engraving list, with season, score, winner, retention
+  or share. Keep earlier seasons readable after promotion or retirement.
+- **Guide:** a short section on dates, selection, both club limits and the escalating cost of the one refusal.
 
 All of it works on a 667 × 375 landscape phone at Larger text, with 44px touch targets and no
 hover-only information. Copy follows [tone](../hub/tone.md).
@@ -210,7 +232,9 @@ A starting point from main at `5c621de`, not a required structure.
   duplicate players, status order and one receipt per match.
 - A failed save must not pay the club while leaving the player away, or the reverse. Follow the
   existing interval checkpoint and recovery path.
-- Keep names in old records, so a retired or transferred player still reads correctly.
+- Keep names in old records, so a retired or transferred player still reads correctly. Preserve
+  honours across seasons for players at every club. Use the settled receipts for refusal history
+  and one-time news, commentary and honours. Retry and reload must never double-count them.
 
 ## Build order for part 1
 
@@ -234,12 +258,19 @@ One PR each, in order. The experiment stays off in all of them.
   and a twin whose brother joined after the career started.
 - Selection: ties, short positions, injured and banned players, a rival with one week left, exactly 13 fit, a club over the limit
   on both sides, a called-off match.
-- The answer: let go, keep home, unanswered with one week and several, sale and release refusals.
+- The answer: swap the one refusal, reject two, check repeat costs, reset, unanswered advances, sales
+  and releases. Test replacements with four already away, exactly 13 left and no legal reserve.
+- Identical selection with and without rival stats. Compare quick scores with temporary strengths,
+  check saved strengths and verify that the coach's facilities never heal a rival.
+- First call, unused reserve, return commentary, transfer, retirement, series tie and reload after honours.
 - The week: watched, skipped, background and multi-week advance, with "Play out rival matches" on and off; walkover; failed save; reload mid-match.
 - A player on rep duty with an active promise or mini mission.
 - Existing seeds: identical club results when no series is saved.
-- At least 40 paired careers over three seasons, reporting win rate in rep weeks and other weeks,
-  players lost per club, injuries, cash, title rate, and the Bush v Beach win split.
+- At least 40 paired careers over three seasons, using the same seeds with and without the series.
+  Include established Season 2+ squads across divisions and both rival simulation settings. Report
+  win rate in rep weeks and other weeks, players lost per club, injuries, cash, title rate and side wins.
+  Compare releasing everyone with keeping a star, including repeat refusals. Report short benches,
+  cancellations, walkovers and how often the four-player cap and 13-fit floor bind by club strength.
 
 Watch two things in that report. Strong clubs lose the most players by design, so check that rep weeks
 squeeze them without deciding the title. A fixed hash can also hand one side the better players
@@ -255,7 +286,8 @@ rule, on 24 fresh Local careers:
 - Sixteen matches ran through the unchanged engine. Bush won 6, and the average margin was 8 points.
 - Picking from all 24 clubs instead took almost only Premier players, so Local coaches would rarely be involved.
 
-This supports the limit and the one-league rule. It is too small to judge balance.
+Keep the one-league pool. Four is provisional. Recheck it with the fit floor and established squads
+before release. The fresh-career trial alone cannot establish balance.
 
 ## Later parts
 
@@ -269,13 +301,9 @@ match screen, live record and resume path assume the coach's own club, so check 
 
 ## Open choices
 
-| Choice | Working default | Alternative |
-| --- | --- | --- |
-| Release | First update after launch, off until then | Include it in the launch build |
-| Names | Bush v Beach, for the Hotplate: a barbecue plate the winners scratch their name on | Coast v Country, or new names |
-| Player pool | The coach's own league | All 24 clubs |
-| Refusing the selectors | Allowed, at a cost | Not allowed |
-| First series | Season 2 | Season 1 |
+Keep Bush v Beach and the Hotplate, a barbecue plate the winners scratch their name on, subject to
+the name check below. Tune the four-player cap, refusal penalties, XP, morale and payments from
+the season report and play-test. Hold public release until those checks pass.
 
 Don't call it State of Origin or use Origin branding: the Australian Rugby League Commission
 [protects that name](https://www.spruson.com/ip-law/australian-rugby-league-commission-protecting-its-brands-and-golden-history-through-ip/).
