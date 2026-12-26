@@ -123,6 +123,14 @@ describe('paired Hotplate careers', () => {
     expect(() => compareRivalSettings(live, quick)).toThrow('Unmatched settings');
   });
 
+  it('keeps natural first years separate and freezes the rank earned in Local', () => {
+    const ordinary = policies.map(p => ({ ...sample(p), opener: 'neither' as const }));
+    expect(repReport(ordinary).release.opener?.neither).toMatchObject({ careers: 1, seasons: 3 });
+    expect(() => repReport([...ordinary, ...policies.map(p => sample(p, 43102))])).toThrow('Unmatched trial');
+    expect(() => repReport(ordinary.map(r => ({ ...r, opener: 'title' })))).toThrow('Incomplete');
+    expect(() => repReport(ordinary.map(r => r.policy === 'keep' ? { ...r, opener: 'ladder' } : r))).toThrow('Unmatched');
+  });
+
   it('rejects unmatched setups, partial seasons, mixed settings and missing arms', () => {
     const [off, release, keep] = policies.map(p => sample(p));
     expect(() => repReport([off, release])).toThrow('Missing');

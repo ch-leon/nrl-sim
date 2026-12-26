@@ -10,6 +10,8 @@ export interface RepRun {
   persona: string;
   liveRivals: boolean;
   division: number;
+  /** Set only for the sample whose first year had no controlled results. */
+  opener?: 'title' | 'ladder' | 'neither';
   fingerprint: number;
   asLive?: number;
   rules: Omit<typeof REP_RULES, 'refusalCosts' | 'maxAway' | 'matchBaseShare'> & { maxAway: number; matchBaseShare: number; refusalCosts: readonly number[] };
@@ -37,7 +39,9 @@ function checkSeason(run: RepRun) {
   const { seed, weeks, seasons, rules, division } = run;
   const years = seasons.length;
   const tier = DIVISION_TIERS[division];
-  if (!tier || !Number.isInteger(run.fingerprint) || years < 1 || years > 3
+  if (!tier || (run.opener !== undefined && (!['title', 'ladder', 'neither'].includes(run.opener)
+      || division !== Number(run.opener === 'title')))
+    || !Number.isInteger(run.fingerprint) || years < 1 || years > 3
     || (years < 3 && seasons[years - 1]?.status !== 'sacked')
     || weeks.length !== years * 3 || run.leagueFixtures !== years * 56)
     throw Error('Incomplete career ' + seed);
@@ -237,6 +241,7 @@ export function repReport(runs: RepRun[], comparisons: Comparisons = {}) {
       const original = off[i]!;
       if (run.seed !== original.seed || run.fingerprint !== original.fingerprint || run.division !== original.division
           || run.liveRivals !== original.liveRivals || run.persona !== original.persona
+          || run.opener !== original.opener || !!run.opener !== !!off[0]!.opener
           || JSON.stringify(run.rules) !== JSON.stringify(expected))
         throw Error('Unmatched trial ' + run.seed);
       checkSeason(run);
@@ -252,7 +257,7 @@ export function repReport(runs: RepRun[], comparisons: Comparisons = {}) {
         cancelled, bush, beach, draws, short, finalCash, injuries, sacked }];
     }));
     return { ...all, setting: groups(r => r.liveRivals ? 'live' : 'quick'), league: groups(r => r.seasons[0]!.league),
-      coach: groups(r => r.persona) };
+      coach: groups(r => r.persona), ...(arm[0]?.opener && { opener: groups(r => r.opener!) }) };
   }
   return {
     seeds: off.map(r => r.seed), rules, off: group(off), release: group(release), keep: group(keep),
@@ -277,7 +282,8 @@ export function compareRivalSettings(live: RepRun[], quick: RepRun[]) {
     rows.find(r => r.seed === seed && r.policy === policy);
   for (const r of live) {
     const q = get(quick, r.seed, r.policy);
-    if (!r.liveRivals || !q || q.liveRivals || q.asLive !== r.fingerprint || q.persona !== r.persona || q.division !== r.division) {
+    if (!r.liveRivals || !q || q.liveRivals || q.asLive !== r.fingerprint || q.opener !== r.opener
+      || q.persona !== r.persona || q.division !== r.division) {
       throw Error('Unmatched settings for ' + r.seed);
     }
   }

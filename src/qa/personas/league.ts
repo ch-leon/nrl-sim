@@ -391,7 +391,7 @@ export async function runLeaguePersona(options: SoakOptions, trial?: ReturnType<
         bookCamp(restAbove(config)); // Off arm fatigue is always zero.
         if (bonusPolicy) await bonusPolicy.beforeInterval();
         fatigueObserver?.capture('final',getState());
-        if (trial && season <= trial.warmup) controlledSportingInterval(true);
+        if (trial?.controlled && season <= trial.warmup) controlledSportingInterval(true);
         else advanceWeekAsTapped({playerAiCoach: next?.slot === before.week && manager.wantsLiveCalls()});
         trial?.after(before);
         check('after advancing');

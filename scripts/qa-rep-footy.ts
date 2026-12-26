@@ -9,6 +9,7 @@ import { runLeaguePersona } from '../src/qa/personas/league';
 
 const args = process.argv.slice(2);
 const option = (name: string, fallback: string) => args.includes(name) ? args[args.indexOf(name) + 1]! : fallback;
+const earned = args.includes('--earned');
 const count = Number(option('--count', '48'));
 const first = Number(option('--first', '0'));
 const step = Number(option('--step', '1'));
@@ -20,7 +21,7 @@ if (args.includes('--report')) {
     for (let i = first; i < count; i += step) {
       for (const policy of keys) {
         const sample: RepRun = JSON.parse(readFileSync(join(dir, i + '-' + policy + '.json'), 'utf8'));
-        if (sample.seed !== 43101 + i || sample.policy !== policy) throw Error('Check trial file ' + i + '-' + policy);
+        if (sample.seed !== 43101 + i || sample.policy !== policy || !!sample.opener !== earned) throw Error('Check trial file ' + i + '-' + policy);
         samples.push(sample);
       }
     }
@@ -66,9 +67,9 @@ mkdirSync(out, {recursive:true});
 async function play(i: number, policy: RepPolicy): Promise<RepRun> {
   const seed = 43101 + i;
   const liveRivals = liveForSeed(i);
-  const division = [0, 1, 2][Math.floor(i / 2) % 3] as 0 | 1 | 2;
+  const division = Math.floor(i / 2) % 3 as 0 | 1 | 2;
   const persona = Math.floor(i / 6) % 2 ? 'min-maxer' : 'casual-weekly';
-  const trial = repTrial(policy, division);
+  const trial = repTrial(policy, earned ? 'earned' : division);
   const result = await runLeaguePersona({seed, persona, mode: 'persona', liveRivals, seasons: trial.warmup + 3, careerMode: 'league'}, trial);
   if (result.problems.length) throw Error([seed, policy, ...result.problems].join(' '));
   if (trial.fingerprint === undefined || trial.asLive === undefined) throw Error('Did not finish setup');
@@ -84,7 +85,9 @@ async function play(i: number, policy: RepPolicy): Promise<RepRun> {
       forfeits: regular.filter(f => f.decider === 'forfeit').length,
     };
   });
-  return {seed, policy, persona, liveRivals, division, fingerprint: trial.fingerprint, asLive: trial.asLive,
+  const opener = result.seasons[0]!;
+  return {seed, policy, persona, liveRivals, division: trial.division, fingerprint: trial.fingerprint, asLive: trial.asLive,
+    ...(earned && { opener: opener.premiership ? 'title' : opener.ladderPosition === 1 ? 'ladder' : 'neither' }),
     rules: REP_RULES, seasons, weeks: trial.weeks, saves: result.saves.length, ...trial.totals };
 }
 for (let i = first; i < count; i += step) {
@@ -96,7 +99,7 @@ for (let i = first; i < count; i += step) {
     const resume = existsSync(file);
     const sample: RepRun = resume ? JSON.parse(readFileSync(file, 'utf8')) : await play(i, policy);
     if (JSON.stringify(sample.rules) !== JSON.stringify(REP_RULES) || sample.policy !== policy || sample.seed !== 43101 + i
-      || sample.liveRivals !== liveForSeed(i))
+      || sample.liveRivals !== liveForSeed(i) || !!sample.opener !== earned)
       throw Error('Changed experiment. Use a fresh --out directory.');
     if (fingerprint !== undefined && fingerprint !== sample.fingerprint) throw Error('Unmatched starting career ' + i);
     fingerprint = sample.fingerprint;

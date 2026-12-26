@@ -88,8 +88,11 @@ function observation(before: GameState, after: GameState, clubs: ReturnType<type
 }
 export type RepObservation = ReturnType<typeof observation>;
 
-export function repTrial(policy: RepPolicy, division: 0 | 1 | 2) {
-  // One common closed year for Local and Championship. Two to earn Premier access.
+export function repTrial(policy: RepPolicy, target: 0 | 1 | 2 | 'earned') {
+  // The balanced sample wins one or two setup titles. The independent
+  // sample plays Local normally and stays at its earned rank for three years.
+  const controlled = target !== 'earned';
+  let division: 0 | 1 | 2 = controlled ? target : 0;
   const warmup = Math.max(1, division);
   const weeks: RepObservation[] = [];
   let leagueForfeits = 0, leagueFixtures = 0;
@@ -97,7 +100,8 @@ export function repTrial(policy: RepPolicy, division: 0 | 1 | 2) {
   let fingerprint: number | undefined, asLive: number | undefined;
   let inputs: ReturnType<typeof supply> | undefined;
   return {
-    warmup, weeks,
+    controlled, warmup, weeks,
+    get division() { return division; },
     get totals() { return { leagueForfeits, leagueFixtures }; },
     get fingerprint() { return fingerprint; },
     get asLive() { return asLive; },
@@ -105,6 +109,11 @@ export function repTrial(policy: RepPolicy, division: 0 | 1 | 2) {
     finish() { setExperiment('rep-footy', previous); },
     nextLeague(closed: GameState) {
       if (closed.season === warmup) {
+        if (!controlled) {
+          const opener = closed.history.find(row => row.season === 1);
+          if (!opener) throw Error('Missing first League season');
+          division = opener.premiership ? 1 : 0;
+        }
         fingerprint = hashString(canonicalLeagueJson(closed));
         // Compare the same seed under both settings without masking any other setup difference.
         asLive = hashString(canonicalLeagueJson({ ...closed, settings: { ...closed.settings, liveRivals: true } }));
