@@ -72,6 +72,8 @@ describe('paired Hotplate careers', () => {
       { maxAway: 6, short: 0, unfilled: 0, cancelled: 0 },
     ]);
     expect(report.release.byRank[0]).toMatchObject({ four: 36, capOnly: 18, both: 18, floorOnly: 0 });
+    expect(report.release.deepByRank.map(g => g.n)).toEqual([18, 36, 0]);
+    expect(report.release.deepByRank[0]).toMatchObject({ meanAway: 4, capOnly: 18 });
     expect(report.release.byRank[1]).toMatchObject({ capOnly: 0, floorOnly: 36 });
     expect(report.releaseVsOff.topTwo).toMatchObject({ n: 18, firstAway: 0, secondAway: 72 });
     expect(report.keepVsRelease.deep).toMatchObject({ n: 18, firstAway: 72, secondAway: 54 });

@@ -99,6 +99,8 @@ function totals(runs: RepRun[]) {
   const ours = clubs.filter(c => c.own);
   const rules = runs[0]!.rules;
   const byClub = (filter: (c: Club) => boolean) => limits(clubs.filter(filter), rules);
+  const byRank = (fit: number) => [byClub(c => c.fit >= fit && c.rank <= 2),
+    byClub(c => c.fit >= fit && c.rank > 2 && c.rank <= 6), byClub(c => c.fit >= fit && c.rank > 6)];
   return {
     careers: runs.length, complete: full.length, seasons: seasons.length, saves: sum(runs, r => r.saves),
     early: runs.filter(r => !complete(r)).map(r => ({ seed: r.seed, seasons: r.seasons.length })),
@@ -131,7 +133,9 @@ function totals(runs: RepRun[]) {
       return { maxAway, short: supply.filter(n => n < 26).length, unfilled: sum(supply, n => Math.max(0, 26 - n)),
         cancelled: supply.filter(n => n < 18).length };
     }),
-    byRank: [byClub(c => c.rank <= 2), byClub(c => c.rank > 2 && c.rank <= 6), byClub(c => c.rank > 6)],
+    // Keep the depth cutoff fixed under both rules. With 18 fit, neither
+    // version needs to protect a starter by reducing the club allowance.
+    byRank: byRank(0), deepByRank: byRank(rules.minimumLeft + 5),
     byFit: [byClub(c => c.fit <= 13), byClub(c => c.fit >= 14 && c.fit <= 16), byClub(c => c.fit >= 17)],
     refusals: rules.refusalCosts.map(cost => {
       const rows = games.filter(w => w.refused === cost);
