@@ -23,6 +23,12 @@ export const REP_TEAMS: Record<RepSide, { name: string; mark: string; colors: [s
     chant: 'Beach brought the towels. Reckon Bush are throwing one in.' },
 };
 
+/** Two regulars on the sideline. Their record comes from the saved match sheets. */
+export const REP_COACHES = {
+  bush: { name: 'Wal “Spud” Parry', welcome: 'You bring the towels. I’ll get the fire going.' },
+  beach: { name: 'Ray “Buckets” Costa', welcome: 'First one to the beach gets the good end of the hotplate.' },
+} as const;
+
 export const repLabel = (side: RepSide) => `${REP_TEAMS[side].mark} ${REP_TEAMS[side].name}`;
 export const REP_FIXTURE = `${REP_TEAMS.bush.name} v ${REP_TEAMS.beach.name}`;
 

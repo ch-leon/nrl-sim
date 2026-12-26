@@ -1,6 +1,6 @@
 # Rep footy: Bush v Beach for the Hotplate
 
-**26 December 2026. The call-up is playable behind the off-by-default switch.** Leon agreed on the
+**26 December 2026. All three parts are playable behind the off-by-default switch.** Leon agreed on the
 call-up rules and honours in the review of [#1923](https://github.com/ch-leon/nrl-sim/pull/1923).
 Aim for the first update after launch, subject to [balance and branding checks](#open-choices).
 
@@ -38,7 +38,7 @@ After a full series, ask coaches which selection they remember and whether cover
 | --- | --- | --- |
 | 1. The call-up | Two sides, three matches, the selectors' call, absences at every club, results and history | Phone trial · [season proof](https://github.com/ch-leon/nrl-sim/issues/1935) next |
 | 2. The big job | Watch rep matches, earn the rep coaching job, pick the side, coach it live | [Live phone trial](https://github.com/ch-leon/nrl-sim/issues/1938) |
-| 3. The grudge | A rival rep coach who remembers you, plus records for most games and tries | Later |
+| 3. The grudge | A rival rep coach who remembers you, plus records for most games and tries | [Private trial](https://github.com/ch-leon/nrl-sim/issues/1940) |
 
 The small-phone trial of part 1 was completed on 26 December in [#1936](https://github.com/ch-leon/nrl-sim/pull/1936).
 Career comparisons continue in [#1935](https://github.com/ch-leon/nrl-sim/issues/1935).
@@ -349,7 +349,25 @@ coached Beach game with a defensive call. The club summary matched each score. T
 both sides, incompatible rules, invalid imports, full storage, a change of save slot, the
 second park and full-time agreement between watching, local Skip and worker Skip.
 
-**The grudge.** The other side's coach gets a face and a memory, and the series keeps its own records.
+### The grudge · private trial, 26 December 2026
+
+Once you pick a side, meet the [opposing coach](https://github.com/ch-leon/nrl-sim/issues/1940)
+in the call and on the series page. Bush have Wal “Spud” Parry. Beach have Ray “Buckets”
+Costa. Their expression and line come from the last settled score. They can remember a
+one-point loss, a double, a player kept home or the game that sets up a decider. After a
+break from coaching, see your last game against them. The coaching record counts only
+games where you held the job, including a game you let Play Week run.
+
+Season → History → Records lists most games and most tries across the career. Choose
+Both, Bush or Beach and tap a row for the names of all joint leaders. Opening a season's
+engraving shows the records as they stood then. A player keeps his appearances across
+clubs, divisions, name changes and retirement. Use his name at his most recent appearance
+by that season. The match sheets supply both the records and the coach's memory.
+A cancellation, unused reserve or score awaiting club settlement adds no appearance.
+
+The record and memory tests cover a job regained after a gap, a tied series, retirements,
+club moves and repeat views after reload. The phone walk checks both portraits, the
+remembered result, the coaching record and the filters on the record book.
 
 ## Open choices
 

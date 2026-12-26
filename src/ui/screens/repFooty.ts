@@ -1,4 +1,5 @@
 import './repFooty.css';
+import { rivalCoachCard, repRecordBook } from './repRecords';
 import { repBoard, trophy } from './repReport';
 import { sameRepRules, startRepLive } from '../../systems/repLive';
 import { repJobLine, selectReps } from './repSelection';
@@ -182,6 +183,7 @@ function seriesDialog(state: GameState, series: RepSeries) {
     }
     if (opponent) body.append(el('p', { class: 'rep-opponent', attrs: { 'data-rep-opposition': '' },
       text: `${opponent.name} lose ${opposition.length}${opposition.length ? ' · ' + opposition.map(p => p.name).join(', ') : ''}` }));
+    body.append(...rivalCoachCard(state, series, support));
     const notice = el('div', { class: 'rep-total', attrs: { role: 'status', 'data-rep-payment': '' } },
       el('strong', { text: cancelled ? 'Match off · no cost' : !sent ? 'Your whole squad stays home' : `${sent} away · +${fmtMoney(payment)}` }),
       el('p', { text: !support ? 'Pick your side above.' : cancelled ? 'Both sides need nine.' :
@@ -218,7 +220,9 @@ function seriesDialog(state: GameState, series: RepSeries) {
     const closed = hotplateHistory(state).find(row => row.season === series.season);
     const date = closed ? engraving(closed) : game ? `Game ${series.games.length} this week` : repDate(series);
     body.append(repBoard(repTally(series, true), repSeriesLine(series)), el('p', { class: 'rep-caption', text: `${date} · ${supporterLine(support)}` }),
-      el('p', { class: 'rep-job', text: repJobLine(state, series) }), el('h3', { text: 'Your blokes' }), ...REP_RULES.weeks.map(w => gameDetails(state, w, series.games.find(g => g.week === w))));
+      el('p', { class: 'rep-job', text: repJobLine(state, series) }), ...rivalCoachCard(state, series, support),
+      el('h3', { text: 'Your blokes' }), ...REP_RULES.weeks.map(w => gameDetails(state, w, series.games.find(g => g.week === w))),
+      ...repRecordBook(state, series.season));
     footer.append(el('p', { text: support ? `You back ${repLabel(support)}` : 'Three games. One barbecue plate.' }),
       el('strong', { text: repSeriesLine(series) }));
     if (game?.status === 'confirmed' && !game.pending) {
