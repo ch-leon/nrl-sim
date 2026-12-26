@@ -156,12 +156,19 @@ export function repDeparture(state: GameState, named: RepPick[], keep?: string, 
         replacements.set(other, prior);
       }
     }
-    return false;
+    // The same side can leave a different place empty. For example, let
+    // Beach use a reserve at another club to free the shared club's last
+    // spot for Bush. Each gap keeps its own other-club restriction.
+    return gaps.some(other => other.side === gap.side && !replacements.has(other) && fill(other, seen));
   }
-  while (gaps.length) {
+  const full = new Set<RepSide>();
+  for (;;) {
     const current = [...picks, ...replacements.values()];
-    gaps.sort((a, b) => count(current, a.side) - count(current, b.side) || ranked(a, b));
-    fill(gaps.shift()!, new Set());
+    const next = gaps.filter(p => !full.has(p.side) && !replacements.has(p))
+      .sort((a, b) => count(current, a.side) - count(current, b.side) || ranked(a, b))[0];
+    if (!next) break;
+    // An unsuccessful search has tried every open gap on this side.
+    if (!fill(next, new Set())) full.add(next.side);
   }
   picks.push(...replacements.values());
   return REP_SIDES.every(side => count(picks, side) >= ON_FIELD) ? picks : null;

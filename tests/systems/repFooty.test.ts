@@ -6,6 +6,7 @@ import { playRepMatch, repDeparture, repMatchJob, repSide, selectRepTeams, type 
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { repDuty, withRepDuty } from '../../src/systems/repDuty';
 import { awayPlayerIds } from '../../src/systems/playerAvailability';
+import { possibleTravellers } from '../helpers/repAllocation';
 import { leagueSlotState } from '../helpers/leagueSlot';
 
 async function week() {
@@ -238,6 +239,71 @@ it('keeps a scarce starter over a higher-rated reserve when a teammate injury re
   expect(final.filter(p => p.clubId === shared.id).map(p => p.playerId)).toEqual([shared.squad[0]!.id]);
   expect(repMatchJob(s, final).home.roster).toHaveLength(9);
 });
+
+it.each(REP_SIDES)('can leave a different bench gap to protect the ninth %s starter', async scarce => {
+  const other = scarce === 'bush' ? 'beach' : 'bush';
+  const s = await week();
+  // The only nine on the scarce side have to travel. At the call their
+  // opponents get 13, including two from club 1 and four from club 7.
+  field(s, [13, 17, 17, 17, 15, 13, 17, 17], (c, i) =>
+    c === 2 || c === 4 || (c === 1 && i < 2) || (c === 6 && i === 0) ? scarce : other);
+  const all = clubs(s);
+  const shared = all[1]!;
+  const backup = all[7]!;
+  for (const p of shared.squad) rate(p, repSide(p.id) === scarce ? 65 : 90);
+  const call = selectRepTeams(s)!;
+  expect(call).toHaveLength(22);
+  // Three non-travellers get injured. The shared club can now send three,
+  // the backup club two. Of the seven fixed picks per side, none can move.
+  for (const [club, lost] of [[shared, 1], [backup, 2]] as const) {
+    const home = club.squad.filter(p => !call.some(q => q.playerId === p.id));
+    for (const player of home.slice(0, lost)) player.injuredWeeks = 2;
+  }
+  const final = repDeparture(s, call)!;
+  expect(final).toHaveLength(19);
+  legal(s, final);
+  expect(final.filter(p => p.side === scarce)).toHaveLength(9);
+  expect(final.filter(p => p.clubId === shared.id && p.side === other)).toHaveLength(1);
+  expect(final.filter(p => p.clubId === backup.id)).toHaveLength(2);
+  expect(repDeparture(s, call)).toEqual(final);
+});
+
+it('matches an independent allocation across uneven clubs, injuries and refusals', async () => {
+  const s = await week();
+  const cases = Number(process.env.NRL_REP_COVER_CASES ?? 24);
+  let seed = 40045572;
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const index = (size: number) => Math.floor(random() * size);
+  let played = 0, called = 0;
+  for (let i = 0; i < cases; i++) {
+    const sizes = Array.from({ length: 8 }, () => 13 + index(8));
+    // Include clubs with just one player on the other side.
+    const beach = sizes.map(n => [0, 1, 1 / n, 1 - 1 / n, random()][index(5)]!);
+    field(s, sizes, c => random() < beach[c]! ? 'beach' : 'bush');
+    const all = clubs(s);
+    for (const club of all) for (const p of club.squad) rate(p, 40 + index(31));
+    const call = selectRepTeams(s);
+    expect(call?.length ?? 0, 'draw ' + i).toBe(possibleTravellers(s));
+    if (!call) continue;
+    called++;
+    for (const club of all) {
+      if (random() < 0.45) continue;
+      const injuries = 1 + index(4);
+      for (let k = 0; k < injuries; k++) club.squad[index(club.squad.length)]!.injuredWeeks = 4;
+    }
+    const keep = random() < 0.6 ? call.find(p => p.clubId === s.clubId)?.playerId : undefined;
+    const final = repDeparture(s, call, keep);
+    expect(final?.length ?? 0, 'departure ' + i).toBe(possibleTravellers(s, call, keep));
+    if (final) {
+      played++;
+      legal(s, final);
+      expect(final.some(p => p.playerId === keep)).toBe(false);
+    }
+  }
+  expect(called).toBeGreaterThan(0);
+  expect(played).toBeGreaterThan(0);
+  if (process.env.NRL_REP_COVER_CASES) console.log({ cases, called, played });
+}, process.env.NRL_REP_COVER_CASES ? 900000 : 20000);
 
 it('reserves the final travellers only, without disqualifying them from the rep match', async () => {
   const s = await week();
