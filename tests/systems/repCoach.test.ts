@@ -9,10 +9,11 @@ import { generateLeagueCareerUIFixtures } from '../../src/qa/leagueCareer';
 import { coachedTeams, repJob } from '../../src/systems/repCoach';
 import { confirmRepCall } from '../../src/systems/repCommit';
 import { currentRepGame, currentRepSeries } from '../../src/systems/repDuty';
-import { repPool } from '../../src/systems/repFooty';
+import { repFitSquad, repPool } from '../../src/systems/repFooty';
 import { validRepFooty } from '../../src/systems/repValidation';
 import { answerRepCall, departForReps, openRepSeries } from '../../src/systems/repSeries';
 import { clone, fixtureHooks, installCupTestHooks } from '../helpers/openCupCareer';
+import { releasePlayer, signPlayer } from '../../src/systems/freeagency';
 import { renewEarly } from '../../src/systems/contracts';
 import { nextYear, repStart, repWeek } from '../helpers/repCareer';
 
@@ -135,12 +136,43 @@ describe('the big job', () => {
     game.withdrawn.push(omitted);
     expect(validRepFooty(booked)).toBe(false);
     expect(migrateState({ ...booked }).ok).toBe(false);
-    booked.squad.find(p => p.id === omitted)!.injuredWeeks = 5;
-    expect(validRepFooty(booked)).toBe(true);
-    booked.squad.find(p => p.id === omitted)!.injuredWeeks = 0;
-    for (const p of booked.squad.filter(p => p.id !== omitted && p.id !== keep).slice(0, booked.squad.length - 13))
-      p.injuredWeeks = 5;
-    expect(validRepFooty(booked)).toBe(true);
+    game.cover = [{ held: [omitted], fit: repFitSquad(state).map(p => p.id), released: [] }];
+    expect(validRepFooty(booked)).toBe(false);
+    game.cover[0]!.fit = game.cover[0]!.fit.filter(id => id !== omitted);
+    expect(validRepFooty(booked)).toBe(false);
+
+    const hurt = clone(state);
+    hurt.squad.find(p => p.id === omitted)!.injuredWeeks = 5;
+    const withdrawal = answerRepCall(hurt, { ...reply, season: state.season, keep });
+    if (!withdrawal.ok) throw Error(withdrawal.message);
+    expect(validRepFooty(withdrawal.state)).toBe(true);
+
+    // Release a fit reserve before answering. Sign him back afterwards.
+    const reserve = repFitSquad(state).find(p => !named.some(q => q.playerId === p.id) && !state.capAccount.protectedIds.includes(p.id))!;
+    expect(releasePlayer(state, reserve.id).ok).toBe(true);
+    expect(confirmRepCall(getState(), { ...reply, season: state.season }).ok).toBe(true);
+    const confirmed = currentRepGame(getState()) as RepBooking;
+    const home = confirmed.cover![0]!.held[0]!;
+    expect(confirmed.withdrawn).toContain(home);
+    expect(signPlayer(getState(), reserve.id).ok).toBe(true);
+    const read = migrateState(clone({ ...getState() }));
+    if (!read.ok) throw Error(read.message);
+    const later = clone(read.state);
+    const second = confirmed.travellers.find(p => p.clubId === state.clubId)!.playerId;
+    later.squad.find(p => p.id === second)!.injuredWeeks = 5;
+    const trip = departForReps(later);
+    expect((currentRepGame(trip.state) as RepBooking).cover).toHaveLength(2);
+    expect(validRepFooty(trip.state)).toBe(true);
+    expect(trip.result?.players.some(p => p.playerId === home || p.playerId === second)).toBe(false);
+
+    loadState(read.state);
+    fixtureHooks();
+    advanceWeeks(1);
+    expect(getState().week).toBe(10);
+    const receipt = currentRepSeries(getState())!.games[0] as RepReceipt;
+    expect(receipt.players.some(p => p.playerId === home)).toBe(false);
+    expect(receipt.refusal).toBeUndefined();
+    expect(migrateState(clone({ ...getState() })).ok).toBe(true);
   }, 30000);
 
   it('will not silently drop a called player, use the wrong side or exceed a club allowance', () => {

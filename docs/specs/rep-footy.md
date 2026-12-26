@@ -314,7 +314,9 @@ up to the available thirteen. Positions and bench places use the regular auto-pi
 team can cover its lowest-rated pick at an overfull rival club if a legal replacement exists.
 A swap cannot shrink the opposition or quietly remove another of your club players.
 Leaving out a player the selectors named from your club uses Keep home and its usual cost.
-Changing the refusal resets edits. The phone check earned the job with a title, swapped a
+Changing the refusal resets edits. A coached withdrawal saves the fit players and the
+places used when the answer or departure was checked. Signing another player later
+cannot undo a withdrawal or turn it into a second refusal. The phone check earned the job with a title, swapped a
 Beach player, reloaded the week and checked the new team.
 
 **The grudge.** The other side's coach gets a face and a memory, and the series keeps its own records.

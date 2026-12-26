@@ -37,17 +37,20 @@ function ranked(a: RepPick, b: RepPick): number {
   return b.rating - a.rating || (a.playerId < b.playerId ? -1 : a.playerId > b.playerId ? 1 : 0);
 }
 
+export function repFitSquad(state: GameState): Player[] {
+  const reserved = new Set(nonRepReservations(state).filter(r => reservationCovers(r, state.week)).map(r => r.playerId));
+  const absent = lineupAbsences(state, reserved);
+  return state.squad.filter(p => fitByKickoff(p, state, absent));
+}
+
 /** Project the coach's recovery before kick-off. Rivals only heal after Saturday. */
 export function repPool(state: GameState): Field {
   const players = new Map<string, Player>();
   const candidates: RepPick[] = [];
   const limits = new Map<string, number>();
-  const reserved = new Set(nonRepReservations(state).filter(r => reservationCovers(r, state.week)).map(r => r.playerId));
-  const absent = lineupAbsences(state, reserved);
   for (const clubId of ownLeague(state)?.entrantIds ?? []) {
-    const ours = clubId === state.clubId;
-    const squad = ours ? state.squad : state.league.clubs.find(c => c.id === clubId)?.squad ?? [];
-    const fit = squad.filter(p => ours ? fitByKickoff(p, state, absent) : isFieldable(p));
+    const fit = clubId === state.clubId ? repFitSquad(state)
+      : state.league.clubs.find(c => c.id === clubId)?.squad?.filter(isFieldable) ?? [];
     const limit = Math.min(REP_RULES.maxAway, fit.length - REP_RULES.minimumLeft);
     if (limit <= 0) continue;
     limits.set(clubId, limit);
