@@ -68,14 +68,15 @@ is shared if nobody does.
 
 ### Bush or Beach
 
-Every player is Bush or Beach for life. Work it out from a stable identity (`catalogueId`,
-otherwise `id`) with a fixed, versioned hash. Never use the club, name or a dice roll, so transfers,
-renames and reloads can't change it. Show the side on the player page.
+Every player is Bush or Beach for life. Work it out from his `id` with a fixed, versioned hash. Never use
+the club, name or a dice roll, so transfers, renames and reloads can't change it. Show the side on the
+player page.
 
-A twin plays for the same side as his brother. He has no `catalogueId`, and his ID is `twin:` plus his
-brother's ID, so work his key out from that ID alone: drop `twin:`, then drop an `opening:<seed>:` prefix
-if there is one. What's left is his brother's key. This needs no lookup and nothing extra saved, so it
-still works after the brother leaves.
+Every player's key comes from the same rule: take his `id`, drop `twin:` if it starts with that, then drop
+an `opening:<seed>:` prefix if there is one. A twin's ID is `twin:` plus his brother's ID, so the brothers
+always share a key and a side, even after one leaves. Nothing extra is saved. Don't use `catalogueId`: a twin
+doesn't have one, and a player who joins later has a different `id` (`career-person:20`, say). That `id` is
+given when he's admitted to the career, so don't show a side on a recruit preview before then.
 
 On the first call-up the coach says whether he's Bush or Beach. In part 1 this only sets who he
 cheers for. Part 2 uses it for the job.
@@ -224,7 +225,8 @@ One PR each, in order. The experiment stays off in all of them.
 
 ## Checks before it is switched on
 
-- Side hash: fixed examples, transfer, rename, retirement, generated players, and twins whose brother has left.
+- Side hash: fixed examples, transfer, rename, retirement, generated players, a twin whose brother has left,
+  and a twin whose brother joined after the career started.
 - Selection: ties, short positions, injured and banned players, a rival with one week left, exactly 13 fit, a club over the limit
   on both sides, a called-off match.
 - The answer: let go, keep home, unanswered with one week and several, sale and release refusals.
