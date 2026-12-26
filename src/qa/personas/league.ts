@@ -29,6 +29,8 @@ import { advanceWeekAsTapped, buildFirstFree, checkState, firstFreeSpot, registe
 import { createLeagueBonusPolicy, type BonusEventCohort, type BonusEventObservation } from './bonusEvents';
 import { createFatigueObserver } from './fatigueObserver';
 import { createCardPolicy, emptyCardPolicyStats, openingLineup, restAbove, type CardPolicyStats } from './cardWeek';
+import { controlledSportingInterval } from '../leagueCareer';
+import { answerSelectors, type repTrial } from './repFooty';
 import { personaById } from './index';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { supporterCount } from '../../systems/supporters';
@@ -136,7 +138,7 @@ function bookCamp(limit: number): void {
   }
 }
 
-export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePersonaResult> {
+export async function runLeaguePersona(options: SoakOptions, trial?: ReturnType<typeof repTrial>): Promise<LeaguePersonaResult> {
   const config = typeof options.persona === 'string' ? personaById(options.persona) : options.persona;
   if (options.mode !== 'persona' || !config || options.fromSave !== undefined || options.fromVersion !== undefined) {
     throw new Error('A League persona case must use a fresh, normal League career');
@@ -297,11 +299,12 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
     };
   }
   try {
+    trial?.start();
     const started = await startLeagueCareer({clubName: `Soak ${options.seed}`, seed: options.seed, pack: result.pack,
       difficulty: result.difficulty, cardWeek: result.cardWeek}, {slot: 1, expectedOriginal: null});
     if (!started.ok) throw new Error(started.message);
     registerAllSystems();
-    if (options.liveRivals) setState({settings:{...getState().settings,liveRivals:true}});
+    if (options.liveRivals && !trial) setState({settings:{...getState().settings,liveRivals:true}});
     setSpendMode('manual');
     // A fixed club setup (#1000): placed free, as the progression report places its buildings.
     for (const { defId, level } of options.buildings ?? []) {
@@ -361,6 +364,8 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         const afterOffers = getState();
         if (cardPolicy && afterOffers.unlocks?.facilities !== before.unlocks?.facilities) observeBlueprints(afterOffers);
         fatigueObserver?.capture('afterOffers',afterOffers);
+        if (trial) trial.before(afterOffers);
+        else answerSelectors(getState());
         manager.weekly();
         const week = manager.takeLog();
         if (week.outreach) outreachDays++;
@@ -383,7 +388,9 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         bookCamp(restAbove(config)); // Off arm fatigue is always zero.
         if (bonusPolicy) await bonusPolicy.beforeInterval();
         fatigueObserver?.capture('final',getState());
-        advanceWeekAsTapped({playerAiCoach: next?.slot === before.week && manager.wantsLiveCalls()});
+        if (trial && season <= trial.warmup) controlledSportingInterval(true);
+        else advanceWeekAsTapped({playerAiCoach: next?.slot === before.week && manager.wantsLiveCalls()});
+        trial?.after(before);
         check('after advancing');
         const after = getState();
         if (after.competitions!.calendar!.elapsedIntervals !== before.competitions!.calendar!.elapsedIntervals + 1) {
@@ -406,11 +413,13 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       roundTrip(`season-${season}-${status}`);
       if (status !== 'complete' || season === options.seasons || (options.weeks !== undefined && result.intervals >= options.weeks)) break;
       manager.keepRefusedStar();
-      chooseLeague(options.climb ? highestOpenLeague() : startingDivision);
+      if (trial && season === trial.warmup && options.liveRivals) setState({settings:{...getState().settings,liveRivals:true}});
+      chooseLeague(trial ? trial.nextLeague(getState()) : options.climb ? highestOpenLeague() : startingDivision);
       roundTrip(`season-${season + 1}-entry`);
     }
   } catch (error) { result.problems.push(`${stage}: ${error instanceof Error ? error.message : String(error)}`); }
   finally {
+    trial?.finish();
     setSpendMode(priorSpendMode);
     flushSaveMeta(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); bus.clear();
     __setStorage(null); __unlockSaves(); setCareerNamespace(priorNamespace); setActiveSlot(priorSlot);
