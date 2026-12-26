@@ -36,7 +36,7 @@ async function watch(browser, milestone) {
       player.name = moment === 'hundred' ? 'Mick Barrow' : moment === 'hat' ? 'John Sampson' : 'Finn Marlow';
       if (moment === 'nickname') {
         player.name = 'Leon Baker';
-        player.commentaryName = 'barrow';
+        player.commentaryName = 'turbo';
       }
       delete player.seasonStats;
       player.career = { games: moment === 'hundred' ? 99 : 6, tries: moment === 'hundred' ? 5 : 0, tackles: 0, lineBreaks: 0 };
@@ -87,7 +87,7 @@ async function watch(browser, milestone) {
     const { calls, score } = await page.evaluate(() => ({
       calls: window.pilotCalls, score: window.__nrlGame.scene.getScene('Match').playback.runner.cur.score,
     }));
-    const expected = { first: ['marlow', 'first', .13], nickname: ['barrow', 'first', .13], hundred: ['barrow', 'hundred', .19], hat: ['sampson', 'hat', .22] };
+    const expected = { first: ['marlow', 'first', .13], nickname: ['turbo', 'first', .13], hundred: ['barrow', 'hundred', .19], hat: ['sampson', 'hat', .22] };
     deepStrictEqual(errors, []);
     equal(requests.length, milestone === 'off' ? 0 : 24);
     deepStrictEqual(calls, milestone === 'off' ? [] : [expected[milestone]]);

@@ -2,7 +2,7 @@ import type { AudioEngine } from './audio';
 import type { CallerCue, CallerName } from './callerC';
 import type { CallerTitle } from './callerCTitle';
 import { awardClips, type CallerRoutine } from './callerCGeneral';
-import { hasCallerClip } from './callerCAssets';
+import { callerClipLimit, hasCallerClip } from './callerCAssets';
 
 const routines: readonly CallerRoutine[] = ['last', 'short', 'two', 'twenty', 'bomb', 'intercept', 'held', ...awardClips, 'scrum-joke'];
 const shared = ['try', 'first', 'hundred', 'hat', 'break', 'payoff', 'front', 'one'] as const;
@@ -79,7 +79,7 @@ export class CallerCCache {
 
   private async load(key: Clip): Promise<void> {
     const signal = this.controller.signal;
-    const reserve = this.audio.commentarySampleRate * 4 * 4;
+    const reserve = Math.ceil(this.audio.commentarySampleRate * callerClipLimit(key)) * 4;
     if (signal.aborted || reserve <= 0 || this.pool.used + reserve > sampleLimit) return;
     this.pool.used += reserve;
     try {

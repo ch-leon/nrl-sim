@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Pick a name Caller C can say (private trial).** Player → Rename now offers 33 recorded choices. Try Turbo, Bluey or Wombat, hear a sample and save it alongside any written name. Only eligible players on the two team sheets need their name loaded.
+
 - **Rep footy (headless tests only).** The selectors can pick Bush and Beach from one division,
   recheck replacements and run a seeded match for the Hotplate. No career is opted in yet.
   [Selection and match](https://github.com/ch-leon/nrl-sim/issues/1926)

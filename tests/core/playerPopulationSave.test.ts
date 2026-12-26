@@ -20,13 +20,13 @@ describe('spoken names in career saves', () => {
     expect(old.ok && !('commentaryName' in old.state.squad[0]!)).toBe(true);
   });
 
-  it('preserves a selection across transfer, export, import and reload', async () => {
+  it.each(['big-red', 'turbo'] as const)('preserves %s across transfer, export, import and reload', async (choice) => {
     const bytes = new Map<string, string>();
     __setStorage({ getItem: k => bytes.get(k) ?? null, setItem: (k,v) => { bytes.set(k,v); }, removeItem: k => { bytes.delete(k); } });
     __unlockSaves();
     const s = await leagueSlotState();
     const p = s.squad[0]!;
-    p.commentaryName = 'big-red';
+    p.commentaryName = choice;
     s.freeAgents[0]!.commentaryName = 'none';
     const buyer = s.league.clubs.find(c => c.squad)!;
     buyer.cash = 1_000_000;
@@ -38,7 +38,7 @@ describe('spoken names in career saves', () => {
     if (loaded.status !== 'ok') return;
     expect(loaded.state.freeAgents[0]!.commentaryName).toBe('none');
     expect(loaded.state.league.clubs.find(c => c.id === buyer.id)!.squad!.find(m => m.id === p.id))
-      .toMatchObject({ commentaryName: 'big-red', name: p.name, stats: p.stats });
+      .toMatchObject({ commentaryName: choice, name: p.name, stats: p.stats });
   });
 
   it.each(['auto', 'file.m4a', null, 5])('rejects unknown or malformed speech choices (%s)', value => {

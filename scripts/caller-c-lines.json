@@ -184,6 +184,216 @@
       "seconds": 1.546,
       "bytes": 13653,
       "sha256": "7078d19bb4ba31888a32fec6e76830ce8c96790a644ba18770a98478740a4de8"
+    },
+    {
+      "key": "bear",
+      "text": "Bear!",
+      "seconds": 0.837,
+      "bytes": 5385,
+      "sha256": "d468e5372480b1627db7ffde218852538dcca34ff8801d0a874b25378b28488c"
+    },
+    {
+      "key": "bluey",
+      "text": "Bluey!",
+      "seconds": 0.86,
+      "bytes": 5543,
+      "sha256": "4cfd980a1c3d8dbcf1c062293abdc9637f1387905b43a1b21e1fbc3f7af09720"
+    },
+    {
+      "key": "boots",
+      "text": "Boots!",
+      "seconds": 0.935,
+      "bytes": 5985,
+      "sha256": "718fcebe178a389b37b110b4770939e78b4ad28c1a1d16e0da9e38aa372e52ce"
+    },
+    {
+      "key": "buzz",
+      "text": "Buzz!",
+      "seconds": 0.802,
+      "bytes": 5247,
+      "sha256": "2a33bb2352da99ea6aa6b9f927a78a75c2a94b77f517271d441af8e11d58394c"
+    },
+    {
+      "key": "chief",
+      "text": "Chief!",
+      "seconds": 0.725,
+      "bytes": 5015,
+      "sha256": "4f2397d929fd550fb3ec4ed8f57a66c282e6d497c5490fd532237f22f79093f3"
+    },
+    {
+      "key": "dash",
+      "text": "Dash!",
+      "seconds": 0.813,
+      "bytes": 5402,
+      "sha256": "8700c821b7d985c83821f5f0b37d988a7091adde3e72c5a56592843bcd40f38c"
+    },
+    {
+      "key": "dizzy",
+      "text": "Dizzy!",
+      "seconds": 0.79,
+      "bytes": 5281,
+      "sha256": "df9c8e5b6949908aa465887f4140e7efc9773d029e4c679e00d531056e30d4a0"
+    },
+    {
+      "key": "dusty",
+      "text": "Dusty!",
+      "seconds": 0.827,
+      "bytes": 5465,
+      "sha256": "a136c59ee1746aca5328051ded4bdc0ed325c43404e75a2a8ebac2cc9978106a"
+    },
+    {
+      "key": "flash",
+      "text": "Flash!",
+      "seconds": 0.878,
+      "bytes": 5801,
+      "sha256": "d34d936a30a49ab32a14ff84dc1b9be6e5ebeb9aaad0101c8fb1e3d36a64a4e0"
+    },
+    {
+      "key": "gizmo",
+      "text": "Gizmo!",
+      "seconds": 0.942,
+      "bytes": 5993,
+      "sha256": "cf7da0960edbb74b2ebef298a744a2ae6d7d32c3999591aedb07799b8231c055"
+    },
+    {
+      "key": "goose",
+      "text": "Goose!",
+      "seconds": 0.936,
+      "bytes": 5994,
+      "sha256": "a8a92563de7e64c4273386aceca37bf8a8f1fb38757c28d794b37b5843881ae1"
+    },
+    {
+      "key": "hammer",
+      "text": "Hammer!",
+      "seconds": 0.929,
+      "bytes": 5946,
+      "sha256": "0ae25c4816630012ce017446b2434887b68bd7e7a240069072f77a353dc6282d"
+    },
+    {
+      "key": "lucky",
+      "text": "Lucky!",
+      "seconds": 0.969,
+      "bytes": 6135,
+      "sha256": "86a6e6bcbb350a67ca31d05c993b1925b613eb8b965915bc62ba6551c1f24e01"
+    },
+    {
+      "key": "mango",
+      "text": "Mango!",
+      "seconds": 1.173,
+      "bytes": 7156,
+      "sha256": "32683d1421572eb3ba6518d232f6ebe753d3654ae24f0b857009fea2a9b860b3"
+    },
+    {
+      "key": "moose",
+      "text": "Moose!",
+      "seconds": 0.99,
+      "bytes": 6302,
+      "sha256": "e388f738f9c4c46e67d809358409bbc6ee75d370bdf4b868010d2307ea1cf4ac"
+    },
+    {
+      "key": "nugget",
+      "text": "Nugget!",
+      "seconds": 0.751,
+      "bytes": 5111,
+      "sha256": "788442a6a64e3fa5133953bf1014db717cd78d56aae095842f5d73ab515f0c86"
+    },
+    {
+      "key": "pockets",
+      "text": "Pockets!",
+      "seconds": 1.019,
+      "bytes": 6451,
+      "sha256": "6dee83949cba5ab1bf60766c710db09a91a854a121be99785806ebff2e7c6fa1"
+    },
+    {
+      "key": "roo",
+      "text": "Roo!",
+      "seconds": 0.924,
+      "bytes": 5880,
+      "sha256": "cdb165a51b6dea5e0140bf9c0d7b9e32731b1590f03d691374a0e30f9d838ce9"
+    },
+    {
+      "key": "rusty",
+      "text": "Rusty!",
+      "seconds": 1.108,
+      "bytes": 6814,
+      "sha256": "2a1235017c3cc079e24ca8d8e44158bb26fbe5508fe49e8ec09ec49862b7e4fa"
+    },
+    {
+      "key": "scooter",
+      "text": "Scooter!",
+      "seconds": 1.012,
+      "bytes": 6488,
+      "sha256": "a60e7d0ea7078e338babd6eb42ddcd307e23e68eb5568633745d44d8baf724ed"
+    },
+    {
+      "key": "smiley",
+      "text": "Smiley!",
+      "seconds": 1.049,
+      "bytes": 6403,
+      "sha256": "9a4f004ba9ff967845a97c14a2b2baa1f11b8fbac99bd26732c902599799ca27"
+    },
+    {
+      "key": "spike",
+      "text": "Spike!",
+      "seconds": 1.009,
+      "bytes": 6310,
+      "sha256": "bf858572b317d1ae23fb09eb97f733193c8d0e6fc6a3ec768c874358487b0f69"
+    },
+    {
+      "key": "sunny",
+      "text": "Sunny!",
+      "seconds": 0.839,
+      "bytes": 5539,
+      "sha256": "7572c1216be8f3c1b5ceb680be74c5852c2f4431cb701ac1dc384381b9249470"
+    },
+    {
+      "key": "tank",
+      "text": "Tank!",
+      "seconds": 0.895,
+      "bytes": 5704,
+      "sha256": "e0e7cc9cb9aa11a7224cdf1f2214a02a30540a8b1bc53c51803a03b4e721d25d"
+    },
+    {
+      "key": "tiger",
+      "text": "Tiger!",
+      "seconds": 0.845,
+      "bytes": 5553,
+      "sha256": "4e5335d7f52f466b1895e754495b1913350fc608249e062f3ec10ddc6be99b16"
+    },
+    {
+      "key": "tiny",
+      "text": "Tiny!",
+      "seconds": 0.865,
+      "bytes": 5581,
+      "sha256": "19afb405c18c9a35a525acc6b3a3a47c76f6a505ed765f222d52c3f534968345"
+    },
+    {
+      "key": "turbo",
+      "text": "Turbo!",
+      "seconds": 0.947,
+      "bytes": 6155,
+      "sha256": "358c524add9cd4a1dfb891f918204b957fbada22b09d4f3b926e1c17ce4c7132"
+    },
+    {
+      "key": "wheels",
+      "text": "Wheels!",
+      "seconds": 1.031,
+      "bytes": 6527,
+      "sha256": "44b4779fccfc6e35d1dc838b0077deb3bbc9d584e523ada2d42db1fbc98ef13c"
+    },
+    {
+      "key": "wizard",
+      "text": "Wizard!",
+      "seconds": 0.919,
+      "bytes": 6039,
+      "sha256": "65c1a464277797d92e4abe83b718a7db0367baa7511ed7a978c9805040763818"
+    },
+    {
+      "key": "wombat",
+      "text": "Wombat!",
+      "seconds": 0.996,
+      "bytes": 6428,
+      "sha256": "eb400f19c28ce75505fdfc95e3984e9665ebe0630c96d02eccc1f1d58effd13a"
     }
   ]
 }

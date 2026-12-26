@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { VoiceCommentary } from '../../src/fx/voiceCommentary';
 
 // Exercise the proposed takes without shipping or fetching any extra audio.
-vi.mock('../../src/fx/callerCAssets', () => ({ hasCallerClip: () => true }));
+vi.mock('../../src/fx/callerCAssets', () => ({ callerClipLimit: () => 4, hasCallerClip: () => true }));
 
 const cancel = vi.fn();
 const play = vi.fn((_phrase: AudioBuffer, _end: () => void) => cancel);
