@@ -111,6 +111,34 @@ async function watch(page, coach, shot) {
   return complete.pending;
 }
 
+async function checkClubScores(page, shot) {
+  const state = await read(page);
+  const league = state.competitions.instances.find(i => i.season === state.season && i.definition.format.kind === 'league'
+    && i.entrantIds.includes(state.clubId));
+  const games = current(state).games.filter(g => g.status === 'played' && g.players.some(p => p.clubId === state.clubId));
+  assert(games.length);
+  assert.equal(await page.locator('[data-rep-club-score]').count(), games.length);
+  const record = page.locator('[data-rep-club-record]');
+  const outcomes = [];
+  for (const game of games) {
+    const f = league.fixtures.find(f => f.slot === game.week && [f.homeId, f.awayId].includes(state.clubId));
+    const { homeScore, awayScore } = f.result;
+    const [us, them] = f.homeId === state.clubId ? [homeScore, awayScore] : [awayScore, homeScore];
+    const line = page.locator('[data-rep-club-score="' + game.week + '"]');
+    assert((await line.textContent()).includes(us + '–' + them));
+    outcomes.push(us === them ? 'draw' : us > them ? 'win' : 'loss');
+  }
+  const tally = ['win', 'draw', 'loss'].flatMap(outcome => {
+    const n = outcomes.filter(v => v === outcome).length;
+    return n ? [n + ' ' + outcome + (n === 1 ? '' : outcome === 'loss' ? 'es' : 's')] : [];
+  }).join(' · ');
+  assert.equal(await record.locator('span').textContent(), tally);
+  await record.evaluate(el => el.scrollIntoView({ block: 'start' }));
+  assert(await record.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await shot('club-without-reps');
+  console.log('Actual club scores with travellers away', tally);
+}
+
 async function playSeries(browser, coach) {
   const page = await browser.newPage({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA });
   page.setDefaultTimeout(30000);
@@ -247,6 +275,7 @@ async function playSeries(browser, coach) {
         assert(memory.includes('Last meeting · S2 W9') && memory.includes('You as coach'));
         await checkControls(page);
         assert.equal(await page.locator('[data-rep-leaders="Most games"] b').textContent(), '1');
+        assert.equal(await page.locator('[data-rep-club-record]').count(), 0);
         assert.deepEqual(errors, []);
         return;
       }
@@ -256,6 +285,7 @@ async function playSeries(browser, coach) {
     await checkControls(page);
     assert.equal(await page.locator('[data-rep-game] details').count(), 3);
     await shot('all-games');
+    await checkClubScores(page, shot);
     await close();
     // Read the complete record from a fresh installation of the saved
     // career. Any lineup notices from the final Saturday have cleared.
@@ -290,6 +320,7 @@ async function playSeries(browser, coach) {
     await shot('history');
     await tap('[data-rep-results="2"]');
     await checkControls(page);
+    await checkClubScores(page, name => shot('history-' + name));
     assert.equal(await page.locator('[data-rep-game] details').count(), 3);
     assert.deepEqual(errors, []);
     console.log('All three rep weeks passed at 667 × 375, Larger text.');

@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getState, loadState, type GameState } from '../../src/core/state';
+import type { RepCall, RepReceipt } from '../../src/data/repFooty';
+import { clubWithoutReps } from '../../src/systems/repRecords';
+import { ownLeague } from '../../src/systems/sponsorFixture';
 import { currentRepGame, repDuty } from '../../src/systems/repDuty';
 import { welcomeReps } from '../../src/systems/repHonours';
 import { answerRepCall, departForReps, settleReps } from '../../src/systems/repSeries';
@@ -100,6 +103,62 @@ describe('Bush v Beach on the phone', () => {
     stubDocument();
     expect(node(repHistory(getState())[0]!).words()).toContain('Season 2');
     expect(node(openRepFooty(2)).words()).toContain(player.name);
+  });
+
+  it('shows only Saturday results with actual absences, including an unused reserve and a draw', () => {
+    const s = call();
+    const series = s.competitions!.repFooty![0]!;
+    const league = ownLeague(s)!;
+    const g = currentRepGame(s) as RepCall;
+    const pick = g.named.find(p => p.clubId === s.clubId)!;
+    const away = { ...pick, played: false, tries: 0, tackles: 0, name: 'Ben', injury: 0 };
+    const dated = (week: number, us: number, them: number, home: boolean): RepReceipt => {
+      const f = league.fixtures.find(f => f.slot === week && [f.homeId, f.awayId].includes(s.clubId))!;
+      if ((f.homeId === s.clubId) !== home) [f.homeId, f.awayId] = [f.awayId, f.homeId];
+      f.status = 'completed';
+      f.result = { homeScore: home ? us : them, awayScore: home ? them : us, decider: us === them ? 'draw' : 'score' };
+      return { week, status: 'played', bush: 4, beach: 2, payment: 2000, players: [away] };
+    };
+    series.support = 'bush';
+    series.games = [dated(9, 12, 8, true), dated(12, 8, 16, false), dated(15, 6, 6, false)];
+    s.week = 16;
+    stubDocument();
+    const modal = node(openRepFooty());
+    expect(modal.querySelector('[data-rep-club-record]')!.words()).toContain('1 win · 1 draw · 1 loss');
+    expect(modal.querySelector('[data-rep-club-score="9"]')!.words()).toContain('Won 12–8 with 1 away');
+    expect(modal.querySelector('[data-rep-club-score="12"]')!.words()).toContain('Lost 8–16 with 1 away');
+    expect(modal.querySelector('[data-rep-club-score="15"]')!.words()).toContain('Drew 6–6 with 1 away');
+
+    const archive = { ...s, season: 3, history: [...s.history, { season: 2, ladderPosition: 2, premiership: false,
+      league: { ...s.history[0]!.league!, instanceId: league.id } }] };
+    const record = clubWithoutReps(archive, series);
+    expect(record.map(c => c.result)).toEqual(['W', 'L', 'D']);
+    const f = league.fixtures.find(f => f.slot === 9 && f.homeId === s.clubId)!;
+    f.result!.decider = 'forfeit';
+    expect(clubWithoutReps(archive, series)).toHaveLength(2);
+    const second = series.games[1] as RepReceipt;
+    second.players = [];
+    const third = series.games[2] as RepReceipt;
+    series.games[2] = { week: 15, status: 'confirmed', named: [], travellers: [], withdrawn: [], pending: third };
+    expect(clubWithoutReps(archive, series)).toEqual([]);
+    series.games[2] = { week: 15, status: 'cancelled' };
+    expect(clubWithoutReps(archive, series)).toEqual([]);
+    series.games[2] = third;
+    s.competitions!.instances = s.competitions!.instances.filter(i => i.id !== league.id);
+    expect(clubWithoutReps(archive, series)).toEqual([]);
+  });
+
+  it('keeps the supporter out of the coaching chair when every club player withdraws', () => {
+    const s = call();
+    const ours = (currentRepGame(s) as RepCall).named.filter(p => p.clubId === s.clubId);
+    for (const p of s.squad) if (ours.some(q => q.playerId === p.id)) p.injuredWeeks = 4;
+    stubDocument();
+    const modal = node(openRepFooty());
+    modal.querySelector('[data-support="beach"]')!.click();
+    const notice = modal.querySelector('[data-rep-payment]')!.words();
+    expect(notice).toContain('Your whole squad stays home');
+    expect(notice).toContain('No penalty');
+    expect(notice).not.toContain('You coach');
   });
 
   it('keeps the guide and player lines out of an ordinary career', () => {

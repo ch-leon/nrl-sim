@@ -12,6 +12,7 @@ import { REP_FIXTURE, REP_RULES, REP_SIDES, REP_TEAMS, REP_TITLE, repLabel, type
 import { confirmRepCall } from '../../systems/repCommit';
 import { currentRepGame, currentRepSeries, repAdvanceProblem } from '../../systems/repDuty';
 import { hotplateHistory, repTally } from '../../systems/repHonours';
+import { clubWithoutReps } from '../../systems/repRecords';
 import { repPlayerLine, repScore, repSeriesLine } from '../../systems/repStories';
 import { fmtMoney } from '../../utils/money';
 import { button, closeModal, el, openModal } from '../dom';
@@ -58,7 +59,19 @@ export function repHistory(state: GameState) {
   });
 }
 
-function gameDetails(state: GameState, week: number, g?: RepGame) {
+type ClubGame = ReturnType<typeof clubWithoutReps>[number];
+
+function clubRecord(games: ClubGame[]) {
+  const count = (result: ClubGame['result'], one: string, many: string) => {
+    const n = games.filter(g => g.result === result).length;
+    return n ? `${n} ${n === 1 ? one : many}` : '';
+  };
+  const record = [count('W', 'win', 'wins'), count('D', 'draw', 'draws'), count('L', 'loss', 'losses')].filter(Boolean);
+  return el('div', { class: 'rep-club-record', attrs: { 'data-rep-club-record': '' } },
+    el('strong', { text: 'Club record without them' }), el('span', { text: record.join(' · ') }));
+}
+
+function gameDetails(state: GameState, week: number, g?: RepGame, club?: ClubGame) {
   const pending = g?.status === 'confirmed' && g.pending;
   if (pending) g = pending;
   const box = el('article', { class: 'rep-game', attrs: { 'data-rep-game': String(week) } });
@@ -72,6 +85,11 @@ function gameDetails(state: GameState, week: number, g?: RepGame) {
     if (pending) box.append(el('p', { text: 'Score saved. Your reps return after the club game.' }));
     else if (g.payment) box.append(el('p', { class: 'rep-green', text: `Club payment +${fmtMoney(g.payment)}` }));
     if (!ours.length && !g.refusal) box.append(el('p', { text: 'None of your blokes went.' }));
+    if (club) {
+      const verb = club.result === 'W' ? 'Won' : club.result === 'D' ? 'Drew' : 'Lost';
+      box.append(el('p', { class: 'rep-club-score', attrs: { 'data-rep-club-score': String(week) },
+        text: `Club game · ${verb} ${club.pointsFor}–${club.pointsAgainst} with ${ours.length} away` }));
+    }
     const teams = el('details', {}, el('summary', { text: 'Both team sheets' }));
     for (const side of REP_SIDES) {
       teams.append(sideBadge(side), ...g.players.filter(p => p.side === side).map(p => el('p', { text: repPlayerLine(p) })));
@@ -161,7 +179,7 @@ function seriesDialog(state: GameState, series: RepSeries) {
           ...(selection && (!series.support || picks.length) ? [el('p', { class: 'rep-limit',
             text: 'Changing your refusal or your side resets your picks.' })] : [])), edit));
     }
-    body.append(el('p', { class: 'rep-intro', text: !picks.length ? `Week ${state.week} · Your whole club stays home. You still pick the rep team.` : `Week ${state.week} · Keep one bloke at most. Everyone else misses Saturday and gets ${REP_RULES.baseXp} base XP and +${REP_RULES.morale} morale.` }));
+    body.append(el('p', { class: 'rep-intro', text: !picks.length ? `Week ${state.week} · Your whole club stays home. You still pick the rep team.` : `Week ${state.week} · Keep one bloke at most. Travellers miss Saturday and get ${REP_RULES.baseXp} base XP and +${REP_RULES.morale} morale.` }));
     for (const [i, p] of picks.entries()) {
       const held = keep === p.playerId;
       const toggle = button(held ? 'Let him go' : 'Keep home', () => {
@@ -187,7 +205,7 @@ function seriesDialog(state: GameState, series: RepSeries) {
     const notice = el('div', { class: 'rep-total', attrs: { role: 'status', 'data-rep-payment': '' } },
       el('strong', { text: cancelled ? 'Match off · no cost' : !sent ? 'Your whole squad stays home' : `${sent} away · +${fmtMoney(payment)}` }),
       el('p', { text: !support ? 'Pick your side above.' : cancelled ? 'Both sides need nine.' :
-        keep ? `${picks.find(p => p.playerId === keep)!.player.name} · ${cost ? `−${cost} morale` : 'No cost'}` : sent ? 'Let everyone go' : `You coach ${repLabel(support)}` }));
+        keep ? `${picks.find(p => p.playerId === keep)!.player.name} · ${cost ? `−${cost} morale` : 'No cost'}` : sent ? 'Let everyone go' : series.job ? `You coach ${repLabel(support)}` : 'No penalty' }));
     function answer(watch: boolean) {
       if (!support) return;
       const result = confirmRepCall(state, draft.answer);
@@ -217,11 +235,13 @@ function seriesDialog(state: GameState, series: RepSeries) {
     if (call) { renderCall(); return; }
     title.textContent = `${REP_TITLE} · Season ${series.season}`;
     view.textContent = 'Answer call';
+    const saturdays = clubWithoutReps(state, series);
     const closed = hotplateHistory(state).find(row => row.season === series.season);
     const date = closed ? engraving(closed) : game ? `Game ${series.games.length} this week` : repDate(series);
     body.append(repBoard(repTally(series, true), repSeriesLine(series)), el('p', { class: 'rep-caption', text: `${date} · ${supporterLine(support)}` }),
       el('p', { class: 'rep-job', text: repJobLine(state, series) }), ...rivalCoachCard(state, series, support),
-      el('h3', { text: 'Your blokes' }), ...REP_RULES.weeks.map(w => gameDetails(state, w, series.games.find(g => g.week === w))),
+      el('h3', { text: 'Your blokes' }), ...(saturdays.length ? [clubRecord(saturdays)] : []),
+      ...REP_RULES.weeks.map(w => gameDetails(state, w, series.games.find(g => g.week === w), saturdays.find(f => f.slot === w))),
       ...repRecordBook(state, series.season));
     footer.append(el('p', { text: support ? `You back ${repLabel(support)}` : 'Three games. One barbecue plate.' }),
       el('strong', { text: repSeriesLine(series) }));

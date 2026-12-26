@@ -138,7 +138,7 @@ export function nextSeasonFixture(state: LeagueReadState, clubId: string = state
 }
 
 /** Sporting decisions can resolve a tied score. Trial form is excluded. */
-export function leagueClubResults(view: LeagueSeasonView, clubId: string) {
+export function leagueClubResults(view: Pick<LeagueSeasonView, 'fixtures'>, clubId: string) {
   return view.fixtures.filter(f => f.status === 'completed' && f.fixture.result && f.stageKind !== 'exhibition' && !isChampionsSeries(f.instance)
     && (f.fixture.homeId === clubId || f.fixture.awayId === clubId)).map(f => {
     const home = f.fixture.homeId === clubId;

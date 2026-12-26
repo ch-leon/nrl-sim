@@ -197,6 +197,11 @@ week must give the same rep result.
 - **Weekly summary.** Show the score, series tally and one line for each club player who went.
   Acknowledge a returning representative in commentary at his next club appearance, once.
 - **SEASON ▸ Events:** the series, three results, the next date and "Your blokes".
+  The [club record without them](https://github.com/ch-leon/nrl-sim/issues/1946) shows the
+  club score each Saturday someone travelled, plus wins, draws and losses. An unused
+  reserve was still away. Count only played League games after settlement. No forfeits,
+  called-off games or dates with nobody away. The private trial on 26 December 2026
+  uses the saved League fixtures, so after those are pruned only the rep scores remain.
 - **Player page:** lifetime side from admission, permanent honours, career rep appearances,
   tries and series wins, separate from club stats. Count starters and reserves who took the field.
   Award a series win once to each player who appeared for the outright winner. Retaining on a tie

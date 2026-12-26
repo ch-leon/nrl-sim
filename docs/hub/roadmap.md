@@ -307,6 +307,7 @@ that week without them. Part 1 is the call-up, behind an experiment that is off 
 place earns next year’s job. Watch or coach before Saturday. The rival coach remembers your last
 meeting. The record book tracks games and tries for both sides.
 The [late cover check](https://github.com/ch-leon/nrl-sim/issues/1944) protects both starting nines.
+The series shows the club’s [record with players away](https://github.com/ch-leon/nrl-sim/issues/1946).
 From Season 2, keep one player per round at a rising cost or let
 everyone go. Career honours and the Hotplate engraving list stay with the save. Target the first
 post-launch update after [balance and name checks](../specs/rep-footy.md#open-choices).
