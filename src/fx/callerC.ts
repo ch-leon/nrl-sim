@@ -113,8 +113,8 @@ export function callerContext(
       if (key && person?.commentaryName === key) selected.add(key);
       if (key && actor.id) names[side].set(actor.id, key);
       // Even an unrecorded player called "Other Marlow" makes "Marlow!" ambiguous.
-      const surname = actor.name.trim().toLowerCase().split(/\s+/).pop();
-      for (const word of new Set([surname, key])) {
+      const words = actor.name.trim().toLowerCase().split(/\s+/);
+      for (const word of new Set([words.at(-1), words.join('-'), key])) {
         if (!word) continue;
         if (heard.has(word)) ambiguous.add(word);
         heard.add(word);

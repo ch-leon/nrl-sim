@@ -292,3 +292,10 @@ it.each(['rocket', 'chook', 'big-red'] as const)('uses %s in replay text without
   expect(callerReplay({ name, story: 'former' })).toBe('Against his old club!');
   expect(finn.name).toBe('Leon Baker');
 });
+
+it('withholds a two-word nickname when it matches another player’s full name', () => {
+  const { finn, start, them } = match();
+  finn.commentaryName = 'big-red';
+  them.bench![0]!.name = 'Big   Red';
+  expect(start()({ playerId: finn.id })).toEqual({ milestone: 'first' });
+});
