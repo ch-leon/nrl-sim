@@ -1,4 +1,4 @@
-import { repDuty } from './repDuty';
+import { repCallPending, repDuty } from './repDuty';
 import { careerActionClock } from '../core/season';
 // Real club-to-club transfers: quote without writes, then revalidate and commit once.
 import { getState, setState, stateInstallation, type GameState, type Player } from '../core/state';
@@ -47,6 +47,7 @@ export function transferCommitments(state: GameState, buyerId: string, p: Player
 }
 /** Seller refusals apply to every candidate and must remain visible in quotes. */
 function checkSeller(state: GameState, sellerId: string, playerId: string, fee: number): Refusal | null {
+  if (repCallPending(state, playerId)) return refuse('assignment', 'Answer the selectors before moving this player.');
   if (repDuty(state)?.get(sellerId)?.has(playerId)) return refuse('assignment', 'This player is on rep duty.');
   if (sellerId === state.clubId) {
     const assignment = campDisposalProblem(state,playerId);

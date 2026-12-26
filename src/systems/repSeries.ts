@@ -1,0 +1,154 @@
+import type { GameState, Player } from '../core/state';
+import { supportedCampCalendar } from '../data/playerAssignments';
+import {
+  REP_RULES, REP_SIDES, type RepBooking, type RepGame, type RepLine,
+  type RepReceipt, type RepSeries, type RepSide,
+} from '../data/repFooty';
+import type { MatchResult } from '../sim/events';
+import { applyAssignmentAward } from './assignmentTraining';
+import { creditPlayerPrize } from './competitionRewards';
+import { foldEvents } from './matchEventStats';
+import { fitByKickoff } from './kickoffFitness';
+import { matchIncomeTier } from './matchIncomeTier';
+import { playMatchJob, type MatchJob } from './matchJobs';
+import { clampMorale } from './morale';
+import { currentRepGame, currentRepSeries } from './repDuty';
+import { repDeparture, repMatchJob, selectRepTeams } from './repFooty';
+import { refusalCost, repPayment } from './repHonours';
+import { ownLeague } from './sponsorFixture';
+import { levelPointSpendMode, spendsPointsMyself } from './training';
+
+/** Annual entry is the sole caller. Nothing is inferred on load or on a settings change. */
+export function openRepSeries(state: GameState): GameState {
+  const c = state.competitions;
+  if (state.week !== 1 || state.season < 2 || (state.pack ?? 'au') !== 'au' || state.roguelite || state.cardWeek
+    || c?.leagueCareer?.phase !== 'active' || !supportedCampCalendar(c, 'au') || currentRepSeries(state)) return state;
+  const clubs = ownLeague(state)?.entrantIds;
+  if (clubs?.length !== 8) return state;
+  const previous = c.repFooty ?? [];
+  const support = previous[previous.length - 1]?.support;
+  const series: RepSeries = {
+    season: state.season, hashVersion: REP_RULES.hashVersion, clubs: [...clubs], tier: matchIncomeTier(state),
+    ...(support ? { support } : {}), games: [],
+  };
+  return { ...state, competitions: { ...c, repFooty: [...previous, series] } };
+}
+
+function record(state: GameState, game: RepGame, support?: RepSide): GameState {
+  const c = state.competitions!;
+  const current = currentRepSeries(state)!;
+  const games = [...current.games.filter(g => g.week !== game.week), game];
+  const series = { ...current, ...(support ? { support } : {}), games };
+  return { ...state, competitions: { ...c, repFooty: [...c.repFooty!.slice(0, -1), series] } };
+}
+
+/** Freeze both lists exactly once, on entry into the week. */
+export function callForReps(state: GameState): GameState {
+  if (!currentRepSeries(state) || !REP_RULES.weeks.some(w => w === state.week) || currentRepGame(state)) return state;
+  const named = selectRepTeams(state);
+  const week = state.week;
+  if (!named) return record(state, { week, status: 'cancelled' });
+  return named.some(p => p.clubId === state.clubId)
+    ? record(state, { week, status: 'called', named })
+    : record(state, { week, status: 'confirmed', named, travellers: named });
+}
+
+export interface RepAnswer {
+  season: number;
+  week: number;
+  support: RepSide;
+  keep?: string;
+}
+
+export type RepDecision = { ok: true; state: GameState } | { ok: false; message: string };
+
+/** Preview and final confirmation use the same rule. A second name cannot fit the answer. */
+export function answerRepCall(state: GameState, answer: RepAnswer): RepDecision {
+  const series = currentRepSeries(state);
+  const game = currentRepGame(state);
+  if (!series || game?.status !== 'called' || answer.season !== state.season || answer.week !== state.week)
+    return { ok: false, message: 'That call has closed.' };
+  if (!REP_SIDES.includes(answer.support) || series.support && series.support !== answer.support)
+    return { ok: false, message: 'Pick your side for the Hotplate.' };
+  const { keep, week } = answer;
+  if (Object.keys(answer).some(key => !['season', 'week', 'support', 'keep'].includes(key))
+    || keep !== undefined && !game.named.some(p => p.clubId === state.clubId && p.playerId === keep))
+    return { ok: false, message: 'You can keep one of your named players home.' };
+  const travellers = repDeparture(state, game.named, keep);
+  const next: RepGame = travellers
+    ? { status: 'confirmed', named: game.named, week, travellers, ...(keep ? { keep } : {}) }
+    : { week, status: 'cancelled' };
+  return { ok: true, state: record(state, next, answer.support) };
+}
+
+/** Map the rep IDs back to the clubs before any weekly recovery or development. */
+export function repResult(state: GameState, booking: RepBooking, job: MatchJob, result: MatchResult): RepReceipt {
+  const series = currentRepSeries(state)!;
+  const sheets = { bush: job.home, beach: job.away };
+  const stats = { bush: foldEvents(result.events, job.home), beach: foldEvents(result.events, job.away) };
+  const played = new Set([...(job.home.roster ?? []), ...(job.away.roster ?? [])].map(p => p.id));
+  for (const id of result.benchPlayed ?? []) played.add(id);
+  const players: RepLine[] = booking.travellers.map(p => {
+    const sheet = sheets[p.side];
+    const entry = [...sheet.roster ?? [], ...sheet.bench ?? []].find(q => q.id === p.playerId)!;
+    const tally = stats[p.side].get(p.playerId);
+    const injury = result.injuries.reduce((weeks, hit) => hit.playerId === p.playerId && hit.teamId === p.side
+      ? Math.max(weeks, hit.weeks) : weeks, 0);
+    return { ...p, name: entry.name, played: played.has(p.playerId), tries: tally?.tries ?? 0,
+      tackles: tally?.tackles ?? 0, injury };
+  });
+  const keep = booking.keep;
+  const refused = keep && [...state.squad, ...state.freeAgents, ...state.league.clubs.flatMap(c => c.squad ?? [])].find(p => p.id === keep);
+  const payment = players.filter(p => p.clubId === state.clubId).length * repPayment(series.tier);
+  return {
+    week: state.week, status: 'played', bush: result.homeScore, beach: result.awayScore, players, payment,
+    ...(refused && fitByKickoff(refused, state) ? { refusal: { playerId: refused.id, name: refused.name, cost: refusalCost(series, refused.id) } } : {}),
+  };
+}
+
+export interface RepTrip { state: GameState; result?: RepReceipt }
+
+/** Held by the League interval, never paid or persisted while a club match is under way. */
+export function departForReps(state: GameState): RepTrip {
+  const game = currentRepGame(state);
+  if (game?.status !== 'confirmed') return { state };
+  const travellers = repDeparture(state, game.named, game.keep);
+  if (!travellers) return { state: record(state, { week: game.week, status: 'cancelled' }) };
+  const booking = { ...game, travellers };
+  const job = repMatchJob(state, travellers);
+  return { state: record(state, booking), result: repResult(state, booking, job, playMatchJob(job)) };
+}
+
+/** After club training, recovery and mission facts, on the detached settlement candidate. */
+export function settleReps(state: GameState, result: RepReceipt): GameState {
+  const game = currentRepGame(state);
+  if (game?.status !== 'confirmed' || result.week !== game.week) return state;
+  const players = result.players.map(p => ({ ...p }));
+  const travellers = new Map(players.map(p => [p.playerId, p]));
+  if (game.travellers.length !== players.length || game.travellers.some(p => travellers.get(p.playerId)?.clubId !== p.clubId))
+    throw new Error('The rep match does not match this week’s travellers.');
+  const updated = (p: Player, clubId?: string) => {
+    if (result.refusal?.playerId === p.id) return { ...p, morale: clampMorale(p.morale - result.refusal.cost) };
+    const line = travellers.get(p.id);
+    if (!line) return p;
+    if (line.clubId !== clubId) throw new Error('A representative changed clubs on the trip.');
+    travellers.delete(p.id);
+    if (line.clubId === state.clubId) {
+      const award = applyAssignmentAward(p, REP_RULES.baseXp, {
+        clubFocus: state.training.focus, mode: levelPointSpendMode(spendsPointsMyself(state)),
+      });
+      line.xp = award.receipt.effectiveXp;
+      p = award.player;
+    }
+    return { ...p, morale: clampMorale(p.morale + REP_RULES.morale), injuredWeeks: Math.max(p.injuredWeeks, line.injury) };
+  };
+  const involved = new Set(players.map(p => p.clubId));
+  const refused = result.refusal?.playerId;
+  const squad = state.squad.map(p => updated(p, state.clubId));
+  const clubs = state.league.clubs.map(c => c.squad && (involved.has(c.id) || refused && c.squad.some(p => p.id === refused))
+    ? { ...c, squad: c.squad.map(p => updated(p, c.id)) } : c);
+  const freeAgents = refused ? state.freeAgents.map(p => updated(p)) : state.freeAgents;
+  if (travellers.size) throw new Error('A returning representative is missing.');
+  const paid = result.payment ? creditPlayerPrize(state, state.season, result.payment) : state;
+  return record({ ...paid, squad, freeAgents, league: { ...paid.league, clubs } }, { ...result, players });
+}

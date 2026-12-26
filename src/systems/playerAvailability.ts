@@ -1,5 +1,5 @@
 // Project every known club commitment against the same fixture and cover pool.
-import { repDuty } from './repDuty';
+import { currentRepGame, repDuty } from './repDuty';
 import type { GameState } from '../core/state';
 import type { CompetitionFixture } from '../data/competition';
 import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
@@ -40,6 +40,13 @@ export function reservationCovers(r: Pick<PlayerReservation, 'week' | 'lastWeek'
 
 export function clubReservations(state: ClubRoster): PlayerReservation[] {
   const result = nonRepReservations(state);
+  const game = currentRepGame(state);
+  if (game?.status === 'called') {
+    for (const p of game.named) if (p.clubId === state.clubId) result.push({
+      id: `rep:${state.season}:${game.week}:${p.playerId}`, playerId: p.playerId,
+      week: game.week, lastWeek: game.week, title: 'Rep duty', away: false,
+    });
+  }
   const travellers = repDuty(state)?.get(state.clubId);
   if (travellers && state.week !== undefined) {
     for (const playerId of travellers) result.push({

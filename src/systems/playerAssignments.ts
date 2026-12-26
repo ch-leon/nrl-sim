@@ -186,6 +186,7 @@ export function changeCampBooking(state: GameState, offerId: string, revision: n
 export function campDisposalProblem(state: GameState, playerId: string): string | null {
   for (const r of clubReservations(state)) {
     if (r.away && r.title === CAMP_RULES.title) return 'Finish the Skills Camp interval before changing the squad.';
+    if (playerId === r.playerId && !r.away && r.title === 'Rep duty') return 'Answer the selectors before moving this player.';
     if (playerId === r.playerId) return r.away ? `This player is ${awayDescription(r.title, false)}.` : `Cancel this player’s ${r.title} booking before moving him.`;
   }
   return null;

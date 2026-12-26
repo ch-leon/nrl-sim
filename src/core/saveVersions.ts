@@ -54,3 +54,6 @@ export const ECONOMY_SINKS_SAVE_VERSION = 65;
 
 /** First save format that records the squad behind each League title (#578). */
 export const TITLE_SQUAD_SAVE_VERSION = 66;
+
+/** Optional seasonal Hotplate calls and settled receipts (#1932). */
+export const REP_FOOTY_SAVE_VERSION = 67;

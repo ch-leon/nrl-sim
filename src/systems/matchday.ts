@@ -45,6 +45,7 @@ import { injureRivalPlayers } from './rivals';
 import { playerRivalContext, rivalSheet } from './rivalRound';
 import { grantClubGear, readLeagueMatchGear, wornGear } from './gear';
 import { longInjuryIn } from './missionOffers';
+import { welcomeReps } from './repHonours';
 import { awayPlayerIds } from './playerAssignments';
 import { curfewOmitted, lineupAbsences } from './playerAvailability';
 import { fitRivalSquad, autoPick, describeFills, resolveLineup } from './lineup';
@@ -291,7 +292,9 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   // checkpoint. A rollback, walkover or forfeit doesn't spend the reunion.
   const reunion = firstReunion(before, fixture);
   const withGrant = settleOldBoysDay(withAcademy, fixture, playedIds);
-  commitMatchState(withGrant, {
+  const withReturns = before.competitions?.repFooty
+    ? welcomeReps(withGrant, new Set([...playedIds, ...sim.benchPlayed ?? []])) : withGrant;
+  commitMatchState(withReturns, {
     ...(reunion ? { prologue: { ...before.prologue!, reunion: reunion.id } } : {}),
     ...(withAcademy.roguelite !== before.roguelite ? { roguelite: withAcademy.roguelite! } : {}),
     ...((structural ? context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind === 'league' : fixture.round > 0) ? { recentPlans: [{ ...(ownSheet.tactics ?? DEFAULT_TACTICS) }, ...getState().recentPlans].slice(0, 3) } : {}),

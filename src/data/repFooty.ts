@@ -1,4 +1,6 @@
-// The Hotplate, part 1. Only the seasonal series will opt a career in.
+import type { FinanceTier } from './financeRules';
+
+// The Hotplate. A series is only created at annual League entry.
 export const REP_RULES = {
   weeks: [9, 12, 15],
   hashVersion: 1,
@@ -16,3 +18,57 @@ export const REP_TEAMS: Record<RepSide, { name: string; colors: [string, string]
   bush: { name: 'Bush', colors: ['#ad561d', '#fff2ce'] },
   beach: { name: 'Beach', colors: ['#107fa6', '#ffffff'] },
 };
+
+export interface RepPick {
+  playerId: string;
+  clubId: string;
+  side: RepSide;
+  rating: number;
+}
+
+export interface RepCall {
+  week: number;
+  status: 'called';
+  named: RepPick[];
+}
+
+export interface RepBooking {
+  week: number;
+  status: 'confirmed';
+  named: RepPick[];
+  travellers: RepPick[];
+  keep?: string;
+}
+
+/** A snapshot, independent of today's club, name and roster. */
+export interface RepLine extends RepPick {
+  name: string;
+  played: boolean;
+  tries: number;
+  tackles: number;
+  injury: number;
+  xp?: number;
+  welcomed?: true;
+}
+
+export interface RepReceipt {
+  week: number;
+  status: 'played';
+  bush: number;
+  beach: number;
+  players: RepLine[];
+  payment: number;
+  refusal?: { playerId: string; name: string; cost: number };
+}
+
+export type RepGame = RepCall | RepBooking | RepReceipt | { week: number; status: 'cancelled' };
+
+export interface RepSeries {
+  season: number;
+  hashVersion: number;
+  tier: FinanceTier;
+  clubs: string[];
+  support?: RepSide;
+  /** Appended on the way into a rep week. A receipt replaces the booking in place. */
+  games: RepGame[];
+}
