@@ -245,6 +245,15 @@ it('does not borrow a choice for a same-named rival or suppress the phrase with 
   expect(call(event)).toEqual({ name: 'sampson', milestone: 'hat' });
 });
 
+it.each(['turbo', 'wombat', 'bluey'] as const)('calls %s on a break and a first career try after a rename', name => {
+  const { finn, us, start } = match();
+  finn.name = us.roster![0]!.name = 'Leon Baker';
+  finn.commentaryName = name;
+  const call = start();
+  expect(call({ kind: 'line-break', playerId: finn.id })).toEqual({ name });
+  expect(call({ playerId: finn.id })).toEqual({ name, milestone: 'first' });
+});
+
 it('uses an explicit, unique nickname even for an ordinary try after a rename', () => {
   const { finn, us, start, mick } = match();
   finn.career!.games = 10;

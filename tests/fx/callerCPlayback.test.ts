@@ -3,7 +3,10 @@ import { bus } from '../../src/core/events';
 import { createNewGame } from '../../src/core/state';
 import { VoiceCommentary } from '../../src/fx/voiceCommentary';
 
-const lengths: Record<string, number> = { marlow: 1.21, sampson: .91, barrow: .88, first: 1.66, hat: 1.43, hundred: 2, payoff: 3.42 };
+import manifest from '../../scripts/caller-c-lines.json';
+import recorded from '../../src/data/recordedCommentaryNames.json';
+
+const lengths: Record<string, number> = Object.fromEntries(manifest.lines.map(({ key, seconds }) => [key, seconds]));
 function buffer(id: string) {
   const duration = lengths[id] ?? 1.1;
   return { id, duration, length: Math.ceil(48000 * duration), numberOfChannels: 1 } as unknown as AudioBuffer;
@@ -106,9 +109,19 @@ it('does no work while muted and loads only shared clips if no names apply', asy
   expect(audio.playCommentaryClip).toHaveBeenCalledOnce();
 });
 
+it('fits the longest 26 distinct names and every shared phrase at 48 kHz', async () => {
+  const names = (Object.keys(recorded) as (keyof typeof recorded)[]).sort((a, b) => lengths[b]! - lengths[a]!);
+  const picked = names.slice(0, 26);
+  voice = new VoiceCommentary('caller-c', audio, picked);
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(49));
+  const requested = load.mock.calls.map(([url]) => url.split('/').pop()!.slice(0, -4));
+  expect(requested.filter(key => key in recorded).sort()).toEqual(picked.sort());
+  expect(requested.reduce((sum, key) => sum + buffer(key).length * 4, 0)).toBeLessThanOrEqual(12_000_000);
+});
+
 it('refuses a second concurrent reservation above the byte limit and releases it on failure', async () => {
-  // 400 kHz × 4 seconds × 4 bytes = 6.4 MB per outstanding request.
-  const loader = { ...audio, commentarySampleRate: 400000 };
+  // At this synthetic rate the opening try alone reserves 9.76 MB.
+  const loader = { ...audio, commentarySampleRate: 2_000_000 };
   let release!: () => void;
   load.mockReturnValueOnce(new Promise(resolve => { release = () => resolve(null); }));
   voice = new VoiceCommentary('caller-c', loader, ['marlow']);

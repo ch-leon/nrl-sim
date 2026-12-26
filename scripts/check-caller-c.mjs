@@ -6,15 +6,17 @@ import { join } from 'node:path';
 const dir = process.env.CALLER_C_DIR;
 if (!dir) throw new Error('Set CALLER_C_DIR to the private Caller C pilot folder.');
 const manifest = JSON.parse(readFileSync(new URL('./caller-c-lines.json', import.meta.url), 'utf8'));
-const keys = new Set(['marlow', 'barrow', 'sampson', 'first', 'hundred', 'hat', 'try', 'break', 'payoff', 'front', 'last', 'short', 'two', 'twenty', 'one', 'scrum-joke', 'scrum', 'forward', 'strip', 'handover', 'penalty', 'offside', 'high', 'recall', 'knock-play-on', 'forward-play-on']);
+const recorded = JSON.parse(readFileSync(new URL('../src/data/recordedCommentaryNames.json', import.meta.url), 'utf8'));
+const keys = new Set([...Object.keys(recorded), 'first', 'hundred', 'hat', 'try', 'break', 'payoff', 'front', 'last', 'short', 'two', 'twenty', 'one', 'scrum-joke', 'scrum', 'forward', 'strip', 'handover', 'penalty', 'offside', 'high', 'recall', 'knock-play-on', 'forward-play-on']);
 // Add a pickup to the checked manifest only once its private take is approved.
-const pickups = new Set(['former', 'rocket', 'chook', 'big-red', 'bomb', 'intercept', 'held', 'redemption', 'repeat']);
+const pickups = new Set(['former', 'bomb', 'intercept', 'held', 'redemption', 'repeat']);
 const files = new Set(readdirSync(dir));
 let bytes = 0;
 for (const line of manifest.lines) {
   const { key, seconds } = line;
   const file = key + '.m4a';
   if ((!keys.delete(key) && !pickups.delete(key)) || !line.text) throw new Error('Invalid or duplicate entry ' + key);
+  if (recorded[key] && line.text !== recorded[key] + '!') throw new Error('Unexpected nickname ' + key);
   if (!files.delete(file)) throw new Error('Missing ' + file);
   const path = join(dir, file);
   const data = readFileSync(path);

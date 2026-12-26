@@ -1,5 +1,6 @@
 // tests/ui/screens/player.test.ts — the player page (N7, #185).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import recorded from '../../../src/data/recordedCommentaryNames.json';
 import {
   lineupSlotText, moraleMatchText, moraleReasons, moraleWord, openPlayerPage, playerActions, playerPageModel, positionLabel, riskWord, type PlayerContext,
 } from '../../../src/ui/screens/player';
@@ -55,8 +56,11 @@ describe('Caller C in the player editor', () => {
     const page = edit();
     const picker = () => page.querySelector('[data-commentary-name]')!;
     expect(picker()?.value).toBe('auto');
+    const names = Object.values(recorded);
+    expect(names).toHaveLength(33);
+    expect(names).toEqual([...names].sort());
     expect(picker().querySelectorAll('option').map(o => o.textContent))
-      .toEqual(['Automatic', 'No spoken name', 'Marlow', 'Barrow', 'Sampson',
+      .toEqual(['Automatic', 'No spoken name', ...names,
         'Rocket (text only)', 'Chook (text only)', 'Big Red (text only)']);
     choose(page, 'rocket');
     expect(page.querySelector('[data-commentary-preview]')!.disabled).toBe(true);
@@ -103,7 +107,7 @@ describe('Caller C in the player editor', () => {
   function soundFixture() {
     vi.stubGlobal('window', new EventTarget());
     const cancel = vi.fn();
-    const buffer = { numberOfChannels: 1, length: 32_000, duration: 1 } as AudioBuffer;
+    const buffer = { numberOfChannels: 1, length: 25_600, duration: .8 } as AudioBuffer;
     const audio = {
       running: true, commentaryVolume: .8, commentarySampleRate: 32_000,
       onStalled: () => () => {}, resume: vi.fn(async () => {}),
@@ -114,11 +118,11 @@ describe('Caller C in the player editor', () => {
     return { audio, cancel };
   }
 
-  it('loads only the selected take and hat on tap, then stops on Cancel without editing the player', async () => {
+  it.each(['barrow', 'turbo', 'wombat'])('loads only %s and hat on tap, then stops on Cancel without editing the player', async choice => {
     const { audio, cancel } = soundFixture();
     const before = getState();
     const page = edit();
-    choose(page, 'barrow');
+    choose(page, choice);
     const input = page.querySelector('[data-player-rename]')!;
     input.value = 'Leon Baker';
     expect(audio.loadCommentaryClip).not.toHaveBeenCalled();
@@ -128,7 +132,7 @@ describe('Caller C in the player editor', () => {
     expect(audio.loadCommentaryClip.mock.calls).toHaveLength(2);
     expect(audio.playCommentaryClip.mock.calls[0]).toEqual([
       expect.objectContaining({ url: expect.stringMatching(/hat\.m4a$/) }), expect.any(Function),
-      expect.objectContaining({ url: expect.stringMatching(/barrow\.m4a$/) }), .22,
+      expect.objectContaining({ url: expect.stringContaining('/' + choice + '.m4a') }), .22,
     ]);
     page.querySelector('.nrl-rename-cancel')!.click();
     expect(cancel).toHaveBeenCalledTimes(1);
