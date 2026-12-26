@@ -301,6 +301,12 @@ rather than duplicating their mechanisms or save policy. The
 [original concept](../plans/2026-11-career-competitions.md) is retained as history
 and points to the current spec.
 
+**[Rep footy](../specs/rep-footy.md) · 26 December 2026 · Design ready to build, nothing built.**
+Three times a season the best players in your league leave for Bush v Beach, and every club plays
+that week without them. Part 1 is the call-up, behind an experiment that is off by default. Coaching
+the rep side comes later. Names, numbers and release timing are
+[open](../specs/rep-footy.md#open-choices); the working default is the first update after launch.
+
 **Specials (Leon, 16 Dec 2026; direction agreed, numbers are starting points).** The coach calls a
 player's own move from the COACH tray, once a half, when his trait is Rare or Gold or
 his gear lends it. His card comes up with a line from Mick, and the match report says
