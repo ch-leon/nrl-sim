@@ -9,6 +9,8 @@ import { generateLeagueCareerUIFixtures } from '../../src/qa/leagueCareer';
 import { coachedTeams, repJob } from '../../src/systems/repCoach';
 import { confirmRepCall } from '../../src/systems/repCommit';
 import { currentRepGame, currentRepSeries } from '../../src/systems/repDuty';
+import { startRepLive } from '../../src/systems/repLive';
+import { runMatch } from '../../src/match/league/match';
 import { repFitSquad, repPool } from '../../src/systems/repFooty';
 import { validRepFooty } from '../../src/systems/repValidation';
 import { answerRepCall, departForReps, openRepSeries } from '../../src/systems/repSeries';
@@ -96,6 +98,38 @@ describe('the big job', () => {
     expect(again.filter(p => p.side === 'beach').length).toBeGreaterThanOrEqual(9);
     for (const id of currentRepSeries(saved)!.clubs) expect(again.filter(p => p.clubId === id).length).toBeLessThanOrEqual(4);
   });
+
+  it.each(['bush', 'beach'] as const)('parks plans and calls on the appointed %s side only', support => {
+    const { state } = appointed();
+    expect(confirmRepCall(state, { ...reply, support }).ok).toBe(true);
+    const start = startRepLive(getState());
+    if (!start.ok) throw Error(start.message);
+    const side = support === 'bush' ? 'home' : 'away';
+    const { live } = start.session;
+    expect(live.coachSide).toBe(side);
+    expect(live.planSide).toBe(side);
+    expect(live.aiCoach).toBeUndefined();
+    const calls = [{ tick: 10, side, call: 'fresh-legs' }] as const;
+    const plans = [{ tick: 31, side, tactics: { attack: 'grind', defence: 'rush' } }] as const;
+    const controls = [{ tick: 9, side, kind: 'step-up' }] as const;
+    expect(live.onProgress?.([{ ...calls[0], side: side === 'home' ? 'away' : 'home' }], 40, [])).toBe(false);
+    expect(live.onProgress?.(calls, 7, [])).toBe(false);
+    expect(live.onProgress?.(calls, 40, plans, controls, 2)).toBe(true);
+    const saved = migrateState(clone({ ...getState() }));
+    if (!saved.ok) throw Error(saved.message);
+    loadState(saved.state);
+    const resumed = startRepLive(getState());
+    if (!resumed.ok) throw Error(resumed.message);
+    const game = resumed.session;
+    expect(game.live).toMatchObject({ coachSide: side, calls, plans, controls, resumeAt: 40, playbackSpeed: 2 });
+    const result = runMatch(game.home, game.away, { seed: game.live.seed, weather: game.live.weather, goldenPoint: true,
+      calls: [...calls], plans: [...plans], controls: [...controls] });
+    expect(game.finish(result).ok).toBe(true);
+    expect(departForReps(getState()).result).toMatchObject({ bush: result.homeScore, beach: result.awayScore });
+    advanceWeeks(1);
+    expect(getState().week).toBe(10);
+    expect(currentRepSeries(getState())!.games[0]).toMatchObject({ status: 'played', bush: result.homeScore, beach: result.awayScore });
+  }, 20000);
 
   it('rejects forged jobs, older versions carrying a job, duplicate picks and picking the wrong side', () => {
     const { state, game } = appointed();

@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import { strict as assert } from 'node:assert';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, playSkippedWeek } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, playSkippedWeek, skipFromPill } from '../common.mjs';
 
 const save = 'nrl-sim-save-slot-1';
 const out = join(OUT_ROOT, 'webkit', 'rep-footy');
@@ -53,6 +53,64 @@ export async function runRepFooty(browser) {
   return 0;
 }
 
+async function watch(page, coach, shot) {
+  const tap = sel => page.locator(sel).first().tap();
+  const pause = '.nrl-mo-controls [data-pause]';
+  await page.locator(pause).waitFor();
+  assert.equal(await page.locator('[data-coach]').count(), Number(coach));
+  if (coach) {
+    const lane = page.locator('.nrl-mo-restart [data-restart-lane="middle"]');
+    if (await lane.isVisible()) await lane.tap();
+    await page.waitForFunction(() => !/no calls/i.test(document.querySelector('[data-coach]').textContent));
+    await tap('[data-coach]');
+    await shot('calls');
+    await tap('.nrl-mo-calls [data-call]:enabled');
+    await page.waitForFunction(() => window.__nrlState().competitions.repFooty.at(-1).games.at(-1).live.calls
+      .some(c => c.side === 'away' && !c.call.startsWith('specials-') && !c.call.startsWith('kickoff-')));
+  }
+  await page.waitForFunction(() => window.__nrlState().competitions.repFooty.at(-1).games.at(-1).live.tick > 0);
+  await shot('watching');
+  if (!coach) {
+    // Interrupt a spectator game between explicit saves. The small clock
+    // must survive alongside the last complete career checkpoint.
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('nrl-rep-clock-1'))?.tick >
+      window.__nrlState().competitions.repFooty.at(-1).games.at(-1).live.tick);
+    const tick = await page.evaluate(() => JSON.parse(localStorage.getItem('nrl-rep-clock-1')).tick);
+    await page.reload();
+    await resume(page);
+    assert(current(await read(page)).games.at(-1).live.tick >= tick);
+    await tap('[data-hud="advance"]');
+    await tap('[data-rep-live]');
+    await page.locator(pause).waitFor();
+  }
+  await tap(pause);
+  await tap('[data-save-exit]');
+  await page.locator(pause).waitFor({ state: 'detached' });
+  const parked = current(await read(page)).games.at(-1).live;
+  assert(parked.tick > 0);
+  if (coach) assert(parked.calls.every(c => c.side === 'away'));
+  else assert.equal(parked.calls.length, 0);
+  await page.reload();
+  await resume(page);
+  assert.deepEqual(current(await read(page)).games.at(-1).live, parked);
+  await tap('[data-hud="advance"]');
+  await checkControls(page);
+  assert.equal(await page.locator('[data-rep-live]').textContent(), 'Resume match');
+  await shot('resume');
+  await tap('[data-rep-live]');
+  await page.locator(pause).waitFor();
+  await skipFromPill(page);
+  await page.locator('[data-rep-return]').waitFor();
+  await shot('full-time');
+  const complete = current(await read(page)).games.at(-1);
+  assert(complete.pending && !complete.live);
+  assert(complete.pending.players.every(p => p.xp === undefined));
+  await tap('[data-rep-return]');
+  await page.locator('[data-rep-report]').waitFor({state:'detached'});
+  console.log('Resumed', coach ? 'coach' : 'spectator', 'at', parked.tick, '· score', complete.pending.bush, complete.pending.beach);
+  return complete.pending;
+}
+
 async function playSeries(browser, coach) {
   const page = await browser.newPage({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA });
   page.setDefaultTimeout(30000);
@@ -87,7 +145,7 @@ async function playSeries(browser, coach) {
       const game = current(before).games.at(-1);
       assert.equal(game.week, week);
       console.log('Week', week, game.status);
-      let incoming;
+      let incoming, pending;
       if (coach) assert.equal(game.status, 'called');
       if (game.status === 'called') {
         if (week === 12) {
@@ -127,9 +185,11 @@ async function playSeries(browser, coach) {
         }
         await checkControls(page);
         await shot('answer-' + week);
-        await confirm.tap();
+        if (week === 12) {
+          await tap('[data-rep-confirm-live]');
+          pending = await watch(page, false, shot);
+        } else await confirm.tap();
         await page.locator(dialog).waitFor({ state: 'detached' });
-        if (week === 12) assert.equal(await page.locator('[data-rep-open]').textContent(), 'View series');
         const answered = current(await read(page));
         assert.equal(answered.support, 'beach');
         assert.equal(answered.games.at(-1).status, 'confirmed');
@@ -139,18 +199,33 @@ async function playSeries(browser, coach) {
         if (coach) {
           assert(answered.games.at(-1).travellers.some(p => p.playerId === incoming && p.side === 'beach'));
           console.log('Earned the job and replaced a player in the Beach side.');
-          return;
+          await openNav(page, 'events');
+          await tap('[data-rep-open]');
+          await checkControls(page);
+          assert.equal(await page.locator('[data-rep-live]').textContent(), 'Coach live');
+          await tap('[data-rep-live]');
+          pending = await watch(page, true, shot);
         }
       }
       await openNav(page, 'club');
       await playSkippedWeek(page);
       const result = current(await read(page)).games.at(-1);
       assert.equal(result.status, 'played');
+      if (pending) {
+        assert.equal(result.bush, pending.bush);
+        assert.equal(result.beach, pending.beach);
+        assert.equal(result.payment, pending.payment);
+        assert.deepEqual(result.players.map(p => p.playerId), pending.players.map(p => p.playerId));
+      }
       const summary = page.locator('[data-rep-summary]');
       await summary.waitFor();
       assert((await summary.textContent()).includes(result.bush + '–' + result.beach));
       await shot('summary-' + week);
       await summary.tap();
+      if (coach) {
+        assert.deepEqual(errors, []);
+        return;
+      }
     }
     await openNav(page, 'events');
     await tap('[data-rep-open]');

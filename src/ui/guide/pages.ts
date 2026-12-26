@@ -572,6 +572,7 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
       `Let them go or keep one home. Turning down the same bloke in a series costs him ${REP_RULES.refusalCosts.join(', then ')} morale. Your answer is final.`,
       `Travellers get ${REP_RULES.baseXp} base XP instead of training and +${REP_RULES.morale} morale. The club gets a quarter of its match base per player. Injuries come home too.`,
       'Finish top of the ladder or win the grand final to coach your side next season. Swap players from across the league. Keep home still costs morale. Win the series to stay in the job. If you draw or lose, qualify again in a later club season.',
+      'Confirm and watch before Saturday, or coach live if you’ve earned the job. Save & exit keeps your place. Resume from the dock or Season ▸ Events. If you only confirm, Play Week runs the rep match for you.',
       'Most wins takes the plate. A tied series stays with the holders or is shared the first time. Only players who take the field get a cap.',
     ],
   }] : []), { heading: 'In a League career', text: 'Cards follow the saved calendar. A card about the next match waits for a real fixture, never a rest week, and a player away at Skills Camp or booked for an event is never its subject. A ban counts down on fixtures played. The trip away is offered when the season closes. The Open Cup, Skills Camp and Big Mick’s events are offered on their own screens.' }] };

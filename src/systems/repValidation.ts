@@ -4,10 +4,13 @@ import type { GameState } from '../core/state';
 import { DIVISION_TIERS } from '../data/financeRules';
 import { supportedCampCalendar } from '../data/playerAssignments';
 import type { PlayerCareerHistory } from '../data/playerCareer';
-import { REP_RULES, REP_SIDES, type RepBooking, type RepGame, type RepPick, type RepSeries, type RepSide } from '../data/repFooty';
+import { REP_RULES, REP_SIDES, type RepBooking, type RepGame, type RepPick, type RepReceipt, type RepSeries, type RepSide } from '../data/repFooty';
+import { validRepStart } from '../match/repFooty';
+import { MAX_MATCH_TICKS } from '../match/core/engine';
+import { isLiveMatchRecord } from './liveMatchRecord';
 import { matchIncomeTier } from './matchIncomeTier';
 import { repJob } from './repCoach';
-import { repSide } from './repFooty';
+import { repSeed, repSide } from './repFooty';
 import { repPayment } from './repHonours';
 import { ownLeague } from './sponsorFixture';
 
@@ -52,7 +55,8 @@ function validSides(s: RepSeries, week: number, picks: RepPick[], people: People
 /** Use the pre-match partition of the registered squad. During settlement
  * injuries and bans have already ticked and a mission may have ended. */
 function validCover(state: GameState, s: RepSeries, game: RepBooking, people: People, missing: string[]): boolean {
-  if (!s.job || !missing.length) return game.cover === undefined;
+  const watchedKeep = (game.live || game.pending) && game.keep;
+  if (!watchedKeep && ((!s.job && !game.live && !game.pending) || !missing.length)) return game.cover === undefined;
   if (!Array.isArray(game.cover) || !game.cover.length || game.cover.length > 2) return false;
   const { clubId } = state;
   const continuous = state.squad.filter(p => !p.clubHistory?.spells.some(spell =>
@@ -60,13 +64,17 @@ function validCover(state: GameState, s: RepSeries, game: RepBooking, people: Pe
   const check = (ids: string[]) => Array.isArray(ids) && new Set(ids).size === ids.length
     && ids.every(id => registered(people, id, clubId, s.season, game.week));
   const held = new Set<string>();
+  const departure = game.cover[game.cover.length - 1]!;
   for (const snapshot of game.cover) {
-    if (!fields(snapshot, 'held fit unavailable released')) return false;
-    const { fit, unavailable, released, held: stopped } = snapshot;
-    if (!Array.isArray(fit) || !Array.isArray(unavailable) || !check([...fit, ...unavailable])
-      || !check(released) || !check(stopped) || !stopped.length
-      || !continuous.every(p => fit.includes(p.id) || unavailable.includes(p.id))
-      || !stopped.every(id => missing.includes(id) && !held.has(id) && (fit.includes(id) || unavailable.includes(id)))) return false;
+    if (!fields(snapshot, 'held fit unavailable injured released')) return false;
+    const { fit, unavailable, released, held: stopped, injured } = snapshot;
+    if (watchedKeep && snapshot === departure ? !Array.isArray(injured) : injured !== undefined) return false;
+    if (!Array.isArray(fit) || !Array.isArray(unavailable)) return false;
+    const registeredSquad = [...fit, ...unavailable, ...(injured ?? [])];
+    if (!check(registeredSquad)
+      || !check(released) || !check(stopped) || !stopped.length && !(watchedKeep && snapshot === departure)
+      || !continuous.every(p => registeredSquad.includes(p.id))
+      || !stopped.every(id => missing.includes(id) && !held.has(id) && registeredSquad.includes(id))) return false;
     for (const id of stopped) held.add(id);
     const limit = Math.min(REP_RULES.maxAway, Math.max(0, fit.length - REP_RULES.minimumLeft));
     if (released.length > limit || (stopped.some(id => fit.includes(id)) && released.length !== limit)
@@ -74,8 +82,42 @@ function validCover(state: GameState, s: RepSeries, game: RepBooking, people: Pe
       || !game.travellers.every(p => p.clubId !== clubId || released.includes(p.playerId))
       || !missing.every(id => held.has(id) || released.includes(id))) return false;
   }
+  // A later ice bath, transfer or weekly recovery cannot be used as proof
+  // either for or against a waiver. Only the injury list can waive it.
+  if (!!game.keptInjury !== !!(watchedKeep && departure.injured?.includes(watchedKeep))) return false;
   return held.size === missing.length
-    && game.cover[game.cover.length - 1]!.released.length === game.travellers.filter(p => p.clubId === clubId).length;
+    && departure.released.length === game.travellers.filter(p => p.clubId === clubId).length;
+}
+
+function validPlayback(state: GameState, s: RepSeries, g: RepBooking): boolean {
+  const r = g.live;
+  if (!isLiveMatchRecord(r) || !fields(r, 'season week round homeId awayId seed calls plans controls tick playbackSpeed halfMinutes engineId sheets')
+    || !r.sheets || !r.halfMinutes || !r.engineId || r.tick >= MAX_MATCH_TICKS
+    || state.competitions?.leagueCareer?.phase !== 'active' || r.season !== s.season || r.week !== g.week
+    || r.round !== s.games.length || r.homeId !== 'bush' || r.awayId !== 'beach' || r.seed !== repSeed(state)) return false;
+  const side = s.support === 'bush' ? 'home' : 'away';
+  for (const inputs of [r.calls, r.plans ?? [], r.controls ?? []]) {
+    let last = 1;
+    for (const input of inputs) {
+      if (!s.job || input.side !== side || input.tick < last || input.tick > r.tick + 1) return false;
+      last = input.tick;
+    }
+  }
+  if (r.calls.some(c => c.call === 'set-play' || c.play !== undefined)) return false;
+  for (const key of REP_SIDES) {
+    const sheet = r.sheets[key === 'bush' ? 'home' : 'away'];
+    const starters = sheet.roster ?? [];
+    const players = [...starters, ...sheet.bench ?? []];
+    const ids = new Set(players.map(p => p.id));
+    const picks = g.travellers.filter(p => p.side === key);
+    if (!fields(sheet, 'clubId name attack defense kicking fitness colors roster bench rotation tactics kicker captain')
+      || !validRepStart(sheet) || ids.size !== players.length || players.length !== picks.length
+      || !picks.every(p => ids.has(p.playerId)) || !starters.some(p => p.id === sheet.kicker)
+      || !starters.some(p => p.id === sheet.captain)
+      || !players.every(p => p.stats && p.injuryRisk !== undefined && p.injuryRisk <= 100
+        && p.boost === undefined && p.morale === undefined)) return false;
+  }
+  return true;
 }
 
 function validGame(state: GameState, s: RepSeries, g: RepGame, club: string, people: People, due: boolean, refusals: Map<string, number>): boolean {
@@ -84,7 +126,7 @@ function validGame(state: GameState, s: RepSeries, g: RepGame, club: string, peo
     if (g.status === 'played' || !validSides(s, g.week, g.named, people, false, g.status === 'confirmed' ? g.keep : undefined)) return false;
     const own = g.named.filter(p => p.clubId === club);
     if (g.status === 'called') return fields(g, 'week status named') && (own.length > 0 || !!s.job);
-    if (g.status !== 'confirmed' || !fields(g, 'week status named travellers withdrawn keep cover') || (own.length || s.job) && !s.support
+    if (g.status !== 'confirmed' || !fields(g, 'week status named travellers withdrawn keep cover live pending keptInjury') || (own.length || s.job) && !s.support
       || g.keep !== undefined && !own.some(p => p.playerId === g.keep)
       || !validSides(s, g.week, g.travellers, people, false)) return false;
     const ids = new Set(g.travellers.map(p => p.playerId));
@@ -92,10 +134,25 @@ function validGame(state: GameState, s: RepSeries, g: RepGame, club: string, peo
     if (!Array.isArray(g.withdrawn) || g.withdrawn.length !== withdrawn.length ||
       !withdrawn.every((p, i) => p.playerId === g.withdrawn[i])) return false;
     if (!validCover(state, s, g, people, withdrawn.filter(p => p.clubId === club).map(p => p.playerId))) return false;
+    if (g.keptInjury !== undefined && (!g.keep || !integer(g.keptInjury) || g.keptInjury < 2 || !g.live && !g.pending)) return false;
+    if (g.live !== undefined && (g.pending !== undefined || !validPlayback(state, s, g))) return false;
+    if (g.pending !== undefined) {
+      const r = g.pending;
+      if (!r || r.week !== g.week || !validReceipt(s, r, club, people, refusals, true)
+        || r.refusal?.playerId !== (g.keptInjury ? undefined : g.keep)
+        || r.players.length !== g.travellers.length || !r.players.every((p, i) => {
+          const pick = g.travellers[i]!;
+          return p.playerId === pick.playerId && p.clubId === pick.clubId && p.side === pick.side && p.rating === pick.rating;
+        })) return false;
+    }
     return g.travellers.every(p => p.playerId !== g.keep && (p.clubId !== club || own.some(q => q.playerId === p.playerId)
         || !!s.job && p.side === s.support && !g.keep))
       && REP_SIDES.every(side => g.travellers.filter(p => p.side === side).length <= g.named.filter(p => p.side === side).length);
   }
+  return g.status === 'played' && validReceipt(s, g, club, people, refusals, false);
+}
+
+function validReceipt(s: RepSeries, g: RepReceipt, club: string, people: People, refusals: Map<string, number>, pending: boolean) {
   if (g.status !== 'played' || !fields(g, 'week status bush beach players payment refusal') || !integer(g.bush) || !integer(g.beach)
     || !validSides(s, g.week, g.players, people, true)) return false;
   const ours = g.players.filter(p => p.clubId === club);
@@ -103,8 +160,8 @@ function validGame(state: GameState, s: RepSeries, g: RepGame, club: string, peo
   for (const p of g.players) {
     if (!name(p.name) || typeof p.played !== 'boolean' || !integer(p.tries) || !integer(p.tackles) || !integer(p.injury)
       || !p.played && (p.tries || p.tackles || p.injury)
-      || (p.clubId === club ? !Number.isFinite(p.xp) || p.xp! <= 0 || p.xp! > 210 : p.xp !== undefined)
-      || p.welcomed !== undefined && (p.clubId !== club || p.welcomed !== true)) return false;
+      || (!pending && p.clubId === club ? !Number.isFinite(p.xp) || p.xp! <= 0 || p.xp! > 210 : p.xp !== undefined)
+      || p.welcomed !== undefined && (pending || p.clubId !== club || p.welcomed !== true)) return false;
   }
   for (const side of REP_SIDES) {
     const players = g.players.filter(p => p.side === side && p.played);

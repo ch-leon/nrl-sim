@@ -59,3 +59,5 @@ export const TITLE_SQUAD_SAVE_VERSION = 66;
 export const REP_FOOTY_SAVE_VERSION = 67;
 /** A rep coaching appointment is made only on entry into a new League season. */
 export const REP_COACH_SAVE_VERSION = 68;
+/** A watched rep match can be parked or awaiting the club interval. */
+export const REP_LIVE_SAVE_VERSION = 69;

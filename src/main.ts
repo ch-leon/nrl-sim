@@ -476,6 +476,12 @@ async function boot(): Promise<void> {
   // pure playback; a live match (coach calls #73) holds the week and its result
   // comes back with 'match:finished'. The scene's own Back-to-Club button
   // returns to Grounds at full-time.
+  bus.on('rep:started', rep => {
+    closeScreen();
+    closeModal();
+    g.scene.stop('Grounds');
+    g.scene.start('Match', { rep, home: rep.home, away: rep.away, live: rep.live, ...(playerArt ? { playerArt } : {}) });
+  });
   bus.on('match:started', ({ fixture, home, away, live, reunion }) => {
     // Screens stay usable alongside the HUD (Advance Week is reachable with one
     // open), so clear any screen/dialog before the match takes over the view.

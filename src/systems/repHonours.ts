@@ -11,10 +11,11 @@ export function refusalCost(series: RepSeries, id: string): number {
   return REP_RULES.refusalCosts[Math.min(previous, REP_RULES.refusalCosts.length - 1)]!;
 }
 
-export function repTally(series: RepSeries) {
+export function repTally(series: RepSeries, includePending = false) {
   let bush = 0, beach = 0;
-  for (const g of series.games) {
-    if (g.status !== 'played') continue;
+  for (const game of series.games) {
+    const g = includePending && game.status === 'confirmed' ? game.pending : game;
+    if (g?.status !== 'played') continue;
     if (g.bush > g.beach) bush++;
     if (g.beach > g.bush) beach++;
   }

@@ -36,7 +36,7 @@ export function openRepSeries(state: GameState): GameState {
   return { ...state, competitions: { ...c, repFooty: [...previous, series] } };
 }
 
-function record(state: GameState, game: RepGame, support?: RepSide): GameState {
+export function recordRepGame(state: GameState, game: RepGame, support?: RepSide): GameState {
   const c = state.competitions!;
   const current = currentRepSeries(state)!;
   const games = [...current.games.filter(g => g.week !== game.week), game];
@@ -50,27 +50,35 @@ export function callForReps(state: GameState): GameState {
   if (!series || !REP_RULES.weeks.some(w => w === state.week) || currentRepGame(state)) return state;
   const named = selectRepTeams(state);
   const week = state.week;
-  if (!named) return record(state, { week, status: 'cancelled' });
+  if (!named) return recordRepGame(state, { week, status: 'cancelled' });
   return series.job || named.some(p => p.clubId === state.clubId)
-    ? record(state, { week, status: 'called', named })
-    : record(state, { week, status: 'confirmed', named, travellers: named, withdrawn: [] });
+    ? recordRepGame(state, { week, status: 'called', named })
+    : recordRepGame(state, { week, status: 'confirmed', named, travellers: named, withdrawn: [] });
 }
 
-function booking(state: GameState, named: RepPick[], travellers: RepPick[], keep?: string, prior?: RepBooking): RepBooking {
+function booking(state: GameState, named: RepPick[], travellers: RepPick[], keep?: string, prior?: RepBooking, watching = false): RepBooking {
   const away = new Set(travellers.map(p => p.playerId));
   const withdrawn = named.map(p => p.playerId).filter(id => id !== keep && !away.has(id));
   const cover = [...prior?.cover ?? []];
-  if (currentRepSeries(state)?.job) {
+  const refused = watching && keep && findRefused(state, keep);
+  const keptInjury = refused && !injuryClearsByKickoff(refused, state) ? refused.injuredWeeks : undefined;
+  if (currentRepSeries(state)?.job || watching) {
     const held = named.filter(p => p.clubId === state.clubId && withdrawn.includes(p.playerId)
-      && !prior?.withdrawn.includes(p.playerId)).map(p => p.playerId);
-    if (held.length) {
+      && !cover.some(snapshot => snapshot.held.includes(p.playerId))).map(p => p.playerId);
+    if (held.length || watching && keep) {
       const fit = repFitSquad(state).map(p => p.id);
-      const unavailable = state.squad.map(p => p.id).filter(id => !fit.includes(id));
+      // Keep injuries separate from bans and voluntary assignments. A
+      // player kept home may have left the club after answering.
+      const injured = watching && keep
+        ? state.squad.filter(p => !injuryClearsByKickoff(p, state)).map(p => p.id) : undefined;
+      if (injured && keep && keptInjury && !injured.includes(keep)) injured.push(keep);
+      const unavailable = state.squad.map(p => p.id).filter(id => !fit.includes(id) && !injured?.includes(id));
       const released = travellers.filter(p => p.clubId === state.clubId).map(p => p.playerId);
-      cover.push({ held, fit, unavailable, released });
+      cover.push({ held, fit, unavailable, ...(injured ? { injured } : {}), released });
     }
   }
   return { status: 'confirmed', week: state.week, named, travellers, withdrawn,
+    ...(keptInjury ? { keptInjury } : {}),
     ...(cover.length ? { cover } : {}), ...(keep ? { keep } : {}) };
 }
 
@@ -106,7 +114,11 @@ export function answerRepCall(state: GameState, answer: RepAnswer): RepDecision 
   const next: RepGame = travellers
     ? booking(state, game.named, travellers, keep)
     : { week, status: 'cancelled' };
-  return { ok: true, state: record(state, next, answer.support) };
+  return { ok: true, state: recordRepGame(state, next, answer.support) };
+}
+
+function findRefused(state: GameState, keep: string) {
+  return [...state.squad, ...state.freeAgents, ...state.league.clubs.flatMap(c => c.squad ?? [])].find(p => p.id === keep);
 }
 
 /** Map the rep IDs back to the clubs before any weekly recovery or development. */
@@ -126,27 +138,35 @@ export function repResult(state: GameState, booking: RepBooking, job: MatchJob, 
       tackles: tally?.tackles ?? 0, injury };
   });
   const keep = booking.keep;
-  const refused = keep && [...state.squad, ...state.freeAgents, ...state.league.clubs.flatMap(c => c.squad ?? [])].find(p => p.id === keep);
+  const refused = keep && findRefused(state, keep);
   const payment = players.filter(p => p.clubId === state.clubId).length * repPayment(series.tier);
   return {
     week: state.week, status: 'played', bush: result.homeScore, beach: result.awayScore, players, payment,
-    ...(refused && injuryClearsByKickoff(refused, state) ? { refusal: { playerId: refused.id, name: refused.name, cost: refusalCost(series, refused.id) } } : {}),
+    ...(refused && (booking.live ? !booking.keptInjury : injuryClearsByKickoff(refused, state)) ? { refusal: { playerId: refused.id, name: refused.name, cost: refusalCost(series, refused.id) } } : {}),
   };
 }
 
 export interface RepTrip { state: GameState; result?: RepReceipt }
 
-/** Held by the League interval, never paid or persisted while a club match is under way. */
-export function departForReps(state: GameState): RepTrip {
+/** The last eligibility check happens once, just before either kind of kick-off. */
+export function prepareRepDeparture(state: GameState, watching = false): GameState {
   const game = currentRepGame(state);
-  if (game?.status !== 'confirmed') return { state };
+  if (game?.status !== 'confirmed' || game.live || game.pending) return state;
   const travellers = currentRepSeries(state)!.job
-    ? repDeparture(state, game.travellers)
+    ? repDeparture(state, game.travellers, undefined, game.keep)
     : repDeparture(state, game.named, game.keep);
-  if (!travellers) return { state: record(state, { week: game.week, status: 'cancelled' }) };
-  const booked = booking(state, game.named, travellers, game.keep, game);
-  const job = repMatchJob(state, travellers);
-  return { state: record(state, booked), result: repResult(state, booked, job, playMatchJob(job)) };
+  if (!travellers) return recordRepGame(state, { week: game.week, status: 'cancelled' });
+  return recordRepGame(state, booking(state, game.named, travellers, game.keep, game, watching));
+}
+
+/** Held by the League interval. A watched score belongs to this same settlement. */
+export function departForReps(source: GameState): RepTrip {
+  const state = prepareRepDeparture(source);
+  const booked = currentRepGame(state);
+  if (booked?.status !== 'confirmed' || booked.live) return { state };
+  if (booked.pending) return { state, result: booked.pending };
+  const job = repMatchJob(state, booked.travellers);
+  return { state, result: repResult(state, booked, job, playMatchJob(job)) };
 }
 
 /** After club training, recovery and mission facts, on the detached settlement candidate. */
@@ -180,5 +200,5 @@ export function settleReps(state: GameState, result: RepReceipt): GameState {
   const freeAgents = refused ? state.freeAgents.map(p => updated(p)) : state.freeAgents;
   if (travellers.size) throw new Error('A returning representative is missing.');
   const paid = result.payment ? creditPlayerPrize(state, state.season, result.payment) : state;
-  return record({ ...paid, squad, freeAgents, league: { ...paid.league, clubs } }, { ...result, players });
+  return recordRepGame({ ...paid, squad, freeAgents, league: { ...paid.league, clubs } }, { ...result, players });
 }

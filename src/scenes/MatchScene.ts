@@ -34,6 +34,8 @@ import { bus } from '../core/events';
 import { button, getRoot, mount } from '../ui/dom';
 import { haptic } from '../ui/haptics';
 import { MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT, SKIPPING_EXIT_TEXT } from '../ui/hud';
+import { repFullTime } from '../ui/screens/repReport';
+import type { RepLiveSession } from '../systems/repLive';
 import type { TeamSheet, MatchEvent, WeatherKind } from '../sim/events';
 import { getState, hasCareer, type Fixture } from '../core/state';
 import { setMatchBack } from '../ui/back';
@@ -224,6 +226,7 @@ export interface MatchArt {
 interface IntroState { half: 1 | 2; final: boolean; cards: IntroHandle | null; ready: boolean }
 
 export interface MatchSceneData {
+  rep?: RepLiveSession;
   playerArt?: MatchArt;
   home: TeamSheet;
   away: TeamSheet;
@@ -422,6 +425,8 @@ export class MatchScene extends Phaser.Scene {
   private playback: LivePlayback | null = null;
   private playerArt: MatchArt | undefined;
   private live: LiveMatchData | undefined;
+  private rep: RepLiveSession | undefined;
+  private repCard: HTMLElement | undefined;
   private overlay: MatchOverlayHandle | null = null;
   private controlsEl: HTMLDivElement | null = null;
   private speedButtons: HTMLButtonElement[] = [];
@@ -439,6 +444,7 @@ export class MatchScene extends Phaser.Scene {
     this.weather = data.live?.weather ?? data.weather;
     this.wind = windDirection(this.weather, data.live?.seed ?? 0);
     this.live = data.live;
+    this.rep = data.rep;
     this.introOn = !!data.intro && !!data.live && introsOn();
     this.introState = null;
     this.players.home = [];
@@ -740,7 +746,14 @@ export class MatchScene extends Phaser.Scene {
         ...(live.knockout ? { knockout: true } : {}),
         ...(live.resumeAt ? { resumeAt: live.resumeAt } : {}),
         ...(live.onProgress ? { onProgress: live.onProgress } : {}),
+        ...(live.onClock ? { onClock: live.onClock } : {}),
         fixture: this.fixture,
+        ...(this.rep ? { onExhibitionFinished: result => {
+          if (!this.rep || this.finished) return;
+          this.overlay?.fullTime?.();
+          this.onFinished({ result });
+          this.repCard = repFullTime(this.rep, result, () => this.exitToGrounds());
+        } } : {}),
         overlay: this.overlay,
         // N10.4: Skip plays the rest in the Worker, from the match's record, so the page doesn't freeze.
         ...(canUseWorker()
@@ -774,7 +787,7 @@ export class MatchScene extends Phaser.Scene {
       }
       if (live.planSide) this.mountPlanChip(live.planSide);
       this.refreshRestartKick();
-      bus.on('match:finished', this.onFinished);
+      if (!this.rep) bus.on('match:finished', this.onFinished);
       // The full-time card's Back to Club (matchReport.ts) leaves through this scene.
       setFullTimeExit(() => this.exitToGrounds());
       // A phone may kill the app in the background: keep where the match is (#73).
@@ -2190,7 +2203,7 @@ export class MatchScene extends Phaser.Scene {
       this.controlsEl = null;
     }
     // The full-time card opened on the same event (it subscribed first). Without one, the old way out.
-    if (this.backBtn && !document.querySelector('.nrl-mo-ft')) this.backBtn.style.display = '';
+    if (!this.rep && this.backBtn && !document.querySelector('.nrl-mo-ft')) this.backBtn.style.display = '';
   };
 
   private exitToGrounds(): void {
@@ -2214,7 +2227,7 @@ export class MatchScene extends Phaser.Scene {
     }
     const tick = pb.tick;
     bus.emit('ui:notify', { text: MATCH_SAVED_TEXT, kind: 'success', match: true });
-    bus.emit('match:parked', { tick });
+    if (!this.rep) bus.emit('match:parked', { tick });
     this.scene.start('Grounds');
   }
 
@@ -2237,6 +2250,10 @@ export class MatchScene extends Phaser.Scene {
   };
 
   private teardown(): void {
+    this.rep?.close();
+    this.rep = undefined;
+    this.repCard?.remove();
+    this.repCard = undefined;
     this.buildToken++;
     bus.off('match:save-progress', this.saveProgress);
     this.scale.off('resize', this.onResize);

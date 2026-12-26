@@ -10,7 +10,7 @@
 // fails (storage full) can never undo or block the slot write before it. Reading a
 // slot's meta sees the queued one at once.
 
-import { CORRUPT_SAVE_KEY, DEVICE_ID_KEY, FINALS_PREFIX, LEGACY_SAVE_KEY, liveMatchKey, recoveryKey, saveMetaKey, slotKey } from '../storageKeys';
+import { CORRUPT_SAVE_KEY, DEVICE_ID_KEY, FINALS_PREFIX, LEGACY_SAVE_KEY, liveMatchKey, repClockKey, recoveryKey, saveMetaKey, slotKey } from '../storageKeys';
 import { factsFromSource, metaFor, newDeviceId, parseMeta } from './meta';
 import { saveJson } from './saveJson';
 import type { SaveMeta, SlotListing, SyncSaveStore } from './types';
@@ -256,6 +256,7 @@ export class LocalSaveStore implements SyncSaveStore {
     this.pending.delete(slot);
     this.storage.removeItem(slotKey(slot));
     if (slot === 1) this.storage.removeItem(LEGACY_SAVE_KEY);
+    try { this.storage.removeItem(repClockKey(slot)); } catch { /* stale clocks cannot match a new save */ }
     try { this.storage.removeItem(saveMetaKey(slot)); } catch { /* best effort */ }
   }
 

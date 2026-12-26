@@ -33,7 +33,7 @@ import { confirmDialog } from './parts';
 import { ADVANCE_FAILED_TEXT } from './hud';
 import { demoBlocked } from '../commercial/demo';
 import { derbyDecisionDue, dueIndividualChallenge } from '../systems/individualChallenges';
-import { repAdvanceProblem } from '../systems/repDuty';
+import { parkedRep, repAdvanceProblem } from '../systems/repDuty';
 import { openRepFooty } from './screens/repFooty';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
 import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
@@ -164,7 +164,7 @@ export function decisionChipItems(state: GameState): { title: string; note: stri
   const event = challenge && challengeProblem
     ? [{ title: CHALLENGE_EDITIONS[challenge.editionId].name, note: challengeProblem }] : [];
   const rep = !weekHeld() && repAdvanceProblem(state);
-  return [...(rep ? [{ title: 'The selectors have rung', note: rep }] : []), ...event, ...decisionViews(state)
+  return [...(rep ? [{ title: parkedRep(state) ? 'Resume the rep match' : 'The selectors have rung', note: rep }] : []), ...event, ...decisionViews(state)
     .slice()
     .sort((a, b) => a.advancesLeft - b.advancesLeft)
     .map((v) => ({ title: v.title, note: v.waiting ? 'after the league choice' : v.advancesLeft === 1 ? 'due now' : `${v.advancesLeft} wks left` }))];

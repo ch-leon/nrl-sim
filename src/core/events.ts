@@ -36,6 +36,8 @@ export interface LiveMatchData {
    * False when the write did not land (storage full or blocked).
    */
   onProgress?: (calls: readonly CallInput[], tick: number, plans: readonly PlanInput[], controls?: readonly ControlInput[], playbackSpeed?: PlaybackSpeed) => boolean;
+  /** The regular tick checkpoint may use a smaller write than a call or explicit exit. */
+  onClock?: LiveMatchData['onProgress'];
   /** The player's side: he may change the plan at the breaks (N11). */
   planSide?: 'home' | 'away';
   /** The player's side, when he has the coach-call chips (#73; the Coach calls setting). */
@@ -85,6 +87,7 @@ export interface Events {
   // without re-deriving them (wave-4 integration extension).
   // `live` (BAK-207, coach calls #73): no result yet — the Match scene plays the
   // live sim on this seed and the result comes with 'match:finished'.
+  'rep:started': import('../systems/repLive').RepLiveSession;
   'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData; reunion?: import('../prologue/reunion').Reunion; weekStartLadder?: readonly LadderRow[] };
   /**
    * The broadcast opening of a half, on screen (docs/specs/match-intros.md). `cards`: they are up and the sides

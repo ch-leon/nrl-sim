@@ -23,7 +23,7 @@ import { ordinal } from '../utils/ordinal';
 import { el, button, ensureStyles, dock, activeScreen, dialogOpen, onScreenChange } from './dom';
 import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { eventAvailable } from '../systems/events';
-import { repAdvanceProblem } from '../systems/repDuty';
+import { parkedRep, repAdvanceProblem } from '../systems/repDuty';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
 import { trackedMiniMissionView } from './miniMission';
 
@@ -477,7 +477,7 @@ export function createHud(opts: HudOpts = {}): Hud {
     // LEAGUE and CONTEST keep their place ahead of it.
     const answer = answerFirst(s);
     const over = !weekHeld() && !!trialOver(s);
-    const label = (on ? (s.competitions?.leagueCareer ? `Week ${s.week} of ${s.competitions.calendar!.slots.length}…` : advanceProgressLabel(s.week)) : playerMatchPending() ? `${RESUME_MATCH_LABEL} ▸` : over ? 'Full time ▸' : leagueChoiceRequired(s) && !weekHeld() ? 'Choose league ▸' : rep ? 'Rep call ▸' : challenge ? 'Contest ▸' : answer ? answerFirstLabel(answer.due) : PLAY_WEEK_LABEL).toUpperCase();
+    const label = (on ? (s.competitions?.leagueCareer ? `Week ${s.week} of ${s.competitions.calendar!.slots.length}…` : advanceProgressLabel(s.week)) : playerMatchPending() ? `${RESUME_MATCH_LABEL} ▸` : over ? 'Full time ▸' : leagueChoiceRequired(s) && !weekHeld() ? 'Choose league ▸' : rep ? (parkedRep(s) ? 'Resume reps ▸' : 'Rep call ▸') : challenge ? 'Contest ▸' : answer ? answerFirstLabel(answer.due) : PLAY_WEEK_LABEL).toUpperCase();
     advanceText.textContent = label.replace(/ ▸$/, '');
     advanceLabel.replaceChildren(advanceText, ...(label.endsWith(' ▸') ? [advanceArrow] : []));
     advanceBtn.classList.toggle('nrl-dock-advance-answer', !!answer);

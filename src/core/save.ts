@@ -1,5 +1,7 @@
 import { awaitingCampReplay, CHALLENGE_REPLAY_PROBLEM, inconsistentChallengeReplay, parkedLeagueFixture } from '../systems/parkedLeagueFixture';
 import { leagueCareerStateProblem } from '../systems/leagueEntryValidation';
+import { currentRepGame } from '../systems/repDuty';
+import { restoreRepClock, writeRepClock } from './storage/repClock';
 import { repairClosedSeasonTrip } from '../systems/leagueTripRepair';
 import { migrateObservedProtection } from '../systems/cap';
 import { initialPlayerPopulation, installPlayerHistory } from '../systems/playerCareer';
@@ -35,8 +37,8 @@ import { isCountedAcademyFixture } from '../data/roguelite';
 import { milestonesPassed } from '../data/supporters';
 import { savedSupporterCount } from '../systems/supporters';
 import { backfillCareerCompletion } from '../systems/careerScore';
-import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, REP_COACH_SAVE_VERSION, REP_FOOTY_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
-import { hasBootDealFields, hasCompetitionCapRewardFields, hasEconomySinkFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasRepCoachFields, hasSponsorFields, hasSupporterFields, hasTitleSquadFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validDeckForWrite, validateInput, validateCurrent, WEEKLY_IMPORT_NOTICE, type SaveRepair } from './saveValidation';
+import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, REP_COACH_SAVE_VERSION, REP_FOOTY_SAVE_VERSION, REP_LIVE_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
+import { hasBootDealFields, hasCompetitionCapRewardFields, hasEconomySinkFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasRepCoachFields, hasRepLiveFields, hasSponsorFields, hasSupporterFields, hasTitleSquadFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validDeckForWrite, validateInput, validateCurrent, WEEKLY_IMPORT_NOTICE, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, openClubLoop, openGear, openMiniMissions, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
 import { withRivalSquads } from '../systems/rivals';
@@ -582,6 +584,7 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   // Never reconstruct a series from the current week or a Labs preference.
   { from: TITLE_SQUAD_SAVE_VERSION, to: REP_FOOTY_SAVE_VERSION, run: old => old },
   { from: REP_FOOTY_SAVE_VERSION, to: REP_COACH_SAVE_VERSION, run: old => old },
+  { from: REP_COACH_SAVE_VERSION, to: REP_LIVE_SAVE_VERSION, run: old => old },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -676,6 +679,8 @@ function migrateChecked(raw: unknown): MigrateResult {
   if (version < TITLE_SQUAD_SAVE_VERSION && hasTitleSquadFields(cur))
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a title-winning squad from a later format.'};
   const competitions = cur.competitions;
+  if (version < REP_LIVE_SAVE_VERSION && hasRepLiveFields(cur))
+    return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'The save contains a live rep match from a later format.'};
   if (version < REP_COACH_SAVE_VERSION && hasRepCoachFields(cur))
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'The save contains a rep appointment from a later format.'};
   if ('repFooty' in cur || version < REP_FOOTY_SAVE_VERSION && competitions && typeof competitions === 'object' && 'repFooty' in competitions)
@@ -1171,6 +1176,15 @@ export function saveIfChanged(state: GameState, verifyPayload = true): boolean {
   return persistIfChanged(state, verifyPayload);
 }
 
+/** Only advance a clock for inputs already present in this exact slot. */
+export function saveRepClock(tick: number): boolean {
+  const slot = getActiveSlot();
+  const game = currentRepGame(getState());
+  if (game?.status !== 'confirmed' || !game.live || !lastSaved || currentRepGame(lastSaved) !== game
+    || activeSaveProblem() || currentPendingSave() || !canWriteSlot(slot, careerNamespace())) return false;
+  return writeRepClock(getStore(), slot, tick);
+}
+
 type QuitSaveResult =
   | { kind: 'saved' }
   | { kind: 'blocked'; message: string }
@@ -1399,7 +1413,7 @@ function recoveryCandidate(state: GameState, loading: boolean): GameState {
 function classifySlot(store: LocalSaveStore, slot: number, raw: string, decoded: DecodedSave): LoadResult {
   const res = decoded.result;
   if (!res.ok) return { status: res.reason, outcome: res.outcome, message: res.message };
-  if (res.state.competitions?.individualChallenges?.length) {
+  if (res.state.competitions?.individualChallenges?.length || currentRepGame(res.state)) {
     const live = parseLiveMatch(store.storage.getItem(liveMatchKey(slot)));
     // Another import can have staged a different club's match in this slot.
     // Only the current fixture can conflict with this career's pending decision.
@@ -1423,6 +1437,7 @@ function classifySlot(store: LocalSaveStore, slot: number, raw: string, decoded:
       catch { return { status: 'corrupt', outcome: 'unrecoverable', message: 'Could not preserve the original. The repaired career was not loaded.' }; }
     }
   }
+  state = restoreRepClock(store, slot, state, raw);
   return { status: 'ok', outcome: res.outcome, state, repairs: res.repairs };
 }
 
@@ -1827,6 +1842,8 @@ function saveExport(state: GameState): SaveExport {
   if (awaitingCampReplay(state)) return recoveryExport({source:state,slot:getActiveSlot(),namespace:careerNamespace()});
   const snap = heldWeekSnapshot();
   const live = snap ? readLiveMatch() : null;
+  if (!snap && lastSaved && currentRepGame(lastSaved) === currentRepGame(state))
+    state = restoreRepClock(getStore(), getActiveSlot(), state);
   const payload = live ? { ...snap, [LIVE_MATCH_EXPORT_FIELD]: live } : (snap ?? state);
   return {text: JSON.stringify(payload, null, 2), state: snap ?? state, ...(snap ? {notice: EXPORT_HELD_TEXT} : {})};
 }

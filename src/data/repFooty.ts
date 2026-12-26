@@ -1,3 +1,4 @@
+import type { LiveMatchRecord } from '../systems/liveMatchRecord';
 import type { FinanceTier } from './financeRules';
 
 // The Hotplate. A series is only created at annual League entry.
@@ -46,8 +47,14 @@ export interface RepBooking {
   /** Named players ruled out by fitness or cover, separate from the one refusal. */
   withdrawn: string[];
   /** Club cover at answer or departure. Later signings cannot retroactively free a place. */
-  cover?: { held: string[]; fit: string[]; unavailable: string[]; released: string[] }[];
+  cover?: { held: string[]; fit: string[]; unavailable: string[]; injured?: string[]; released: string[] }[];
   keep?: string;
+  /** Embedded for export and retry. It never occupies the club fixture’s live slot. */
+  live?: LiveMatchRecord;
+  /** Weeks of injury that waived the refusal when the watched teams left. */
+  keptInjury?: number;
+  /** Final score and lines, held without awards until the club interval settles. */
+  pending?: RepReceipt;
 }
 
 /** A snapshot, independent of today's club, name and roster. */
