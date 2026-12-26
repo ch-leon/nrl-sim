@@ -10,6 +10,7 @@ export interface RepRun {
   liveRivals: boolean;
   division: number;
   fingerprint: number;
+  asLive?: number;
   rules: Omit<typeof REP_RULES, 'refusalCosts' | 'maxAway' | 'matchBaseShare'> & { maxAway: number; matchBaseShare: number; refusalCosts: readonly number[] };
   seasons: {
     season: number; league: string; title: boolean; top: boolean; status: string;
@@ -97,6 +98,9 @@ function totals(runs: RepRun[]) {
     injuries: sum(games, w => w.injuries), injuryWeeks: sum(games, w => w.injuryWeeks),
     ownInjuries: sum(games, w => w.ownInjuries), travellers: sum(clubs, c => c.away),
     ownTravellers: sum(ours, c => c.away), ownOpponents: sum(ours, c => c.opposite),
+    noCall: ours.filter(c => c.named === 0).length,
+    noCover: ours.filter(c => c.named === 0 && c.fit <= rules.minimumLeft).length,
+    ownAway: Array.from({ length: rules.maxAway + 1 }, (_, n) => ours.filter(c => c.away === n).length),
     played: games.length, cancelled: weeks.filter(w => w.status === 'cancelled').length,
     bush: games.filter(w => w.bush > w.beach).length, beach: games.filter(w => w.beach > w.bush).length,
     draws: games.filter(w => w.bush === w.beach).length, margin: mean(games, w => Math.abs(w.bush - w.beach)),
@@ -114,17 +118,22 @@ function totals(runs: RepRun[]) {
   };
 }
 
+function paired(delta: number[]) {
+  const change = mean(delta, n => n);
+  const se = delta.length > 1 ? Math.sqrt(sum(delta, d => (d - change) ** 2) / (delta.length * (delta.length - 1))) : null;
+  return { change, se };
+}
+
+const rep = (r: RepRun) => sum(r.seasons, s => s.repWins) / 9;
+const other = (r: RepRun) => sum(r.seasons, s => s.otherWins) / 33;
+const titlesWon = (r: RepRun) => mean(r.seasons, s => Number(s.title));
+
 // Paired differences and their standard errors over whole seeds. The first
 // arm is always the reference and rates are fractions, including draws.
 function contrast(left: RepRun[], right: RepRun[]) {
   function compare(metric: (run: RepRun) => number) {
-    const delta = right.map((r, i) => metric(r) - metric(left[i]!));
-    const change = mean(delta, n => n);
-    const se = delta.length > 1 ? Math.sqrt(sum(delta, d => (d - change) ** 2) / (delta.length * (delta.length - 1))) : null;
-    return { change, se };
+    return paired(right.map((r, i) => metric(r) - metric(left[i]!)));
   }
-  const rep = (r: RepRun) => sum(r.seasons, s => s.repWins) / 9;
-  const other = (r: RepRun) => sum(r.seasons, s => s.otherWins) / 33;
   // Stratify on the reference arm. Later fitness and strength can
   // themselves change under the policy being tested.
   const coachWeeks = right.flatMap((r, i) => r.weeks.map((w, j) => {
@@ -143,7 +152,11 @@ function contrast(left: RepRun[], right: RepRun[]) {
     n: left.length, topTwo: subset(c => c.rank <= 2), others: subset(c => c.rank > 2),
     thin: subset(c => c.fit <= 13), limited: subset(c => c.fit > 13 && c.fit < 17), deep: subset(c => c.fit >= 17),
     rep: compare(rep), other: compare(other), relative: compare(r => rep(r) - other(r)),
-    titles: compare(r => mean(r.seasons, s => Number(s.title))),
+    titles: compare(titlesWon),
+    // Include called-off dates in the denominator. Track them separately from short benches.
+    short: compare(r => mean(r.weeks, w => Number(w.status === 'played' && Math.min(w.bushPlayers, w.beachPlayers) < 13))),
+    cancelled: compare(r => mean(r.weeks, w => Number(w.status === 'cancelled'))),
+    low: compare(r => mean(r.weeks, w => Number(w.refused > 0 && w.after! <= 10))),
     gained: titles.filter(n => n > 0).length, lost: titles.filter(n => n < 0).length,
     finalCash: compare(r => r.seasons[2]!.cash), strength: compare(r => r.seasons[2]!.strength),
     injuryWeeks: compare(r => mean(r.seasons, s => s.injuryWeeks)),
@@ -203,7 +216,33 @@ export function repReport(runs: RepRun[], comparisons: Comparisons = {}) {
     ...(payment && { payRules, payment: group(payment), paymentVsRelease: contrast(release, payment),
       paymentVsOff: contrast(off, payment) }),
     ...(cap && { capRules, cap: group(cap), capVsRelease: contrast(release, cap), capVsOff: contrast(off, cap) }),
-    ...(changed && { alternative: group(changed), alternativeVsKeep: contrast(keep, changed),
+    ...(changed && { alternativeRules: alternative, alternative: group(changed), alternativeVsKeep: contrast(keep, changed),
       alternativeVsRelease: contrast(release, changed), alternativeVsOff: contrast(off, changed) }),
   };
+}
+
+/** The ordinary matrix uses different seeds in each rival setting. Re-run
+ * the played-out seeds in quick mode and compare treatment effects by seed. */
+export function compareRivalSettings(live: RepRun[], quick: RepRun[]) {
+  const playedOut = repReport(live);
+  const quickScores = repReport(quick);
+  if (live.length !== quick.length || JSON.stringify(playedOut.rules) !== JSON.stringify(quickScores.rules)) {
+    throw Error('Unmatched settings');
+  }
+  const get = (rows: RepRun[], seed: number, policy: RepPolicy) =>
+    rows.find(r => r.seed === seed && r.policy === policy);
+  for (const r of live) {
+    const q = get(quick, r.seed, r.policy);
+    if (!r.liveRivals || !q || q.liveRivals || q.asLive !== r.fingerprint || q.persona !== r.persona || q.division !== r.division) {
+      throw Error('Unmatched settings for ' + r.seed);
+    }
+  }
+  function byPolicy(policy: 'release' | 'keep') {
+    const change = (metric: (run: RepRun) => number) => paired(playedOut.seeds.map(seed => {
+      const effect = (rows: RepRun[]) => metric(get(rows, seed, policy)!) - metric(get(rows, seed, 'off')!);
+      return effect(live) - effect(quick);
+    }));
+    return { rep: change(rep), other: change(other), titles: change(titlesWon) };
+  }
+  return { playedOut, quickScores, playedOutMinusQuick: { release: byPolicy('release'), keep: byPolicy('keep') } };
 }

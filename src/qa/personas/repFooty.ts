@@ -94,17 +94,20 @@ export function repTrial(policy: RepPolicy, division: 0 | 1 | 2) {
   const weeks: RepObservation[] = [];
   let leagueForfeits = 0, leagueFixtures = 0;
   const previous = experimentOn('rep-footy');
-  let fingerprint: number | undefined;
+  let fingerprint: number | undefined, asLive: number | undefined;
   let inputs: ReturnType<typeof supply> | undefined;
   return {
     warmup, weeks,
     get totals() { return { leagueForfeits, leagueFixtures }; },
     get fingerprint() { return fingerprint; },
+    get asLive() { return asLive; },
     start() { setExperiment('rep-footy', false); },
     finish() { setExperiment('rep-footy', previous); },
     nextLeague(closed: GameState) {
       if (closed.season === warmup) {
         fingerprint = hashString(canonicalLeagueJson(closed));
+        // Compare the same seed under both settings without masking any other setup difference.
+        asLive = hashString(canonicalLeagueJson({ ...closed, settings: { ...closed.settings, liveRivals: true } }));
         setExperiment('rep-footy', policy !== 'off');
       }
       return closed.competitions!.world!.divisions.find(d => d.rank === Math.min(closed.season, division))!.id;

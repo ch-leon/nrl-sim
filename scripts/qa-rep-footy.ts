@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REP_RULES } from '../src/data/repFooty';
 import { policies, repTrial, type RepPolicy } from '../src/qa/personas/repFooty';
-import { repReport, type RepRun } from '../src/qa/personas/repFootyReport';
+import { compareRivalSettings, repReport, type RepRun } from '../src/qa/personas/repFootyReport';
 import { runLeaguePersona } from '../src/qa/personas/league';
 
 const args = process.argv.slice(2);
@@ -26,6 +26,12 @@ if (args.includes('--report')) {
     }
     return samples;
   };
+  const quick = option('--compare-quick', '');
+  if (quick) {
+    const report = compareRivalSettings(files(out, policies), files(quick, policies));
+    console.log(JSON.stringify(report, null, 2));
+    process.exit(0);
+  }
   const alt = option('--compare', '');
   const supply = option('--compare-cap', '');
   const pay = option('--compare-payment', '');
@@ -40,6 +46,7 @@ if (args.includes('--report')) {
 // Standalone QA processes only. The game and its match engine keep their defaults.
 // The keep arm is the only one exposed to refusal costs.
 const costs = option('--refusals', '');
+const liveForSeed = (i: number) => !args.includes('--quick-rivals') && i % 2 === 1;
 const cap = option('--cap', '');
 const halfPayment = args.includes('--half-payment');
 if ([!!costs, !!cap, halfPayment].filter(Boolean).length > 1) throw Error('Change one setting per comparison');
@@ -58,13 +65,13 @@ mkdirSync(out, {recursive:true});
 
 async function play(i: number, policy: RepPolicy): Promise<RepRun> {
   const seed = 43101 + i;
-  const liveRivals = i % 2 === 1;
+  const liveRivals = liveForSeed(i);
   const division = [0, 1, 2][Math.floor(i / 2) % 3] as 0 | 1 | 2;
   const persona = Math.floor(i / 6) % 2 ? 'min-maxer' : 'casual-weekly';
   const trial = repTrial(policy, division);
   const result = await runLeaguePersona({seed, persona, mode: 'persona', liveRivals, seasons: trial.warmup + 3, careerMode: 'league'}, trial);
   if (result.problems.length) throw Error([seed, policy, ...result.problems].join(' '));
-  if (trial.fingerprint === undefined) throw Error('Did not finish setup');
+  if (trial.fingerprint === undefined || trial.asLive === undefined) throw Error('Did not finish setup');
   const seasons = result.seasons.slice(trial.warmup).map(s => {
     const regular = s.fixtures.filter(f => f.kind === 'regular');
     const games = (rep: boolean) => regular.filter(f => REP_RULES.weeks.some(w => w === f.week) === rep);
@@ -77,7 +84,7 @@ async function play(i: number, policy: RepPolicy): Promise<RepRun> {
       forfeits: regular.filter(f => f.decider === 'forfeit').length,
     };
   });
-  return {seed, policy, persona, liveRivals, division, fingerprint: trial.fingerprint,
+  return {seed, policy, persona, liveRivals, division, fingerprint: trial.fingerprint, asLive: trial.asLive,
     rules: REP_RULES, seasons, weeks: trial.weeks, saves: result.saves.length, ...trial.totals };
 }
 for (let i = first; i < count; i += step) {
@@ -88,7 +95,8 @@ for (let i = first; i < count; i += step) {
     const then = Date.now();
     const resume = existsSync(file);
     const sample: RepRun = resume ? JSON.parse(readFileSync(file, 'utf8')) : await play(i, policy);
-    if (JSON.stringify(sample.rules) !== JSON.stringify(REP_RULES) || sample.policy !== policy || sample.seed !== 43101 + i)
+    if (JSON.stringify(sample.rules) !== JSON.stringify(REP_RULES) || sample.policy !== policy || sample.seed !== 43101 + i
+      || sample.liveRivals !== liveForSeed(i))
       throw Error('Changed experiment. Use a fresh --out directory.');
     if (fingerprint !== undefined && fingerprint !== sample.fingerprint) throw Error('Unmatched starting career ' + i);
     fingerprint = sample.fingerprint;

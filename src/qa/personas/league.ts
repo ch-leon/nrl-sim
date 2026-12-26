@@ -364,6 +364,9 @@ export async function runLeaguePersona(options: SoakOptions, trial?: ReturnType<
         const afterOffers = getState();
         if (cardPolicy && afterOffers.unlocks?.facilities !== before.unlocks?.facilities) observeBlueprints(afterOffers);
         fatigueObserver?.capture('afterOffers',afterOffers);
+        if (trial && season > trial.warmup && !!afterOffers.settings.liveRivals !== !!options.liveRivals) {
+          throw Error('Rival simulation setting changed');
+        }
         if (trial) trial.before(afterOffers);
         else answerSelectors(getState());
         manager.weekly();

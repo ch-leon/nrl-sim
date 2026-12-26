@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getState } from '../../src/core/state';
 import { REP_RULES, type RepBooking, type RepCall } from '../../src/data/repFooty';
 import { answerSelectors, policies, type RepObservation, type RepPolicy } from '../../src/qa/personas/repFooty';
-import { repReport, type RepRun } from '../../src/qa/personas/repFootyReport';
+import { compareRivalSettings, repReport, type RepRun } from '../../src/qa/personas/repFootyReport';
 import { currentRepGame } from '../../src/systems/repDuty';
 import { installCupTestHooks } from '../helpers/openCupCareer';
 import { repWeek } from '../helpers/repCareer';
@@ -72,6 +72,19 @@ describe('paired Hotplate careers', () => {
     expect(report.releaseVsOff.titles.change).toBeCloseTo(1 / 6);
     expect(report.releaseVsOff.titles.se).toBeCloseTo(1 / 6);
     expect(report.alternative?.refusals[2]).toMatchObject({ n: 6, low: 0, after: 20 });
+  });
+
+  it('matches rival settings only when setup differs by the switch alone', () => {
+    const live = [1, 2].flatMap(seed => policies.map(p => ({ ...sample(p, seed), liveRivals: true })));
+    const quick = live.map(r => ({ ...sample(r.policy, r.seed), fingerprint: r.seed + 10, asLive: r.seed }));
+    live[1]!.seasons[0]!.title = false;
+    const report = compareRivalSettings(live, quick.reverse());
+    expect(report.playedOutMinusQuick.release.titles.change).toBeCloseTo(-1 / 6);
+    expect(report.playedOutMinusQuick.release.titles.se).toBeCloseTo(1 / 6);
+    expect(report.playedOutMinusQuick.keep.other.change).toEqual(0);
+    expect(() => compareRivalSettings(live, live)).toThrow('Unmatched settings');
+    quick[1]!.asLive++;
+    expect(() => compareRivalSettings(live, quick)).toThrow('Unmatched settings');
   });
 
   it('rejects unmatched setups, partial seasons, mixed settings and missing arms', () => {
