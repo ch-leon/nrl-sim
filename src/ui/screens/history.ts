@@ -5,6 +5,7 @@
 // Leaders beside it on a segmented control. Pure helpers are exported for node
 // tests; DOM open/init follow the fixtures.ts / hud.ts conventions (no Phaser).
 
+import { repRecordBook } from './repRecords';
 import { repHistory } from './repFooty';
 import { gearIcon } from '../clubLoop';
 import { gearDef } from '../../data/gear';
@@ -285,6 +286,7 @@ function buildRecords(state: GameState): HTMLElement {
   ];
   const episodes = [...(state.miniMissions?.episodes ?? [])].reverse();
   return el('div', { class: 'nrl-history-records' },
+    ...repRecordBook(state),
     ...(episodes.length ? [el('section', { class: 'nrl-history-episodes', attrs: { 'data-history-episodes': '' } },
       el('h3', { text: 'The fans pick · Episodes' }), ...episodeCards(episodes))] : []),
     ...rows.map(([label, value]) => el('div', { class: 'nrl-history-record' }, el('span', { class: 'nrl-label', text: label }), el('span', { class: 'nrl-name-wrap', text: value }))));

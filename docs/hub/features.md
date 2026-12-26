@@ -83,6 +83,8 @@ What's in the game, with the PR that added each.
   Finish top or win the grand final to [pick your side](https://github.com/ch-leon/nrl-sim/issues/1937)
   from across the league next year. [Watch or coach live](https://github.com/ch-leon/nrl-sim/issues/1938)
   before your club game. Save & exit keeps your place, or let Play Week run the rep game for you.
+  [The rival coach](https://github.com/ch-leon/nrl-sim/issues/1940) remembers the score when you
+  get the job back. History → Records keeps the most games and tries for both sides, including ties.
   [Selection](https://github.com/ch-leon/nrl-sim/issues/1926) · [Club absences](https://github.com/ch-leon/nrl-sim/issues/1930) · [Saved series](https://github.com/ch-leon/nrl-sim/issues/1932) · [Screens](https://github.com/ch-leon/nrl-sim/issues/1934)
 
 - **Why the ball changed hands (private Caller C trial).** Hear the strip, handover, scrum or penalty and see which side benefits. Rocket, Chook and Big Red now show up on a clean break as well as the try replay. The editor marks them as text only. [Trial details](../specs/caller-c-career-stories.md#an-ordinary-saturday)

@@ -118,6 +118,16 @@ async function playSeries(browser, coach) {
   page.on('pageerror', err => { errors.push(err.message); console.error(err); });
   const shot = name => page.screenshot({ path: join(out, (coach ? 'coach-' : '') + name + '.png') });
   const tap = sel => page.locator(sel).first().tap();
+  const rival = async (side, label) => {
+    const card = page.locator('[data-rep-rival="' + side + '"]');
+    await card.scrollIntoViewIfNeeded();
+    const portrait = card.locator('img');
+    await portrait.evaluate(img => img.decode());
+    assert(await portrait.evaluate(img => img.naturalWidth > 0));
+    assert(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await shot(label);
+    return card.textContent();
+  };
   const close = () => page.locator(dialog).getByRole('button', { name: 'Close', exact: true }).tap();
   try {
     await page.addInitScript(([key, initial]) => {
@@ -155,6 +165,11 @@ async function playSeries(browser, coach) {
         await page.locator(dialog).waitFor();
         await shot('week-' + week);
         const confirm = page.locator('[data-rep-confirm]');
+        if (week === 12) {
+          const memory = await rival('bush', 'rival-memory');
+          assert(memory.includes('S2 W9'));
+          assert(!memory.includes('You as coach'));
+        }
         if (coach) {
           await tap('[data-support="beach"]');
           await tap('[data-rep-select]');
@@ -168,7 +183,10 @@ async function playSeries(browser, coach) {
           await shot('edited');
         } else if (week === 9) {
           assert(await confirm.isDisabled());
+          await tap('[data-support="bush"]');
+          assert((await rival('beach', 'rival-beach')).includes('Buckets'));
           await tap('[data-support="beach"]');
+          assert((await rival('bush', 'rival-bush')).includes('Spud'));
           await tap('[data-rep-pick="0"]');
           await tap('[data-rep-pick="1"]');
           assert.equal(await page.locator('[data-kept=true]').count(), 1);
@@ -223,6 +241,12 @@ async function playSeries(browser, coach) {
       await shot('summary-' + week);
       await summary.tap();
       if (coach) {
+        await openNav(page, 'events');
+        await tap('[data-rep-open]');
+        const memory = await rival('bush', 'rival-memory');
+        assert(memory.includes('Last meeting · S2 W9') && memory.includes('You as coach'));
+        await checkControls(page);
+        assert.equal(await page.locator('[data-rep-leaders="Most games"] b').textContent(), '1');
         assert.deepEqual(errors, []);
         return;
       }
@@ -233,7 +257,34 @@ async function playSeries(browser, coach) {
     assert.equal(await page.locator('[data-rep-game] details').count(), 3);
     await shot('all-games');
     await close();
+    // Read the complete record from a fresh installation of the saved
+    // career. Any lineup notices from the final Saturday have cleared.
+    await page.reload();
+    await resume(page);
     await openNav(page, 'history');
+    await tap('[data-seg="records"]');
+    const book = page.locator('[data-rep-records="2"]');
+    await book.scrollIntoViewIfNeeded();
+    const saved = current(await read(page));
+    const caps = new Map();
+    for (const match of saved.games) {
+      for (const p of match.players) if (p.played) caps.set(p.playerId, 1 + (caps.get(p.playerId) ?? 0));
+    }
+    const best = Math.max(...caps.values());
+    assert.equal(await book.locator('[data-rep-leaders="Most games"] b').textContent(), String(best));
+    assert.equal(await book.locator('[data-rep-leaders="Most games"] .rep-leaders > span').count(),
+      [...caps.values()].filter(n => n === best).length);
+    await shot('records');
+    assert.equal(await book.locator('[data-rep-record-side="all"]').getAttribute('aria-pressed'), 'true');
+    for (const side of ['bush', 'beach']) {
+      await tap('[data-rep-record-side="' + side + '"]');
+      await tap('[data-rep-leaders="Most games"] summary');
+      const leaders = book.locator('details[open] [data-rep-side]');
+      assert(await leaders.count() > 0);
+      assert(await leaders.evaluateAll((list, side) => list.every(e => e.dataset.repSide === side), side));
+      assert(await book.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      await shot('records-' + side);
+    }
     await tap('[data-seg="trophies"]');
     await page.locator('[data-hotplate="2"]').scrollIntoViewIfNeeded();
     await shot('history');

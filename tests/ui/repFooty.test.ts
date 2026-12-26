@@ -12,6 +12,7 @@ import { clone, installCupTestHooks } from '../helpers/openCupCareer';
 import { repWeek } from '../helpers/repCareer';
 import { stubDocument, type StubNode } from './stubDom';
 
+vi.mock('../../src/art/repCoach', () => ({ repCoachDataUrl: () => 'coach.png' }));
 vi.mock('../../src/art/portrait', () => ({ portraitDataUrl: () => 'rep.png' }));
 installCupTestHooks();
 afterEach(closeModal);
@@ -52,7 +53,9 @@ describe('Bush v Beach on the phone', () => {
     const modal = node(openRepFooty());
     const find = (s: string) => modal.querySelector(s)!;
     expect(find('[data-rep-confirm]').disabled).toBe(true);
+    expect(modal.querySelector('[data-rep-rival]')).toBeFalsy();
     find('[data-support="beach"]').click();
+    expect(find('[data-rep-rival]').attrs['data-rep-rival']).toBe('bush');
     find('[data-rep-pick="0"]').click();
     find('[data-rep-pick="1"]').click();
     const kept = find('[data-kept="true"]').attrs['data-rep-player'];
