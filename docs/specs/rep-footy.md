@@ -329,7 +329,8 @@ pause, change speed, save or skip. Both sides start with the ordinary balanced p
 The Hotplate uses no club set plays, AI coach, difficulty edge, cards, missions or BIFFs.
 
 Save v69 puts the parked game inside its booking. Check availability at kick-off and freeze
-both teams, the seed and any injury waiver. Record calls, plans, controls, clock and speed.
+both teams, the seed and any injury waiver. Keep the injury list separate from other
+absences. A mission or ban alone never waives the cost. Record calls, plans, controls, clock and speed.
 Calls, plan changes, settings, backgrounding and Save & exit use a verified career write.
 Between those writes a small clock bookmark in the slot’s namespace advances only
 unchanged inputs. Its revision and checksum must still match the saved career on reload

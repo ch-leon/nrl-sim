@@ -11,6 +11,8 @@ import { runMatch } from '../../src/match/league/match';
 import { registerFixturesSystem } from '../../src/systems/fixtures';
 import { readLiveMatch } from '../../src/systems/liveMatchRecord';
 import { registerPlayerMatchSystem } from '../../src/systems/matchday';
+import { postMissionOffer } from '../../src/systems/missionOffers';
+import { applyMission, previewMission } from '../../src/systems/missions';
 import { confirmRepCall } from '../../src/systems/repCommit';
 import { currentRepGame, currentRepSeries, repAdvanceProblem, repDuty } from '../../src/systems/repDuty';
 import { startRepLive, type RepLiveSession } from '../../src/systems/repLive';
@@ -200,9 +202,37 @@ describe('rep kick-off before the club match', () => {
     loadState(injured);
     const waiver = watch();
     expect(booking().keptInjury).toBe(5);
+    expect(booking().cover![0]!.injured).toContain(id);
+    const hidden = clone(getState());
+    delete (currentRepGame(hidden) as RepBooking).keptInjury;
+    expect(migrateState(hidden).ok).toBe(false);
     expect(waiver.finish(play(waiver)).ok).toBe(true);
     reload();
     expect(booking().pending?.refusal).toBeUndefined();
+  });
+
+  it('does not waive a healthy volunteer’s refusal on a live save or an unpaid result', () => {
+    const offered = postMissionOffer(setUp(true), 'roundabout', 'random');
+    const id = booking().keep!;
+    const mission = previewMission(offered, 'roundabout', id);
+    if (!mission.ok) throw Error(mission.message);
+    loadState(applyMission(offered, mission.preview));
+    const session = watch();
+    const check = () => {
+      const edited = clone(getState());
+      const g = currentRepGame(edited) as RepBooking;
+      expect(g.cover![0]!.unavailable).toContain(id);
+      if (g.pending) delete g.pending.refusal;
+      g.keptInjury = 5;
+      expect(migrateState(edited).ok).toBe(false);
+      g.cover![0]!.injured!.push(id);
+      expect(migrateState(edited).ok).toBe(false);
+    };
+    check();
+    expect(session.finish(play(session)).ok).toBe(true);
+    reload();
+    expect(booking().pending?.refusal).toMatchObject({ playerId: id, cost: 10 });
+    check();
   });
 
   it('rejects altered seeds, players, spectator calls, stray awards and mismatched results', () => {

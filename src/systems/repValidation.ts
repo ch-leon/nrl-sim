@@ -67,12 +67,15 @@ function validCover(state: GameState, s: RepSeries, game: RepBooking, people: Pe
   const held = new Set<string>();
   const departure = game.cover[game.cover.length - 1]!;
   for (const snapshot of game.cover) {
-    if (!fields(snapshot, 'held fit unavailable released')) return false;
-    const { fit, unavailable, released, held: stopped } = snapshot;
-    if (!Array.isArray(fit) || !Array.isArray(unavailable) || !check([...fit, ...unavailable])
+    if (!fields(snapshot, 'held fit unavailable injured released')) return false;
+    const { fit, unavailable, released, held: stopped, injured } = snapshot;
+    if (watchedKeep && snapshot === departure ? !Array.isArray(injured) : injured !== undefined) return false;
+    if (!Array.isArray(fit) || !Array.isArray(unavailable)) return false;
+    const registeredSquad = [...fit, ...unavailable, ...(injured ?? [])];
+    if (!check(registeredSquad)
       || !check(released) || !check(stopped) || !stopped.length && !(watchedKeep && snapshot === departure)
-      || !continuous.every(p => fit.includes(p.id) || unavailable.includes(p.id))
-      || !stopped.every(id => missing.includes(id) && !held.has(id) && (fit.includes(id) || unavailable.includes(id)))) return false;
+      || !continuous.every(p => registeredSquad.includes(p.id))
+      || !stopped.every(id => missing.includes(id) && !held.has(id) && registeredSquad.includes(id))) return false;
     for (const id of stopped) held.add(id);
     const limit = Math.min(REP_RULES.maxAway, Math.max(0, fit.length - REP_RULES.minimumLeft));
     if (released.length > limit || (stopped.some(id => fit.includes(id)) && released.length !== limit)
@@ -81,8 +84,8 @@ function validCover(state: GameState, s: RepSeries, game: RepBooking, people: Pe
       || !missing.every(id => held.has(id) || released.includes(id))) return false;
   }
   // A later ice bath, transfer or weekly recovery cannot be used as proof
-  // either for or against a waiver. A fit departure rules it out.
-  if (game.keptInjury && (!watchedKeep || !departure.unavailable.includes(watchedKeep))) return false;
+  // either for or against a waiver. Only the injury list can waive it.
+  if (!!game.keptInjury !== !!(watchedKeep && departure.injured?.includes(watchedKeep))) return false;
   return held.size === missing.length
     && departure.released.length === game.travellers.filter(p => p.clubId === clubId).length;
 }

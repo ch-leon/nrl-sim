@@ -67,11 +67,14 @@ function booking(state: GameState, named: RepPick[], travellers: RepPick[], keep
       && !cover.some(snapshot => snapshot.held.includes(p.playerId))).map(p => p.playerId);
     if (held.length || watching && keep) {
       const fit = repFitSquad(state).map(p => p.id);
-      const unavailable = state.squad.map(p => p.id).filter(id => !fit.includes(id));
-      // Someone kept home may have left the club after answering.
-      if (keep && keptInjury && !unavailable.includes(keep)) unavailable.push(keep);
+      // Keep injuries separate from bans and voluntary assignments. A
+      // player kept home may have left the club after answering.
+      const injured = watching && keep
+        ? state.squad.filter(p => !injuryClearsByKickoff(p, state)).map(p => p.id) : undefined;
+      if (injured && keep && keptInjury && !injured.includes(keep)) injured.push(keep);
+      const unavailable = state.squad.map(p => p.id).filter(id => !fit.includes(id) && !injured?.includes(id));
       const released = travellers.filter(p => p.clubId === state.clubId).map(p => p.playerId);
-      cover.push({ held, fit, unavailable, released });
+      cover.push({ held, fit, unavailable, ...(injured ? { injured } : {}), released });
     }
   }
   return { status: 'confirmed', week: state.week, named, travellers, withdrawn,
