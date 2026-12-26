@@ -46,5 +46,7 @@ export function repCallPending(state: Week, id: string): boolean {
 }
 
 export function repAdvanceProblem(state: Week): string | null {
-  return currentRepGame(state)?.status === 'called' ? 'Answer the selectors before playing this week.' : null;
+  const game = currentRepGame(state);
+  if (game?.status === 'confirmed' && game.live) return 'Finish the rep match before playing for the club.';
+  return game?.status === 'called' ? 'Answer the selectors before playing this week.' : null;
 }

@@ -167,11 +167,16 @@ export function repDeparture(state: GameState, named: RepPick[], keep?: string):
   return REP_SIDES.every(side => count(picks, side) >= ON_FIELD) ? picks : null;
 }
 
-/** Build a worker-compatible job from final travellers, using only the saved draw seed. */
-export function repMatchJob(state: GameState, picks: RepPick[]): MatchJob {
+export function repSeed(state: GameState): number {
   const game = gameNumber(state);
   const career = state.competitions?.leagueCareer;
   if (!career || !game) throw new Error('No rep match scheduled');
+  return hashString(`hotplate:${career.scheduleSeed}:${state.season}:${game}`);
+}
+
+/** Build a worker-compatible job from final travellers, using only the saved draw seed. */
+export function repMatchJob(state: GameState, picks: RepPick[]): MatchJob {
+  const seed = repSeed(state);
   const { players, limits, candidates } = repPool(state);
   const byId = new Map(candidates.map(p => [p.playerId, p]));
   for (const p of picks) {
@@ -186,7 +191,6 @@ export function repMatchJob(state: GameState, picks: RepPick[]): MatchJob {
     const squad = picks.filter(p => p.side === side).map(p => players.get(p.playerId)!);
     return repSheet(side, squad);
   }
-  const seed = hashString(`hotplate:${career.scheduleSeed}:${state.season}:${game}`);
   return { home: sheet('bush'), away: sheet('beach'), opts: { seed, weather: state.weather ?? 'clear', goldenPoint: true } };
 }
 
