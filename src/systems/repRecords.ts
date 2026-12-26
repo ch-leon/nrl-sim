@@ -50,7 +50,7 @@ interface Meeting { season: number; game: RepReceipt; margin: number; coached: b
  * A supporter still hears from the rival about his side's last result. */
 export function repRival(state: GameState, series: RepSeries, support = series.support) {
   if (!support) return;
-  const side = support === 'bush' ? 'beach' : 'bush';
+  const side: RepSide = support === 'bush' ? 'beach' : 'bush';
   const coach = REP_COACHES[side];
   const record = { wins: 0, draws: 0, losses: 0 };
   let last: Meeting | undefined, duel: Meeting | undefined;
