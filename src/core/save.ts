@@ -35,8 +35,8 @@ import { isCountedAcademyFixture } from '../data/roguelite';
 import { milestonesPassed } from '../data/supporters';
 import { savedSupporterCount } from '../systems/supporters';
 import { backfillCareerCompletion } from '../systems/careerScore';
-import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, REP_FOOTY_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
-import { hasBootDealFields, hasCompetitionCapRewardFields, hasEconomySinkFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasTitleSquadFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validDeckForWrite, validateInput, validateCurrent, WEEKLY_IMPORT_NOTICE, type SaveRepair } from './saveValidation';
+import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, REP_COACH_SAVE_VERSION, REP_FOOTY_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
+import { hasBootDealFields, hasCompetitionCapRewardFields, hasEconomySinkFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasRepCoachFields, hasSponsorFields, hasSupporterFields, hasTitleSquadFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validDeckForWrite, validateInput, validateCurrent, WEEKLY_IMPORT_NOTICE, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, openClubLoop, openGear, openMiniMissions, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
 import { withRivalSquads } from '../systems/rivals';
@@ -581,6 +581,7 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   { from: ECONOMY_SINKS_SAVE_VERSION, to: TITLE_SQUAD_SAVE_VERSION, run: old => old },
   // Never reconstruct a series from the current week or a Labs preference.
   { from: TITLE_SQUAD_SAVE_VERSION, to: REP_FOOTY_SAVE_VERSION, run: old => old },
+  { from: REP_FOOTY_SAVE_VERSION, to: REP_COACH_SAVE_VERSION, run: old => old },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -675,6 +676,8 @@ function migrateChecked(raw: unknown): MigrateResult {
   if (version < TITLE_SQUAD_SAVE_VERSION && hasTitleSquadFields(cur))
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a title-winning squad from a later format.'};
   const competitions = cur.competitions;
+  if (version < REP_COACH_SAVE_VERSION && hasRepCoachFields(cur))
+    return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'The save contains a rep appointment from a later format.'};
   if ('repFooty' in cur || version < REP_FOOTY_SAVE_VERSION && competitions && typeof competitions === 'object' && 'repFooty' in competitions)
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'The save contains rep footy from a later format.'};
   if (version <= 33 && ('assignments' in cur || competitions && typeof competitions === 'object' && 'assignments' in competitions))

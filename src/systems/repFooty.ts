@@ -38,7 +38,7 @@ function ranked(a: RepPick, b: RepPick): number {
 }
 
 /** Project the coach's recovery before kick-off. Rivals only heal after Saturday. */
-function field(state: GameState): Field {
+export function repPool(state: GameState): Field {
   const players = new Map<string, Player>();
   const candidates: RepPick[] = [];
   const limits = new Map<string, number>();
@@ -85,7 +85,7 @@ function pickSide(pool: RepPick[], players: Map<string, Player>, side: RepSide):
 /** null calls off the game and releases both sides. Never pick one side first. */
 export function selectRepTeams(state: GameState): RepPick[] | null {
   if (!gameNumber(state)) return null;
-  const { candidates, players, limits } = field(state);
+  const { candidates, players, limits } = repPool(state);
   const target = capacity(candidates, limits);
   if (target.minimum < ON_FIELD) return null;
   let pool = candidates;
@@ -110,7 +110,7 @@ export function repDeparture(state: GameState, named: RepPick[], keep?: string):
   if (!gameNumber(state)) return null;
   if (keep !== undefined && !named.some(p => p.clubId === state.clubId && p.playerId === keep))
     throw new Error('Invalid rep refusal');
-  const { candidates, limits } = field(state);
+  const { candidates, limits } = repPool(state);
   const byId = new Map(candidates.map(p => [p.playerId, p]));
   const original = new Set(named.map(p => p.playerId));
   if (original.size !== named.length || named.some(p => repSide(p.playerId) !== p.side))
@@ -169,7 +169,7 @@ export function repMatchJob(state: GameState, picks: RepPick[]): MatchJob {
   const game = gameNumber(state);
   const career = state.competitions?.leagueCareer;
   if (!career || !game) throw new Error('No rep match scheduled');
-  const { players, limits, candidates } = field(state);
+  const { players, limits, candidates } = repPool(state);
   const byId = new Map(candidates.map(p => [p.playerId, p]));
   for (const p of picks) {
     const eligible = byId.get(p.playerId);

@@ -30,7 +30,7 @@ import { deckCardById, expansionAllowed, openingIdFor, validDeckVersion } from '
 import { isPreparation } from '../data/roguelitePreparations';
 import { needsNominee, validLeagueBench } from '../data/rogueliteDecrees';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture } from '../data/roguelite';
-import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, REP_FOOTY_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_DECK_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, REP_COACH_SAVE_VERSION, REP_FOOTY_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_DECK_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
 import { OUTREACH_DAY_IDS } from '../data/outreach';
 import { GEAR_IDS, GEAR_SOURCES, WHITE_BOOTS_PAYS_A_SEASON } from '../data/gear';
@@ -503,6 +503,11 @@ export function hasLeagueTitlePrizeFields(v: Record<string, unknown>): boolean {
       record(row) && record(row.league) && 'titlePrize' in row.league));
 }
 
+export function hasRepCoachFields(v: Record<string, unknown>): boolean {
+  return record(v.competitions) && Array.isArray(v.competitions.repFooty)
+    && v.competitions.repFooty.some(row => record(row) && 'job' in row);
+}
+
 /** A season's record holding the squad that won its League title (#578). */
 export function hasTitleSquadFields(v: Record<string, unknown>): boolean {
   return Array.isArray(v.history) && v.history.some(row => record(row) && record(row.league) && 'titleSquad' in row.league);
@@ -910,6 +915,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     // be regenerated; an empty league is legitimate before initLeague.
     if ((c.squad !== undefined || (version >= 8 && c.id !== 'player')) && !roster(c.squad)) return fail('rival squad');
   }
+  if (version < REP_COACH_SAVE_VERSION && hasRepCoachFields(v)) return fail('rep coach version');
   if ('repFooty' in v || version < REP_FOOTY_SAVE_VERSION && record(v.competitions) && 'repFooty' in v.competitions) return fail('rep footy version');
   if ('individualChallenges' in v || (version < 35 && record(v.competitions) && 'individualChallenges' in v.competitions)) return fail('individual challenge version');
   if (version < 30 && 'playerPopulation' in v) return fail('player population version');

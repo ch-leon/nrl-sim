@@ -1,4 +1,6 @@
 // Real annual entry, selectors, club games and durable receipts on the smallest landscape phone.
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { strict as assert } from 'node:assert';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,12 +12,16 @@ mkdirSync(out, { recursive: true });
 const read = page => page.evaluate(() => window.__nrlState());
 const current = state => state.competitions.repFooty.at(-1);
 const dialog = '[data-rep-dialog]';
-const nextSeason = JSON.parse(readFileSync('tests/fixtures/saves/league-career/v32-au-next-season-choice.json', 'utf8'));
-for (const p of nextSeason.squad) {
-  if (p.deal?.endSeason === 1 && !p.deal.renewal) p.deal.renewal = { salary: p.deal.salary, startSeason: 2, endSeason: 3 };
+function annualSave(coach) {
+  const path = coach ? join(out, 'au-season-1-closed.json') : 'tests/fixtures/saves/league-career/v32-au-next-season-choice.json';
+  const source = JSON.parse(readFileSync(path, 'utf8'));
+  for (const p of source.squad) {
+    if (p.deal?.endSeason === 1 && !p.deal.renewal) p.deal.renewal = { salary: p.deal.salary, startSeason: 2, endSeason: 3 };
+  }
+  Object.assign(source.settings, { tutorialDone: true, textSize: 'larger', muted: true, weekSummary: true, liveRivals: false,
+    hintsSeen: [...(source.settings.hintsSeen ?? []), 'expansion-intro'] });
+  return JSON.stringify(source);
 }
-Object.assign(nextSeason.settings, { tutorialDone: true, textSize: 'larger', muted: true, weekSummary: true, liveRivals: false,
-  hintsSeen: [...(nextSeason.settings.hintsSeen ?? []), 'expansion-intro'] });
 
 async function resume(page) {
   await page.locator('[data-nrl-continue-1]').tap();
@@ -25,7 +31,8 @@ async function checkControls(page) {
   const box = page.locator(dialog);
   await box.evaluate(node => Promise.all((node.closest('.nrl-modal-backdrop') ?? node).getAnimations({ subtree: true })
     .filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
-  for (const button of await box.locator('button, summary').all()) {
+  for (const button of await box.locator('button, summary, select').all()) {
+    if (!await button.isVisible()) continue;
     await button.scrollIntoViewIfNeeded();
     const issue = await button.evaluate(b => {
       const r = b.getBoundingClientRect();
@@ -37,11 +44,21 @@ async function checkControls(page) {
   }
 }
 export async function runRepFooty(browser) {
+  if (!process.env.REP_COACH_ONLY) await playSeries(browser, false);
+  // Earn the post with one controlled league title. This squad is too small to supply
+  // any representatives. The coach must still get to pick a side and play the game.
+  await promisify(execFile)('npx', ['vite-node', 'scripts/qa-league-career.ts', '--controlled-only',
+    '--pack', 'au', '--seasons', '1', '--out', out], { timeout: 180000 });
+  await playSeries(browser, true);
+  return 0;
+}
+
+async function playSeries(browser, coach) {
   const page = await browser.newPage({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on('pageerror', err => { errors.push(err.message); console.error(err); });
-  const shot = name => page.screenshot({ path: join(out, name + '.png') });
+  const shot = name => page.screenshot({ path: join(out, (coach ? 'coach-' : '') + name + '.png') });
   const tap = sel => page.locator(sel).first().tap();
   const close = () => page.locator(dialog).getByRole('button', { name: 'Close', exact: true }).tap();
   try {
@@ -49,7 +66,7 @@ export async function runRepFooty(browser) {
       if (!localStorage.getItem(key)) localStorage.setItem(key, initial);
       localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'rep-footy': true }, hintsSeen: [] }));
       localStorage.setItem('nrlsim.iosInstallHintShown', '1');
-    }, [save, JSON.stringify(nextSeason)]);
+    }, [save, annualSave(coach)]);
     await page.addInitScript(closeWeekSummary);
     await page.goto(BASE);
     await resume(page);
@@ -59,7 +76,8 @@ export async function runRepFooty(browser) {
     const season = await read(page);
     assert.equal(season.season, 2);
     assert.equal(current(season).games.length, 0);
-    console.log('Series opened', season.week);
+    assert.equal(current(season).job, coach ? 'title' : undefined);
+    console.log('Series opened', season.week, current(season).job);
     for (const week of [9, 12, 15]) {
       while ((await read(page)).week < week) {
         await openNav(page, 'club');
@@ -69,6 +87,8 @@ export async function runRepFooty(browser) {
       const game = current(before).games.at(-1);
       assert.equal(game.week, week);
       console.log('Week', week, game.status);
+      let incoming;
+      if (coach) assert.equal(game.status, 'called');
       if (game.status === 'called') {
         if (week === 12) {
           await openNav(page, 'events');
@@ -77,7 +97,18 @@ export async function runRepFooty(browser) {
         await page.locator(dialog).waitFor();
         await shot('week-' + week);
         const confirm = page.locator('[data-rep-confirm]');
-        if (week === 9) {
+        if (coach) {
+          await tap('[data-support="beach"]');
+          await tap('[data-rep-select]');
+          await shot('first-nine');
+          await checkControls(page);
+          await tap('[data-rep-swap]');
+          await shot('options');
+          incoming = await page.locator('[data-rep-add]:enabled').first().getAttribute('data-rep-add');
+          await tap('[data-rep-add]:enabled');
+          await tap('[data-rep-done]');
+          await shot('edited');
+        } else if (week === 9) {
           assert(await confirm.isDisabled());
           await tap('[data-support="beach"]');
           await tap('[data-rep-pick="0"]');
@@ -105,6 +136,11 @@ export async function runRepFooty(browser) {
         await page.reload();
         await resume(page);
         assert.deepEqual(current(await read(page)), answered);
+        if (coach) {
+          assert(answered.games.at(-1).travellers.some(p => p.playerId === incoming && p.side === 'beach'));
+          console.log('Earned the job and replaced a player in the Beach side.');
+          return;
+        }
       }
       await openNav(page, 'club');
       await playSkippedWeek(page);
