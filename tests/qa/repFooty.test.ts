@@ -58,7 +58,10 @@ describe('paired Hotplate careers', () => {
       return { ...r, rules: { ...r.rules, refusalCosts: costs }, weeks };
     });
     const more = runs.filter(r => r.policy === 'release').map(r => ({ ...r, rules: { ...r.rules, maxAway: 5 } }));
-    const report = repReport(runs.reverse(), alternate, more);
+    const half = runs.filter(r => r.policy === 'release').map(r => ({ ...r, rules: { ...r.rules, matchBaseShare: 0.125 },
+      weeks: r.weeks.map(w => ({ ...w, payment: w.payment / 2 })) }));
+    const report = repReport(runs.reverse(), { costs: alternate, cap: more, payment: half });
+    expect(report.payment?.payment).toBe(report.release.payment / 2);
     expect(report.cap?.byRank[0]).toMatchObject({ four: 36, capOnly: 0, both: 0, floorOnly: 18 });
     expect(report.seeds).toEqual([43101, 43102]);
     expect(report.release).toMatchObject({ careers: 2, played: 18, short: 18, bush: 18, beach: 0 });
@@ -74,12 +77,13 @@ describe('paired Hotplate careers', () => {
   it('rejects unmatched setups, partial seasons, mixed settings and missing arms', () => {
     const [off, release, keep] = policies.map(p => sample(p));
     expect(() => repReport([off, release])).toThrow('Missing');
-    expect(() => repReport([off, release, keep], [{ ...keep, fingerprint: 1 }])).toThrow('Unmatched');
+    expect(() => repReport([off, release, keep], { costs: [{ ...keep, fingerprint: 1 }] })).toThrow('Unmatched');
     expect(() => repReport([off, release, { ...keep, liveRivals: true }])).toThrow('Unmatched');
     expect(() => repReport([off, release, { ...keep, seasons: keep.seasons.slice(1) }])).toThrow('Incomplete');
-    expect(() => repReport([off, release, keep], undefined, [keep])).toThrow('Missing');
-    expect(() => repReport([off, release, keep], undefined, [{ ...release, rules: { ...release.rules, maxAway: 7 } }]))
+    expect(() => repReport([off, release, keep], { cap: [keep] })).toThrow('Missing');
+    expect(() => repReport([off, release, keep], { cap: [{ ...release, rules: { ...release.rules, maxAway: 7 } }] }))
       .toThrow('Invalid cap');
+    expect(() => repReport([off, release, keep], { payment: [release] })).toThrow('Unmatched');
     keep.weeks[0]!.clubs[3]!.named = 1;
     expect(() => repReport([off, release, keep])).toThrow('Inconsistent');
   });

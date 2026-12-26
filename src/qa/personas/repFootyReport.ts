@@ -10,7 +10,7 @@ export interface RepRun {
   liveRivals: boolean;
   division: number;
   fingerprint: number;
-  rules: Omit<typeof REP_RULES, 'refusalCosts' | 'maxAway'> & { maxAway: number; refusalCosts: readonly number[] };
+  rules: Omit<typeof REP_RULES, 'refusalCosts' | 'maxAway' | 'matchBaseShare'> & { maxAway: number; matchBaseShare: number; refusalCosts: readonly number[] };
   seasons: {
     season: number; league: string; title: boolean; top: boolean; status: string;
     cash: number; strength: number; payroll: number; injuries: number; injuryWeeks: number;
@@ -150,16 +150,19 @@ function contrast(left: RepRun[], right: RepRun[]) {
   };
 }
 
-export function repReport(runs: RepRun[], variant?: RepRun[], capacity?: RepRun[]) {
+interface Comparisons { costs?: RepRun[]; cap?: RepRun[]; payment?: RepRun[] }
+export function repReport(runs: RepRun[], comparisons: Comparisons = {}) {
   const ordered = (rows: RepRun[]) => rows.sort((a, b) => a.seed - b.seed);
   const off = ordered(runs.filter(r => r.policy === 'off'));
   const release = ordered(runs.filter(r => r.policy === 'release'));
   const keep = ordered(runs.filter(r => r.policy === 'keep'));
-  const changed = variant && ordered([...variant]);
-  const cap = capacity && ordered([...capacity]);
+  const optional = (rows?: RepRun[]) => rows && ordered([...rows]);
+  const changed = optional(comparisons.costs);
+  const cap = optional(comparisons.cap);
+  const payment = optional(comparisons.payment);
   if (!off.length || new Set(off.map(r => r.seed)).size !== off.length || runs.length !== off.length * 3
     || release.length !== off.length || keep.length !== off.length
-    || cap && (cap.length !== off.length || cap.some(r => r.policy !== 'release'))
+    || [cap, payment].some(arm => arm && (arm.length !== off.length || arm.some(r => r.policy !== 'release')))
     || changed && (changed.length !== off.length || changed.some(r => r.policy !== 'keep')))
     throw Error('Missing or duplicate policy runs');
   const rules = off[0]!.rules;
@@ -169,13 +172,15 @@ export function repReport(runs: RepRun[], variant?: RepRun[], capacity?: RepRun[
   const alternative = changed && { ...rules, refusalCosts: changed[0]!.rules.refusalCosts };
   const capRules = cap && { ...rules, maxAway: cap[0]!.rules.maxAway };
   if (capRules && ![4, 5].includes(capRules.maxAway)) throw Error('Invalid cap');
-  for (const arm of [off, release, keep, changed, cap]) {
+  const payRules = payment && { ...rules, matchBaseShare: 0.125 };
+  for (const [arm, expected] of [[off, rules], [release, rules], [keep, rules],
+    [changed, alternative], [cap, capRules], [payment, payRules]] as const) {
     if (!arm) continue;
     for (const [i, run] of arm.entries()) {
       const original = off[i]!;
       if (run.seed !== original.seed || run.fingerprint !== original.fingerprint || run.division !== original.division
           || run.liveRivals !== original.liveRivals || run.persona !== original.persona
-          || JSON.stringify(run.rules) !== JSON.stringify(arm === changed ? alternative : arm === cap ? capRules : rules))
+          || JSON.stringify(run.rules) !== JSON.stringify(expected))
         throw Error('Unmatched trial ' + run.seed);
       checkSeason(run);
     }
@@ -195,6 +200,8 @@ export function repReport(runs: RepRun[], variant?: RepRun[], capacity?: RepRun[
   return {
     seeds: off.map(r => r.seed), rules, off: group(off), release: group(release), keep: group(keep),
     releaseVsOff: contrast(off, release), keepVsRelease: contrast(release, keep), keepVsOff: contrast(off, keep),
+    ...(payment && { payRules, payment: group(payment), paymentVsRelease: contrast(release, payment),
+      paymentVsOff: contrast(off, payment) }),
     ...(cap && { capRules, cap: group(cap), capVsRelease: contrast(release, cap), capVsOff: contrast(off, cap) }),
     ...(changed && { alternative: group(changed), alternativeVsKeep: contrast(keep, changed),
       alternativeVsRelease: contrast(release, changed), alternativeVsOff: contrast(off, changed) }),

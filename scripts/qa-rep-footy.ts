@@ -28,8 +28,12 @@ if (args.includes('--report')) {
   };
   const alt = option('--compare', '');
   const supply = option('--compare-cap', '');
-  const report = repReport(files(out, policies), alt ? files(alt, ['keep']) : undefined,
-    supply ? files(supply, ['release']) : undefined);
+  const pay = option('--compare-payment', '');
+  const report = repReport(files(out, policies), {
+    ...(alt && { costs: files(alt, ['keep']) }),
+    ...(supply && { cap: files(supply, ['release']) }),
+    ...(pay && { payment: files(pay, ['release']) }),
+  });
   console.log(JSON.stringify(report, null, 2));
   process.exit(0);
 }
@@ -37,8 +41,11 @@ if (args.includes('--report')) {
 // The keep arm is the only one exposed to refusal costs.
 const costs = option('--refusals', '');
 const cap = option('--cap', '');
+const halfPayment = args.includes('--half-payment');
+if ([!!costs, !!cap, halfPayment].filter(Boolean).length > 1) throw Error('Change one setting per comparison');
+if (halfPayment) Object.assign(REP_RULES, { matchBaseShare: 0.125 });
 if (cap) {
-  if (costs || !['4', '5'].includes(cap)) throw Error('Compare four or five in isolation on the release arm');
+  if (!['4', '5'].includes(cap)) throw Error('Compare four or five in isolation on the release arm');
   Object.assign(REP_RULES, { maxAway: Number(cap) });
 }
 if (costs) {
@@ -76,7 +83,7 @@ async function play(i: number, policy: RepPolicy): Promise<RepRun> {
 for (let i = first; i < count; i += step) {
   let fingerprint: number | undefined;
   for (const policy of policies) {
-    if ((costs && policy !== 'keep') || (cap && policy !== 'release')) continue;
+    if ((costs && policy !== 'keep') || ((cap || halfPayment) && policy !== 'release')) continue;
     const file = join(out, i + '-' + policy + '.json');
     const then = Date.now();
     const resume = existsSync(file);
