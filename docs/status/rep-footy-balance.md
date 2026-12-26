@@ -221,9 +221,12 @@ and refusals never get in the way, that many places must go empty.
 | Five | 64 | 155 |
 | Six | 58 | 135 |
 
-The actual four-player run was short on 120 dates and left 316 places empty.
-A new draw algorithm alone could only recover one place on those rosters.
-A fifth place per deep club recovers most of the potential improvement.
+The selectors filled every available place on all 432 release dates. At
+kick-off 120 games ran short and 316 places were empty. The one extra gap
+opened after the call on seed 43123 in Season 5, Week 9. The selectors
+named 26. Two of the three players from the managed club travelled, leaving
+25 in total. A fifth place per deep club recovers most of the potential
+improvement in capacity.
 The six-player row is a capacity calculation. We did not simulate a six-player
 rule or relax the 13-fit protection.
 
