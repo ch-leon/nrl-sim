@@ -44,15 +44,17 @@ export function repPlayer(state: GameState, pick: RepPick): Player {
 }
 
 /** Rebuild Saturday twice, with and without the trip. Bench cover must be a real new face. */
-export function repPreview(state: GameState, support?: RepSide, keep?: string) {
+export function repPreview(state: GameState, support?: RepSide, keep?: string, selection?: string[]) {
   const series = currentRepSeries(state);
   const game = currentRepGame(state);
   if (!series || game?.status !== 'called') return;
-  const answer = { season: state.season, week: state.week, support: support ?? series.support ?? 'bush', ...(keep ? { keep } : {}) };
+  const answer = { season: state.season, week: state.week, support: support ?? series.support ?? 'bush', ...(keep ? { keep } : {}), ...(selection ? { selection } : {}) };
   const projection = answerRepCall(state, answer);
   if (!projection.ok) return;
   const projected = projection.state;
-  const cancelled = currentRepGame(projected)?.status === 'cancelled';
+  const booking = currentRepGame(projected);
+  const cancelled = booking?.status === 'cancelled';
+  const team = booking?.status === 'confirmed' ? booking.travellers : [];
   const before = resolveLineup(state.lineup, kickoffSquad(state), lineupAbsences(state));
   const after = resolveLineup(state.lineup, kickoffSquad(projected), lineupAbsences(projected));
   const duty = repDuty(projected);
@@ -62,7 +64,8 @@ export function repPreview(state: GameState, support?: RepSide, keep?: string) {
   const fixture = nextSeasonFixture(state);
   const opponent = fixture && state.league.clubs.find(c => c.id === (fixture.homeId === state.clubId ? fixture.awayId : fixture.homeId));
   const opposition = opponent?.squad?.filter(p => duty?.get(opponent.id)?.has(p.id)) ?? [];
-  const picks = game.named.filter(p => p.clubId === state.clubId).map(p => {
+  const original = new Set(game.named.map(p => p.playerId));
+  const picks = [...game.named, ...team.filter(p => !original.has(p.playerId))].filter(p => p.clubId === state.clubId).map(p => {
     const player = repPlayer(state, p);
     const slot = before.starters.findIndex(q => q?.id === player.id);
     const bench = before.bench.some(q => q.id === player.id);
@@ -72,10 +75,10 @@ export function repPreview(state: GameState, support?: RepSide, keep?: string) {
     const reason = cancelled ? 'Game called off' : keep === player.id ? 'Stays home'
       : !away ? 'Withdrawn · no penalty' : slot >= 0 ? (cover ? `${cover.name} covers` : 'No cover')
         : bench ? (cover ? `${cover.name} onto the bench` : 'Bench reshuffled') : 'Outside your 13';
-    return { ...p, player, cost, away, reason };
+    return { ...p, player, cost, away, reason, extra: !original.has(p.playerId) };
   });
   const sent = travelling?.size ?? 0;
-  return { answer, picks, opponent, opposition, sent, cancelled,
+  return { answer, picks, team, opponent, opposition, sent, cancelled,
     payment: sent * repPayment(series.tier), cost: cancelled ? 0 : picks.find(p => p.playerId === keep)?.cost ?? 0 };
 }
 

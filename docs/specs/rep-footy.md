@@ -37,10 +37,12 @@ After a full series, ask coaches which selection they remember and whether cover
 | Part | What it adds | Status |
 | --- | --- | --- |
 | 1. The call-up | Two sides, three matches, the selectors' call, absences at every club, results and history | Phone trial · [season proof](https://github.com/ch-leon/nrl-sim/issues/1935) next |
-| 2. The big job | Watch rep matches, earn the rep coaching job, pick the side, coach it live | Later, after a play-test of part 1 |
+| 2. The big job | Watch rep matches, earn the rep coaching job, pick the side, coach it live | Team selection in private trial · live match next |
 | 3. The grudge | A rival rep coach who remembers you, plus records for most games and tries | Later |
 
-Parts 2 and 3 are described at the end so part 1 doesn't block them. Don't build them with part 1.
+The small-phone trial of part 1 was completed on 26 December in [#1936](https://github.com/ch-leon/nrl-sim/pull/1936).
+Career comparisons continue in [#1935](https://github.com/ch-leon/nrl-sim/issues/1935).
+Leon asked to finish all three parts, test the balance and tune it before release.
 
 ## Part 1 rules
 
@@ -299,6 +301,23 @@ yours. Pick your thirteen from any club in the league, within the four-player li
 live before your club game. Win the series to keep the job. Lose it and you have to earn it again. The fun is
 the conflict: pick your own star and you may lose on Saturday, or leave him out and he knows who did it. The
 match screen, live record and resume path assume the coach's own club, so check them first.
+
+**Appointment rules in the private trial, 26 December 2026** ([#1937](https://github.com/ch-leon/nrl-sim/issues/1937)).
+Save v68 records the job on annual entry. The invitation appears in News and Season → Events.
+An existing series keeps its original terms. A serving coach renews only with an outright
+series win. A draw can retain the plate. A loss or draw means having to qualify in a later club
+season, even with a simultaneous club title. A gap in the experiment ends automatic renewal.
+
+The job applies even when no club players can travel. Pick your side on the first call if you
+haven't already done so. Start with the selectors' list. Swap players within the same side,
+up to the available thirteen. Positions and bench places use the regular auto-pick. The other
+team can cover its lowest-rated pick at an overfull rival club if a legal replacement exists.
+A swap cannot shrink the opposition or quietly remove another of your club players.
+Leaving out a player the selectors named from your club uses Keep home and its usual cost.
+Changing the refusal resets edits. A coached withdrawal saves the fit players and the
+places used when the answer or departure was checked. Signing another player later
+cannot undo a withdrawal or turn it into a second refusal. The phone check earned the job with a title, swapped a
+Beach player, reloaded the week and checked the new team.
 
 **The grudge.** The other side's coach gets a face and a memory, and the series keeps its own records.
 

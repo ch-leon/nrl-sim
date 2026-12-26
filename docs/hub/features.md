@@ -80,6 +80,8 @@ What's in the game, with the PR that added each.
   payments and injuries settle with the club week. Turn on Rep footy in Developer settings before
   choosing an AU league for Season 2 or later. Preview your cover, keep one player home if
   you want, and check the Hotplate under Season → Events or History → Trophies.
+  Finish top or win the grand final to [pick your side](https://github.com/ch-leon/nrl-sim/issues/1937)
+  from across the league next year.
   [Selection](https://github.com/ch-leon/nrl-sim/issues/1926) · [Club absences](https://github.com/ch-leon/nrl-sim/issues/1930) · [Saved series](https://github.com/ch-leon/nrl-sim/issues/1932) · [Screens](https://github.com/ch-leon/nrl-sim/issues/1934)
 
 - **Why the ball changed hands (private Caller C trial).** Hear the strip, handover, scrum or penalty and see which side benefits. Rocket, Chook and Big Red now show up on a clean break as well as the try replay. The editor marks them as text only. [Trial details](../specs/caller-c-career-stories.md#an-ordinary-saturday)

@@ -1,5 +1,6 @@
 import { demoBlocked } from '../commercial/demo';
 import { experimentOn } from '../labs/flags';
+import { currentRepSeries } from './repDuty';
 import { openRepSeries } from './repSeries';
 import type { GameState } from '../core/state';
 import type { Events } from '../core/events';
@@ -153,7 +154,12 @@ export function acceptLeagueEntry(state: GameState, selection: LeagueEntrySelect
       supporters: { ...scheduled.clubLoop.supporters, seasonStart: savedSupporterCount(scheduled.reputation) } } };
     const problem = leagueCareerStateProblem(candidate);
     if (problem) return refusal(problem.reason, problem.message);
-    return { ok: true, state: candidate, notices: entry.notices };
+    const appointment = currentRepSeries(candidate)?.job;
+    const invitations = appointment ? [{
+      kind: 'success' as const, from: 'coach' as const,
+      text: (appointment === 'retained' ? 'You kept the rep job.' : 'You’ve got the rep job!') + ' Pick your side in Week 9. See Season → Events.',
+    }] : [];
+    return { ok: true, state: candidate, notices: [...entry.notices, ...invitations] };
   } catch (error) {
     return refusal('annual-failure', error instanceof Error ? error.message : 'The league entry could not be prepared.');
   }

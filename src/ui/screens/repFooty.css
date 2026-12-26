@@ -95,3 +95,13 @@
 .nrl-history-trophy.rep-engraving { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
 .rep-engraving > div { flex:1 1 180px; }
 .rep-engraving .nrl-btn { min-height:44px; }
+.rep-appointment,.rep-option,.rep-filter { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.rep-appointment,.rep-option { padding:8px 10px; background:var(--nrl-raised); border:1px solid var(--nrl-line); border-radius:10px; }
+.rep-appointment { background:#24253b; border-color:#c99146; }
+.rep-appointment .nrl-btn,.rep-option .nrl-btn { flex:none; }
+.rep-options { display:grid; gap:6px; }
+.rep-appointment p,.rep-option p,.rep-job { font-size:.8125rem; color:var(--nrl-text-2); }
+.rep-appointment strong,.rep-dialog .rep-limit,.rep-dialog .rep-job { color:#ffda83; }
+.rep-filter select { min-height:44px; max-width:50%; padding:0 8px; font:inherit; color:var(--nrl-text); background:var(--nrl-panel); border:1px solid var(--nrl-line); border-radius:8px; }
+.rep-event .rep-job { grid-column:1; }
+.rep-dialog [hidden] { display:none; }

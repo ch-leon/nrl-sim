@@ -1,4 +1,5 @@
 import './repFooty.css';
+import { repJobLine, selectReps } from './repSelection';
 import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import { bus } from '../../core/events';
@@ -31,7 +32,8 @@ export function repEventRow(state: GameState): HTMLElement[] {
   action.setAttribute('aria-haspopup', 'dialog');
   const date = call ? 'The selectors are waiting' : game?.status === 'confirmed' ? 'Team named · This week' : repDate(series);
   return [el('section', { class: 'nrl-opportunity rep-event', attrs: { 'data-rep-event': '' } },
-    el('h3', { text: REP_FIXTURE }), el('p', { text: `${repSeriesLine(series)} · ${date}` }), action)];
+    el('h3', { text: REP_FIXTURE }), el('p', { text: `${repSeriesLine(series)} · ${date}` }),
+    el('p', { class: 'rep-job', text: repJobLine(state, series) }), action)];
 }
 
 export function repHistory(state: GameState) {
@@ -93,6 +95,8 @@ function seriesDialog(state: GameState, series: RepSeries) {
   const game = series.season === state.season ? currentRepGame(state) : undefined;
   let support = series.support;
   let keep: string | undefined;
+  let selection: string[] | undefined;
+  let picking = false;
   let call = game?.status === 'called';
   const body = el('div', { class: 'rep-body', attrs: { role: 'region', tabindex: '0', 'aria-label': 'Rep footy details' } });
   const footer = el('footer');
@@ -110,13 +114,24 @@ function seriesDialog(state: GameState, series: RepSeries) {
     body.querySelector<HTMLElement>(`[${attr}]`)?.focus({ preventScroll: true });
   }
   function renderCall() {
-    const draft = repPreview(state, support, keep)!;
+    const draft = repPreview(state, support, keep, selection)!;
+    if (picking && support && series.job) {
+      title.textContent = `Pick ${repLabel(support)}`;
+      view.hidden = true;
+      selectReps(state, support, draft, body, footer, ids => {
+        selection = ids;
+        render();
+      }, () => { picking = false; render(); body.scrollTop = 0; body.focus(); });
+      return;
+    }
+    view.hidden = false;
     const { picks, payment, sent, cost, opponent, opposition, cancelled } = draft;
     title.textContent = 'The selectors have rung';
     view.textContent = 'Series';
     if (!series.support) {
       const sides = REP_SIDES.map(side => {
         const choose = button(repLabel(side), () => {
+          if (support !== side) selection = undefined;
           support = side;
           redraw(`data-support="${side}"`);
         });
@@ -128,10 +143,23 @@ function seriesDialog(state: GameState, series: RepSeries) {
       body.append(el('div', { class: 'rep-support' }, el('div', {}, el('strong', { text: 'Who do you back?' }),
         el('p', { text: 'Your side for life.' })), ...sides));
     }
-    body.append(el('p', { class: 'rep-intro', text: `Week ${state.week} · Keep one bloke at most. Everyone else misses Saturday and gets ${REP_RULES.baseXp} base XP and +${REP_RULES.morale} morale.` }));
+    if (series.job) {
+      const size = draft.team.filter(p => p.side === support).length;
+      const edit = button(!support ? 'Pick a side first' : selection ? 'Edit team' : `Pick your ${size}`, () => {
+        picking = true; render();
+      }, { class:'nrl-btn-primary' });
+      edit.disabled = !support || cancelled;
+      edit.setAttribute('data-rep-select', '');
+      body.append(el('section', { class:'rep-appointment', attrs:{ 'data-rep-job': series.job } },
+        el('div', {}, el('strong', { text: 'The big job' }), el('p', { text: repJobLine(state, series) }),
+          ...(selection && (!series.support || picks.length) ? [el('p', { class: 'rep-limit',
+            text: 'Changing your refusal or your side resets your picks.' })] : [])), edit));
+    }
+    body.append(el('p', { class: 'rep-intro', text: !picks.length ? `Week ${state.week} · Your whole club stays home. You still pick the rep team.` : `Week ${state.week} · Keep one bloke at most. Everyone else misses Saturday and gets ${REP_RULES.baseXp} base XP and +${REP_RULES.morale} morale.` }));
     for (const [i, p] of picks.entries()) {
       const held = keep === p.playerId;
       const toggle = button(held ? 'Let him go' : 'Keep home', () => {
+        selection = undefined;
         keep = held ? undefined : p.playerId;
         redraw(`data-rep-pick="${i}"`);
       }, { class: held ? 'nrl-btn-primary' : 'nrl-btn-outline' });
@@ -144,22 +172,22 @@ function seriesDialog(state: GameState, series: RepSeries) {
         el('div', { class: 'rep-name' }, el('strong', { text: p.player.name }),
           el('p', {}, sideBadge(p.side), ` ${positionLabel(p.player.position)} · Rated ${p.rating}`),
           el('p', { class: 'rep-cover', text: p.reason })),
-        el('div', { class: 'rep-answer' }, toggle,
+        p.extra ? el('strong', { class: 'rep-green', text: 'Your pick' }) : el('div', { class: 'rep-answer' }, toggle,
           el('small', { text: held ? (cost ? `−${cost} morale` : 'No cost') : p.cost ? `Keep · −${p.cost} morale` : 'No cost' }))));
     }
     if (opponent) body.append(el('p', { class: 'rep-opponent', attrs: { 'data-rep-opposition': '' },
       text: `${opponent.name} lose ${opposition.length}${opposition.length ? ' · ' + opposition.map(p => p.name).join(', ') : ''}` }));
     const notice = el('div', { class: 'rep-total', attrs: { role: 'status', 'data-rep-payment': '' } },
-      el('strong', { text: cancelled ? 'Match off · no cost' : `${sent} away · +${fmtMoney(payment)}` }),
+      el('strong', { text: cancelled ? 'Match off · no cost' : !sent ? 'Your whole squad stays home' : `${sent} away · +${fmtMoney(payment)}` }),
       el('p', { text: !support ? 'Pick your side above.' : cancelled ? 'Both sides need nine.' :
-        keep ? `${picks.find(p => p.playerId === keep)!.player.name} · ${cost ? `−${cost} morale` : 'No cost'}` : 'Let everyone go' }));
+        keep ? `${picks.find(p => p.playerId === keep)!.player.name} · ${cost ? `−${cost} morale` : 'No cost'}` : sent ? 'Let everyone go' : `You coach ${repLabel(support)}` }));
     const confirm = button('Confirm squad', () => {
       if (!support) return;
       const result = confirmRepCall(state, draft.answer);
       if (!result.ok) { notice.textContent = result.message; return; }
       closeModal();
       bus.emit('ui:notify', { kind: 'info', text: cancelled ? 'Rep game called off. Everyone stays home.' :
-        `Call answered. ${sent} away on rep duty. Check your lineup before Saturday.` });
+        !sent ? 'Call answered. Your whole squad stays home.' : `Call answered. ${sent} away on rep duty. Check your lineup before Saturday.` });
     }, { class: 'nrl-btn-primary' });
     confirm.disabled = !support;
     confirm.setAttribute('data-rep-confirm', '');
@@ -174,7 +202,7 @@ function seriesDialog(state: GameState, series: RepSeries) {
     const closed = hotplateHistory(state).find(row => row.season === series.season);
     const date = closed ? engraving(closed) : game ? `Game ${series.games.length} this week` : repDate(series);
     body.append(scoreBoard(series), el('p', { class: 'rep-caption', text: `${date} · ${supporterLine(support)}` }),
-      el('h3', { text: 'Your blokes' }), ...REP_RULES.weeks.map(w => gameDetails(state, w, series.games.find(g => g.week === w))));
+      el('p', { class: 'rep-job', text: repJobLine(state, series) }), el('h3', { text: 'Your blokes' }), ...REP_RULES.weeks.map(w => gameDetails(state, w, series.games.find(g => g.week === w))));
     footer.append(el('p', { text: support ? `You back ${repLabel(support)}` : 'Three games. One barbecue plate.' }),
       el('strong', { text: repSeriesLine(series) }));
   }

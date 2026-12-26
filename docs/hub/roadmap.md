@@ -301,10 +301,10 @@ rather than duplicating their mechanisms or save policy. The
 [original concept](../plans/2026-11-career-competitions.md) is retained as history
 and points to the current spec.
 
-**[Rep footy](../specs/rep-footy.md) · 26 December 2026 · Call-ups playable in Developer settings.**
+**[Rep footy](../specs/rep-footy.md) · 26 December 2026 · Pick the rep side in Developer settings.**
 Three times a season the best players in your league leave for Bush v Beach, and every club plays
-that week without them. Part 1 is the call-up, behind an experiment that is off by default. Coaching
-the rep side comes later. From Season 2, keep one player per round at a rising cost or let
+that week without them. Part 1 is the call-up, behind an experiment that is off by default. A title or first
+place earns next year’s job. Live coaching and the rival coach come next. From Season 2, keep one player per round at a rising cost or let
 everyone go. Career honours and the Hotplate engraving list stay with the save. Target the first
 post-launch update after [balance and name checks](../specs/rep-footy.md#open-choices).
 

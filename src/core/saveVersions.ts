@@ -57,3 +57,5 @@ export const TITLE_SQUAD_SAVE_VERSION = 66;
 
 /** Optional seasonal Hotplate calls and settled receipts (#1932). */
 export const REP_FOOTY_SAVE_VERSION = 67;
+/** A rep coaching appointment is made only on entry into a new League season. */
+export const REP_COACH_SAVE_VERSION = 68;

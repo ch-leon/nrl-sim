@@ -45,6 +45,8 @@ export interface RepBooking {
   travellers: RepPick[];
   /** Named players ruled out by fitness or cover, separate from the one refusal. */
   withdrawn: string[];
+  /** Club cover at answer or departure. Later signings cannot retroactively free a place. */
+  cover?: { held: string[]; fit: string[]; unavailable: string[]; released: string[] }[];
   keep?: string;
 }
 
@@ -71,12 +73,16 @@ export interface RepReceipt {
 
 export type RepGame = RepCall | RepBooking | RepReceipt | { week: number; status: 'cancelled' };
 
+export type RepJob = 'title' | 'ladder' | 'retained';
+
 export interface RepSeries {
   season: number;
   hashVersion: number;
   tier: FinanceTier;
   clubs: string[];
   support?: RepSide;
+  /** Earned at annual entry. A missing field on an older series never grants a job. */
+  job?: RepJob;
   /** Appended on the way into a rep week. A receipt replaces the booking in place. */
   games: RepGame[];
 }
