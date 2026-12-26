@@ -114,7 +114,7 @@ export function callerContext(
       if (key && actor.id) names[side].set(actor.id, key);
       // Even an unrecorded player called "Other Marlow" makes "Marlow!" ambiguous.
       const words = actor.name.trim().toLowerCase().split(/\s+/);
-      for (const word of new Set([words.at(-1), words.join('-'), key])) {
+      for (const word of new Set([words[words.length - 1], words.join('-'), key])) {
         if (!word) continue;
         if (heard.has(word)) ambiguous.add(word);
         heard.add(word);
