@@ -1,3 +1,5 @@
+import { repProfile } from '../repView';
+import { sideBadge } from './repFooty';
 import { repDuty } from '../../systems/repDuty';
 import { careerActionClock } from '../../core/season';
 import { TWIN_BOOST, twinBond } from '../../systems/miniMissions/twinBond';
@@ -825,6 +827,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       class: 'nrl-player-portrait',
       attrs: { src: portraitDataUrl(p, kit), alt: '', width: String(PORTRAIT_W), height: String(PORTRAIT_H) },
     });
+    const rep = repProfile(state, p.id);
     const meta = [m.position, `age ${m.age}`, ...(m.number !== null ? [`#${m.number}`] : [])].join(' · ');
     const rename = renaming === null
       ? null
@@ -965,6 +968,8 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
             ] : [])),
           change));
       }
+      if (rep) panel.append(el('div', { class: 'nrl-player-line', attrs: { 'data-rep-badge': rep.side } },
+        sideBadge(rep.side), ' ', rep.badge));
       foot = el('div', { class: 'nrl-player-foot' },
         el('div', { class: `nrl-player-where${m.injured ? ' nrl-player-out' : ''}`, text: m.injured ? `${m.where} · ${m.fitness}` : m.where }),
         ...(m.assignment ? [el('div', { class: 'nrl-player-where', text: m.assignment, attrs: { [trip ? tripAttr(trip) : 'data-camp-absence']: p.id } })] : []));
@@ -1105,6 +1110,8 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         ...(m.season ? [line('This season', fmtTally(m.season))] : []),
         ...(m.career ? [line('Career', fmtTally(m.career))] : []),
         ...(m.tenure ? [el('div', { class: 'nrl-player-line', text: m.tenure })] : []),
+        ...(rep ? [line(rep.label, rep.badge, { 'data-rep-honour': rep.side }),
+          line('Rep career', rep.record, { 'data-rep-career': p.id })] : []),
         ...challengeHonours(state,p.id).map(r=>line('Personal honour', `Season ${r.season} · ${r.award!.honour}`, {'data-challenge-honour':r.id})),
         playerHistory(p, state),
       );

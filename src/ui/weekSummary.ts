@@ -1,3 +1,4 @@
+import { repWeekLines } from '../systems/repStories';
 import { crossedFatigueLines } from '../systems/fatiguePreview';
 import { weeklyFatigueOf } from '../systems/weeklyFatigue';
 import { captureCardSession, preferredCardOffer, strikeText } from '../systems/cardWeek';
@@ -288,6 +289,7 @@ export function sidelineLines(v: Pick<WeekSummary, 'injuries' | 'bans' | 'back'>
 export const fmtSigned = (n: number): string => `${n > 0 ? '+' : ''}${fmtMoney(n)}`;
 
 export interface WeekStart {
+  rep?: string[];
   miniMission?: MiniMissionUpdate;
   title: string;
   finals?: boolean;
@@ -486,6 +488,7 @@ export function initWeekSummary(opts: {
     const miniMission = miniMissionWeekUpdate(s, before.elapsedIntervals);
     if (miniMission) summary.miniMission = miniMission;
     if (clubLoop) {
+      const rep = repWeekLines(s, before.season, before.week);
       const view = leagueSeasonView(s);
       const tie = view?.fixtures.find(f => f.status === 'completed' && f.slot === before.week
         && f.instance.season === before.season && f.instance.id === view.instance.id
@@ -494,6 +497,7 @@ export function initWeekSummary(opts: {
       try {
         opts.onClubWeek?.({ title: finals ? `${finals.name} payout` : `Week ${after.week}`,
           ...(finals ? { finals: true } : {}), ...(miniMission ? { miniMission } : {}),
+          ...(rep.length ? { rep } : {}),
           net: summary.net, payments, levelUps: weekLevelUps(before, after) });
       } finally {
         clearPayments();

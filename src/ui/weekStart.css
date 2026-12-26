@@ -161,6 +161,13 @@ button.nrl-resource-slot:focus-visible { outline: 2px solid var(--nrl-accent); o
   font-size: .8125rem;
   pointer-events: auto;
 }
+.nrl-week-receipt[data-rep-week] {
+  max-height: calc(100dvh - var(--nrl-nav-h) - var(--nrl-safe-t,0px) - 36px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.rep-week { border-top: 1px solid var(--nrl-line); margin-top: 6px; padding-top: 6px; overflow-wrap: anywhere; }
+.rep-week > p:first-child { color: #ffdb8e; font-weight: 700; }
 .nrl-week-receipt p { margin: 0; }
 .nrl-week-receipt p + p { margin-top: 4px; }
 .nrl-week-title { color: var(--nrl-muted); font: 700 .75rem var(--nrl-f-label); text-transform: uppercase; }

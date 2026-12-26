@@ -33,6 +33,8 @@ import { confirmDialog } from './parts';
 import { ADVANCE_FAILED_TEXT } from './hud';
 import { demoBlocked } from '../commercial/demo';
 import { derbyDecisionDue, dueIndividualChallenge } from '../systems/individualChallenges';
+import { repAdvanceProblem } from '../systems/repDuty';
+import { openRepFooty } from './screens/repFooty';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
 import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { openIndividualChallenge } from './screens/individualChallenges';
@@ -161,7 +163,8 @@ export function decisionChipItems(state: GameState): { title: string; note: stri
   const challengeProblem = challenge && !weekHeld() ? challengeAdvanceProblem(state) : null;
   const event = challenge && challengeProblem
     ? [{ title: CHALLENGE_EDITIONS[challenge.editionId].name, note: challengeProblem }] : [];
-  return [...event, ...decisionViews(state)
+  const rep = !weekHeld() && repAdvanceProblem(state);
+  return [...(rep ? [{ title: 'The selectors have rung', note: rep }] : []), ...event, ...decisionViews(state)
     .slice()
     .sort((a, b) => a.advancesLeft - b.advancesLeft)
     .map((v) => ({ title: v.title, note: v.waiting ? 'after the league choice' : v.advancesLeft === 1 ? 'due now' : `${v.advancesLeft} wks left` }))];
@@ -170,6 +173,7 @@ export function decisionChipItems(state: GameState): { title: string; note: stri
 /** Number of cards waiting for a choice (the News and Advance Week badges). */
 export function pendingDecisionCount(state: GameState): number {
   return state.eventDeck.pending.filter(event => eventAvailable(state, event)).length
+    + Number(!weekHeld() && !!repAdvanceProblem(state))
     + Number(!weekHeld() && (derbyDecisionDue(state) || !!dueIndividualChallenge(state)) && !!challengeAdvanceProblem(state));
 }
 
@@ -177,6 +181,7 @@ export function pendingDecisionCount(state: GameState): number {
 function openRequiredChallenge(): HTMLElement | null {
   const state = getState();
   const challenge = dueIndividualChallenge(state);
+  if (!weekHeld() && repAdvanceProblem(state)) return openRepFooty();
   if (!weekHeld() && derbyDecisionDue(state)) return openIndividualChallenge('showground');
   return !weekHeld() && challenge && challengeAdvanceProblem(state)
     ? openIndividualChallenge(challenge.editionId) : null;
@@ -542,7 +547,7 @@ export function advanceUntilAsked(target: AdvanceTarget, run: (t: AdvanceTarget,
   askBeforeAdvance(span, (acknowledged, risk) => {
     const startSeason = getState().season;
     run(target, acknowledged, risk).then((r) => {
-      if (r.stop.kind === 'challenge-decision') { if (!dialogOpen()) openRequiredChallenge(); return; }
+      if (r.stop.kind === 'challenge-decision' || r.stop.kind === 'rep-call') { if (!dialogOpen()) openRequiredChallenge(); return; }
       if (r.stop.kind !== 'decision' && r.stop.kind !== 'event-deadline' && r.stop.kind !== 'mini-mission') return;
       const s = getState();
       const rest = remainingTarget(target, { weeksPlayed: r.weeksPlayed, week: s.week, startSeason, season: s.season,

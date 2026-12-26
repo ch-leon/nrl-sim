@@ -10,6 +10,7 @@
 // later hook's mutation.
 
 import { callForReps, departForReps, settleReps } from '../systems/repSeries';
+import { repNews } from '../systems/repStories';
 import { repAdvanceProblem } from '../systems/repDuty';
 import type { RepReceipt } from '../data/repFooty';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
@@ -652,8 +653,16 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState, paus
     interval.published = true;
     const current = (): boolean => ownsInterval(interval);
     const completion = !interval.source.careerCompletion ? next.careerCompletion : undefined;
-    const publishFixtures = (): void => bus.emitSettled('league:fixtures-settled', { before: interval.source, after: progressed },
-      () => stateInstallation() === interval.installation);
+    const publishFixtures = (): void => {
+      const installed = () => stateInstallation() === interval.installation;
+      bus.emitSettled('league:fixtures-settled', { before: interval.source, after: progressed }, installed);
+      if (interval.repResult && installed()) {
+        for (const notice of repNews(interval.source, progressed)) if (installed()) bus.emitSettled('ui:notify', notice, installed);
+        const delta = interval.repResult.payment;
+        if (delta && installed()) bus.emit('money:changed', { reason: 'Rep duty', delta, booked: true,
+          balance: next.money, stamp: { season: settled.season, week } });
+      }
+    };
     const verifiedMatch = !!interval.afterSaved || !!completion || verifiedCupInterval(interval);
     if (final || verifiedMatch) {
       try {

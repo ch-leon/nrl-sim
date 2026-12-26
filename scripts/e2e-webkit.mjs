@@ -10,6 +10,7 @@ import { runCardTray } from './e2e-webkit/screens/cardTray.mjs';
 import { runLastMatchImpact } from './e2e-webkit/screens/lastMatchImpact.mjs';
 import { runEventOpportunities } from './e2e-webkit/screens/eventOpportunities.mjs';
 import { runIndividualChallenges } from './e2e-webkit/screens/individualChallenges.mjs';
+import { runRepFooty } from './e2e-webkit/screens/repFooty.mjs';
 import { runPlayerAssignments } from './e2e-webkit/screens/playerAssignments.mjs';
 import { runOpenCupEntry } from './e2e-webkit/screens/openCupEntry.mjs';
 import { runLeagueSelection } from './e2e-webkit/screens/leagueSelection.mjs';
@@ -172,6 +173,7 @@ const SECTIONS = [
   ['runLeagueSelection', (b) => runLeagueSelection(b)],
   ['runOpenCupEntry', (b) => runOpenCupEntry(b)],
   ['runPlayerAssignments', (b) => runPlayerAssignments(b)],
+  ['runRepFooty', (b) => runRepFooty(b)],
   ['runIndividualChallenges', (b) => runIndividualChallenges(b)],
   ['runEventOpportunities', (b) => runEventOpportunities(b)],
   ['runCounterText', (b) => runCounterText(b)],
@@ -256,7 +258,7 @@ const GROUPS = {
   screens: [
     'runWhatsNew',
     'runCardMotion', 'runCardWeek', 'runCardPlayReview', 'runRogueliteOpening', 'runLeagueSelection',
-    'runOpenCupEntry', 'runWeekStart', 'runDrills', 'runKitBag', 'runSupporters',
+    'runOpenCupEntry', 'runRepFooty', 'runWeekStart', 'runDrills', 'runKitBag', 'runSupporters',
     'runSponsors', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runRecruitSignBar', 'runFlow',
     'runDifficulty',
   ],

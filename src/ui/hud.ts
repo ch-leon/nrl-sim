@@ -23,6 +23,7 @@ import { ordinal } from '../utils/ordinal';
 import { el, button, ensureStyles, dock, activeScreen, dialogOpen, onScreenChange } from './dom';
 import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { eventAvailable } from '../systems/events';
+import { repAdvanceProblem } from '../systems/repDuty';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
 import { trackedMiniMissionView } from './miniMission';
 
@@ -448,7 +449,7 @@ export function createHud(opts: HudOpts = {}): Hud {
    * them (a run, a parked match, a held week, the league choice, a contest) and one falls due.
    */
   function answerFirst(s: GameState): { due: number; title: string } | null {
-    if (advanceInProgress() || s.sacked || trialOver(s) || playerMatchPending() || weekHeld() || leagueChoiceRequired(s) || challengeAdvanceProblem(s)) return null;
+    if (advanceInProgress() || s.sacked || trialOver(s) || playerMatchPending() || weekHeld() || leagueChoiceRequired(s) || repAdvanceProblem(s) || challengeAdvanceProblem(s)) return null;
     const due = opts.decisionDue?.(s) ?? null;
     return due && due.due > 0 ? due : null;
   }
@@ -470,12 +471,13 @@ export function createHud(opts: HudOpts = {}): Hud {
     actions.toggleAttribute('data-advancing', on);
     root.toggleAttribute('data-advancing', on);
     if (on) setMenuOpen(false);
+    const rep = !weekHeld() && repAdvanceProblem(s);
     const challenge = !weekHeld() && challengeAdvanceProblem(s);
     // Rule 2: a decision this advance would default turns PLAY WEEK red; RESUME MATCH, CHOOSE
     // LEAGUE and CONTEST keep their place ahead of it.
     const answer = answerFirst(s);
     const over = !weekHeld() && !!trialOver(s);
-    const label = (on ? (s.competitions?.leagueCareer ? `Week ${s.week} of ${s.competitions.calendar!.slots.length}…` : advanceProgressLabel(s.week)) : playerMatchPending() ? `${RESUME_MATCH_LABEL} ▸` : over ? 'Full time ▸' : leagueChoiceRequired(s) && !weekHeld() ? 'Choose league ▸' : challenge ? 'Contest ▸' : answer ? answerFirstLabel(answer.due) : PLAY_WEEK_LABEL).toUpperCase();
+    const label = (on ? (s.competitions?.leagueCareer ? `Week ${s.week} of ${s.competitions.calendar!.slots.length}…` : advanceProgressLabel(s.week)) : playerMatchPending() ? `${RESUME_MATCH_LABEL} ▸` : over ? 'Full time ▸' : leagueChoiceRequired(s) && !weekHeld() ? 'Choose league ▸' : rep ? 'Rep call ▸' : challenge ? 'Contest ▸' : answer ? answerFirstLabel(answer.due) : PLAY_WEEK_LABEL).toUpperCase();
     advanceText.textContent = label.replace(/ ▸$/, '');
     advanceLabel.replaceChildren(advanceText, ...(label.endsWith(' ▸') ? [advanceArrow] : []));
     advanceBtn.classList.toggle('nrl-dock-advance-answer', !!answer);
@@ -483,7 +485,7 @@ export function createHud(opts: HudOpts = {}): Hud {
     advanceSub.hidden = on;
     // #350 H1: a decision waiting shows on the button that would take its default; the red
     // label says it already.
-    const waiting = on || answer ? 0 : s.eventDeck.pending.filter(event => eventAvailable(s, event)).length + Number(!!challenge);
+    const waiting = on || answer ? 0 : s.eventDeck.pending.filter(event => eventAvailable(s, event)).length + Number(!!challenge) + Number(!!rep);
     if (waiting > 0) {
       advanceLabel.append(el('span', {
         class: 'nrl-hud-alert', text: String(waiting), attrs: { 'aria-label': decisionsBadgeLabel(waiting), 'data-hud': 'decisions' },
