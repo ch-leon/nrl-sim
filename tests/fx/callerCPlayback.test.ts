@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(() => { voice?.destroy(); vi.unstubAllGlobals(); });
 async function ready() {
   voice = new VoiceCommentary('caller-c', audio, ['marlow', 'sampson', 'barrow', 'barrow']);
-  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(24));
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(26));
 }
 
 it('schedules the tested name gaps, falls back at speed and stops both parts at full time', async () => {
@@ -66,7 +66,7 @@ it('limits requests across teardown and never plays a stale call or an isolated 
   expect(load).toHaveBeenCalledTimes(2);
   expect(load.mock.calls.every(([, signal]) => signal?.aborted)).toBe(true);
   release();
-  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(24));
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(26));
   expect(audio.playCommentaryClip).not.toHaveBeenCalled();
   voice.offer('try', 'Score', { name: 'marlow', milestone: 'first' });
   voice.flush();
@@ -98,7 +98,7 @@ it('does no work while muted and loads only shared clips if no names apply', asy
   expect(load).not.toHaveBeenCalled();
   audio.commentaryVolume = 1;
   bus.emit('state:changed', createNewGame('Test', 41));
-  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(21));
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(23));
   voice.offer('try', 'Score', { payoff: true }); voice.flush();
   expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer('payoff'));
   voice.destroy();

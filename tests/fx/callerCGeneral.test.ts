@@ -165,3 +165,29 @@ it.each(['home', 'away'] as const)('uses the actual award, not a possession flip
     expect(callerRoutine(key)).toBeUndefined();
   }
 });
+
+it.each(['knock-on', 'forward-pass'])('remembers a %s through advantage without predicting a scrum', cause => {
+  const trial = new CallerCGeneral(8, 2.5);
+  const key = (kind: string, detail: string, side: Side = 'away') => {
+    const e = { kind, detail, side, tick: 4, text: '' };
+    return trial.eventKey(e, lineKey(e, false));
+  };
+  const reason = cause === 'knock-on' ? 'Knock-on' : 'Forward pass';
+  const clip = cause === 'knock-on' ? 'knock-play-on' : 'forward-play-on';
+  expect(callerRoutine(key('advantage', cause))).toBeUndefined();
+  const zero = key('advantage-over', 'tackle-zero');
+  expect(callerRoutine(zero)).toBe(clip);
+  expect(awardCaption(zero, 'away', 'home')).toBe(reason + ' · Their ball · Tackle zero');
+  expect(callerRoutine(key('advantage-over', 'tackle-zero'))).toBeUndefined();
+  const played = key('advantage-over', cause);
+  expect(callerRoutine(played)).toBe(clip);
+  expect(awardCaption(played, 'away', 'away')).toBe(reason + ' · Your ball · Play on');
+  for (const interruption of ['scrum', 'penalty', 'half-time']) {
+    key('advantage', cause);
+    key(interruption, cause);
+    expect(callerRoutine(key('advantage-over', 'tackle-zero'))).toBeUndefined();
+  }
+  key('advantage', cause);
+  expect(callerRoutine(key('advantage-over', 'tackle-zero', 'home'))).toBeUndefined();
+  expect(callerRoutine(key('advantage-over', ''))).toBeUndefined();
+});

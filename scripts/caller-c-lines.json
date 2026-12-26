@@ -109,6 +109,20 @@
       "sha256": "81257af8a92c1e693e12e98da4bbe6709c794e548ece3c99744580bf98abea9b"
     },
     {
+      "key": "knock-play-on",
+      "text": "Knock-on!",
+      "seconds": 0.81,
+      "bytes": 7198,
+      "sha256": "04034c220f8b7cc1585360e24ca3e0b4f2368519c3041bf55b2b7742109aac42"
+    },
+    {
+      "key": "forward-play-on",
+      "text": "Forward pass!",
+      "seconds": 1.01,
+      "bytes": 9184,
+      "sha256": "8686a603c2a7a4f3f5cf193ee959c351c2c52d40192b68ac0d48da816d458c37"
+    },
+    {
       "key": "scrum",
       "text": "Knock-on! Back for the scrum.",
       "seconds": 2.29,

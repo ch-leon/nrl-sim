@@ -10,12 +10,12 @@
 
 ## An ordinary Saturday
 
-**26 December 2026 · Private experiment for [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** The [verified inventory](../../scripts/caller-c-lines.json) contains 24 edits from the chosen sessions totalling 304,016 bytes. These selection rules are for listening feedback.
+**26 December 2026 · Private experiment for [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** The [verified inventory](../../scripts/caller-c-lines.json) contains 26 edits from the chosen sessions totalling 320,398 bytes. These selection rules are for listening feedback.
 
 **26 December 2026 · Trial decision.** Leon missed possession changes while watching and heard “One to beat!” without Rocket in the comparison. Explain the ruling as it happens. Make text-only names visible on the break and keep them out of the voice preview.
 
 - At ×1 and ×2 the referee’s decision or a clean steal can cut in after a routine call. Give the award and show the benefiting side for 2.4 seconds when speech starts. The scrum side gets the feed, which the opposition can steal. The tackler takes the strip. The opponent of the held runner or penalised player gets the handover or penalty.
-- Wait for the scrum award after a knock-on or forward pass. Leave advantage live. Distinguish offside, a high tackle, a recalled penalty and a general whistle. Never treat the kick or tap choice as another penalty. Scores have priority. Drop explanations at ×4 and ×8.
+- Wait for the handling advantage to settle. If the game awards a scrum, call the feed. If play continues, use the short cause alone and show who has the ball. Remember the cause for tackle zero, including over a resume. Distinguish offside, a high tackle, a recalled penalty and a general whistle. Never treat the kick or tap choice as another penalty. Scores have priority. Drop explanations at ×4 and ×8.
 - At ×1 or ×2, offer “Last tackle!” on entering the ruck with one tackle left and “Short ball!” on launch of a 1–4 metre pass to a teammate. Give each one opportunity per regulation half, including silent catch-up. The eight-second gap still applies. A coached set play that earns a full line break can use the existing coach joke. A score interrupts it.
 - On a try that takes the lead after the opening score, offer “They’ve hit the front!” Keep milestones and the verified former-club story ahead of this call. The replay can show “Against his old club!” while the speaker uses the standard try fallback. The spoken old-club line remains outstanding.
 - For a player with a unique, explicitly chosen nickname, try a 120 ms gap before “He’s in!” or 140 ms before the lead call. Omit this extra name at ×4 and ×8. Keep automatic names for personal milestones and stories.

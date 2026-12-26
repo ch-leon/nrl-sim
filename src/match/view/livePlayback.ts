@@ -1387,7 +1387,7 @@ export class LivePlayback {
         if (e.kind === 'line-break' && e.detail !== HALF_BREAK && !cue?.payoff && oneToBeat(e, cur)) {
           cue = { ...cue, one: true };
         }
-        const key = lineKey(e, false, cur.score);
+        const key = this.callerGeneral.eventKey(e, lineKey(e, false, cur.score));
         const chosen = this.callerGeneral.choose(key, cur, cue, this.opts.callerScrum);
         if (!this.skipping) {
           const award = awardCaption(key, e.side, this.opts.coachSide);

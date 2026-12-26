@@ -5,13 +5,17 @@ import { CLOSE_LATE_MINUTES, CLOSE_MARGIN, variantIndex } from '../match/view/co
 import type { CallerCue } from './callerC';
 
 // The award is authoritative. A loose ball, advantage or a choice of kick isn't a whistle.
-export const awardClips = ['scrum', 'forward', 'strip', 'handover', 'penalty', 'offside', 'high', 'recall'] as const;
+export const awardClips = ['scrum', 'forward', 'strip', 'handover', 'penalty', 'offside', 'high', 'recall', 'knock-play-on', 'forward-play-on'] as const;
 type AwardClip = typeof awardClips[number];
 
 export function awardClip(key: string): AwardClip | undefined {
   switch (key) {
     case 'scrum:knock-on': return 'scrum';
     case 'scrum:forward-pass': return 'forward';
+    case 'play-on:knock-on':
+    case 'zero:knock-on': return 'knock-play-on';
+    case 'play-on:forward-pass':
+    case 'zero:forward-pass': return 'forward-play-on';
     case 'strip': return 'strip';
     case 'handover': return 'handover';
     case 'penalty:recalled': return 'recall';
@@ -30,6 +34,11 @@ export function awardCaption(key: string, actor?: Side, coach?: Side): string | 
   switch (awardClip(key)) {
     case 'scrum': return 'Knock-on · ' + (ours ? 'Your feed' : 'Their feed');
     case 'forward': return 'Forward pass · ' + (ours ? 'Your feed' : 'Their feed');
+    case 'knock-play-on':
+    case 'forward-play-on': {
+      const reason = key.endsWith(':knock-on') ? 'Knock-on' : 'Forward pass';
+      return reason + (ours ? ' · Your ball' : ' · Their ball') + (key.startsWith('zero:') ? ' · Tackle zero' : ' · Play on');
+    }
     case 'strip': return 'One-on-one strip · ' + (ours ? 'Your ball' : 'Their ball');
     case 'handover': return 'Held on the last · ' + (ours ? 'Their ball' : 'Your ball');
     case 'high':
@@ -98,6 +107,23 @@ export class CallerCGeneral {
   private lastHalf = 0;
 
   constructor(private readonly seed: number, private readonly halfMinutes: number) {}
+
+  private handling: { side: Side; cause: 'knock-on' | 'forward-pass' } | undefined;
+
+  /** Tackle zero replaces the cause in the settlement event. Rebuild it on silent seeks too. */
+  eventKey({ kind, side, detail }: SimEvent, key: string): string {
+    if (kind === 'advantage' && side && (detail === 'knock-on' || detail === 'forward-pass')) {
+      this.handling = { side, cause: detail };
+    } else if (kind === 'advantage-over') {
+      const prior = this.handling;
+      this.handling = undefined;
+      if (detail === 'knock-on' || detail === 'forward-pass') return 'play-on:' + detail;
+      if (detail === 'tackle-zero' && prior && prior.side === side) return 'zero:' + prior.cause;
+    } else if (kind === 'scrum' || kind === 'penalty' || kind === 'try' || kind === 'half-time') {
+      this.handling = undefined;
+    }
+    return key;
+  }
 
   private twoHalf = 0;
   private twentyHalf = 0;
