@@ -70,8 +70,12 @@ is shared if nobody does.
 
 Every player is Bush or Beach for life. Work it out from a stable identity (`catalogueId`,
 otherwise `id`) with a fixed, versioned hash. Never use the club, name or a dice roll, so transfers,
-renames and reloads can't change it. A twin (`twinPlayer`) plays for the same side as his brother.
-Show the side on the player page.
+renames and reloads can't change it. Show the side on the player page.
+
+A twin plays for the same side as his brother. He has no `catalogueId`, and his ID is `twin:` plus his
+brother's ID, so work his key out from that ID alone: drop `twin:`, then drop an `opening:<seed>:` prefix
+if there is one. What's left is his brother's key. This needs no lookup and nothing extra saved, so it
+still works after the brother leaves.
 
 On the first call-up the coach says whether he's Bush or Beach. In part 1 this only sets who he
 cheers for. Part 2 uses it for the job.
@@ -81,10 +85,12 @@ cheers for. Part 2 uses it for the job.
 When the calendar enters a rep week, pick both sides once and save them.
 
 1. Start with every player at the **eight clubs in the coach's league**, the coach's club included.
-2. Drop anyone who can't play by kick-off, is suspended, or is already reserved for a camp,
-   challenge or mission that week. Use the existing kick-off fitness projection.
-3. Rank by overall rating plus a form bonus of 0 to 3. Form uses this season's tries, line breaks and
-   tackles per game, compared only with the same position group. Fewer than three games gives no bonus.
+2. Drop anyone who can't play this week, is suspended, or is already reserved for a camp,
+   challenge or mission. The two kinds of club need different fitness checks. The coach's club recovers
+   before the match, so use `fitByKickoff`. Rivals recover after it, so use `isFieldable` on their squad
+   as it stands. A rival with one week left is out. Count each club's 13 fit players the same way.
+3. Rank by overall rating only. Don't add form in part 1: by default rivals have no season stats, so a
+   form bonus could only ever lift the coach's own players.
 4. Each side takes the best nine by position through the existing auto-pick, then the next four as
    its bench.
 5. Enforce the club limit across **both sides together**. A club loses at most **four**, and never so
@@ -96,7 +102,7 @@ When the calendar enters a rep week, pick both sides once and save them.
 Break ties by player ID. Resolving both sides together matters: choosing Bush first uses up club
 places and leaves Beach short. A limit of three is too low, because eight clubs then supply 24 players for 26 places.
 
-A pick for the coach's club shows its reason: his rating, and form if it helped.
+A pick for the coach's club shows his rating as the reason.
 
 ### The selectors' call
 
@@ -135,8 +141,13 @@ costs no morale and leaves ordinary training in place.
 - **Every** selected player is unavailable for his club that week, at rival clubs as well as the
   coach's. Rivals currently pick from everyone fit, so this is new work.
 - One function must answer "who is away from this club this week". Use it for the rival's match sheet,
-  background matches, walkover checks, scouting, lineup hints and the rival squad screen. The opponent
+  background matches, every walkover check, scouting, lineup hints and the rival squad screen. The opponent
   previewed must be the opponent played.
+- **Quick background scores need it too.** Most rival matches never build a sheet. "Play out rival matches"
+  is off by default and fast-forward ignores it, so `cheapSimScore` scores them from the saved
+  `club.strength` alone. When a club has players on rep duty, pass it `squadStrength` of the squad without them.
+  Work that out for the week and never save it. A club with nobody away keeps its saved strength, so other
+  matches don't change. Injured players still count, as they do today.
 - Show an away rival as **Rep duty**, not injured.
 - An away player hasn't been dropped. Promises, streaks and mini missions treat the week as an enforced
   absence. This includes *Give me three games* and *The fans pick*.
@@ -171,12 +182,15 @@ A starting point from main at `5c621de`, not a required structure.
 | Rules, dates and values | New `src/data/repFooty.ts`; compare `src/data/playerAssignmentRules.ts` |
 | Selection and settlement | New `src/systems/repFooty.ts`; compare `src/systems/playerAssignments.ts` |
 | Coach's absences | `clubReservations` in `src/systems/playerAvailability.ts`; `campDisposalProblem` for sales |
-| Rival absences | `rivalSheet`, `rivalJobs` in `src/systems/rivalRound.ts`; the walkover check in `src/systems/matchday.ts`; every other `rivalSheet` caller in `src/ui`, `src/systems` and `src/labs` |
-| Fitness | `fitByKickoff` in `src/systems/kickoffFitness.ts` |
+| Rival absences, full matches | `rivalSheet`, `rivalJobs` in `src/systems/rivalRound.ts`; every other `rivalSheet` caller in `src/ui`, `src/systems` and `src/labs` |
+| Rival absences, quick scores | `simulateRivalRound` and `cheapSimScore` in `src/systems/fixtures.ts`; `squadStrength` in `src/systems/rivals.ts` |
+| Walkover checks (13 fit) | `fitSquadCount` in `src/systems/matchday.ts`; `resolveCalendarForfeits` in `src/systems/competitionCalendar.ts`; `rivalJobs`; `src/systems/miniMissions/headroom.ts` and `settle.ts`. `src/systems/matchBoosters.ts` has one too, but only Card Week reaches it |
+| Fitness | Coach's club: `fitByKickoff` in `src/systems/kickoffFitness.ts`. Rivals: `isFieldable` in `src/systems/lineup.ts` |
+| Twins | `src/systems/miniMissions/twinBond.ts` |
 | Playing and saving the week | The League interval in `src/core/time.ts`; `completeCamp` shows the return step |
 | Running the match | `playMatchesInWorker` and `playMatchFallback` in `src/systems/matchJobs.ts` |
 | XP | `applyAssignmentAward` in `src/systems/assignmentTraining.ts`, whose base XP is a parameter |
-| Rival injuries | `injureRivalPlayers` in `src/systems/rivals.ts`, which matches on **club ID**. Rep results carry the rep side's ID, so map each player back to his club first |
+| Injuries | Rivals: `injureRivalPlayers` in `src/systems/rivals.ts`. Coach's players: `applyMatchInjuries` in `src/systems/matchday.ts`, which is private to that file. Both match on **club ID**, but rep results carry the rep side's ID, so map each player back to his club first |
 | Missions | `unavailable` in `src/systems/miniMissions/facts.ts`, which already reads the away list |
 | Switch | `src/labs/experiments.ts` |
 
@@ -199,8 +213,8 @@ One PR each, in order. The experiment stays off in all of them.
 1. **Selection and match.** Pure rules, sides, picks and a headless result, with tests. Nothing visible.
    *Done when* the same state always gives the same two legal sides and the same score.
 2. **Absence at every club.** The shared away list, including rivals, previews and walkovers.
-   *Done when* an away rival never appears in a preview or a match, and careers with no series play exactly
-   the same matches as before.
+   *Done when* an away rival never appears in a preview or a match, a quick background score uses the
+   weaker side, every walkover check agrees, and careers with no series play exactly the same matches as before.
 3. **Saved series and settlement.** Save version, answers, interval, XP, morale, cash, injuries and missions.
    *Done when* reloading, retrying or importing at any point gives each outcome once.
 4. **Screens.** The call, series, player page, summary, history and Guide.
@@ -210,11 +224,11 @@ One PR each, in order. The experiment stays off in all of them.
 
 ## Checks before it is switched on
 
-- Side hash: fixed examples, transfer, rename, retirement, twins and generated players.
-- Selection: ties, short positions, injured and banned players, exactly 13 fit, a club over the limit
+- Side hash: fixed examples, transfer, rename, retirement, generated players, and twins whose brother has left.
+- Selection: ties, short positions, injured and banned players, a rival with one week left, exactly 13 fit, a club over the limit
   on both sides, a called-off match.
 - The answer: let go, keep home, unanswered with one week and several, sale and release refusals.
-- The week: watched, skipped, background and multi-week advance; walkover; failed save; reload mid-match.
+- The week: watched, skipped, background and multi-week advance, with "Play out rival matches" on and off; walkover; failed save; reload mid-match.
 - A player on rep duty with an active promise or mini mission.
 - Existing seeds: identical club results when no series is saved.
 - At least 40 paired careers over three seasons, reporting win rate in rep weeks and other weeks,
