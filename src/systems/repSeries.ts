@@ -1,7 +1,7 @@
 import type { GameState, Player } from '../core/state';
 import { supportedCampCalendar } from '../data/playerAssignments';
 import {
-  REP_RULES, REP_SIDES, type RepBooking, type RepGame, type RepLine,
+  REP_RULES, REP_SIDES, type RepBooking, type RepGame, type RepLine, type RepPick,
   type RepReceipt, type RepSeries, type RepSide,
 } from '../data/repFooty';
 import type { MatchResult } from '../sim/events';

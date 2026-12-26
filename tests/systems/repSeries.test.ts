@@ -19,6 +19,7 @@ import { postMissionOffer } from '../../src/systems/missionOffers';
 import { applyMission, previewMission } from '../../src/systems/missions';
 import { releasePlayer } from '../../src/systems/freeagency';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
+import { registerGameSystems } from '../../src/systems/registerGameSystems';
 import { registerFixturesSystem } from '../../src/systems/fixtures';
 import { registerPlayerMatchSystem } from '../../src/systems/matchday';
 import { awayPlayerIds } from '../../src/systems/playerAvailability';
@@ -341,6 +342,23 @@ describe('settlement and recovery', () => {
     expect(game.players.find(p => p.playerId === player.id)!.xp).toBeCloseTo(12.5);
     expect(veteran.xp).toBeCloseTo(((player.xp ?? 0) + 12.5) % PROGRESSION.XP_PER_LEVEL);
   });
+
+  it('credits an injury replacement in the deciding game and finishes all three real club weeks', () => {
+    call();
+    const stop = registerGameSystems();
+    try {
+      for (let week = 9; week <= 15; week++) {
+        if (currentRepGame(getState())?.status === 'called')
+          expect(confirmRepCall(getState(), { ...release, week }).ok).toBe(true);
+        advanceWeeks(1);
+        expect(failedIntervalProblem()).toBeNull();
+        expect(getState().week).toBe(week + 1);
+      }
+      const decider = currentRepSeries(reload(getState()))!.games[2] as RepReceipt;
+      const sub = decider.players.find(p => p.playerId === 'p_u7s2nq_858009');
+      expect(sub).toMatchObject({ played: true, tries: 1, tackles: 1 });
+    } finally { stop(); }
+  }, 30000);
 
   it('charges only settled refusals in the same series and preserves earlier names after rollover', () => {
     const { ours } = call();

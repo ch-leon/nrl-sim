@@ -45,7 +45,8 @@ import { injureRivalPlayers } from './rivals';
 import { playerRivalContext, rivalSheet } from './rivalRound';
 import { grantClubGear, readLeagueMatchGear, wornGear } from './gear';
 import { longInjuryIn } from './missionOffers';
-import { welcomeReps } from './repHonours';
+import { trackInterchanges } from '../match/repFooty';
+import { repReturns, welcomeReps } from './repHonours';
 import { awayPlayerIds } from './playerAssignments';
 import { curfewOmitted, lineupAbsences } from './playerAvailability';
 import { fitRivalSquad, autoPick, describeFills, resolveLineup } from './lineup';
@@ -419,6 +420,8 @@ export function registerPlayerMatchSystem(): void {
       bus.emit('ui:notify', {text:describeFills(picked.fills,matchState.squad.find(p => p.id === out)?.name),kind:'info',match:true});
     }
     const player = playerMatchSheet(matchState, picked, omitted, fixture);
+    if (matchState.competitions?.repFooty && repReturns(matchState, new Set(picked.bench.map(p => p.id))).length)
+      trackInterchanges(player);
     const rivalId = fixture.homeId === PLAYER_ID ? fixture.awayId : fixture.homeId;
     const rival = state.league.clubs.find(c => c.id === rivalId)!;
     const opponent = rivalMatchSheet(rival, playerRivalContext(state, player.roster ?? []));
