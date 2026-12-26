@@ -22,6 +22,7 @@ import { baseRingShown } from '../match/view/baseRings';
 //   < particles (10 000) < FG near terraces < front crowd.
 //
 // Pure geometry lives in ./matchField and src/art/match (Phaser-free, tested).
+import { repCommentary } from '../systems/repStories';
 import { commentaryMode, experimentOn } from '../labs/flags';
 import type { PopupView } from '../match/view/popups';
 import { ControlsLayer } from '../match/view/controlsLayer';
@@ -705,7 +706,10 @@ export class MatchScene extends Phaser.Scene {
       const caller = voiceMode === 'caller-c' && hasCareer()
         ? callerContext(getState(), this.fixture, live, { home: this.home, away: this.away })
         : undefined;
+      const club = hasCareer() && this.fixture && [this.home, this.away].find(s => s.clubId === getState().clubId);
+      const returning = club && repCommentary(getState(), [...club.roster ?? [], ...club.bench ?? []].flatMap(p => p.id ? [p.id] : []));
       this.playback = new LivePlayback(this, {
+        ...(returning ? { returning } : {}),
         deferKickoffDraw: !live.resumeAt,
         ...(this.playerArt ? { art: {
           view: this.playerArt.createView(this, { home: this.home, away: this.away }),

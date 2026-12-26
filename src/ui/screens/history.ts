@@ -5,6 +5,7 @@
 // Leaders beside it on a segmented control. Pure helpers are exported for node
 // tests; DOM open/init follow the fixtures.ts / hud.ts conventions (no Phaser).
 
+import { repHistory } from './repFooty';
 import { gearIcon } from '../clubLoop';
 import { gearDef } from '../../data/gear';
 import { honourIcon } from '../honoursArt';
@@ -290,6 +291,7 @@ function buildRecords(state: GameState): HTMLElement {
 }
 
 function buildTrophies(state: GameState): HTMLElement {
+  const hotplates = repHistory(state);
   const honours = [...competitionHonours(state, state.clubId)].sort((a, b) => b.season - a.season);
   const { pennantSeason, trophySeason } = leagueTitleRewards(state);
   const titles = historyNewestFirst(state.history).filter(entry => entry.premiership);
@@ -300,7 +302,7 @@ function buildTrophies(state: GameState): HTMLElement {
     ? [{ season: h.season, result: h.league.championsSeries }] : []);
   const current = championsSeriesResult(state.competitions?.instances.find(i => i.season === state.season && isChampionsSeries(i)), state.clubId);
   if (current?.wins === 2 && !seriesTitles.some(s => s.season === state.season)) seriesTitles.push({ season: state.season, result: current });
-  if (!honours.length && !titles.length && !minorSeasons.size && !seriesTitles.length) return el('p', { class: 'nrl-screen-empty nrl-history-empty', text: 'No trophies yet.' });
+  if (!hotplates.length && !honours.length && !titles.length && !minorSeasons.size && !seriesTitles.length) return el('p', { class: 'nrl-screen-empty nrl-history-empty', text: 'No trophies yet.' });
   const title = (kind: Parameters<typeof honourIcon>[0], name: string, detail: string, score?: string): HTMLElement =>
     el('div', { class: 'nrl-history-trophy-title' }, honourIcon(kind),
       el('div', {}, el('h2', { text: name }), el('p', { text: detail }), ...(score ? [el('strong', { text: score })] : [])));
@@ -314,6 +316,7 @@ function buildTrophies(state: GameState): HTMLElement {
     state.competitions?.world?.divisions.find(division => division.id === id)?.name ?? 'League';
 
   return el('div', { class: 'nrl-history-trophies' },
+    ...hotplates,
     ...seriesTitles.reverse().map(({ season, result }) => {
       const rival = state.league.clubs.find(c => c.id === result.rivalId)?.name ?? result.rivalId;
       return el('article', { class: 'nrl-history-trophy', attrs: { 'data-champions-series-banner': String(season) } },

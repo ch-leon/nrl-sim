@@ -163,7 +163,8 @@ export function createWeekStart(
       }, coachLine(tip.text), el('span', { class: 'nrl-week-tip-go', text: `${tip.action} ▸` })) : undefined;
       receipt = mount(el('div', { class: 'nrl-week-receipt',
         attrs: { 'data-week-start': '', ...(week.finals ? { 'data-finals-payout': '' } : {}) }, onClick: close },
-        message, ...(action ? [action] : []), ...miniMissionWeekLine(week.miniMission), ...(advice ? [advice] : [])));
+        message, ...(week.rep ? [el('section', { class: 'rep-week', attrs: { 'data-rep-summary': '', tabindex: '0' } },
+          ...week.rep.map(text => el('p', { text })))] : []), ...(action ? [action] : []), ...miniMissionWeekLine(week.miniMission), ...(advice ? [advice] : [])));
       untrackReceipt = trackChromeInset(receipt, '--nrl-week-receipt-h');
       if (supportsMotion) {
         animateCardUi(receipt, 'week-receipt', [{ opacity: 0, transform: 'translate(-50%, 12px)' },
@@ -178,7 +179,8 @@ export function createWeekStart(
         const fade = [{ opacity: 1 }, { opacity: 0 }];
         void animateCardUi(receipt, 'week-receipt-out', fade, timing.receiptFade, { fade, fill: 'forwards' }).finished.then(close, close);
       };
-      dismissTimer = setTimeout(dismiss, timing.receiptHold + (advice ? timing.tipHold : 0));
+      if (week.rep) receipt.setAttribute('data-rep-week', '');
+      dismissTimer = setTimeout(dismiss, timing.receiptHold + (advice ? timing.tipHold : 0) + (week.rep ? 9000 : 0));
     };
 
     offScreen = onScreenChange(close);

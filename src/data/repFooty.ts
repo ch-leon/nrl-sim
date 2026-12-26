@@ -14,10 +14,16 @@ export const REP_RULES = {
 
 export const REP_SIDES = ['bush', 'beach'] as const;
 export type RepSide = typeof REP_SIDES[number];
-export const REP_TEAMS: Record<RepSide, { name: string; colors: [string, string] }> = {
-  bush: { name: 'Bush', colors: ['#ad561d', '#fff2ce'] },
-  beach: { name: 'Beach', colors: ['#107fa6', '#ffffff'] },
+export const REP_TITLE = 'The Hotplate';
+export const REP_TEAMS: Record<RepSide, { name: string; mark: string; colors: [string, string]; chant: string }> = {
+  bush: { name: 'Bush', mark: '▲', colors: ['#ad561d', '#fff2ce'],
+    chant: 'Bush brought half the town. The other half’s on the gate.' },
+  beach: { name: 'Beach', mark: '≈', colors: ['#107fa6', '#ffffff'],
+    chant: 'Beach brought the towels. Reckon Bush are throwing one in.' },
 };
+
+export const repLabel = (side: RepSide) => `${REP_TEAMS[side].mark} ${REP_TEAMS[side].name}`;
+export const REP_FIXTURE = `${REP_TEAMS.bush.name} v ${REP_TEAMS.beach.name}`;
 
 export interface RepPick {
   playerId: string;

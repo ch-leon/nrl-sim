@@ -260,6 +260,8 @@ export interface LivePlaybackScene extends ViewSurface {
 }
 
 export interface LivePlaybackOptions {
+  /** Club players waiting for a welcome after rep duty, by ID. Presentation only. */
+  returning?: Record<string, string>;
   /** Optional art still uses the live runner, including the seek on resume. */
   art?: { view: LiveView; onStep(runner: Pick<Runner, 'prev' | 'cur'>): void };
   home: TeamSheet;
@@ -363,6 +365,7 @@ export class LivePlayback {
   private readonly duels = new DuelTimeline();
   private readonly duelLayer: DuelLayer;
   private readonly recorder: MatchRecorder;
+  private readonly welcomed = new Set<string>();
   private readonly commentator: Commentator;
   private readonly callerGeneral?: CallerCGeneral;
   private readonly controls: ControlInput[];
@@ -1430,6 +1433,20 @@ export class LivePlayback {
     const { missionEvidence } = this.recorder;
     const before = missionEvidence.length;
     const recorded = this.recorder.add(events, cur, this.sim.matchSeconds);
+    const back = this.opts.returning;
+    if (back && events.some(e => e.kind === 'kickoff' || e.kind === 'interchange')) {
+      const names: string[] = [];
+      for (const e of events) {
+        const ids = e.kind === 'kickoff' ? [...this.opts.home.roster ?? [], ...this.opts.away.roster ?? []].map(p => p.id)
+          : e.kind === 'interchange' ? [e.playerId] : [];
+        for (const id of ids) if (id && Object.prototype.hasOwnProperty.call(back, id) && !this.welcomed.has(id)) {
+          this.welcomed.add(id);
+          names.push(back[id]!);
+        }
+      }
+      if (names.length && !restoring && !this.skipping)
+        this.opts.overlay?.lesson?.(`Back in club colours after rep duty! ${names.join(' · ')}`);
+    }
     if (restoring) {
       if (recorded.length) restoring.push({ events: recorded, minute: this.sim.matchSeconds / 60 });
     } else for (const ev of recorded) bus.emit('match:event', ev);

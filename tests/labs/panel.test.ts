@@ -9,6 +9,10 @@ it('describes every switch, its effect and when it applies', () => {
     id: 'card-week', label: 'Card week',
     note: 'Adds Card week (test) to new League careers and the Silver City presets to Roguelite starts.',
     on: false, smallPrint: 'Existing careers keep their cards when you switch this off.',
+  }, {
+    id: 'rep-footy', label: 'Rep footy',
+    note: 'Bush v Beach for the Hotplate. Your blokes can get the call from Season 2 in an Aussie League career.',
+    on: false, smallPrint: 'Starts next season. Switch it off and any series under way plays on.',
   }]);
   expect(labsPanelModel((id) => id === 'match-controls')[0]!.on).toBe(true);
 });

@@ -1,0 +1,183 @@
+import './repFooty.css';
+import { kitFromColors } from '../../art/match/kit';
+import { portraitDataUrl } from '../../art/portrait';
+import { bus } from '../../core/events';
+import { getState, type GameState } from '../../core/state';
+import { positionLabel } from '../../data/player';
+import { REP_FIXTURE, REP_RULES, REP_SIDES, REP_TEAMS, REP_TITLE, repLabel, type RepGame, type RepSeries, type RepSide } from '../../data/repFooty';
+import { confirmRepCall } from '../../systems/repCommit';
+import { currentRepGame, currentRepSeries, repAdvanceProblem } from '../../systems/repDuty';
+import { hotplateHistory, repTally } from '../../systems/repHonours';
+import { repPlayerLine, repScore, repSeriesLine } from '../../systems/repStories';
+import { fmtMoney } from '../../utils/money';
+import { button, closeModal, el, openModal } from '../dom';
+import { engraving, repDate, repPlayer, repPreview, supporterLine } from '../repView';
+
+export function sideBadge(side: RepSide) {
+  return el('span', { class: 'rep-side', text: repLabel(side), attrs: { 'data-rep-side': side } });
+}
+
+function trophy() {
+  return el('span', { class: 'rep-plate', attrs: { 'aria-hidden': 'true' } }, el('i'));
+}
+
+export function repEventRow(state: GameState): HTMLElement[] {
+  const series = currentRepSeries(state);
+  if (!series) return [];
+  const game = currentRepGame(state);
+  const call = repAdvanceProblem(state);
+  const action = button(call ? 'Answer call' : 'View series', () => openRepFooty(), { class: call ? 'nrl-btn-primary' : 'nrl-btn-outline' });
+  action.setAttribute('data-rep-open', '');
+  action.setAttribute('aria-haspopup', 'dialog');
+  const date = call ? 'The selectors are waiting' : game?.status === 'confirmed' ? 'Team named · This week' : repDate(series);
+  return [el('section', { class: 'nrl-opportunity rep-event', attrs: { 'data-rep-event': '' } },
+    el('h3', { text: REP_FIXTURE }), el('p', { text: `${repSeriesLine(series)} · ${date}` }), action)];
+}
+
+export function repHistory(state: GameState) {
+  return hotplateHistory(state).reverse().map(row => {
+    const review = button('Results', () => openRepFooty(row.season), { class: 'nrl-btn-outline' });
+    review.setAttribute('data-rep-results', String(row.season));
+    review.setAttribute('aria-label', `Season ${row.season} rep results`);
+    return el('article', { class: 'nrl-history-trophy rep-engraving', attrs: { 'data-hotplate': String(row.season) } },
+      trophy(), el('div', {}, el('strong', { text: `${REP_TITLE} · Season ${row.season}` }),
+        el('p', { text: `${repLabel('bush')} ${row.bush}–${row.beach} ${repLabel('beach')} · ${engraving(row)}` })), review);
+  });
+}
+
+function scoreBoard(series: RepSeries) {
+  const tally = repTally(series);
+  const team = (side: RepSide) => el('div', { class: 'rep-score-team', attrs: { 'data-rep-side': side } },
+    el('span', { text: repLabel(side) }), el('b', { text: String(tally[side]) }));
+  return el('div', { class: 'rep-score', attrs: { 'aria-label': repSeriesLine(series) } },
+    team('bush'), trophy(), team('beach'));
+}
+
+function gameDetails(state: GameState, week: number, g?: RepGame) {
+  const box = el('article', { class: 'rep-game', attrs: { 'data-rep-game': String(week) } });
+  const title = g?.status === 'played' ? repScore(g) : !g ? 'Still to come'
+    : g.status === 'called' ? 'Answer the call' : g.status === 'cancelled' ? 'Called off' : 'This week';
+  box.append(el('strong', { text: `Week ${week} · ${title}` }));
+  if (g?.status === 'played') {
+    const ours = g.players.filter(p => p.clubId === state.clubId);
+    for (const p of ours) box.append(el('p', { class: 'rep-stat' }, sideBadge(p.side), ' ', repPlayerLine(p)));
+    if (g.refusal) box.append(el('p', { text: `${g.refusal.name} stayed home · −${g.refusal.cost} morale` }));
+    if (g.payment) box.append(el('p', { class: 'rep-green', text: `Club payment +${fmtMoney(g.payment)}` }));
+    if (!ours.length && !g.refusal) box.append(el('p', { text: 'None of your blokes went.' }));
+    const teams = el('details', {}, el('summary', { text: 'Both team sheets' }));
+    for (const side of REP_SIDES) {
+      teams.append(sideBadge(side), ...g.players.filter(p => p.side === side).map(p => el('p', { text: repPlayerLine(p) })));
+    }
+    box.append(teams);
+  } else if (g?.status === 'confirmed' || g?.status === 'called') {
+    const picks = g.status === 'called' ? g.named : g.travellers;
+    for (const p of picks.filter(p => p.clubId === state.clubId))
+      box.append(el('p', {}, sideBadge(p.side), ' ', repPlayer(state, p).name));
+    if (!picks.some(p => p.clubId === state.clubId)) box.append(el('p', { text: 'Your whole squad stays home.' }));
+    if (g.status === 'confirmed' && g.keep) {
+      const name = state.squad.find(p => p.id === g.keep)?.name;
+      if (name) box.append(el('p', { text: `${name} stays home.` }));
+    }
+  }
+  return box;
+}
+
+/** One modal reached from Play Week, the inbox or SEASON ▸ Events. */
+export function openRepFooty(season?: number): HTMLElement | null {
+  const state = getState();
+  const series = state.competitions?.repFooty?.find(s => s.season === (season ?? state.season));
+  return series ? seriesDialog(state, series) : null;
+}
+
+function seriesDialog(state: GameState, series: RepSeries) {
+  const game = series.season === state.season ? currentRepGame(state) : undefined;
+  let support = series.support;
+  let keep: string | undefined;
+  let call = game?.status === 'called';
+  const body = el('div', { class: 'rep-body', attrs: { role: 'region', tabindex: '0', 'aria-label': 'Rep footy details' } });
+  const footer = el('footer');
+  const title = el('h2', { attrs: { id: 'rep-title' } });
+  const dismiss = button('Close', closeModal, { class: 'nrl-btn-outline' });
+  const view = button('', () => { call = !call; render(); body.scrollTop = 0; body.focus(); }, { class: 'nrl-btn-outline' });
+  view.setAttribute('data-rep-view', '');
+  const header = el('header', {}, trophy(), title, ...(game?.status === 'called' ? [view] : []), dismiss);
+  const dialog = el('div', { class: 'rep-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': title.id, 'data-rep-dialog': '' } },
+    header, body, footer);
+  function redraw(attr: string) {
+    const top = body.scrollTop;
+    render();
+    body.scrollTop = top;
+    body.querySelector<HTMLElement>(`[${attr}]`)?.focus({ preventScroll: true });
+  }
+  function renderCall() {
+    const draft = repPreview(state, support, keep)!;
+    const { picks, payment, sent, cost, opponent, opposition, cancelled } = draft;
+    title.textContent = 'The selectors have rung';
+    view.textContent = 'Series';
+    if (!series.support) {
+      const sides = REP_SIDES.map(side => {
+        const choose = button(repLabel(side), () => {
+          support = side;
+          redraw(`data-support="${side}"`);
+        });
+        choose.setAttribute('data-support', side);
+        choose.setAttribute('data-rep-side', side);
+        choose.setAttribute('aria-pressed', String(support === side));
+        return choose;
+      });
+      body.append(el('div', { class: 'rep-support' }, el('div', {}, el('strong', { text: 'Who do you back?' }),
+        el('p', { text: 'Your side for life.' })), ...sides));
+    }
+    body.append(el('p', { class: 'rep-intro', text: `Week ${state.week} · Keep one bloke at most. Everyone else misses Saturday and gets ${REP_RULES.baseXp} base XP and +${REP_RULES.morale} morale.` }));
+    for (const [i, p] of picks.entries()) {
+      const held = keep === p.playerId;
+      const toggle = button(held ? 'Let him go' : 'Keep home', () => {
+        keep = held ? undefined : p.playerId;
+        redraw(`data-rep-pick="${i}"`);
+      }, { class: held ? 'nrl-btn-primary' : 'nrl-btn-outline' });
+      toggle.setAttribute('data-rep-pick', String(i));
+      toggle.setAttribute('aria-pressed', String(held));
+      toggle.setAttribute('aria-label', `${toggle.textContent} · ${p.player.name}`);
+      const kit = kitFromColors(REP_TEAMS[p.side].colors, p.side);
+      body.append(el('article', { class: 'rep-pick', attrs: { 'data-rep-player': p.playerId, 'data-kept': String(held) } },
+        el('img', { attrs: { src: portraitDataUrl(p.player, kit), alt: '', width: '48', height: '52' } }),
+        el('div', { class: 'rep-name' }, el('strong', { text: p.player.name }),
+          el('p', {}, sideBadge(p.side), ` ${positionLabel(p.player.position)} · Rated ${p.rating}`),
+          el('p', { class: 'rep-cover', text: p.reason })),
+        el('div', { class: 'rep-answer' }, toggle,
+          el('small', { text: held ? (cost ? `−${cost} morale` : 'No cost') : p.cost ? `Keep · −${p.cost} morale` : 'No cost' }))));
+    }
+    if (opponent) body.append(el('p', { class: 'rep-opponent', attrs: { 'data-rep-opposition': '' },
+      text: `${opponent.name} lose ${opposition.length}${opposition.length ? ' · ' + opposition.map(p => p.name).join(', ') : ''}` }));
+    const notice = el('div', { class: 'rep-total', attrs: { role: 'status', 'data-rep-payment': '' } },
+      el('strong', { text: cancelled ? 'Match off · no cost' : `${sent} away · +${fmtMoney(payment)}` }),
+      el('p', { text: !support ? 'Pick your side above.' : cancelled ? 'Both sides need nine.' :
+        keep ? `${picks.find(p => p.playerId === keep)!.player.name} · ${cost ? `−${cost} morale` : 'No cost'}` : 'Let everyone go' }));
+    const confirm = button('Confirm squad', () => {
+      if (!support) return;
+      const result = confirmRepCall(state, draft.answer);
+      if (!result.ok) { notice.textContent = result.message; return; }
+      closeModal();
+      bus.emit('ui:notify', { kind: 'info', text: cancelled ? 'Rep game called off. Everyone stays home.' :
+        `Call answered. ${sent} away on rep duty. Check your lineup before Saturday.` });
+    }, { class: 'nrl-btn-primary' });
+    confirm.disabled = !support;
+    confirm.setAttribute('data-rep-confirm', '');
+    footer.append(notice, confirm);
+  }
+  function render() {
+    body.replaceChildren();
+    footer.replaceChildren();
+    if (call) { renderCall(); return; }
+    title.textContent = `${REP_TITLE} · Season ${series.season}`;
+    view.textContent = 'Answer call';
+    const closed = hotplateHistory(state).find(row => row.season === series.season);
+    const date = closed ? engraving(closed) : game ? `Game ${series.games.length} this week` : repDate(series);
+    body.append(scoreBoard(series), el('p', { class: 'rep-caption', text: `${date} · ${supporterLine(support)}` }),
+      el('h3', { text: 'Your blokes' }), ...REP_RULES.weeks.map(w => gameDetails(state, w, series.games.find(g => g.week === w))));
+    footer.append(el('p', { text: support ? `You back ${repLabel(support)}` : 'Three games. One barbecue plate.' }),
+      el('strong', { text: repSeriesLine(series) }));
+  }
+  render();
+  return openModal(dialog, { class: 'rep-modal', cut: true, initialFocus: dismiss });
+}

@@ -1,5 +1,5 @@
 import { getActiveSlot, pendingLeagueSaveProblem, saveIfChanged } from '../core/save';
-import { getState, loadState, stateInstallation, type GameState } from '../core/state';
+import { getState, setState, stateInstallation, type GameState } from '../core/state';
 import { careerNamespace } from '../core/storage/local';
 import { failedIntervalProblem, leagueIntervalInProgress, weekHeld } from '../core/time';
 import { leagueCareerStateProblem } from './leagueEntryValidation';
@@ -24,6 +24,7 @@ export function confirmRepCall(source: GameState, answer: RepAnswer): RepDecisio
   if (!current() || !saveIfChanged(next.state, true) || !current())
     return { ok: false, message: 'Couldn’t save the answer. Check the call and try again.' };
   commitUndo();
-  loadState(next.state);
+  // Keep the open Events screen attached to this career and refresh the row in place.
+  setState({ competitions: next.state.competitions! });
   return next;
 }

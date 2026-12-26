@@ -1,6 +1,6 @@
 # Rep footy: Bush v Beach for the Hotplate
 
-**26 December 2026. Design ready to build. Nothing is built.** Leon agreed on the
+**26 December 2026. The call-up is playable behind the off-by-default switch.** Leon agreed on the
 call-up rules and honours in the review of [#1923](https://github.com/ch-leon/nrl-sim/pull/1923).
 Aim for the first update after launch, subject to [balance and branding checks](#open-choices).
 
@@ -36,7 +36,7 @@ After a full series, ask coaches which selection they remember and whether cover
 
 | Part | What it adds | Status |
 | --- | --- | --- |
-| 1. The call-up | Two sides, three matches, the selectors' call, absences at every club, results and history | **Build this** |
+| 1. The call-up | Two sides, three matches, the selectors' call, absences at every club, results and history | Phone trial · [season proof](https://github.com/ch-leon/nrl-sim/issues/1935) next |
 | 2. The big job | Watch rep matches, earn the rep coaching job, pick the side, coach it live | Later, after a play-test of part 1 |
 | 3. The grudge | A rival rep coach who remembers you, plus records for most games and tries | Later |
 
@@ -226,7 +226,8 @@ A starting point from main at `5c621de`, not a required structure.
   The calendar adds a call on entry into the week. An answer replaces it with a booking.
   The interval keeps the match result until the club week settles and replaces the booking
   with one receipt. A cancelled game has no awards. A parked match replays from the saved
-  booking using the same draw seed. The Labs control stays hidden until the screens are ready.
+  booking using the same draw seed. Enable Rep footy in Developer settings before
+  choosing a league. The first call records allegiance when the answer is saved.
 - Old saves load with no series, and no backdated results or payments.
 - Reject the new field in a save that claims an older version. Validate IDs, dates, the club limit,
   duplicate players, status order and one receipt per match.
@@ -249,6 +250,8 @@ One PR each, in order. The experiment stays off in all of them.
    *Done when* reloading, retrying or importing at any point gives each outcome once.
 4. **Screens.** The call, series, player page, summary, history and Guide.
    *Done when* a coach can play all three weeks on a small landscape phone at Larger text.
+   Run `node scripts/e2e-rep-footy.mjs` with Playwright WebKit or set `CHROMIUM_PATH` to an
+   installed Chromium. The walk uses an annual choice, real matches, reloads and the engraving list.
 5. **Season proof.** Teach the QA coaches to answer the call, then compare careers with and without the series.
    *Done when* the report below is published in `docs/status/`.
 

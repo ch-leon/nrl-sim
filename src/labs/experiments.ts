@@ -9,4 +9,9 @@ export const EXPERIMENTS = [{
   label: 'Card week',
   note: 'Adds Card week (test) to new League careers and the Silver City presets to Roguelite starts.',
   smallPrint: 'Existing careers keep their cards when you switch this off.',
+}, {
+  id: 'rep-footy',
+  label: 'Rep footy',
+  note: 'Bush v Beach for the Hotplate. Your blokes can get the call from Season 2 in an Aussie League career.',
+  smallPrint: 'Starts next season. Switch it off and any series under way plays on.',
 }] as const;

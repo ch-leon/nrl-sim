@@ -26,6 +26,8 @@ import { PLAYS } from '../../match/league/plays';
 import { RENEWAL_FEE_RATE } from '../../data/financeRules';
 import { sponsorReturn } from '../../systems/economy';
 import { matchIncomeTier } from '../../systems/matchIncome';
+import { showRepFooty } from '../repView';
+import { REP_FIXTURE, REP_RULES, REP_TITLE } from '../../data/repFooty';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
 import { officeUnlockLine } from '../coachCallsText';
 import { LEAGUE_TITLE_CASH } from '../../data/leagueCareer';
@@ -562,7 +564,16 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
     }] : []),
     ...page.sections.slice(1),
   ] };
-  if (page.id === 'events') return { ...page, sections: [...page.sections, { heading: 'In a League career', text: 'Cards follow the saved calendar. A card about the next match waits for a real fixture, never a rest week, and a player away at Skills Camp or booked for an event is never its subject. A ban counts down on fixtures played. The trip away is offered when the season closes. The Open Cup, Skills Camp and Big Mick’s events are offered on their own screens.' }] };
+  if (page.id === 'events') return { ...page, sections: [...page.sections, ...(showRepFooty(state) ? [{
+    heading: REP_FIXTURE + ' · ' + REP_TITLE,
+    text: `From Season 2, the selectors ring in Weeks ${REP_RULES.weeks.join(', ')}. They pick nine starters by position and rating, then up to four reserves. Each bloke has his side for life. Find the series in Season ▸ Events and the winners in History ▸ Trophies.`,
+    bullets: [
+      `Every club in your league can lose up to ${REP_RULES.maxAway} players across both sides. Selectors leave at least ${REP_RULES.minimumLeft} fit for Saturday. Your preferences stay put.`,
+      `Let them go or keep one home. Turning down the same bloke in a series costs him ${REP_RULES.refusalCosts.join(', then ')} morale. Your answer is final.`,
+      `Travellers get ${REP_RULES.baseXp} base XP instead of training and +${REP_RULES.morale} morale. The club gets a quarter of its match base per player. Injuries come home too.`,
+      'Most wins takes the plate. A tied series stays with the holders or is shared the first time. Only players who take the field get a cap.',
+    ],
+  }] : []), { heading: 'In a League career', text: 'Cards follow the saved calendar. A card about the next match waits for a real fixture, never a rest week, and a player away at Skills Camp or booked for an event is never its subject. A ban counts down on fixtures played. The trip away is offered when the season closes. The Open Cup, Skills Camp and Big Mick’s events are offered on their own screens.' }] };
   if (page.id === 'money') return { ...page, sections: page.sections.map(section => section.heading === 'Coming in'
     ? { ...section, bullets: [...section.bullets!.slice(0, 2), sponsorBullet(state), rewards,
       'The match base follows the home club’s division, or the lower division at a neutral venue. Your salary-cap capacity stays with your club when you switch leagues.'] } : section) };

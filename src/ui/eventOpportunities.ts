@@ -13,6 +13,7 @@ import { eventOpportunities, type ClosingOpportunity, type OpportunityId } from 
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from './dom';
 import { seasonTabs } from './dockTabs';
 import { openIndividualChallenge } from './screens/individualChallenges';
+import { repEventRow } from './screens/repFooty';
 import { openSkillsCamp } from './screens/playerAssignments';
 import { openOpenCupEntry } from './screens/openCupEntry';
 import { openMissionsScreen } from './screens/missions';
@@ -32,14 +33,14 @@ function openEvent(id: OpportunityId): void {
 
 /** The event list's rows: each with its entry dialog. */
 function eventRows(state: GameState): HTMLElement[] {
-  return eventOpportunities(state).map(event => {
+  return [...repEventRow(state), ...eventOpportunities(state).map(event => {
     const action = button(event.status === 'available' ? 'Entry details' : 'View details', () => openEvent(event.id));
     action.setAttribute('data-open-opportunity', event.id);
     action.setAttribute('aria-label', `${action.textContent}: ${event.name}`);
     action.setAttribute('aria-haspopup', 'dialog');
     return el('section', {class:'nrl-opportunity', attrs:{'data-opportunity':event.id}},
       el('h3', {text:event.name}), el('p', {text:event.detail}), action);
-  });
+  })];
 }
 
 /** Where SEASON ▸ Events opens: a mission picked (a mission in News), and a way back to where it came from. */
