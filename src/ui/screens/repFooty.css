@@ -105,3 +105,14 @@
 .rep-filter select { min-height:44px; max-width:50%; padding:0 8px; font:inherit; color:var(--nrl-text); background:var(--nrl-panel); border:1px solid var(--nrl-line); border-radius:8px; }
 .rep-event .rep-job { grid-column:1; }
 .rep-dialog [hidden] { display:none; }
+.rep-report .nrl-mo-sheet-head { padding-right:0; }
+.rep-report .rep-score { grid-template-columns:minmax(0,1fr) 32px minmax(0,1fr); }
+.rep-report .rep-score-team { font-size:.9rem; padding:7px 8px; gap:5px; }
+.rep-report .rep-score-team b { font-size:1.3rem; }
+.rep-report .nrl-mo-sheet-actions .nrl-btn { grid-column:1/-1; flex-shrink:0; min-height:44px; }
+.rep-dialog footer .nrl-btn { flex-shrink:0; }
+.rep-dialog footer .rep-total { flex:1; }
+@media (max-width:710px) {
+  .rep-dialog footer .nrl-btn { padding-inline:8px; font-size:.825rem; }
+  .rep-dialog footer { gap:5px; padding-inline:8px; }
+}

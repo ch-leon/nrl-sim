@@ -10,7 +10,7 @@ export function repScore(g: RepReceipt): string {
 }
 
 export function repSeriesLine(s: RepSeries): string {
-  const { bush, beach } = repTally(s);
+  const { bush, beach } = repTally(s, true);
   return `Series ${bush}–${beach}`;
 }
 

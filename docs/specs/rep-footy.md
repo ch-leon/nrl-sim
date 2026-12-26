@@ -37,7 +37,7 @@ After a full series, ask coaches which selection they remember and whether cover
 | Part | What it adds | Status |
 | --- | --- | --- |
 | 1. The call-up | Two sides, three matches, the selectors' call, absences at every club, results and history | Phone trial · [season proof](https://github.com/ch-leon/nrl-sim/issues/1935) next |
-| 2. The big job | Watch rep matches, earn the rep coaching job, pick the side, coach it live | Team selection in private trial · live match next |
+| 2. The big job | Watch rep matches, earn the rep coaching job, pick the side, coach it live | [Live phone trial](https://github.com/ch-leon/nrl-sim/issues/1938) |
 | 3. The grudge | A rival rep coach who remembers you, plus records for most games and tries | Later |
 
 The small-phone trial of part 1 was completed on 26 December in [#1936](https://github.com/ch-leon/nrl-sim/pull/1936).
@@ -318,6 +318,31 @@ Changing the refusal resets edits. A coached withdrawal saves the fit players an
 places used when the answer or departure was checked. Signing another player later
 cannot undo a withdrawal or turn it into a second refusal. The phone check earned the job with a title, swapped a
 Beach player, reloaded the week and checked the new team.
+
+### Before Saturday · private trial, 26 December 2026
+
+[Watch or coach](https://github.com/ch-leon/nrl-sim/issues/1938) straight from the selectors'
+call, or confirm first and go to Season → Events. Anyone can watch from Events, even if
+the club had no call. Play Week runs a match nobody has started. The appointed coach
+can make calls, choose restarts and change plans for the supported side. A spectator can
+pause, change speed, save or skip. Both sides start with the ordinary balanced plan.
+The Hotplate uses no club set plays, AI coach, difficulty edge, cards, missions or BIFFs.
+
+Save v69 puts the parked game inside its booking. Check availability at kick-off and freeze
+both teams, the seed and any injury waiver. Record calls, plans, controls, clock and speed.
+The dock's Resume reps and the series lead back to the same game. If the engine rules
+changed, show Restart match and reuse those teams without the incompatible inputs.
+
+At full time replace the live record with the score and unpaid player lines. Show the score
+and current tally at once. A failed write offers a retry of this result. Club Play Week uses
+the stored result, even after a second Save & exit during the club game. Only the completed
+club interval adds money, honours, morale, XP and injuries. No rep fixture can publish club
+kick-off or full-time events. Export and import preserve both kinds of progress separately.
+
+The 667 × 375 Larger-text phone walk saved, reloaded and finished a spectator game and a
+coached Beach game with a defensive call. The club summary matched each score. Tests cover
+both sides, incompatible rules, invalid imports, full storage, a change of save slot, the
+second park and full-time agreement between watching, local Skip and worker Skip.
 
 **The grudge.** The other side's coach gets a face and a memory, and the series keeps its own records.
 

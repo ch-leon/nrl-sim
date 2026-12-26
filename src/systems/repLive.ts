@@ -48,7 +48,7 @@ export function startRepLive(source: GameState): Start {
   const start = commitRepStep(source, () => {
     const original = currentRepGame(source);
     if (original?.status !== 'confirmed' || original.pending) return stale;
-    const state = prepareRepDeparture(source);
+    const state = prepareRepDeparture(source, true);
     const game = currentRepGame(state);
     if (game?.status !== 'confirmed') return { ok: true, state };
     return { ok: true, state: recordRepGame(state, { ...game, live: kickOff(state, game) }) };
@@ -93,7 +93,7 @@ export function startRepLive(source: GameState): Start {
     if (!ownsGame()) return stale;
     const { live: parked, ...confirmed } = booking;
     const job = { ...parked!.sheets!, opts: { seed: record.seed, weather, goldenPoint: true } };
-    const pending = repResult(getState(), confirmed, job, result);
+    const pending = repResult(getState(), booking, job, result);
     const written = update({ ...confirmed, pending });
     if (written.ok) closed = true;
     return written;

@@ -109,7 +109,7 @@ export function selectRepTeams(state: GameState): RepPick[] | null {
 
 /** Recheck the saved call before travel. The one optional refusal belongs to
  * the coach. A withdrawal never reopens the call or brings in a new club pick. */
-export function repDeparture(state: GameState, named: RepPick[], keep?: string): RepPick[] | null {
+export function repDeparture(state: GameState, named: RepPick[], keep?: string, excluded?: string): RepPick[] | null {
   if (!gameNumber(state)) return null;
   if (keep !== undefined && !named.some(p => p.clubId === state.clubId && p.playerId === keep))
     throw new Error('Invalid rep refusal');
@@ -127,7 +127,7 @@ export function repDeparture(state: GameState, named: RepPick[], keep?: string):
   const picks = available.filter(p => !crowded.has(p.clubId));
   for (const p of picks) limits.set(p.clubId, limits.get(p.clubId)! - 1);
   const gaps = named.filter(p => !picks.includes(p));
-  const reserves = candidates.filter(p => p.clubId !== state.clubId && !original.has(p.playerId)
+  const reserves = candidates.filter(p => p.clubId !== state.clubId && !original.has(p.playerId) && p.playerId !== excluded
     && !crowded.has(p.clubId) && limits.get(p.clubId));
 
   // When two gaps compete for the last club place, try moving an earlier

@@ -51,6 +51,8 @@ export interface RepBooking {
   keep?: string;
   /** Embedded for export and retry. It never occupies the club fixture’s live slot. */
   live?: LiveMatchRecord;
+  /** Weeks of injury that waived the refusal when the watched teams left. */
+  keptInjury?: number;
   /** Final score and lines, held without awards until the club interval settles. */
   pending?: RepReceipt;
 }

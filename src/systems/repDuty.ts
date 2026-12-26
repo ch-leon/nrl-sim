@@ -45,6 +45,11 @@ export function repCallPending(state: Week, id: string): boolean {
     : game?.status === 'called' && game.named.some(p => p.playerId === id);
 }
 
+export function parkedRep(state: Week): boolean {
+  const game = currentRepGame(state);
+  return game?.status === 'confirmed' && !!game.live;
+}
+
 export function repAdvanceProblem(state: Week): string | null {
   const game = currentRepGame(state);
   if (game?.status === 'confirmed' && game.live) return 'Finish the rep match before playing for the club.';

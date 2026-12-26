@@ -102,6 +102,27 @@ function watchUntil(pb: LivePlayback, done: () => boolean) {
   }
 }
 
+it.each(['watch', 'local', 'worker'])('returns an isolated full-time result once without a club event via %s', async route => {
+  const finished = vi.fn();
+  const rep = vi.fn();
+  bus.on('match:finished', finished);
+  const seed = 43101;
+  const expected = runMatch(home, away, { seed, weather: 'clear', goldenPoint: true });
+  const pb = new LivePlayback(scene(), options(seed, {
+    fixture: undefined, onExhibitionFinished: rep,
+    ...(route === 'worker' ? { skipElsewhere: async (job: SkipJob) => runMatch(job.home, job.away, job.opts) } : {}),
+  }));
+  try {
+    if (route === 'watch') watchUntil(pb, () => pb.finished);
+    else { pb.skip(); await Promise.resolve(); }
+    pb.update(100);
+    expect(pb.finished).toBe(true);
+    expect(finished).not.toHaveBeenCalled();
+    expect(rep).toHaveBeenCalledTimes(1);
+    expect(rep).toHaveBeenCalledWith(expected);
+  } finally { pb.destroy(); }
+}, 20000);
+
 function voice() {
   const offer = vi.fn();
   return { offer, handle: { offer, flush() {}, setSpeed() {}, destroy() {}, stop() {} } as unknown as VoiceCommentary };

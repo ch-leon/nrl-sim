@@ -16,7 +16,7 @@ import { type ControlInput, type ControlKind, roundedAim } from '../league/contr
 import type Phaser from 'phaser';
 import { bus } from '../../core/events';
 import type { Fixture } from '../../core/state';
-import type { TeamSheet, WeatherKind } from '../../sim/events';
+import type { MatchResult, TeamSheet, WeatherKind } from '../../sim/events';
 import type { PlayerAnim } from '../../art/match/players';
 import type { MatchOverlayHandle, TimedMatchEvents } from '../../ui/screens/matchOverlay';
 import { replayRange, Runner, TICK_MS, type SimFactory } from '../core/engine';
@@ -326,6 +326,8 @@ export interface LivePlaybackOptions {
   resumeAt?: number;
   /** A call, a plan change, the periodic write, Save & exit, or the app going to the background. False when the write did not land. */
   onProgress?: (calls: readonly CallInput[], tick: number, plans: readonly PlanInput[], controls?: readonly ControlInput[], playbackSpeed?: PlaybackSpeed) => boolean;
+  /** A standalone match can report the score without settling a club fixture. */
+  onExhibitionFinished?: (result: MatchResult) => void;
   fixture: Fixture | undefined;
   overlay: MatchOverlayHandle | null;
   /** Ease the camera back out after a big moment's close-up. */
@@ -1148,6 +1150,7 @@ export class LivePlayback {
     this.finishEmitted = true;
     this.whistle = whistlePicture(this.runner.cur, { home: result.homeScore, away: result.awayScore });
     if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, skipped: true, ...(whatWon ? { whatWon } : {}) });
+    else this.opts.onExhibitionFinished?.(result);
   }
 
   /** Skip on the main thread: step the sim to full time. */
@@ -1616,5 +1619,6 @@ export class LivePlayback {
     const result = this.recorder.result(this.sim);
     const whatWon = this.recorder.whatWon();
     if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, ...(skipped ? { skipped: true } : { beatMs: fullTimeBeat(this.whistleSpeed) }), ...(whatWon ? { whatWon } : {}) });
+    else this.opts.onExhibitionFinished?.(result);
   }
 }

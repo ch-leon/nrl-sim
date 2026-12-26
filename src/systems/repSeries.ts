@@ -56,13 +56,13 @@ export function callForReps(state: GameState): GameState {
     : recordRepGame(state, { week, status: 'confirmed', named, travellers: named, withdrawn: [] });
 }
 
-function booking(state: GameState, named: RepPick[], travellers: RepPick[], keep?: string, prior?: RepBooking): RepBooking {
+function booking(state: GameState, named: RepPick[], travellers: RepPick[], keep?: string, prior?: RepBooking, watching = false): RepBooking {
   const away = new Set(travellers.map(p => p.playerId));
   const withdrawn = named.map(p => p.playerId).filter(id => id !== keep && !away.has(id));
   const cover = [...prior?.cover ?? []];
-  if (currentRepSeries(state)?.job) {
+  if (currentRepSeries(state)?.job || watching) {
     const held = named.filter(p => p.clubId === state.clubId && withdrawn.includes(p.playerId)
-      && !prior?.withdrawn.includes(p.playerId)).map(p => p.playerId);
+      && !cover.some(snapshot => snapshot.held.includes(p.playerId))).map(p => p.playerId);
     if (held.length) {
       const fit = repFitSquad(state).map(p => p.id);
       const unavailable = state.squad.map(p => p.id).filter(id => !fit.includes(id));
@@ -70,7 +70,9 @@ function booking(state: GameState, named: RepPick[], travellers: RepPick[], keep
       cover.push({ held, fit, unavailable, released });
     }
   }
+  const refused = watching && keep && findRefused(state, keep);
   return { status: 'confirmed', week: state.week, named, travellers, withdrawn,
+    ...(refused && !injuryClearsByKickoff(refused, state) ? { keptInjury: refused.injuredWeeks } : {}),
     ...(cover.length ? { cover } : {}), ...(keep ? { keep } : {}) };
 }
 
@@ -109,6 +111,10 @@ export function answerRepCall(state: GameState, answer: RepAnswer): RepDecision 
   return { ok: true, state: recordRepGame(state, next, answer.support) };
 }
 
+function findRefused(state: GameState, keep: string) {
+  return [...state.squad, ...state.freeAgents, ...state.league.clubs.flatMap(c => c.squad ?? [])].find(p => p.id === keep);
+}
+
 /** Map the rep IDs back to the clubs before any weekly recovery or development. */
 export function repResult(state: GameState, booking: RepBooking, job: MatchJob, result: MatchResult): RepReceipt {
   const series = currentRepSeries(state)!;
@@ -126,25 +132,25 @@ export function repResult(state: GameState, booking: RepBooking, job: MatchJob, 
       tackles: tally?.tackles ?? 0, injury };
   });
   const keep = booking.keep;
-  const refused = keep && [...state.squad, ...state.freeAgents, ...state.league.clubs.flatMap(c => c.squad ?? [])].find(p => p.id === keep);
+  const refused = keep && findRefused(state, keep);
   const payment = players.filter(p => p.clubId === state.clubId).length * repPayment(series.tier);
   return {
     week: state.week, status: 'played', bush: result.homeScore, beach: result.awayScore, players, payment,
-    ...(refused && injuryClearsByKickoff(refused, state) ? { refusal: { playerId: refused.id, name: refused.name, cost: refusalCost(series, refused.id) } } : {}),
+    ...(refused && (booking.live ? !booking.keptInjury : injuryClearsByKickoff(refused, state)) ? { refusal: { playerId: refused.id, name: refused.name, cost: refusalCost(series, refused.id) } } : {}),
   };
 }
 
 export interface RepTrip { state: GameState; result?: RepReceipt }
 
 /** The last eligibility check happens once, just before either kind of kick-off. */
-export function prepareRepDeparture(state: GameState): GameState {
+export function prepareRepDeparture(state: GameState, watching = false): GameState {
   const game = currentRepGame(state);
   if (game?.status !== 'confirmed' || game.live || game.pending) return state;
   const travellers = currentRepSeries(state)!.job
-    ? repDeparture(state, game.travellers)
+    ? repDeparture(state, game.travellers, undefined, game.keep)
     : repDeparture(state, game.named, game.keep);
   if (!travellers) return recordRepGame(state, { week: game.week, status: 'cancelled' });
-  return recordRepGame(state, booking(state, game.named, travellers, game.keep, game));
+  return recordRepGame(state, booking(state, game.named, travellers, game.keep, game, watching));
 }
 
 /** Held by the League interval. A watched score belongs to this same settlement. */

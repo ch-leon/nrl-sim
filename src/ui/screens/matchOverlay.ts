@@ -1287,6 +1287,8 @@ export interface TimedMatchEvents {
 }
 
 export interface MatchOverlayHandle {
+  /** Standalone matches have no club full-time event. */
+  fullTime?(): void;
   /** Keep the scoreboard measured while the scene prepares the opening frame. */
   setVisible?(visible: boolean): void;
   /** First credited use of a taught skill. Keep scoring and replay controls free. */
@@ -1748,6 +1750,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   };
 
   const handle: MatchOverlayHandle = {
+    fullTime,
     setVisible(visible) { root.style.visibility = visible ? '' : 'hidden'; },
     destroy(): void {
       offEvent();
@@ -1895,7 +1898,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   };
   // Full time: freeze on the final score; the full-time card (matchReport.ts) takes over.
   // The dock stays hidden until MatchScene destroys the overlay on Back to Club.
-  offFinished = bus.on('match:finished', () => {
+  function fullTime() {
     offEvent();
     // Skip emits the remaining events in one go. A natural finish keeps the last score's banner.
     queued = null;
@@ -1908,7 +1911,8 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     finalClock = clockEl.textContent ?? '';
     root.classList.add('nrl-mo-final');
     document.body?.classList.add(MATCH_FINAL_CLASS);
-  });
+  }
+  offFinished = bus.on('match:finished', fullTime);
 
   active = handle;
   render();
