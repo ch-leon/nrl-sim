@@ -55,6 +55,12 @@ export function preview(storage) {
         const timeout = new Promise((_, reject) => controller.signal.addEventListener('abort', reject));
         let source, gain;
         try {
+          // This is an explicit listening tap. Ask iOS to use its media route
+          // before creating or resuming Web Audio, including after a retry.
+          try {
+            const session = navigator.audioSession;
+            if (session && session.type !== 'playback') session.type = 'playback';
+          } catch { /* Session selection is optional. Still try normal Web Audio. */ }
           const context = await Promise.race([window.__callerCAudio(), timeout]);
           if (context.state !== 'running') throw Error('paused');
           if (sample) {

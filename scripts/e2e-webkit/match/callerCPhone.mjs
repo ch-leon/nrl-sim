@@ -3,15 +3,20 @@ import { preview } from './callerCPreview.mjs';
 import { advanceOnce, BASE, closeWeekSummary, IPHONE_UA, leaveFullTimeForClub, log, skipFromPill, toGrounds } from '../common.mjs';
 
 // Exercise the full match mix (normally suppressed under WebDriver). The Web
-// Audio implementation is real. Only permission to start it is stricter.
-function probe() {
+// Audio implementation is real. Simulate session support and stricter tap permissions.
+function probe(support) {
   Object.defineProperty(navigator, 'webdriver', { value: false });
-  const trace = window.trace = { contexts: 0, resumes: [], starts: [], decoded: [], peak: 0, bytes: 0, level: 0, frames: [] };
+  const trace = window.trace = { contexts: 0, resumes: [], routes: [], starts: [], decoded: [], peak: 0, bytes: 0, level: 0, frames: [] };
   let pending = 0, trusted = false;
   addEventListener('click', e => {
     trusted = e.isTrusted;
     setTimeout(() => { trusted = false; }, 0);
   }, true);
+  const session = support === 'missing' ? undefined : { type: 'auto' };
+  if (support === 'refused') Object.defineProperty(session, 'type', {
+    get: () => 'auto', set() { throw new Error('Session selection unavailable'); },
+  });
+  Object.defineProperty(navigator, 'audioSession', { value: session, configurable: true });
   const audio = new WeakMap();
   const read = Response.prototype.arrayBuffer;
   Response.prototype.arrayBuffer = async function () {
@@ -48,6 +53,9 @@ function probe() {
     }
     async resume() {
       trace.resumes.push(trusted);
+      trace.routes.push(session?.type ?? 'missing');
+      // A subsequent gesture may have to re-establish the route.
+      if (support === 'available') session.type = 'auto';
       if (!trusted || trace.resumes.length === 1) throw Error('Tap again');
       await super.resume();
     }
@@ -78,12 +86,16 @@ export async function checkPhone(browser, on, award, storage, { nickname = false
   });
   try {
     await page.addInitScript(closeWeekSummary);
-    await page.addInitScript(probe);
+    const support = nickname ? 'refused' : compareSpeed ? 'missing' : 'available';
+    await page.addInitScript(probe, support);
     const url = new URL(process.env.E2E_URL ? BASE : 'caller-c.html?e2e', BASE);
     if (process.env.E2E_URL) await page.addInitScript(preview, storage);
     url.searchParams.set('voice', on ? 'on' : 'off');
     if (nickname) url.searchParams.set('name', 'barrow');
     await page.goto(url.href);
+    const route = support === 'available' ? 'playback' : support === 'missing' ? 'missing' : 'auto';
+    await page.locator('#check-sound:enabled').waitFor();
+    equal(await page.evaluate(() => navigator.audioSession?.type ?? 'missing'), support === 'missing' ? 'missing' : 'auto');
     await page.locator('#check-sound').tap();
     await page.getByText('Retry sound', { exact: true }).tap();
     await page.waitForSelector('#play-try:enabled');
@@ -105,6 +117,7 @@ export async function checkPhone(browser, on, award, storage, { nickname = false
       if (speed) pb.setSpeed(speed);
       return { seed: pb.opts.seed, tick: pb.opts.resumeAt };
     }, compareSpeed);
+    deepStrictEqual(await page.evaluate(() => trace.routes.slice(0, 3)), [route, route, route]);
     deepStrictEqual(resumed, { seed: award.seed, tick: award.award - 190 });
     await page.waitForFunction(t => window.__nrlGame.scene.getScene('Match').playback.runner.tick >= t, award.award + 10);
     deepStrictEqual(await page.evaluate(() => window.__nrlGame.scene.getScene('Match').playback.runner.cur.score), award.score);
