@@ -52,7 +52,7 @@ One voice, one winning call per frame. At a try choose hat-trick, first career t
 | --- | --- |
 | ×1 and ×2 | Up to 4 s per call. Priority 1 for a clean break, 2 for scores, 3 for stoppages, 4 for results. Only a higher priority can interrupt. |
 | ×4 and ×8 | Keep match speed. Drop priority 1. Limit scores to 3 s and 2.5 s respectively. Allow up to 4 s at breaks and results. Cancel a now-ineligible call on a speed change. |
-| Repeats | Once per player per milestone per fixture. Leave at least 8 real seconds between routine break calls. The pilot has one take per key. Scores bypass the routine cooldown. |
+| Repeats | Once per player per milestone per fixture. Leave at least 8 real seconds between routine break calls. The pilot has one take per key. Scores and rulings bypass the routine cooldown. Rulings still yield to scores. |
 | Pause, replay, Skip, save and exit, hidden app, mute or audio stall | Cancel immediately, restore crowd and music gains, clear pending speech. No backlog. During resume rebuild counts silently up to the saved tick. Only fresh events speak. |
 
 Preserve stock and phone voice behaviour. The pilot has its own Developer settings choice, **Caller C**, off on a fresh install and after Reset all. Select before watching. Use the existing master volume and mute. Never fall back to a different speaker mid-game. Dialogue must never delay the simulation, coach prompt, replay, results, save or exit.
@@ -61,7 +61,7 @@ Preserve stock and phone voice behaviour. The pilot has its own Developer settin
 
 **Listening decision.** Leon heard three blind comparisons with the same words, crowd and speech levels. All sounded fine to him. He chose one reusable recording per surname for the storage saving. Keep whole takes as an offline reference. Check each new pronunciation and compare on a phone before expanding.
 
-**Playable pilot.** Three names, three milestones and ten general calls and reactions make **sixteen files** in the [26 December private trial](caller-c-career-stories.md#an-ordinary-saturday). Schedule both parts on the same audio clock, leaving 130 ms before the first-try phrase, 190 ms before the hundredth-game phrase and 220 ms before the hat-trick. If only the milestone fits or the name is missing, play the milestone by itself. If the milestone is missing, skip the name too. Stop both sources together. Mix dry takes with the existing crowd during play. The [credits](../audio-credits.md) distinguish this private trial from CC0 effects. Distribution clearance remains open.
+**Playable pilot.** Three names, three milestones and twenty general calls and reactions make **26 files** in the [26 December private trial](caller-c-career-stories.md#an-ordinary-saturday). Schedule both parts on the same audio clock, leaving 130 ms before the first-try phrase, 190 ms before the hundredth-game phrase and 220 ms before the hat-trick. If only the milestone fits or the name is missing, play the milestone by itself. If the milestone is missing, skip the name too. Stop both sources together. Mix dry takes with the existing crowd during play. The [credits](../audio-credits.md) distinguish this private trial from CC0 effects. Distribution clearance remains open.
 
 **Only after a successful pilot.** Consider one pronunciation per surname across the 91 surnames in the [opening catalogue](../../src/content/career/players.v1.ts), with intake, other regions and custom names audited separately. Extend to a break against a former club, a debut, a late change of lead or an academy player winning a premiership only when the game has reliable evidence for every part of the line. Keep a second caller and alternate dialects outside this decision.
 
@@ -74,6 +74,7 @@ Preserve stock and phone voice behaviour. The pilot has its own Developer settin
 | Nine original clips | 111,278 bytes measured | Original comparison. |
 | Twelve trial clips | 139,105 bytes measured | Earlier comparison. |
 | Sixteen trial clips | 167,952 bytes measured | Private open-play trial only. |
+| Possession trial, 26 clips | 320,398 bytes measured | Includes eight explanations, two play-on cuts and an updated knock-on reaction. |
 | 91 names plus three milestones | 0.81 MB estimated | Compare with 6.17 MB for 273 complete lines. Both exclude general calls. |
 | 1,396 clips from the earlier broad concept | 25.9 MB | Comparison only. Loading every clip would require about 647 MB of decoded samples at 48 kHz. |
 

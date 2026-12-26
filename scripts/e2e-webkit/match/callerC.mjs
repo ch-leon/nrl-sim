@@ -46,7 +46,7 @@ async function watch(browser, milestone) {
     if (milestone !== 'off') {
       await page.waitForFunction(() => {
         const voice = window.__nrlGame.scene.getScene('Match').playback.opts.voice;
-        return voice?.caller?.buffers.size === 14;
+        return voice?.caller?.buffers.size === 24;
       }, null, { timeout: 8000 });
     }
 
@@ -89,7 +89,7 @@ async function watch(browser, milestone) {
     }));
     const expected = { first: ['marlow', 'first', .13], nickname: ['barrow', 'first', .13], hundred: ['barrow', 'hundred', .19], hat: ['sampson', 'hat', .22] };
     deepStrictEqual(errors, []);
-    equal(requests.length, milestone === 'off' ? 0 : 14);
+    equal(requests.length, milestone === 'off' ? 0 : 24);
     deepStrictEqual(calls, milestone === 'off' ? [] : [expected[milestone]]);
     const award = { ...fixture, score };
     if (milestone === 'nickname') {

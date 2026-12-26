@@ -4,8 +4,57 @@ import type { Side, SimEvent, Snapshot } from '../match/core/snapshot';
 import { CLOSE_LATE_MINUTES, CLOSE_MARGIN, variantIndex } from '../match/view/commentary';
 import type { CallerCue } from './callerC';
 
-export type CallerRoutine = 'two' | 'twenty' | 'last' | 'short' | 'bomb' | 'intercept' | 'held' | 'scrum' | 'scrum-joke';
-export type CallerLine = CallerCue & { scrumJoke?: string };
+// The award is authoritative. A loose ball, advantage or a choice of kick isn't a whistle.
+export const awardClips = ['scrum', 'forward', 'strip', 'handover', 'penalty', 'offside', 'high', 'recall', 'knock-play-on', 'forward-play-on'] as const;
+type AwardClip = typeof awardClips[number];
+
+export function awardClip(key: string): AwardClip | undefined {
+  switch (key) {
+    case 'scrum:knock-on': return 'scrum';
+    case 'scrum:forward-pass': return 'forward';
+    case 'play-on:knock-on':
+    case 'zero:knock-on': return 'knock-play-on';
+    case 'play-on:forward-pass':
+    case 'zero:forward-pass': return 'forward-play-on';
+    case 'strip': return 'strip';
+    case 'handover': return 'handover';
+    case 'penalty:recalled': return 'recall';
+    case 'penalty:offside': return 'offside';
+    case 'penalty:high': return 'high';
+    case 'penalty:scuffle':
+    case 'penalty': return 'penalty';
+    default: return undefined;
+  }
+}
+
+export function awardCaption(key: string, actor?: Side, coach?: Side): string | undefined {
+  if (!actor || !coach) return;
+  // The scrum feeder and successful tackler receive the ball. The offender and held runner lose it.
+  const ours = actor === coach;
+  switch (awardClip(key)) {
+    case 'scrum': return 'Knock-on · ' + (ours ? 'Your feed' : 'Their feed');
+    case 'forward': return 'Forward pass · ' + (ours ? 'Your feed' : 'Their feed');
+    case 'knock-play-on':
+    case 'forward-play-on': {
+      const reason = key.endsWith(':knock-on') ? 'Knock-on' : 'Forward pass';
+      return reason + (ours ? ' · Your ball' : ' · Their ball') + (key.startsWith('zero:') ? ' · Tackle zero' : ' · Play on');
+    }
+    case 'strip': return 'One-on-one strip · ' + (ours ? 'Your ball' : 'Their ball');
+    case 'handover': return 'Held on the last · ' + (ours ? 'Their ball' : 'Your ball');
+    case 'high':
+    case 'offside':
+    case 'recall':
+    case 'penalty': {
+      const reason = key === 'penalty:high' ? 'High tackle' : key === 'penalty:offside' ? 'Offside'
+        : key === 'penalty:recalled' ? 'No advantage' : key === 'penalty:scuffle' ? 'Scuffle' : '';
+      return (reason ? reason + ' · ' : '') + (ours ? 'Penalty to them' : 'Penalty to you');
+    }
+    default: return undefined;
+  }
+}
+
+export type CallerRoutine = AwardClip | 'two' | 'twenty' | 'last' | 'short' | 'bomb' | 'intercept' | 'held' | 'scrum-joke';
+export type CallerLine = CallerCue & { scrumJoke?: string; award?: string };
 const scrumCaptions = [
   'That’s going straight in the group chat.',
   'Someone’s buttered the footy.',
@@ -24,7 +73,7 @@ export function callerRoutine(key: string, cue?: CallerLine): CallerRoutine | un
     case 'intercept': return 'intercept';
     case 'held-up': return 'held';
     case 'scrum:knock-on': return cue?.scrumJoke ? 'scrum-joke' : 'scrum';
-    default: return undefined;
+    default: return awardClip(key);
   }
 }
 
@@ -58,6 +107,23 @@ export class CallerCGeneral {
   private lastHalf = 0;
 
   constructor(private readonly seed: number, private readonly halfMinutes: number) {}
+
+  private handling: { side: Side; cause: 'knock-on' | 'forward-pass' } | undefined;
+
+  /** Tackle zero replaces the cause in the settlement event. Rebuild it on silent seeks too. */
+  eventKey({ kind, side, detail }: SimEvent, key: string): string {
+    if (kind === 'advantage' && side && (detail === 'knock-on' || detail === 'forward-pass')) {
+      this.handling = { side, cause: detail };
+    } else if (kind === 'advantage-over') {
+      const prior = this.handling;
+      this.handling = undefined;
+      if (detail === 'knock-on' || detail === 'forward-pass') return 'play-on:' + detail;
+      if (detail === 'tackle-zero' && prior && prior.side === side) return 'zero:' + prior.cause;
+    } else if (kind === 'scrum' || kind === 'penalty' || kind === 'try' || kind === 'half-time') {
+      this.handling = undefined;
+    }
+    return key;
+  }
 
   private twoHalf = 0;
   private twentyHalf = 0;

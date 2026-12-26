@@ -18,11 +18,16 @@ export function addCommentaryNickname(field: HTMLElement, draft: Choice, onDraft
   option('auto', 'Automatic');
   option('none', 'No spoken name');
   for (const [key, label] of Object.entries(commentaryNicknames)) {
-    option(key, hasCallerClip(key) ? label : `${label} (replay text)`);
+    option(key, hasCallerClip(key) ? label : `${label} (text only)`);
   }
   select.value = draft;
   const status = el('span', { attrs: { role: 'status' } });
   let stop: (() => void) | undefined;
+  function updatePreview(): void {
+    const textOnly = draft !== 'auto' && draft !== 'none' && !hasCallerClip(draft);
+    preview.disabled = textOnly;
+    preview.textContent = textOnly ? 'Text only' : '▶ Hear sample';
+  }
   function reset(): void {
     stop?.();
     status.textContent = '';
@@ -32,6 +37,7 @@ export function addCommentaryNickname(field: HTMLElement, draft: Choice, onDraft
     reset();
     if (select.value === 'auto' || isCommentaryName(select.value)) {
       draft = select.value;
+      updatePreview();
       onDraft(draft);
     }
   });
@@ -80,6 +86,7 @@ export function addCommentaryNickname(field: HTMLElement, draft: Choice, onDraft
       status.textContent = name && !clip.name ? 'Phrase only' : '';
     }).catch(unavailable);
   });
+  updatePreview();
   preview.setAttribute('data-commentary-preview', '');
   const row = el('div', { class: 'nrl-commentary-nickname' },
     el('div', { class: 'nrl-rename-row' }, el('span', { text: 'Commentary nickname' }), status),

@@ -1,7 +1,7 @@
 import { FIELD_LENGTH } from '../../src/match/core/field';
 import { SET_TACKLES } from '../../src/config';
 import { expect, it } from 'vitest';
-import { CallerCGeneral, callerRoutine, takesLead, oneToBeat } from '../../src/fx/callerCGeneral';
+import { CallerCGeneral, awardCaption, callerRoutine, takesLead, oneToBeat } from '../../src/fx/callerCGeneral';
 import type { Side, SimEvent, Snapshot } from '../../src/match/core/snapshot';
 import { lineKey } from '../../src/match/view/commentary';
 
@@ -23,8 +23,9 @@ it.each(['home', 'away'] as const)('uses the live keys without any %s player ide
   expect(call('intercept')).toBe('intercept');
   expect(call('held-up')).toBe('held');
   expect([call('error', 'knock-on'), call('scrum', 'knock-on')].filter(Boolean)).toEqual(['scrum']);
-  expect([call('kick', 'chip'), call('gamble'), call('tackle'), call('scrum', 'forward-pass'), call('unknown')])
-    .toEqual(Array(5).fill(undefined));
+  expect(call('scrum', 'forward-pass')).toBe('forward');
+  expect([call('kick', 'chip'), call('gamble'), call('tackle'), call('unknown')])
+    .toEqual(Array(4).fill(undefined));
 });
 
 it('allows comparison of a single scrum without changing the seed and never repeats the joke', () => {
@@ -145,4 +146,48 @@ it('rotates brief scrum captions while keeping the same seed repeatable', () => 
     new CallerCGeneral(seed, 2.5).choose(scrum, early, undefined, 'cheeky')?.scrumJoke);
   expect(variants()).toEqual(variants());
   expect(new Set(variants()).size).toBe(3);
+});
+
+it.each(['home', 'away'] as const)('uses the actual award, not a possession flip, for a %s coach', coach => {
+  const other = coach === 'home' ? 'away' : 'home';
+  expect(awardCaption('scrum:knock-on', coach, coach)).toBe('Knock-on · Your feed');
+  expect(awardCaption('scrum:forward-pass', other, coach)).toBe('Forward pass · Their feed');
+  expect(awardCaption('strip', other, coach)).toBe('One-on-one strip · Their ball');
+  expect(awardCaption('handover', other, coach)).toBe('Held on the last · Your ball');
+  expect(awardCaption('penalty:offside', coach, coach)).toBe('Offside · Penalty to them');
+  expect(awardCaption('penalty:high', other, coach)).toBe('High tackle · Penalty to you');
+  expect(awardCaption('penalty:recalled', other, coach)).toBe('No advantage · Penalty to you');
+  expect(awardCaption('penalty:scuffle', other, coach)).toBe('Scuffle · Penalty to you');
+  expect(awardCaption('penalty', undefined, coach)).toBeUndefined();
+  expect(awardCaption('penalty', coach, undefined)).toBeUndefined();
+  for (const key of ['advantage', 'advantage:handling', 'error:knock-on', 'penalty-choice:tap', 'penalty-goal:good']) {
+    expect(awardCaption(key, coach, coach)).toBeUndefined();
+    expect(callerRoutine(key)).toBeUndefined();
+  }
+});
+
+it.each(['knock-on', 'forward-pass'])('remembers a %s through advantage without predicting a scrum', cause => {
+  const trial = new CallerCGeneral(8, 2.5);
+  const key = (kind: string, detail: string, side: Side = 'away') => {
+    const e = { kind, detail, side, tick: 4, text: '' };
+    return trial.eventKey(e, lineKey(e, false));
+  };
+  const reason = cause === 'knock-on' ? 'Knock-on' : 'Forward pass';
+  const clip = cause === 'knock-on' ? 'knock-play-on' : 'forward-play-on';
+  expect(callerRoutine(key('advantage', cause))).toBeUndefined();
+  const zero = key('advantage-over', 'tackle-zero');
+  expect(callerRoutine(zero)).toBe(clip);
+  expect(awardCaption(zero, 'away', 'home')).toBe(reason + ' · Their ball · Tackle zero');
+  expect(callerRoutine(key('advantage-over', 'tackle-zero'))).toBeUndefined();
+  const played = key('advantage-over', cause);
+  expect(callerRoutine(played)).toBe(clip);
+  expect(awardCaption(played, 'away', 'away')).toBe(reason + ' · Your ball · Play on');
+  for (const interruption of ['scrum', 'penalty', 'half-time']) {
+    key('advantage', cause);
+    key(interruption, cause);
+    expect(callerRoutine(key('advantage-over', 'tackle-zero'))).toBeUndefined();
+  }
+  key('advantage', cause);
+  expect(callerRoutine(key('advantage-over', 'tackle-zero', 'home'))).toBeUndefined();
+  expect(callerRoutine(key('advantage-over', ''))).toBeUndefined();
 });

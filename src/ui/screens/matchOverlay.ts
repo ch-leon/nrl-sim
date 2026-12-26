@@ -2329,6 +2329,7 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
   z-index: 17; pointer-events: none; width: max-content; max-width: min(70vw, 38rem); text-align: center;
 }
 .nrl-mo-banner:not([hidden]) + .nrl-mo-lessons { top: calc(var(--nrl-mo-board, 60px) + 70px); }
+.nrl-mo-lessons > [data-caller-aside] { white-space: pre-line; }
 .nrl-mo-lessons > div {
   padding: 6px 12px; border-radius: 10px; margin-bottom: 4px; overflow-wrap: anywhere;
   font: 700 0.875rem/1.25 var(--nrl-f-label); color: var(--nrl-accent); background: var(--nrl-ink);

@@ -44,7 +44,7 @@ import { impactTier, playImpact, reducedMotion, saveKind } from './impact';
 import { GroundMarks, SprintLayer } from './sprintLayer';
 import { WrestleBar } from './wrestleBar';
 import { ZoneLayer, bonusTryEnd } from './zoneLayer';
-import { CallerCGeneral, oneToBeat, takesLead } from '../../fx/callerCGeneral';
+import { awardCaption, CallerCGeneral, oneToBeat, takesLead } from '../../fx/callerCGeneral';
 import { callerReplay, type CallerContext } from '../../fx/callerC';
 import type { VoiceCommentary } from '../../fx/voiceCommentary';
 import { Commentator, lessonCommentary, lineKey, type PlayHit } from './commentary';
@@ -1387,9 +1387,12 @@ export class LivePlayback {
         if (e.kind === 'line-break' && e.detail !== HALF_BREAK && !cue?.payoff && oneToBeat(e, cur)) {
           cue = { ...cue, one: true };
         }
-        const key = lineKey(e, false, cur.score);
+        const key = this.callerGeneral.eventKey(e, lineKey(e, false, cur.score));
         const chosen = this.callerGeneral.choose(key, cur, cue, this.opts.callerScrum);
-        if (!this.skipping) this.opts.voice?.offer(key, said[0]?.text ?? e.text, chosen, cur.phase?.since);
+        if (!this.skipping) {
+          const award = awardCaption(key, e.side, this.opts.coachSide);
+          this.opts.voice?.offer(key, said[0]?.text ?? e.text, award ? { ...chosen, award } : chosen, cur.phase?.since);
+        }
       }
       if (!this.skipping) {
         const first = said[0];
