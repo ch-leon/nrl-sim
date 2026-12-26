@@ -14,7 +14,7 @@ import { playMatchJob, type MatchJob } from './matchJobs';
 import { clampMorale } from './morale';
 import { coachedTeams, repJob } from './repCoach';
 import { currentRepGame, currentRepSeries } from './repDuty';
-import { repDeparture, repMatchJob, selectRepTeams } from './repFooty';
+import { repDeparture, repFitSquad, repMatchJob, selectRepTeams } from './repFooty';
 import { refusalCost, repPayment } from './repHonours';
 import { ownLeague } from './sponsorFixture';
 import { levelPointSpendMode, spendsPointsMyself } from './training';
@@ -56,10 +56,18 @@ export function callForReps(state: GameState): GameState {
     : record(state, { week, status: 'confirmed', named, travellers: named, withdrawn: [] });
 }
 
-function booking(week: number, named: RepPick[], travellers: RepPick[], keep?: string): RepBooking {
+function booking(state: GameState, named: RepPick[], travellers: RepPick[], keep?: string, prior?: RepBooking): RepBooking {
   const away = new Set(travellers.map(p => p.playerId));
   const withdrawn = named.map(p => p.playerId).filter(id => id !== keep && !away.has(id));
-  return { status: 'confirmed', week, named, travellers, withdrawn, ...(keep ? { keep } : {}) };
+  const cover = [...prior?.cover ?? []];
+  if (currentRepSeries(state)?.job) {
+    const held = named.filter(p => p.clubId === state.clubId && withdrawn.includes(p.playerId)
+      && !prior?.withdrawn.includes(p.playerId)).map(p => p.playerId);
+    if (held.length) cover.push({ held, fit: repFitSquad(state).map(p => p.id),
+      released: travellers.filter(p => p.clubId === state.clubId).map(p => p.playerId) });
+  }
+  return { status: 'confirmed', week: state.week, named, travellers, withdrawn,
+    ...(cover.length ? { cover } : {}), ...(keep ? { keep } : {}) };
 }
 
 export interface RepAnswer {
@@ -92,7 +100,7 @@ export function answerRepCall(state: GameState, answer: RepAnswer): RepDecision 
     travellers = chosen.picks;
   }
   const next: RepGame = travellers
-    ? booking(week, game.named, travellers, keep)
+    ? booking(state, game.named, travellers, keep)
     : { week, status: 'cancelled' };
   return { ok: true, state: record(state, next, answer.support) };
 }
@@ -132,7 +140,7 @@ export function departForReps(state: GameState): RepTrip {
     ? repDeparture(state, game.travellers)
     : repDeparture(state, game.named, game.keep);
   if (!travellers) return { state: record(state, { week: game.week, status: 'cancelled' }) };
-  const booked = booking(game.week, game.named, travellers, game.keep);
+  const booked = booking(state, game.named, travellers, game.keep, game);
   const job = repMatchJob(state, travellers);
   return { state: record(state, booked), result: repResult(state, booked, job, playMatchJob(job)) };
 }

@@ -4,10 +4,10 @@ import type { GameState } from '../core/state';
 import { DIVISION_TIERS } from '../data/financeRules';
 import { supportedCampCalendar } from '../data/playerAssignments';
 import type { PlayerCareerHistory } from '../data/playerCareer';
-import { REP_RULES, REP_SIDES, type RepGame, type RepPick, type RepSeries, type RepSide } from '../data/repFooty';
+import { REP_RULES, REP_SIDES, type RepBooking, type RepGame, type RepPick, type RepSeries, type RepSide } from '../data/repFooty';
 import { matchIncomeTier } from './matchIncomeTier';
 import { repJob } from './repCoach';
-import { repDeparture, repSide } from './repFooty';
+import { repFitSquad, repSide } from './repFooty';
 import { repPayment } from './repHonours';
 import { ownLeague } from './sponsorFixture';
 
@@ -49,25 +49,48 @@ function validSides(s: RepSeries, week: number, picks: RepPick[], people: People
   });
 }
 
+/** A booking can survive transfers and changes to recovery gear. Check both
+ * snapshots against the club register and players fit throughout the week. */
+function validCover(state: GameState, s: RepSeries, game: RepBooking, people: People, missing: string[]): boolean {
+  if (!s.job || !missing.length) return game.cover === undefined;
+  if (!Array.isArray(game.cover) || !game.cover.length || game.cover.length > 2) return false;
+  const { clubId } = state;
+  const continuous = repFitSquad(state).filter(p => !p.injuredWeeks && !p.clubHistory?.spells.some(spell =>
+    spell.clubId === clubId && spell.start.season === s.season && spell.start.week === game.week));
+  const check = (ids: string[]) => Array.isArray(ids) && new Set(ids).size === ids.length
+    && ids.every(id => registered(people, id, clubId, s.season, game.week));
+  const held = new Set<string>();
+  for (const snapshot of game.cover) {
+    if (!fields(snapshot, 'held fit released')) return false;
+    const { fit, released, held: stopped } = snapshot;
+    if (!check(fit) || !check(released) || !check(stopped) || !stopped.length
+      || !continuous.every(p => fit.includes(p.id))
+      || !stopped.every(id => missing.includes(id) && !held.has(id))) return false;
+    for (const id of stopped) held.add(id);
+    const limit = Math.min(REP_RULES.maxAway, Math.max(0, fit.length - REP_RULES.minimumLeft));
+    if (released.length > limit || (stopped.some(id => fit.includes(id)) && released.length !== limit)
+      || released.some(id => id === game.keep || held.has(id) || !fit.includes(id))
+      || !game.travellers.every(p => p.clubId !== clubId || released.includes(p.playerId))
+      || !missing.every(id => held.has(id) || released.includes(id))) return false;
+  }
+  return held.size === missing.length
+    && game.cover[game.cover.length - 1]!.released.length === game.travellers.filter(p => p.clubId === clubId).length;
+}
+
 function validGame(state: GameState, s: RepSeries, g: RepGame, club: string, people: People, due: boolean, refusals: Map<string, number>): boolean {
   if (g.status === 'cancelled') return fields(g, 'week status');
   if (due) {
     if (g.status === 'played' || !validSides(s, g.week, g.named, people, false, g.status === 'confirmed' ? g.keep : undefined)) return false;
     const own = g.named.filter(p => p.clubId === club);
     if (g.status === 'called') return fields(g, 'week status named') && (own.length > 0 || !!s.job);
-    if (g.status !== 'confirmed' || !fields(g, 'week status named travellers withdrawn keep') || (own.length || s.job) && !s.support
+    if (g.status !== 'confirmed' || !fields(g, 'week status named travellers withdrawn keep cover') || (own.length || s.job) && !s.support
       || g.keep !== undefined && !own.some(p => p.playerId === g.keep)
       || !validSides(s, g.week, g.travellers, people, false)) return false;
     const ids = new Set(g.travellers.map(p => p.playerId));
     const withdrawn = g.named.filter(p => p.playerId !== g.keep && !ids.has(p.playerId));
     if (!Array.isArray(g.withdrawn) || g.withdrawn.length !== withdrawn.length ||
       !withdrawn.every((p, i) => p.playerId === g.withdrawn[i])) return false;
-    // A custom side may replace rival picks, never quietly refuse a second healthy
-    // club player. Recompute only the present call, with the real fitness and floor.
-    if (s.job && withdrawn.some(p => p.clubId === club)) {
-      const released = repDeparture(state, g.named, g.keep);
-      if (!released || released.some(p => p.clubId === club && !ids.has(p.playerId))) return false;
-    }
+    if (!validCover(state, s, g, people, withdrawn.filter(p => p.clubId === club).map(p => p.playerId))) return false;
     return g.travellers.every(p => p.playerId !== g.keep && (p.clubId !== club || own.some(q => q.playerId === p.playerId)
         || !!s.job && p.side === s.support && !g.keep))
       && REP_SIDES.every(side => g.travellers.filter(p => p.side === side).length <= g.named.filter(p => p.side === side).length);
