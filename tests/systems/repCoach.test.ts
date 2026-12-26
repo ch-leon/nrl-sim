@@ -13,6 +13,7 @@ import { repFitSquad, repPool } from '../../src/systems/repFooty';
 import { validRepFooty } from '../../src/systems/repValidation';
 import { answerRepCall, departForReps, openRepSeries } from '../../src/systems/repSeries';
 import { clone, fixtureHooks, installCupTestHooks } from '../helpers/openCupCareer';
+import { registerEventsSystem } from '../../src/systems/events';
 import { releasePlayer, signPlayer } from '../../src/systems/freeagency';
 import { renewEarly } from '../../src/systems/contracts';
 import { nextYear, repStart, repWeek } from '../helpers/repCareer';
@@ -136,7 +137,7 @@ describe('the big job', () => {
     game.withdrawn.push(omitted);
     expect(validRepFooty(booked)).toBe(false);
     expect(migrateState({ ...booked }).ok).toBe(false);
-    game.cover = [{ held: [omitted], fit: repFitSquad(state).map(p => p.id), released: [] }];
+    game.cover = [{ held: [omitted], fit: repFitSquad(state).map(p => p.id), unavailable: [], released: [] }];
     expect(validRepFooty(booked)).toBe(false);
     game.cover[0]!.fit = game.cover[0]!.fit.filter(id => id !== omitted);
     expect(validRepFooty(booked)).toBe(false);
@@ -147,8 +148,21 @@ describe('the big job', () => {
     if (!withdrawal.ok) throw Error(withdrawal.message);
     expect(validRepFooty(withdrawal.state)).toBe(true);
 
-    // Release a fit reserve before answering. Sign him back afterwards.
     const reserve = repFitSquad(state).find(p => !named.some(q => q.playerId === p.id) && !state.capAccount.protectedIds.includes(p.id))!;
+    // The last match of a suspension is served before the interval validates the booking.
+    const banned = clone(state);
+    banned.squad.find(p => p.id === reserve.id)!.suspendedWeeks = 1;
+    loadState(banned);
+    registerEventsSystem();
+    expect(confirmRepCall(banned, { ...reply, season: state.season }).ok).toBe(true);
+    expect((currentRepGame(getState()) as RepBooking).cover).toHaveLength(1);
+    advanceWeeks(1);
+    expect(getState().week).toBe(10);
+    expect(getState().squad.find(p => p.id === reserve.id)?.suspendedWeeks).toBe(0);
+    expect(migrateState(clone({ ...getState() })).ok).toBe(true);
+
+    // Release a fit reserve before answering. Sign him back afterwards.
+    loadState(state);
     expect(releasePlayer(state, reserve.id).ok).toBe(true);
     expect(confirmRepCall(getState(), { ...reply, season: state.season }).ok).toBe(true);
     const confirmed = currentRepGame(getState()) as RepBooking;

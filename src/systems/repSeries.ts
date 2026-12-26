@@ -63,8 +63,12 @@ function booking(state: GameState, named: RepPick[], travellers: RepPick[], keep
   if (currentRepSeries(state)?.job) {
     const held = named.filter(p => p.clubId === state.clubId && withdrawn.includes(p.playerId)
       && !prior?.withdrawn.includes(p.playerId)).map(p => p.playerId);
-    if (held.length) cover.push({ held, fit: repFitSquad(state).map(p => p.id),
-      released: travellers.filter(p => p.clubId === state.clubId).map(p => p.playerId) });
+    if (held.length) {
+      const fit = repFitSquad(state).map(p => p.id);
+      const unavailable = state.squad.map(p => p.id).filter(id => !fit.includes(id));
+      const released = travellers.filter(p => p.clubId === state.clubId).map(p => p.playerId);
+      cover.push({ held, fit, unavailable, released });
+    }
   }
   return { status: 'confirmed', week: state.week, named, travellers, withdrawn,
     ...(cover.length ? { cover } : {}), ...(keep ? { keep } : {}) };
