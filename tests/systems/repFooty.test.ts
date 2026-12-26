@@ -4,6 +4,8 @@ import { REP_SIDES, type RepSide } from '../../src/data/repFooty';
 import { ownLeague } from '../../src/systems/sponsorFixture';
 import { playRepMatch, repDeparture, repMatchJob, repSide, selectRepTeams, type RepPick } from '../../src/systems/repFooty';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
+import { repDuty, withRepDuty } from '../../src/systems/repDuty';
+import { awayPlayerIds } from '../../src/systems/playerAvailability';
 import { leagueSlotState } from '../helpers/leagueSlot';
 
 async function week() {
@@ -235,4 +237,21 @@ it('keeps a scarce starter over a higher-rated reserve when a teammate injury re
   expect(final).toHaveLength(18);
   expect(final.filter(p => p.clubId === shared.id).map(p => p.playerId)).toEqual([shared.squad[0]!.id]);
   expect(repMatchJob(s, final).home.roster).toHaveLength(9);
+});
+
+it('reserves the final travellers only, without disqualifying them from the rep match', async () => {
+  const s = await week();
+  field(s, Array(8).fill(18), (_, i) => i % 2 ? 'bush' : 'beach');
+  s.squad.forEach(p => rate(p, 99));
+  const call = selectRepTeams(s)!;
+  const keep = call.find(p => p.clubId === s.clubId)!.playerId;
+  const final = repDeparture(s, call, keep)!;
+  const travelling = withRepDuty(s, final);
+  expect(awayPlayerIds(travelling)).not.toContain(keep);
+  for (const { id } of clubs(s)) {
+    const selected = final.filter(p => p.clubId === id).map(p => p.playerId);
+    expect(repDuty(travelling)?.get(id) ?? new Set()).toEqual(new Set(selected));
+  }
+  expect(repDeparture(travelling, call, keep)).toEqual(final);
+  expect(repMatchJob(travelling, final)).toEqual(repMatchJob(s, final));
 });

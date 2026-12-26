@@ -1,3 +1,4 @@
+import { fitRivalSquad } from './lineup';
 import { runningCampContext, runningChallengeContext } from '../core/time';
 import { CompetitionRewardError } from './competitionRewards';
 import { freezeMatchEffects, reconcileMatchEffects } from './matchIncome';
@@ -462,7 +463,7 @@ export function resolveCalendarForfeits(state: GameState): GameState {
   let next = state;
   for (const { instance, fixture } of currentCalendarFixtures(state)) {
     if (fixture.homeId === state.clubId || fixture.awayId === state.clubId) continue;
-    const fit = (id: string): number => (state.league.clubs.find(c => c.id === id)?.squad ?? []).filter(p => p.injuredWeeks <= 0 && (p.suspendedWeeks ?? 0) <= 0).length;
+    const fit = (id: string): number => fitRivalSquad(state, state.league.clubs.find(c => c.id === id)).length;
     const minimum = instance.definition.lineup.minSquad;
     const homeFit = fit(fixture.homeId) >= minimum; const awayFit = fit(fixture.awayId) >= minimum;
     if (homeFit && awayFit) continue;

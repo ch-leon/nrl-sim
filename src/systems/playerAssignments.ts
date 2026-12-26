@@ -1,6 +1,6 @@
 import { addBonusEventFatigue } from './weeklyFatigue';
 import { miniMissionBooking } from './miniMissions/settle';
-import { clubReservations, reservationCovers } from './playerAvailability';
+import { awayDescription, clubReservations, reservationCovers } from './playerAvailability';
 export { awayPlayerIds } from './playerAvailability';
 import type { GameState, Player, Position, TrainingFocus } from '../core/state';
 import {
@@ -186,7 +186,7 @@ export function changeCampBooking(state: GameState, offerId: string, revision: n
 export function campDisposalProblem(state: GameState, playerId: string): string | null {
   for (const r of clubReservations(state)) {
     if (r.away && r.title === CAMP_RULES.title) return 'Finish the Skills Camp interval before changing the squad.';
-    if (playerId === r.playerId) return r.away ? `This player is away at ${r.title}.` : `Cancel this player’s ${r.title} booking before moving him.`;
+    if (playerId === r.playerId) return r.away ? `This player is ${awayDescription(r.title, false)}.` : `Cancel this player’s ${r.title} booking before moving him.`;
   }
   return null;
 }

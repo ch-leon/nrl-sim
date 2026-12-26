@@ -1,4 +1,5 @@
 // One practical next step, derived from the club as it stands. Never saved.
+import { repDuty } from '../systems/repDuty';
 import type { GameState } from '../core/state';
 import type { CoachMood } from '../art/coachFace';
 import { FACILITY_CATALOG } from '../data/facility';
@@ -29,6 +30,7 @@ export function coachSays(state: GameState, ctx: CoachContext): CoachSuggestion 
     const card = decisionViews(state)[0];
     if (card) return { text: `Sort out the ${card.title} card before we run out.`, screen: 'news' };
   }
+  const away = repDuty(state)?.get(state.clubId);
   const spots = [
     ...LINEUP_SLOTS.map((position, i) => ({ id: state.lineup.starters[i], position })),
     ...Array.from({ length: BENCH.size }, (_, i) => ({ id: state.lineup.bench[i], position: 'bench' })),
@@ -36,6 +38,7 @@ export function coachSays(state: GameState, ctx: CoachContext): CoachSuggestion 
   for (const spot of spots) {
     const player = state.squad.find((p) => p.id === spot.id);
     if (!player) return { text: `Fill that empty ${spot.position} spot in Lineup, coach.`, screen: 'lineup' };
+    if (away?.has(player.id)) return { text: `${player.name} is on rep duty. Check his cover for Saturday.`, screen: 'lineup' };
     if (!isFieldable(player)) return { text: `${player.name} can't play. Get someone else in the lineup.`, screen: 'lineup', mood: 'worried' };
   }
   if (isScreenOpen(state, 'finance') && runwayLevel(ctx.runwayWeeks) !== 'ok') {
@@ -46,7 +49,7 @@ export function coachSays(state: GameState, ctx: CoachContext): CoachSuggestion 
   if (board && isScreenOpen(state, 'staff')) return { text: `The board's getting twitchy about this one. ${board.objective.text}.`, screen: 'staff', mood: 'worried' };
   for (const position of new Set(LINEUP_SLOTS)) {
     const needed = LINEUP_SLOTS.filter((p) => p === position).length;
-    if (state.squad.filter((p) => p.position === position && isFieldable(p)).length < needed) {
+    if (state.squad.filter((p) => p.position === position && isFieldable(p) && !away?.has(p.id)).length < needed) {
       return { text: `We're short at ${position}. See who's on the recruit list.`, screen: 'recruit' };
     }
   }

@@ -1,5 +1,6 @@
+import { repDuty } from '../../systems/repDuty';
 import { matchupRead, counterRead, fitRead } from '../matchupRead';
-import { LINEUP_SLOTS, POSITION_SHORT, autoPick, isFieldable, resolveLineup, validTactics } from '../../systems/lineup';
+import { LINEUP_SLOTS, POSITION_SHORT, autoPick, isSelectable, resolveLineup, validTactics } from '../../systems/lineup';
 // src/ui/screens/rivalSquad.ts — read-only view of a rival club's squad, opened
 // from the Ladder (GitHub #74). A sheet over the League (Broadcast Quiet, like
 // the Squad pitch, SuperCOOKED 30): the club and how it plays in the header row, then the
@@ -42,10 +43,11 @@ export interface RivalSquadRow {
   /** Each trait with its tier (specials.md, Tiers): "Hitman II, Rare", for the chips' labels. */
   tiers: { trait: TraitInstance; label: string }[];
   injuredWeeks: number;
+  repDuty?: true;
 }
 
 /** A rival's squad, best players first. Empty when the club has no squad. */
-export function rivalSquadRows(club: RivalClub): RivalSquadRow[] {
+export function rivalSquadRows(club: RivalClub, away?: ReadonlySet<string>): RivalSquadRow[] {
   return (club.squad ?? [])
     .map((p) => ({
       id: p.id,
@@ -56,6 +58,7 @@ export function rivalSquadRows(club: RivalClub): RivalSquadRow[] {
       traits: p.traits.map(traitLabel).join(' · '),
       tiers: p.traits.map((t) => ({ trait: t, label: `${traitLabel(t)}, ${traitTierLabel(t.level)}` })),
       injuredWeeks: p.injuredWeeks,
+      ...(away?.has(p.id) ? { repDuty: true as const } : {}),
     }))
     .sort((a, b) => b.overall - a.overall || a.name.localeCompare(b.name));
 }
@@ -185,9 +188,9 @@ const RIVAL_CSS = `
  * The side a rival would field, as the match builds it for a squad with 13 fit men
  * (rivalSheet): the best nine by slot and the next four. Pure.
  */
-export function rivalSide(club: RivalClub): { starters: (Player | null)[]; bench: Player[]; reserves: Player[] } {
+export function rivalSide(club: RivalClub, away?: ReadonlySet<string>): { starters: (Player | null)[]; bench: Player[]; reserves: Player[] } {
   const squad = club.squad ?? [];
-  const fit = squad.filter(isFieldable);
+  const fit = squad.filter(p => isSelectable(p, away));
   const side = resolveLineup(autoPick(fit), fit);
   const used = new Set([...side.starters, ...side.bench].flatMap((p) => (p ? [p.id] : [])));
   const reserves = squad.filter((p) => !used.has(p.id)).sort((a, b) => overallRating(b) - overallRating(a) || a.name.localeCompare(b.name));
@@ -281,7 +284,8 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
         tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
       }
       const name = el('td', {}, el('span', { class: 'nrl-rival-name nrl-row-name', text: r.name }));
-      if (r.injuredWeeks > 0) name.append(el('span', { class: 'nrl-row-note', text: `out ${r.injuredWeeks} wk` }));
+      if (r.repDuty) name.append(el('span', { class: 'nrl-row-note', text: 'Rep duty', attrs: { 'data-rep-absence': r.id } }));
+      else if (r.injuredWeeks > 0) name.append(el('span', { class: 'nrl-row-note', text: `out ${r.injuredWeeks} wk` }));
       tr.append(
         name,
         el('td', { class: 'nrl-row-pos', text: posShort(r.position), attrs: { title: positionLabel(r.position) } }),
@@ -303,10 +307,11 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
   };
 
   /** The side in their kit: four lanes and, beside them, the bench and the reserves; a card opens his page. */
-  const rivalPitch = (club: RivalClub): HTMLElement => {
-    const { starters, bench, reserves } = rivalSide(club);
+  const rivalPitch = (club: RivalClub, away?: ReadonlySet<string>): HTMLElement => {
+    const { starters, bench, reserves } = rivalSide(club, away);
     const kit = kitFromColors(club.colors, club.id);
     const card = (p: Player, code: string): HTMLElement => {
+      const onDuty = away?.has(p.id);
       const injured = p.injuredWeeks > 0;
       const banned = (p.suspendedWeeks ?? 0) > 0;
       const pct = fitnessPct(p);
@@ -317,13 +322,16 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
         name: shortName(p.name),
         stars: playerStars(p),
         position: code,
-        fitness: { tone: injured || banned ? 'alert' : fitnessTone(pct), word: injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : `fit ${pct}%` },
+        fitness: onDuty ? { tone: 'alert', word: 'Rep duty' } : { tone: injured || banned ? 'alert' : fitnessTone(pct), word: injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : `fit ${pct}%` },
         ...(tier ? { tier } : {}),
         onClick: () => { openPlayerPage(p, { kind: 'rival', club }, { onClose: returnToPlayer(p.id) }); },
       });
       c.setAttribute('data-player-open', p.id);
-      if (injured || banned) c.setAttribute('data-out', '');
-      c.title = `${p.name} · ${positionLabel(p.position)}${injured ? ` · out ${p.injuredWeeks} wk` : banned ? ` · banned ${p.suspendedWeeks} wk` : ''}`;
+      if (onDuty) c.querySelector('.nrl-pcard-body')?.append(el('span', {
+        class: 'nrl-row-note', text: 'Rep duty', attrs: { 'data-rep-absence': p.id },
+      }));
+      if (onDuty || injured || banned) c.setAttribute('data-out', '');
+      c.title = `${p.name} · ${positionLabel(p.position)}${onDuty ? ' · Rep duty' : injured ? ` · out ${p.injuredWeeks} wk` : banned ? ` · banned ${p.suspendedWeeks} wk` : ''}`;
       return c;
     };
     const empty = (code: string): HTMLElement => {
@@ -355,8 +363,9 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
 
   const render = (): void => {
     const club = live();
-    const rows = rivalSquadRows(club);
     const state = getState();
+    const away = repDuty(state)?.get(club.id);
+    const rows = rivalSquadRows(club, away);
     // With nobody fit there is no side to show (a club can have no fit players now): an empty read, not a throw.
     // Same projected side as Next Match, so both scouting views read the same rival plan.
     const ours = kickoffRoster(state);
@@ -416,7 +425,7 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
           render();
           return null;
         },
-      }) : rivalView === 'pitch' && rows.length > 0 ? rivalPitch(club) : squadTable(club, rows),
+      }) : rivalView === 'pitch' && rows.length > 0 ? rivalPitch(club, away) : squadTable(club, rows),
     );
   };
   render();

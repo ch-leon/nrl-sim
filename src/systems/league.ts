@@ -4,6 +4,7 @@
 // wiring and the notification. Rival strength itself now follows each rival's
 // squad (systems/rivals.ts, #74) instead of a random walk.
 
+import { repDuty, type RepDuty } from './repDuty';
 import type { Fixture, GameState, Player, Position, RivalClub, WeatherKind } from '../core/state';
 import { overallRating } from '../data/player';
 import { REP_MAX, REP_MIN } from '../data/reputation';
@@ -168,6 +169,19 @@ export function bestNineMean(squad: readonly Player[]): number {
   return Math.round(best.reduce((t, n) => t + n, 0) / best.length);
 }
 
+export function squadStrength(squad: readonly Player[]): number {
+  return Math.min(STRENGTH_MAX, Math.max(STRENGTH_MIN, bestNineMean(squad)));
+}
+
+/** Temporary strength for this fixture only. Ordinary injuries still count in
+ * quick scores. Never write a reduced roster or strength into the league. */
+export function rivalForWeek(club: RivalClub, duty?: RepDuty): RivalClub {
+  const away = duty?.get(club.id);
+  if (!away || !club.squad) return club;
+  const squad = club.squad.filter(p => !away.has(p.id));
+  return { ...club, squad, strength: squadStrength(squad) };
+}
+
 export interface PreviewSide {
   id: string;
   name: string;
@@ -229,7 +243,10 @@ export function nextMatchPreview(
   const side = (c: typeof opp, strength: number): PreviewSide => ({
     id: c.id, name: c.name, colors: c.colors, strength, ladderPos: pos(c.id), form: seasonFormGuide(state, c.id),
   });
-  const bestThree = (opp.squad ?? [])
+  const duty = f.slot === state.week ? repDuty(state) : undefined;
+  const opponent = rivalForWeek(opp, duty);
+  const absent = duty?.get(clubId);
+  const bestThree = (opponent.squad ?? [])
     .filter((p) => p.injuredWeeks === 0)
     .map((p) => ({ id: p.id, name: p.name, position: p.position, overall: overallRating(p) }))
     .sort((a, b) => b.overall - a.overall || a.name.localeCompare(b.name))
@@ -240,8 +257,8 @@ export function nextMatchPreview(
     stage: dated?.stageLabel ?? matchStage(f.round),
     ...(dated ? { ...(dated.slot === null ? {} : { slot: dated.slot }), label: `${dated.dateLabel} · ${dated.stageLabel}`, neutral: dated.fixture.neutral } : {}),
     home,
-    opponent: side(opp, opp.strength),
-    you: side(me, bestNineMean(state.squad)),
+    opponent: side(opp, opponent.strength),
+    you: side(me, bestNineMean(absent ? state.squad.filter(p => !absent.has(p.id)) : state.squad)),
     bestThree,
     headToHead: seasonClubResults(state, clubId).filter((r) => r.opponentId === oppId),
     ...(opts.weather ? { weather: opts.weather } : {}),

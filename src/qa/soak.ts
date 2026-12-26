@@ -1,3 +1,4 @@
+import { repDuty } from '../systems/repDuty';
 import { discoveredFreeAgents } from '../systems/playerCareer';
 // src/qa/soak.ts — headless multi-season soak of the club/league systems (QA pass).
 // Plays whole seasons through the game's tick pipeline with matches auto-simmed
@@ -27,7 +28,7 @@ import { signPlayer, signingFee } from '../systems/freeagency';
 import { capRoomFor, salaryDemand } from '../systems/cap';
 import { chooseEvent, eventAvailable, eventChoiceProblem, signRivalPlayer } from '../systems/events';
 import { RIVAL_SQUAD_MIN } from '../systems/rivals';
-import { STRENGTH_MAX, STRENGTH_MIN } from '../systems/league';
+import { rivalForWeek, STRENGTH_MAX, STRENGTH_MIN } from '../systems/league';
 import { BENCH } from '../match/league/bench';
 import { onRivalPlanChanges, rivalSheet } from '../systems/rivalRound';
 import { BACKS, PACK, type StyleEntry, type TeamTactics } from '../match/league/presets';
@@ -982,7 +983,7 @@ function rivalStylesNow(s: GameState): RivalStylesNow {
   const clubs = new Map<string, { tactics: TeamTactics; strength: number; fielded: number; shape: NineShape }>();
   for (const c of s.league.clubs) {
     if (c.id === s.clubId) continue;
-    const sheet = rivalSheet(c);
+    const sheet = rivalSheet(rivalForWeek(c, repDuty(s)));
     const nine = (sheet.roster ?? []).filter((e) => e.stats).map((e) => overallRating({ stats: e.stats!, position: e.position }));
     clubs.set(c.id, {
       tactics: sheet.tactics ?? { attack: 'balanced', defence: 'slide' },

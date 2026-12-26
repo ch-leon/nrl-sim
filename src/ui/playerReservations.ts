@@ -4,7 +4,7 @@ import { MISSIONS, isMissionReservationId } from '../data/missions';
 import { CAMP_RULES } from '../data/playerAssignments';
 import type { PlayerReservation } from '../systems/playerAvailability';
 
-export type TripKind = 'camp' | 'contest' | 'mission';
+export type TripKind = 'camp' | 'contest' | 'mission' | 'rep';
 
 export function reservationText(trips: readonly PlayerReservation[], id: string): string | null {
   const dates = trips.filter(t => t.playerId === id).sort((a,b) => a.week - b.week);
@@ -14,16 +14,18 @@ export function nextReservation(trips: readonly PlayerReservation[], id: string)
   return trips.filter(t=>t.playerId===id).sort((a,b)=>a.week-b.week)[0];
 }
 export function tripKind(trip: Pick<PlayerReservation, 'id' | 'title'>): TripKind {
+  if (trip.id.startsWith('rep:')) return 'rep';
   return isMissionReservationId(trip.id) ? 'mission' : trip.title === CAMP_RULES.title ? 'camp' : 'contest';
 }
 /** "Camp", "Contest", or the mission's own name ("Open the New Roundabout"). */
 export function tripLabel(trip: Pick<PlayerReservation, 'id' | 'title'>): string {
   const kind = tripKind(trip);
-  return kind === 'mission' ? trip.title : kind === 'camp' ? 'Camp' : 'Contest';
+  return kind === 'mission' || kind === 'rep' ? trip.title : kind === 'camp' ? 'Camp' : 'Contest';
 }
 /** A pill or a narrow cell's word for the trip: "Camp", "Contest" or "Away" (a mission's name is too long for one). */
 export function tripShort(trip: Pick<PlayerReservation, 'id' | 'title'>): string {
   const kind = tripKind(trip);
+  if (kind === 'rep') return 'Rep duty';
   return kind === 'mission' ? 'Away' : kind === 'camp' ? 'Camp' : 'Contest';
 }
 /**
@@ -42,5 +44,6 @@ export function tripLine(trip: PlayerReservation, opts: { camp?: 'label' | 'titl
 /** The attribute that marks a row away on a trip, for the checks that find it. */
 export function tripAttr(trip: Pick<PlayerReservation, 'id' | 'title'>): string {
   const kind = tripKind(trip);
+  if (kind === 'rep') return 'data-rep-absence';
   return kind === 'mission' ? 'data-mission-absence' : kind === 'contest' ? 'data-challenge-absence' : 'data-camp-absence';
 }

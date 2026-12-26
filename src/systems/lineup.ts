@@ -8,7 +8,8 @@
 // has left the club. Pure: the lineup screen, matchday and the save migration
 // call these. Calculations stay pure; commitLineup owns the coach edits'
 // store write and immediate save. No Phaser, no dice.
-import { getState, setState, type GameState, type Lineup, type Player, type PlayerStats, type Position } from '../core/state';
+import { repDuty } from './repDuty';
+import { getState, setState, type GameState, type RivalClub, type Lineup, type Player, type PlayerStats, type Position } from '../core/state';
 import { bus } from '../core/events';
 import { save } from '../core/save';
 import { overallRating } from '../data/player';
@@ -90,6 +91,13 @@ export type LineupAvailability = ReadonlySet<string>;
 
 export function isSelectable(p: Pick<Player, 'id' | 'injuredWeeks' | 'suspendedWeeks'>, away?: LineupAvailability): boolean {
   return isFieldable(p) && !away?.has(p.id);
+}
+
+// Rivals recover after kick-off. All walkover decisions use the same fit count.
+export function fitRivalSquad(state: GameState, club: RivalClub | undefined): Player[] {
+  if (!club?.squad) return [];
+  const away = repDuty(state)?.get(club.id);
+  return club.squad.filter(p => isSelectable(p, away));
 }
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

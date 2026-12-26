@@ -1,3 +1,4 @@
+import { repDuty } from './repDuty';
 import { installPlayerHistory } from './playerCareer';
 import { freezeMatchEffects, reconcileMatchEffects, matchIncomePatch, commitMatchState } from './matchIncome';
 // src/systems/fixtures.ts — season fixtures, ladder, rival cheap-sim and finals
@@ -36,7 +37,7 @@ import { SEASON_ROUNDS, FINALS_WEEKS, WEEKS_PER_SEASON, DEFAULT_PLAYER_COLORS } 
 import { activePack, onPackChange } from '../content';
 import { RIVAL_CLUBS } from '../data/league';
 import { bus } from '../core/events';
-import { strengthChanges, applySeasonReputation } from './league';
+import { rivalForWeek, strengthChanges, applySeasonReputation } from './league';
 import { fmtSupporters, supporterDelta, supportersText } from './supporters';
 import { rolloverRivalPopulation, withRivalSquads } from './rivals';
 import type { SponsorFacts } from './rogueliteSponsors';
@@ -376,6 +377,7 @@ export function simulateRivalRound(state: GameState, rng: Rng): GameState {
   if (hasStructuralCalendar(state)) {
     const next = resolveCalendarForfeits(state);
     const results: RoundResult[] = [];
+    const duty = repDuty(state);
     for (const context of currentCalendarFixtures(next)) {
       const f = fixtureBridge(context);
       if (f.homeId === PLAYER_ID || f.awayId === PLAYER_ID) continue;
@@ -384,7 +386,7 @@ export function simulateRivalRound(state: GameState, rng: Rng): GameState {
       if (!home || !away) continue;
       // A league round goes to golden point when level; a knockout keeps its tie rule.
       const golden = calendarGoldenPoint(next, f) && !calendarKnockout(next, f);
-      results.push({ bridge: f, score: cheapSimScore(home, away, rng, golden) });
+      results.push({ bridge: f, score: cheapSimScore(rivalForWeek(home, duty), rivalForWeek(away, duty), rng, golden) });
     }
     // One whole-save check for the round, not one per result (#739).
     return finaliseCalendarRound(next, results);

@@ -6,7 +6,7 @@ import type { EventEffect } from '../../data/events';
 import { isChampionsSeries } from '../../data/championsSeries';
 import { currentCalendarFixtures } from '../competitionCalendar';
 import { trainingFromChoice, trainingFromDefaults } from '../events';
-import { isFieldable } from '../lineup';
+import { fitRivalSquad } from '../lineup';
 import { awardAppearanceXp, spendsPointsMyself, xpBonusFacilities } from '../training';
 import type { MiniMissionSelection } from './selection';
 import { miniMissionVariant } from './variants';
@@ -40,7 +40,7 @@ function appearanceXpDue(s: GameState) {
   if (!match || isChampionsSeries(match.instance) && match.fixture.round === 3) return false;
   const {homeId,awayId} = match.fixture;
   const rival = s.league.clubs.find(c => c.id === (homeId === s.clubId ? awayId : homeId));
-  return !!rival?.squad && rival.squad.filter(isFieldable).length >= match.instance.definition.lineup.minSquad;
+  return !!rival?.squad && fitRivalSquad(s, rival).length >= match.instance.definition.lineup.minSquad;
 }
 
 function bonusChanges(p: Player, after: Player, gains: Partial<PlayerStats>) {
