@@ -5,6 +5,8 @@ import { DIVISION_TIERS } from '../data/financeRules';
 import { supportedCampCalendar } from '../data/playerAssignments';
 import type { PlayerCareerHistory } from '../data/playerCareer';
 import { REP_RULES, REP_SIDES, type RepBooking, type RepGame, type RepPick, type RepReceipt, type RepSeries, type RepSide } from '../data/repFooty';
+import { DEFAULT_ROTATION } from '../match/league/bench';
+import { DEFAULT_TACTICS } from '../match/league/presets';
 import { MAX_MATCH_TICKS } from '../match/core/engine';
 import { isLiveMatchRecord } from './liveMatchRecord';
 import { matchIncomeTier } from './matchIncomeTier';
@@ -54,7 +56,8 @@ function validSides(s: RepSeries, week: number, picks: RepPick[], people: People
 /** Use the pre-match partition of the registered squad. During settlement
  * injuries and bans have already ticked and a mission may have ended. */
 function validCover(state: GameState, s: RepSeries, game: RepBooking, people: People, missing: string[]): boolean {
-  if ((!s.job && !game.live && !game.pending) || !missing.length) return game.cover === undefined;
+  const watchedKeep = (game.live || game.pending) && game.keep;
+  if (!watchedKeep && ((!s.job && !game.live && !game.pending) || !missing.length)) return game.cover === undefined;
   if (!Array.isArray(game.cover) || !game.cover.length || game.cover.length > 2) return false;
   const { clubId } = state;
   const continuous = state.squad.filter(p => !p.clubHistory?.spells.some(spell =>
@@ -62,11 +65,12 @@ function validCover(state: GameState, s: RepSeries, game: RepBooking, people: Pe
   const check = (ids: string[]) => Array.isArray(ids) && new Set(ids).size === ids.length
     && ids.every(id => registered(people, id, clubId, s.season, game.week));
   const held = new Set<string>();
+  const departure = game.cover[game.cover.length - 1]!;
   for (const snapshot of game.cover) {
     if (!fields(snapshot, 'held fit unavailable released')) return false;
     const { fit, unavailable, released, held: stopped } = snapshot;
     if (!Array.isArray(fit) || !Array.isArray(unavailable) || !check([...fit, ...unavailable])
-      || !check(released) || !check(stopped) || !stopped.length
+      || !check(released) || !check(stopped) || !stopped.length && !(watchedKeep && snapshot === departure)
       || !continuous.every(p => fit.includes(p.id) || unavailable.includes(p.id))
       || !stopped.every(id => missing.includes(id) && !held.has(id) && (fit.includes(id) || unavailable.includes(id)))) return false;
     for (const id of stopped) held.add(id);
@@ -76,8 +80,11 @@ function validCover(state: GameState, s: RepSeries, game: RepBooking, people: Pe
       || !game.travellers.every(p => p.clubId !== clubId || released.includes(p.playerId))
       || !missing.every(id => held.has(id) || released.includes(id))) return false;
   }
+  // A later ice bath, transfer or weekly recovery cannot be used as proof
+  // either for or against a waiver. A fit departure rules it out.
+  if (game.keptInjury && (!watchedKeep || !departure.unavailable.includes(watchedKeep))) return false;
   return held.size === missing.length
-    && game.cover[game.cover.length - 1]!.released.length === game.travellers.filter(p => p.clubId === clubId).length;
+    && departure.released.length === game.travellers.filter(p => p.clubId === clubId).length;
 }
 
 function validPlayback(state: GameState, s: RepSeries, g: RepBooking): boolean {
@@ -102,6 +109,9 @@ function validPlayback(state: GameState, s: RepSeries, g: RepBooking): boolean {
     const ids = new Set(players.map(p => p.id));
     const picks = g.travellers.filter(p => p.side === key);
     if (!fields(sheet, 'clubId name attack defense kicking fitness colors roster bench rotation tactics kicker captain')
+      || sheet.rotation !== DEFAULT_ROTATION || sheet.tactics?.attack !== DEFAULT_TACTICS.attack
+      || sheet.tactics.defence !== DEFAULT_TACTICS.defence || !starters.every(p => p.startingEnergy === 1)
+      || sheet.bench?.some(p => p.startingEnergy !== undefined)
       || starters.length !== 9 || ids.size !== players.length || players.length !== picks.length
       || !picks.every(p => ids.has(p.playerId)) || !starters.some(p => p.id === sheet.kicker)
       || !starters.some(p => p.id === sheet.captain)

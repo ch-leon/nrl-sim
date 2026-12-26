@@ -50,6 +50,11 @@ export function coachMilestonesKey(slot: number): string {
   return `nrl-sim-coach-milestones-${slot}`;
 }
 
+/** Only the rep clock moves between two verified career checkpoints. */
+export function repClockKey(slot: number): string {
+  return `nrl-rep-clock-${slot}`;
+}
+
 export function liveMatchKey(slot: number): string {
   return `${LIVE_MATCH_PREFIX}${slot}`;
 }

@@ -3,6 +3,7 @@ import { bus, type Events } from '../../src/core/events';
 import { exportSave, loadSlot, migrateState, setActiveSlot, slotKey } from '../../src/core/save';
 import { REP_COACH_SAVE_VERSION } from '../../src/core/saveVersions';
 import { getState, loadState, type GameState } from '../../src/core/state';
+import { repClockKey } from '../../src/core/storageKeys';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { advanceWeek, advanceWeeks, clearHeldWeek, weekHeld } from '../../src/core/time';
 import type { RepBooking, RepCall, RepReceipt } from '../../src/data/repFooty';
@@ -131,6 +132,36 @@ describe('rep kick-off before the club match', () => {
     expect(readLiveMatch()).toBeNull();
   }, 30000);
 
+  it('moves only a small clock between verified snapshots, recovers it on export and ignores stale clocks', () => {
+    setUp();
+    const session = watch();
+    expect(session.live.onProgress?.([], 20, [], [], 2)).toBe(true);
+    const career = bytes.get(slotKey(1))!;
+    const writes = vi.spyOn(localStorage, 'setItem');
+    for (let i = 1; i <= 35; i++) expect(session.live.onClock?.([], 20 + i * 40, [], [], 2)).toBe(true);
+    const periodic = writes.mock.calls;
+    expect(periodic).toHaveLength(35);
+    expect(periodic.every(([k, v]) => k === repClockKey(1) && v.length < 160)).toBe(true);
+    expect(bytes.get(slotKey(1))).toBe(career);
+    const bookmark = bytes.get(repClockKey(1))!;
+    expect(currentRepGame(JSON.parse(exportSave(getState())))).toMatchObject({ live: { tick: 1420 } });
+    bytes.set(repClockKey(1), '{');
+    expect(loadSlot()).toMatchObject({ status: 'ok', state: { week: 9 } });
+    bytes.set(repClockKey(1), bookmark);
+    reload();
+    expect(booking().live?.tick).toBe(1420);
+    const fresh = watch();
+    expect(fresh.live.resumeAt).toBe(1420);
+    expect(fresh.live.onClock?.([], 1500, [], [], 2)).toBe(true);
+    const old = bytes.get(repClockKey(1))!;
+    expect(fresh.live.onProgress?.([], 1450, [], [], 4)).toBe(false);
+    expect(fresh.live.onProgress?.([], 1501, [], [], 4)).toBe(true);
+    bytes.set(repClockKey(1), JSON.stringify({ ...JSON.parse(old), tick: 2000 }));
+    reload();
+    expect(booking().live).toMatchObject({ tick: 1501, playbackSpeed: 4 });
+    expect(fresh.live.onClock?.([], 1540, [], [], 2)).toBe(false);
+  });
+
   it('never publishes a failed write and lets the same full-time score be saved once space is available', () => {
     const before = setUp();
     const noStart = fullDisk();
@@ -154,9 +185,14 @@ describe('rep kick-off before the club match', () => {
   it('pins an injury waiver at departure and rejects a missing penalty for a fit player', () => {
     const state = setUp(true);
     const healthy = watch();
+    const forgedLive = clone({ ...getState() });
+    (currentRepGame(forgedLive) as RepBooking).keptInjury = 5;
+    expect(migrateState(forgedLive).ok).toBe(false);
     expect(healthy.finish(play(healthy)).ok).toBe(true);
     const forged = clone({ ...getState() });
     delete (currentRepGame(forged) as RepBooking).pending!.refusal;
+    expect(migrateState(forged).ok).toBe(false);
+    (currentRepGame(forged) as RepBooking).keptInjury = 5;
     expect(migrateState(forged).ok).toBe(false);
     const injured = clone(state);
     const id = (currentRepGame(injured) as RepBooking).keep!;
@@ -180,6 +216,8 @@ describe('rep kick-off before the club match', () => {
     forged(g => { g.live!.seed++; });
     forged(g => { g.live!.sheets!.home.roster![0]!.id = 'somebody'; });
     forged(g => { g.live!.calls.push({ side: 'home', tick: 1, call: 'rush' }); });
+    forged(g => { g.live!.sheets!.home.tactics = { attack: 'grind', defence: 'rush' }; });
+    forged(g => { for (const player of g.live!.sheets!.home.roster!) delete player.startingEnergy; });
     forged(g => { g.live!.week++; });
     forged(g => { g.live!.tick = 1e9; });
     const previous = booking().live!;

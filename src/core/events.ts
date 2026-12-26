@@ -36,6 +36,8 @@ export interface LiveMatchData {
    * False when the write did not land (storage full or blocked).
    */
   onProgress?: (calls: readonly CallInput[], tick: number, plans: readonly PlanInput[], controls?: readonly ControlInput[], playbackSpeed?: PlaybackSpeed) => boolean;
+  /** The regular tick checkpoint may use a smaller write than a call or explicit exit. */
+  onClock?: LiveMatchData['onProgress'];
   /** The player's side: he may change the plan at the breaks (N11). */
   planSide?: 'home' | 'away';
   /** The player's side, when he has the coach-call chips (#73; the Coach calls setting). */

@@ -326,6 +326,7 @@ export interface LivePlaybackOptions {
   resumeAt?: number;
   /** A call, a plan change, the periodic write, Save & exit, or the app going to the background. False when the write did not land. */
   onProgress?: (calls: readonly CallInput[], tick: number, plans: readonly PlanInput[], controls?: readonly ControlInput[], playbackSpeed?: PlaybackSpeed) => boolean;
+  onClock?: LivePlaybackOptions['onProgress'];
   /** A standalone match can report the score without settling a club fixture. */
   onExhibitionFinished?: (result: MatchResult) => void;
   fixture: Fixture | undefined;
@@ -894,9 +895,9 @@ export class LivePlayback {
   }
 
   /** Write the record now and start the interval again from this tick. False when the write did not land. */
-  private persistProgress(): boolean {
+  private persistProgress(write = this.opts.onProgress): boolean {
     if (this.finishEmitted) return false;
-    const wrote = this.opts.onProgress?.(this.opts.calls, this.runner.tick, this.plans, this.controls, this.speed) ?? true;
+    const wrote = write?.(this.opts.calls, this.runner.tick, this.plans, this.controls, this.speed) ?? true;
     if (!wrote) return false;
     this.lastSavedTick = this.runner.tick;
     return true;
@@ -911,7 +912,7 @@ export class LivePlayback {
     if (this.finishEmitted || this.skipping || this.awaitingSkip) return;
     if (!liveMatchSaveDue(this.runner.tick, this.lastSavedTick)) return;
     // A failed write backs off a whole interval, so a full disk is not hit every tick.
-    if (!this.persistProgress()) this.lastSavedTick = this.runner.tick;
+    if (!this.persistProgress(this.opts.onClock)) this.lastSavedTick = this.runner.tick;
   }
 
   getSpeed(): PlaybackSpeed {

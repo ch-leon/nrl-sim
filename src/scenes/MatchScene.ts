@@ -746,6 +746,7 @@ export class MatchScene extends Phaser.Scene {
         ...(live.knockout ? { knockout: true } : {}),
         ...(live.resumeAt ? { resumeAt: live.resumeAt } : {}),
         ...(live.onProgress ? { onProgress: live.onProgress } : {}),
+        ...(live.onClock ? { onClock: live.onClock } : {}),
         fixture: this.fixture,
         ...(this.rep ? { onExhibitionFinished: result => {
           if (!this.rep || this.finished) return;

@@ -1,5 +1,7 @@
 import { awaitingCampReplay, CHALLENGE_REPLAY_PROBLEM, inconsistentChallengeReplay, parkedLeagueFixture } from '../systems/parkedLeagueFixture';
 import { leagueCareerStateProblem } from '../systems/leagueEntryValidation';
+import { currentRepGame } from '../systems/repDuty';
+import { restoreRepClock, writeRepClock } from './storage/repClock';
 import { repairClosedSeasonTrip } from '../systems/leagueTripRepair';
 import { migrateObservedProtection } from '../systems/cap';
 import { initialPlayerPopulation, installPlayerHistory } from '../systems/playerCareer';
@@ -1174,6 +1176,15 @@ export function saveIfChanged(state: GameState, verifyPayload = true): boolean {
   return persistIfChanged(state, verifyPayload);
 }
 
+/** Only advance a clock for inputs already present in this exact slot. */
+export function saveRepClock(tick: number): boolean {
+  const slot = getActiveSlot();
+  const game = currentRepGame(getState());
+  if (game?.status !== 'confirmed' || !game.live || !lastSaved || currentRepGame(lastSaved) !== game
+    || activeSaveProblem() || currentPendingSave() || !canWriteSlot(slot, careerNamespace())) return false;
+  return writeRepClock(getStore(), slot, tick);
+}
+
 type QuitSaveResult =
   | { kind: 'saved' }
   | { kind: 'blocked'; message: string }
@@ -1402,7 +1413,7 @@ function recoveryCandidate(state: GameState, loading: boolean): GameState {
 function classifySlot(store: LocalSaveStore, slot: number, raw: string, decoded: DecodedSave): LoadResult {
   const res = decoded.result;
   if (!res.ok) return { status: res.reason, outcome: res.outcome, message: res.message };
-  if (res.state.competitions?.individualChallenges?.length) {
+  if (res.state.competitions?.individualChallenges?.length || currentRepGame(res.state)) {
     const live = parseLiveMatch(store.storage.getItem(liveMatchKey(slot)));
     // Another import can have staged a different club's match in this slot.
     // Only the current fixture can conflict with this career's pending decision.
@@ -1426,6 +1437,7 @@ function classifySlot(store: LocalSaveStore, slot: number, raw: string, decoded:
       catch { return { status: 'corrupt', outcome: 'unrecoverable', message: 'Could not preserve the original. The repaired career was not loaded.' }; }
     }
   }
+  state = restoreRepClock(store, slot, state, raw);
   return { status: 'ok', outcome: res.outcome, state, repairs: res.repairs };
 }
 
@@ -1830,6 +1842,8 @@ function saveExport(state: GameState): SaveExport {
   if (awaitingCampReplay(state)) return recoveryExport({source:state,slot:getActiveSlot(),namespace:careerNamespace()});
   const snap = heldWeekSnapshot();
   const live = snap ? readLiveMatch() : null;
+  if (!snap && lastSaved && currentRepGame(lastSaved) === currentRepGame(state))
+    state = restoreRepClock(getStore(), getActiveSlot(), state);
   const payload = live ? { ...snap, [LIVE_MATCH_EXPORT_FIELD]: live } : (snap ?? state);
   return {text: JSON.stringify(payload, null, 2), state: snap ?? state, ...(snap ? {notice: EXPORT_HELD_TEXT} : {})};
 }

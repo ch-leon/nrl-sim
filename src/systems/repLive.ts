@@ -1,7 +1,7 @@
 // A watched Hotplate game happens before the club interval starts. It cannot
 // finish a club fixture, own a club live slot or grant anything on its own.
 import type { LiveMatchData } from '../core/events';
-import { getActiveSlot } from '../core/save';
+import { getActiveSlot, saveRepClock } from '../core/save';
 import { getState, stateInstallation, type GameState } from '../core/state';
 import { careerNamespace } from '../core/storage/local';
 import type { RepBooking } from '../data/repFooty';
@@ -65,6 +65,7 @@ export function startRepLive(source: GameState): Start {
   const side = series.support === 'bush' ? 'home' : 'away';
   let booking: RepBooking = game;
   let closed = false;
+  let lastTick = record.tick;
   function ownsGame() {
     return !closed && stateInstallation() === installation && getActiveSlot() === slot
       && careerNamespace() === namespace && currentRepGame(getState()) === booking;
@@ -82,11 +83,24 @@ export function startRepLive(source: GameState): Start {
     plans: record.plans ?? [], controls: record.controls ?? [], resumeAt: record.tick,
     ...(record.playbackSpeed ? { playbackSpeed: record.playbackSpeed } : {}),
     ...(series.job ? { planSide: side, coachSide: side } : {}),
+    onClock(calls, tick, plans, controls = [], playbackSpeed) {
+      if (!ownsGame() || tick < lastTick) return false;
+      const saved = booking.live!;
+      // Never move the clock past an input whose full write did not land.
+      if (saved.playbackSpeed !== playbackSpeed ||
+        JSON.stringify([calls, plans, controls]) !== JSON.stringify([saved.calls, saved.plans ?? [], saved.controls ?? []]))
+        return live.onProgress!(calls, tick, plans, controls, playbackSpeed);
+      if (!saveRepClock(tick)) return false;
+      lastTick = tick;
+      return true;
+    },
     onProgress(calls, tick, plans, controls = [], playbackSpeed) {
-      if (!ownsGame() || tick < booking.live!.tick) return false;
+      if (!ownsGame() || tick < lastTick) return false;
       const progress = structuredClone({ ...booking.live!, tick, calls: [...calls], plans: [...plans], controls: [...controls],
         ...(playbackSpeed ? { playbackSpeed } : {}) });
-      return update({ ...booking, live: progress }).ok;
+      if (!update({ ...booking, live: progress }).ok) return false;
+      lastTick = tick;
+      return true;
     },
   };
   function finish(result: MatchResult): RepDecision {

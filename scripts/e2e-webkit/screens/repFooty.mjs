@@ -70,6 +70,19 @@ async function watch(page, coach, shot) {
   }
   await page.waitForFunction(() => window.__nrlState().competitions.repFooty.at(-1).games.at(-1).live.tick > 0);
   await shot('watching');
+  if (!coach) {
+    // Interrupt a spectator game between explicit saves. The small clock
+    // must survive alongside the last complete career checkpoint.
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('nrl-rep-clock-1'))?.tick >
+      window.__nrlState().competitions.repFooty.at(-1).games.at(-1).live.tick);
+    const tick = await page.evaluate(() => JSON.parse(localStorage.getItem('nrl-rep-clock-1')).tick);
+    await page.reload();
+    await resume(page);
+    assert(current(await read(page)).games.at(-1).live.tick >= tick);
+    await tap('[data-hud="advance"]');
+    await tap('[data-rep-live]');
+    await page.locator(pause).waitFor();
+  }
   await tap(pause);
   await tap('[data-save-exit]');
   await page.locator(pause).waitFor({ state: 'detached' });

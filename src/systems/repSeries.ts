@@ -60,19 +60,22 @@ function booking(state: GameState, named: RepPick[], travellers: RepPick[], keep
   const away = new Set(travellers.map(p => p.playerId));
   const withdrawn = named.map(p => p.playerId).filter(id => id !== keep && !away.has(id));
   const cover = [...prior?.cover ?? []];
+  const refused = watching && keep && findRefused(state, keep);
+  const keptInjury = refused && !injuryClearsByKickoff(refused, state) ? refused.injuredWeeks : undefined;
   if (currentRepSeries(state)?.job || watching) {
     const held = named.filter(p => p.clubId === state.clubId && withdrawn.includes(p.playerId)
       && !cover.some(snapshot => snapshot.held.includes(p.playerId))).map(p => p.playerId);
-    if (held.length) {
+    if (held.length || watching && keep) {
       const fit = repFitSquad(state).map(p => p.id);
       const unavailable = state.squad.map(p => p.id).filter(id => !fit.includes(id));
+      // Someone kept home may have left the club after answering.
+      if (keep && keptInjury && !unavailable.includes(keep)) unavailable.push(keep);
       const released = travellers.filter(p => p.clubId === state.clubId).map(p => p.playerId);
       cover.push({ held, fit, unavailable, released });
     }
   }
-  const refused = watching && keep && findRefused(state, keep);
   return { status: 'confirmed', week: state.week, named, travellers, withdrawn,
-    ...(refused && !injuryClearsByKickoff(refused, state) ? { keptInjury: refused.injuredWeeks } : {}),
+    ...(keptInjury ? { keptInjury } : {}),
     ...(cover.length ? { cover } : {}), ...(keep ? { keep } : {}) };
 }
 

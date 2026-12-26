@@ -330,6 +330,10 @@ The Hotplate uses no club set plays, AI coach, difficulty edge, cards, missions 
 
 Save v69 puts the parked game inside its booking. Check availability at kick-off and freeze
 both teams, the seed and any injury waiver. Record calls, plans, controls, clock and speed.
+Calls, plan changes, settings, backgrounding and Save & exit use a verified career write.
+Between those writes a small clock bookmark in the slot’s namespace advances only
+unchanged inputs. Its revision and checksum must still match the saved career on reload
+and export. A missing or stale bookmark leaves the last complete checkpoint alone.
 The dock's Resume reps and the series lead back to the same game. If the engine rules
 changed, show Restart match and reuse those teams without the incompatible inputs.
 
