@@ -59,6 +59,12 @@
 .rep-pick img { image-rendering:pixelated; width:48px; height:52px; }
 .rep-name strong { font-size:1rem; }
 .rep-name p,.rep-game p { margin-top:4px; }
+.rep-club-record {
+  display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px;
+  padding:8px 10px; border-radius:8px; background:var(--nrl-panel); font-size:.8125rem;
+}
+.rep-club-record span { color:#ffda83; font-weight:700; }
+.rep-game .rep-club-score { padding-top:6px; margin-top:6px; border-top:1px solid var(--nrl-line); color:var(--nrl-text); }
 .rep-answer { display:grid; gap:3px; justify-items:center; }
 .rep-answer small { color:#ffcf92; font-size:.75rem; }
 .rep-total { min-width:0; overflow-wrap:anywhere; }

@@ -2,6 +2,8 @@
 // from settled receipts, up to the season whose engraving is open.
 import type { GameState } from '../core/state';
 import { REP_COACHES, REP_RULES, type RepReceipt, type RepSeries, type RepSide } from '../data/repFooty';
+import { leagueClubResults, leagueFixtureView } from './leagueSeasonView';
+import { ownLeague, playedResult } from './sponsorFixture';
 import { repSide } from './repFooty';
 import { repTally } from './repHonours';
 
@@ -42,6 +44,23 @@ export function repRecords(state: GameState, through = state.season) {
     return { games: leaders(group, 'games'), tries: leaders(group, 'tries') };
   }
   return { all: bests(all), bush: bests(all.filter(p => p.side === 'bush')), beach: bests(all.filter(p => p.side === 'beach')) };
+}
+
+/** A reserve who never got on was still missing from the club. Read the
+ * actual League book for this series only. Old fixture books can be pruned. */
+export function clubWithoutReps(state: GameState, series: RepSeries) {
+  const dates = new Set(series.games.filter(g => g.status === 'played'
+    && g.players.some(p => p.clubId === state.clubId)).map(g => g.week));
+  if (!dates.size) return [];
+  const past = state.history.find(h => h.season === series.season)?.league?.instanceId;
+  const league = state.season === series.season ? ownLeague(state)
+    : state.competitions?.instances.find(i => i.id === past && i.season === series.season);
+  if (!league) return [];
+  const fixtures = league.fixtures.filter(f => f.status === 'completed' && f.result && playedResult(f.result)
+    && (f.homeId === state.clubId || f.awayId === state.clubId))
+    .map(f => leagueFixtureView(league, f))
+    .filter(f => f.stageKind === 'league' && f.slot !== null && dates.has(f.slot));
+  return leagueClubResults({ fixtures }, state.clubId);
 }
 
 interface Meeting { season: number; game: RepReceipt; margin: number; coached: boolean }
