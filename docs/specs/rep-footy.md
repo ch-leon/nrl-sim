@@ -134,6 +134,16 @@ A pick for the coach's club shows his rating as the reason.
   as the initial draw. The coach never gets a second call for the same match.
 - Rival clubs always let their players go.
 
+**Late cover · tested in the private trial, 26 December 2026.** The
+[withdrawal check](https://github.com/ch-leon/nrl-sim/issues/1944) found that filling one
+team's bench could cost the other its ninth starter. If several players withdraw, try a
+different vacancy on the same side before calling off the game. Every replacement must
+still come from a different club to the player whose place he takes. In the regression
+fixtures, three injuries reduce a 22-player call to a legal nine against ten, and a club
+with only one place left can cover another club's starter by leaving its two reserves
+behind. The old picker cancelled in both directions. To check more fixtures against an independent
+allocation, run `NRL_REP_COVER_CASES=3000 npx vitest run tests/systems/repFooty.test.ts`.
+
 ### What it costs and pays
 
 These are starting values. Keep them together in one data file.

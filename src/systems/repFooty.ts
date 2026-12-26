@@ -127,8 +127,10 @@ export function repDeparture(state: GameState, named: RepPick[], keep?: string, 
   const picks = available.filter(p => !crowded.has(p.clubId));
   for (const p of picks) limits.set(p.clubId, limits.get(p.clubId)! - 1);
   const gaps = named.filter(p => !picks.includes(p));
+  // A crowded rival may need to use its last place to cover a different
+  // club's starter, even if its own original picks were all on the bench.
   const reserves = candidates.filter(p => p.clubId !== state.clubId && !original.has(p.playerId) && p.playerId !== excluded
-    && !crowded.has(p.clubId) && limits.get(p.clubId));
+    && limits.get(p.clubId));
 
   // When two gaps compete for the last club place, try moving an earlier
   // replacement to another club before giving up a starter.
@@ -156,12 +158,19 @@ export function repDeparture(state: GameState, named: RepPick[], keep?: string, 
         replacements.set(other, prior);
       }
     }
-    return false;
+    // The same side can leave a different place empty. For example, let
+    // Beach use a reserve at another club to free the shared club's last
+    // spot for Bush. Each gap keeps its own other-club restriction.
+    return gaps.some(other => other.side === gap.side && !replacements.has(other) && fill(other, seen));
   }
-  while (gaps.length) {
+  const blocked = new Set<RepSide>();
+  for (;;) {
     const current = [...picks, ...replacements.values()];
-    gaps.sort((a, b) => count(current, a.side) - count(current, b.side) || ranked(a, b));
-    fill(gaps.shift()!, new Set());
+    const next = gaps.filter(p => !blocked.has(p.side) && !replacements.has(p))
+      .sort((a, b) => count(current, a.side) - count(current, b.side) || ranked(a, b))[0];
+    if (!next) break;
+    // An unsuccessful search has tried every open gap on this side.
+    if (!fill(next, new Set())) blocked.add(next.side);
   }
   picks.push(...replacements.values());
   return REP_SIDES.every(side => count(picks, side) >= ON_FIELD) ? picks : null;
