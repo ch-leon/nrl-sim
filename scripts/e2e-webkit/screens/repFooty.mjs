@@ -102,9 +102,16 @@ async function watch(page, coach, shot) {
   await skipFromPill(page);
   await page.locator('[data-rep-return]').waitFor();
   await shot('full-time');
-  const complete = current(await read(page)).games.at(-1);
+  const state = await read(page);
+  const complete = current(state).games.at(-1);
   assert(complete.pending && !complete.live);
   assert(complete.pending.players.every(p => p.xp === undefined));
+  const ours = complete.pending.players.filter(p => p.clubId === state.clubId);
+  assert.equal(await page.locator('.rep-report-lines .nrl-mo-sheet-line').count(), ours.length);
+  assert(await page.locator('[data-rep-return]').evaluate(button => {
+    const r = button.getBoundingClientRect(), card = button.closest('.rep-report').getBoundingClientRect();
+    return r.height >= 44 && r.top >= card.top && r.bottom <= card.bottom && r.bottom <= innerHeight;
+  }), 'Back to Club should be visible before scrolling');
   await tap('[data-rep-return]');
   await page.locator('[data-rep-report]').waitFor({state:'detached'});
   console.log('Resumed', coach ? 'coach' : 'spectator', 'at', parked.tick, '· score', complete.pending.bush, complete.pending.beach);

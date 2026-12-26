@@ -36,11 +36,14 @@ export function repFullTime(session: RepLiveSession, result: MatchResult, leave:
       const game = currentRepGame(state);
       const receipt = game?.status === 'confirmed' && game.pending;
       card.append(el('strong', { text: repSeriesLine(currentRepSeries(state)!) }));
-      if (receipt) {
-        for (const p of receipt.players.filter(line => line.clubId === state.clubId))
-          card.append(el('div', { class: 'nrl-mo-sheet-line', text: repPlayerLine(p) }));
+      const ours = receipt ? receipt.players.filter(p => p.clubId === state.clubId) : [];
+      if (ours.length) {
+        // A long player line can wrap. Keep the score and the way back to the club in view.
+        card.append(el('div', { class: 'rep-report-lines', attrs: { role: 'region', tabindex: '0', 'aria-label': 'Your players at full time' } },
+          ...ours.map(p => el('div', { class: 'nrl-mo-sheet-line', text: repPlayerLine(p) }))));
       }
-      card.append(el('div', { class: 'nrl-mo-sheet-line', text: 'Score saved. Your reps return after the club game.' }));
+      card.append(el('div', { class: 'nrl-mo-sheet-line', text: ours.length
+        ? 'Score saved. Your reps return after the club game.' : 'Score saved. Back to the club for Saturday.' }));
       const back = button('Back to Club ▸', leave, { class: 'nrl-btn-primary' });
       back.setAttribute('data-rep-return', '');
       actions.append(back);

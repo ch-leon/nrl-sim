@@ -39,7 +39,7 @@ export function selectReps(state: GameState, side: RepSide, draft: Draft, body: 
     const quota = pool.limits.get(pick.clubId)!;
     return el('article', { class: 'rep-option', attrs: { 'data-rep-option': pick.playerId } },
       el('div', {}, el('strong', { text: p.name }),
-        el('p', { text: `${positionLabel(p.position)} · Rated ${pick.rating} · ${club(pick.clubId)} (${sent(pick.clubId)}/${quota})` }),
+        el('p', { text: `${positionLabel(p.position)} · Rated ${Math.round(pick.rating)} · ${club(pick.clubId)} (${sent(pick.clubId)}/${quota})` }),
         ...(why ? [el('p', { class: 'rep-limit', text: why })] : [])), action);
   };
   function renderTeam(scroll = 0) {
