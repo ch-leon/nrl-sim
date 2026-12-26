@@ -14,7 +14,9 @@ export interface RepRun {
   opener?: 'title' | 'ladder' | 'neither';
   fingerprint: number;
   asLive?: number;
-  rules: Omit<typeof REP_RULES, 'refusalCosts' | 'maxAway' | 'matchBaseShare'> & { maxAway: number; matchBaseShare: number; refusalCosts: readonly number[] };
+  rules: Omit<typeof REP_RULES, 'refusalCosts' | 'maxAway' | 'matchBaseShare' | 'payRivals'> & {
+    maxAway: number; matchBaseShare: number; refusalCosts: readonly number[]; payRivals?: boolean;
+  };
   seasons: {
     season: number; league: string; title: boolean; top: boolean; status: string;
     cash: number; strength: number; payroll: number; injuries: number; injuryWeeks: number;
@@ -113,6 +115,10 @@ function totals(runs: RepRun[]) {
     clubInjuries: sum(seasons, s => s.injuries), clubWeeksLost: sum(seasons, s => s.injuryWeeks),
     cash: mean(seasons, s => s.cash), payroll: mean(seasons, s => s.payroll),
     bestNine: mean(seasons, s => s.strength), finalCash: full.length ? mean(full, r => r.seasons[2]!.cash) : null,
+    // Derived from settled travelling lists. Rival bank balances also
+    // reflect League receipts and transfers, which are outside this total.
+    rivalFees: rules.payRivals ? sum(runs, r => sum(r.weeks, w =>
+      sum(w.clubs, c => c.own ? 0 : c.away)) * FINANCE_TIERS[DIVISION_TIERS[r.division]!].matchBase * rules.matchBaseShare) : 0,
     payment: sum(games, w => w.payment), xp: sum(games, w => w.xp), unused: sum(games, w => w.unused),
     injuries: sum(games, w => w.injuries), injuryWeeks: sum(games, w => w.injuryWeeks),
     ownInjuries: sum(games, w => w.ownInjuries), travellers: sum(clubs, c => c.away),
@@ -272,6 +278,36 @@ export function repReport(runs: RepRun[], comparisons: Comparisons = {}) {
     ...(changed && { alternativeRules: alternative, alternative: group(changed), alternativeVsKeep: contrast(keep, changed),
       alternativeVsRelease: contrast(release, changed), alternativeVsOff: contrast(off, changed) }),
   };
+}
+
+/** Re-run exactly the same matrix before and after paying the seven
+ * rival clubs. The managed club earns the same rate in both runs. */
+export function compareClubPayments(managed: RepRun[], all: RepRun[]) {
+  const prior = repReport(managed);
+  const current = repReport(all);
+  const { payRivals: before, ...from } = prior.rules;
+  const { payRivals: after, ...to } = current.rules;
+  if (before || !after || JSON.stringify(from) !== JSON.stringify(to) || managed.length !== all.length) {
+    throw Error('Only rival payments may change');
+  }
+  function comparison(policy: RepPolicy) {
+    const ordered = (rows: RepRun[]) => rows.filter(r => r.policy === policy).sort((a, b) => a.seed - b.seed);
+    const left = ordered(managed);
+    const right = ordered(all);
+    let identical = 0;
+    for (const [i, r] of right.entries()) {
+      const base = left[i]!;
+      if (r.seed !== base.seed || r.fingerprint !== base.fingerprint || r.division !== base.division
+        || r.liveRivals !== base.liveRivals || r.persona !== base.persona || r.opener !== base.opener)
+        throw Error('Unmatched payment trial ' + r.seed);
+      if (r.leagueForfeits === base.leagueForfeits && JSON.stringify(r.seasons) === JSON.stringify(base.seasons)
+        && JSON.stringify(r.weeks) === JSON.stringify(base.weeks)) identical++;
+    }
+    if (policy === 'off' && identical !== left.length) throw Error('Series-off control changed');
+    return { identical, ...contrast(left, right) };
+  }
+  return { seeds: prior.seeds, rules: current.rules, off: comparison('off'),
+    release: comparison('release'), keep: comparison('keep') };
 }
 
 /** The ordinary matrix uses different seeds in each rival setting. Re-run

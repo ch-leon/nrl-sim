@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REP_RULES } from '../src/data/repFooty';
 import { policies, repTrial, type RepPolicy } from '../src/qa/personas/repFooty';
-import { compareRivalSettings, repReport, type RepRun } from '../src/qa/personas/repFootyReport';
+import { compareClubPayments, compareRivalSettings, repReport, type RepRun } from '../src/qa/personas/repFootyReport';
 import { runLeaguePersona } from '../src/qa/personas/league';
 
 const args = process.argv.slice(2);
@@ -27,6 +27,12 @@ if (args.includes('--report')) {
     }
     return samples;
   };
+  const managed = option('--compare-managed', '');
+  if (managed) {
+    const report = compareClubPayments(files(managed, policies), files(out, policies));
+    console.log(JSON.stringify(report, null, 2));
+    process.exit(0);
+  }
   const quick = option('--compare-quick', '');
   if (quick) {
     const report = compareRivalSettings(files(out, policies), files(quick, policies));
@@ -50,7 +56,12 @@ const costs = option('--refusals', '');
 const liveForSeed = (i: number) => !args.includes('--quick-rivals') && i % 2 === 1;
 const cap = option('--cap', '');
 const halfPayment = args.includes('--half-payment');
-if ([!!costs, !!cap, halfPayment].filter(Boolean).length > 1) throw Error('Change one setting per comparison');
+const managedOnly = args.includes('--managed-only');
+if ([!!costs, !!cap, halfPayment, managedOnly].filter(Boolean).length > 1) throw Error('Change one setting per comparison');
+if (managedOnly) {
+  if (!('payRivals' in REP_RULES) || !REP_RULES.payRivals) throw Error('This build already pays only the managed club');
+  Object.assign(REP_RULES, { payRivals: false });
+}
 if (halfPayment) Object.assign(REP_RULES, { matchBaseShare: 0.125 });
 if (cap) {
   if (!['4', '5'].includes(cap)) throw Error('Compare four or five in isolation on the release arm');

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getState } from '../../src/core/state';
 import { REP_RULES, type RepBooking, type RepCall } from '../../src/data/repFooty';
 import { answerSelectors, policies, type RepObservation, type RepPolicy } from '../../src/qa/personas/repFooty';
-import { compareRivalSettings, repReport, type RepRun } from '../../src/qa/personas/repFootyReport';
+import { compareClubPayments, compareRivalSettings, repReport, type RepRun } from '../../src/qa/personas/repFootyReport';
 import { currentRepGame } from '../../src/systems/repDuty';
 import { installCupTestHooks } from '../helpers/openCupCareer';
 import { repWeek } from '../helpers/repCareer';
@@ -10,7 +10,7 @@ import { repWeek } from '../helpers/repCareer';
 installCupTestHooks();
 
 function sample(policy: RepPolicy, seed = 43101): RepRun {
-  const rules = { ...REP_RULES, maxAway: 4, refusalCosts: [10, 20, 30], matchBaseShare: 0.25 };
+  const rules = { ...REP_RULES, payRivals: false, maxAway: 4, refusalCosts: [10, 20, 30], matchBaseShare: 0.25 };
   const playing = policy !== 'off';
   const seasons = [2, 3, 4].map(season => ({
     season, league: 'au-local', title: playing && season === 2, top: false,
@@ -123,6 +123,19 @@ describe('paired Hotplate careers', () => {
     expect(() => compareRivalSettings(live, live)).toThrow('Unmatched settings');
     quick[1]!.asLive++;
     expect(() => compareRivalSettings(live, quick)).toThrow('Unmatched settings');
+  });
+
+  it('isolates rival payments and guards the untouched series-off control', () => {
+    const managed = policies.map(p => sample(p));
+    const all = managed.map(r => ({ ...structuredClone(r), rules: { ...r.rules, payRivals: true } }));
+    expect(repReport(all).release.rivalFees).toBe(21 * 2000 * 9);
+    expect(compareClubPayments(managed, all).release).toMatchObject({ identical: 1, n: 1 });
+    expect(() => compareClubPayments(all, all)).toThrow('Only rival payments');
+    all.forEach(r => r.fingerprint++);
+    expect(() => compareClubPayments(managed, all)).toThrow('Unmatched payment trial');
+    all.forEach(r => r.fingerprint--);
+    all.find(r => r.policy === 'off')!.seasons[1]!.cash++;
+    expect(() => compareClubPayments(managed, all)).toThrow('Series-off control');
   });
 
   it('keeps natural first years separate and freezes the rank earned in Local', () => {
