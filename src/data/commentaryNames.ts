@@ -1,6 +1,8 @@
+import recorded from './recordedCommentaryNames.json';
+
 // Save stable keys, never typed text or a path to audio. A missing key means Automatic.
 export const commentaryNicknames = {
-  marlow: 'Marlow', barrow: 'Barrow', sampson: 'Sampson',
+  ...recorded,
   rocket: 'Rocket', chook: 'Chook', 'big-red': 'Big Red',
 } as const;
 export type CommentaryNickname = keyof typeof commentaryNicknames;
