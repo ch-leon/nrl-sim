@@ -86,6 +86,34 @@
       "seconds": 1.34,
       "bytes": 10911,
       "sha256": "808b450199f8d018bd3178f69bf1aaa77af5832d5f59c70fecd325138b735389"
+    },
+    {
+      "key": "two",
+      "text": "Two down!",
+      "seconds": 0.779,
+      "bytes": 6755,
+      "sha256": "3f137caae641378480c906e21c64f2d7533a32605d77628f721d1add74e36ef4"
+    },
+    {
+      "key": "twenty",
+      "text": "Twenty out!",
+      "seconds": 0.841,
+      "bytes": 7260,
+      "sha256": "57316fd57a22e8cdfcdcc2f8d58d713ed64ea4b217b5025e24246a3e06ff0f1a"
+    },
+    {
+      "key": "one",
+      "text": "One to beat!",
+      "seconds": 0.994,
+      "bytes": 8371,
+      "sha256": "81257af8a92c1e693e12e98da4bbe6709c794e548ece3c99744580bf98abea9b"
+    },
+    {
+      "key": "scrum-joke",
+      "text": "Oh-ho!",
+      "seconds": 0.715,
+      "bytes": 6461,
+      "sha256": "4a61f140abc319b3755d54c27c869ebcd684f6debdb1655240fca0907863d0af"
     }
   ]
 }

@@ -38,6 +38,7 @@ type Call = {
   /** A slow frame can leave a routine call behind the current phase. */
   phaseStart?: number;
   joke?: boolean;
+  aside?: string;
   play: (end: () => void) => (() => void) | null;
 };
 type ActiveCall = { call: Call; cancel: () => void; timeout: ReturnType<typeof setTimeout> };
@@ -62,6 +63,8 @@ export class VoiceCommentary {
 
   private readonly caller?: CallerCCache;
   private nextRoutine = 0;
+  private breakName: CallerName | undefined;
+  private clearAside: (() => void) | undefined;
 
   constructor(private readonly mode: Exclude<CommentaryMode, 'off'>, private readonly audio: VoiceAudio, names: readonly CallerName[] = [], former = false, final?: Fixture) {
     this.volume = audio.commentaryVolume;
@@ -127,6 +130,7 @@ export class VoiceCommentary {
     // Even without an available recording, don't talk over a score or an injury.
     if (score || key === 'conversion:good' || key === 'penalty-goal:good' || key === 'field-goal:good'
       || callerInterruption(key.split(':', 1)[0]!)) {
+      this.clearAside?.();
       if (this.active?.call.priority === 1 || this.active?.call.joke) this.stop();
       if (this.pending?.priority === 1 || this.pending?.joke) this.pending = undefined;
     }
@@ -138,17 +142,23 @@ export class VoiceCommentary {
     const limit = durationLimit(priority, this.speed);
     // Keep the score at fast speeds, even if a short joke would also fit.
     const payoff = cue.payoff && !cue.milestone && !cue.story;
-    const line = this.speed >= 4 && !cue.milestone && !cue.story ? (cue.front ? { front: true } : {}) : cue;
+    const repeated = score && cue.name && cue.name === this.breakName && performance.now() < this.nextRoutine;
+    const brief = (this.speed >= 4 || repeated) && !cue.milestone && !cue.story;
+    const line = brief ? (cue.front ? { front: true } : {}) : cue;
     const selection: ReturnType<CallerCCache['select']> = routine
       ? cache.selectRoutine(routine, limit)
       : cache.select(isBreak, line, limit);
     if (!selection) return;
     this.pending = {
       priority, seconds: selection.seconds, joke: routine === 'scrum-joke' || (!!payoff && this.speed < 4),
+      ...(routine === 'scrum-joke' && cue.scrumJoke ? { aside: cue.scrumJoke } : {}),
       ...(!score && phaseStart !== undefined ? { phaseStart } : {}),
       play: end => {
         const cancel = this.audio.playCommentaryClip(selection.phrase, end, selection.name, selection.gap);
-        if (cancel && !score) this.nextRoutine = performance.now() + 8000;
+        if (cancel && !score) {
+          this.nextRoutine = performance.now() + 8000;
+          this.breakName = isBreak && selection.name ? cue.name : undefined;
+        }
         return cancel;
       },
     };
@@ -169,7 +179,7 @@ export class VoiceCommentary {
     if (call && call.seconds <= durationLimit(call.priority, this.speed)) this.pending = call;
   }
 
-  flush(phaseStart?: number): void {
+  flush(phaseStart?: number, showAside?: (line: string) => () => void): void {
     const call = this.pending;
     this.pending = undefined;
     if (!call || document.hidden || this.audio.commentaryVolume === 0) return;
@@ -177,10 +187,20 @@ export class VoiceCommentary {
     if (this.active && this.active.call.priority >= call.priority) return;
     this.stop();
     const end = (): void => {
-      if (this.active?.call === call) this.stop();
+      if (this.active?.call === call) this.finishAudio();
     };
     const cancel = call.play(end);
     if (!cancel) return;
+    if (call.aside && showAside) {
+      const remove = showAside(call.aside);
+      const clear = () => {
+        clearTimeout(timer);
+        remove();
+        this.clearAside = undefined;
+      };
+      const timer = setTimeout(clear, 2400);
+      this.clearAside = clear;
+    }
     // Cap even a phone voice that never fires its end/error callback or starts late.
     this.active = { call, cancel, timeout: setTimeout(end, (call.seconds + 0.2) * 1000) };
     this.audio.duckCrowdForCommentary(true);
@@ -217,13 +237,19 @@ export class VoiceCommentary {
 
   stop = (): void => {
     this.pending = undefined;
+    this.clearAside?.();
+    this.finishAudio();
+  };
+
+  // The short chuckle ends before the listener has finished reading the caption.
+  private finishAudio(): void {
     const active = this.active;
     this.active = undefined;
     if (!active) return;
     clearTimeout(active.timeout);
     active.cancel();
     this.audio.duckCrowdForCommentary(false);
-  };
+  }
 
   destroy(): void {
     this.stop();

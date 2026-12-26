@@ -4,8 +4,8 @@ import type { CallerTitle } from './callerCTitle';
 import type { CallerRoutine } from './callerCGeneral';
 import { hasCallerClip } from './callerCAssets';
 
-const routines: readonly CallerRoutine[] = ['last', 'short', 'bomb', 'intercept', 'held', 'scrum', 'scrum-joke'];
-const shared = ['try', 'first', 'hundred', 'hat', 'break', 'payoff', 'front'] as const;
+const routines: readonly CallerRoutine[] = ['last', 'short', 'two', 'twenty', 'bomb', 'intercept', 'held', 'scrum', 'scrum-joke'];
+const shared = ['try', 'first', 'hundred', 'hat', 'break', 'payoff', 'front', 'one'] as const;
 type Clip = typeof shared[number] | CallerName | CallerRoutine | CallerTitle | 'former';
 type Loader = Pick<AudioEngine, 'loadCommentaryClip' | 'commentarySampleRate'>;
 const gapSeconds = { first: .13, hundred: .19, hat: .22, former: .16, front: .14, try: .12 };
@@ -99,10 +99,11 @@ export class CallerCCache {
   /** Keep the milestone if the surname is missing or the combination is too long. */
   select(isBreak: boolean, cue: CallerCue, limit: number) {
     const personal = cue.milestone ?? cue.story ?? (cue.front ? 'front' : undefined);
-    const key = personal ?? (cue.payoff ? 'payoff' : isBreak ? 'break' : 'try');
+    const action = isBreak ? (cue.one ? 'one' : 'break') : 'try';
+    const key = personal ?? (cue.payoff ? 'payoff' : action);
     const phrase = this.buffers.get(key);
     if (phrase && phrase.duration <= limit) {
-      if (!isBreak && key !== 'payoff' && cue.name) {
+      if (key !== 'payoff' && cue.name) {
         const name = this.buffers.get(cue.name);
         const gap = gapSeconds[personal ?? 'try'];
         if (name && name.duration + gap + phrase.duration <= limit) {

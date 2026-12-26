@@ -54,14 +54,14 @@ it.each([1, 2])('shares eight real seconds across breaks and routine calls at ×
   voice.offer('intercept', 'Picked off'); voice.flush();
   expect(spoken()).toEqual(['bomb', 'break']);
   now++;
-  voice.offer('scrum:knock-on', 'Knock-on', { scrumJoke: true }); voice.flush();
+  voice.offer('scrum:knock-on', 'Knock-on', { scrumJoke: 'That’s going straight in the group chat.' }); voice.flush();
   expect(spoken()).toEqual(['bomb', 'break', 'scrum-joke']);
 });
 
 it('lets a milestone interrupt an intercept with no queued or trailing joke', () => {
   voice.offer('intercept', 'Picked off'); voice.flush();
   voice.offer('try:bonus', 'Score', { milestone: 'hat' });
-  voice.offer('scrum:knock-on', 'Knock-on', { scrumJoke: true }); voice.flush();
+  voice.offer('scrum:knock-on', 'Knock-on', { scrumJoke: 'That’s going straight in the group chat.' }); voice.flush();
   expect(cancel).toHaveBeenCalledOnce();
   expect(spoken()).toEqual(['intercept', 'hat']);
   voice.stop();
@@ -89,19 +89,19 @@ it.each([4, 8])('drops routine calls and banter but keeps a short score at ×%i'
   expect(cancel).toHaveBeenCalledOnce();
   voice.offer('kick:bomb', 'Up'); voice.flush();
   voice.offer('line-break', 'Through'); voice.flush();
-  voice.offer('scrum:knock-on', 'Knock-on', { scrumJoke: true }); voice.flush();
+  voice.offer('scrum:knock-on', 'Knock-on', { scrumJoke: 'That’s going straight in the group chat.' }); voice.flush();
   voice.offer('try', 'Coach', { payoff: true }); voice.flush();
   expect(spoken()).toEqual(['payoff', 'try']);
 });
 
 it('drops a pending joke for a try in the same frame and stops a playing joke on an injury', () => {
-  voice.offer('scrum:knock-on', 'Knock-on', { scrumJoke: true });
+  voice.offer('scrum:knock-on', 'Knock-on', { scrumJoke: 'That’s going straight in the group chat.' });
   voice.offer('try', 'Score');
   voice.offer('intercept', 'Picked off');
   voice.flush();
   expect(spoken()).toEqual(['try']);
   voice.stop();
-  voice.offer('scrum:knock-on', 'Knock-on', { scrumJoke: true }); voice.flush();
+  voice.offer('scrum:knock-on', 'Knock-on', { scrumJoke: 'That’s going straight in the group chat.' }); voice.flush();
   voice.offer('injury', 'Down hurt'); voice.flush();
   expect(cancel).toHaveBeenCalledTimes(2);
   expect(spoken()).toEqual(['try', 'scrum-joke']);

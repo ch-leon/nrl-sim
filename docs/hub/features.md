@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **More Caller C moments (private trial).** Hear a chosen name when a runner breaks clear, “One to beat!” when a single defender remains, and two more calls at the play-the-ball. A knock-on can earn a chuckle and a cheeky caption. Rocket, Chook and Big Red are available as try replay text in Player → Rename. [Trial coverage](../specs/caller-c-career-stories.md#an-ordinary-saturday).
+
 - **Caller C follows the play (private trial).** Listen for “Short ball!”, “Last tackle!” and “They’ve hit the front!” A chosen nickname can come through on an ordinary try. The coach gets a rare joke for a set play that breaks the line. A verified old-club try can earn a replay caption. The private phone preview requests media playback when you tap Check sound or Play the try. [Trial rules](../specs/caller-c-career-stories.md#an-ordinary-saturday).
 
 - **Lists stay where you left them.** On some iPhones, adding a stat point sent the Spend points list back to the top. It now stays on the row you're on, and so do Undo and Auto-spend rest. Squad, Recruit, Contracts, Kit bag, and the Lineup bench and pitch had the same jump when they redrew.

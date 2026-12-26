@@ -1291,6 +1291,8 @@ export interface MatchOverlayHandle {
   setVisible?(visible: boolean): void;
   /** First credited use of a taught skill. Keep scoring and replay controls free. */
   lesson?(line: string): void;
+  /** An optional caption owned by the private caller, removed on interruption. */
+  callerAside?(line: string): () => void;
   /** Populate a freshly mounted overlay at the saved tick in one render. */
   restore?(batches: readonly TimedMatchEvents[], clock: ClockSnap, calls: {
     made: Readonly<Record<Side, number>>;
@@ -1765,6 +1767,11 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       root.remove();
       document.body?.classList.remove(MATCH_ACTIVE_CLASS, MATCH_FINAL_CLASS);
       if (active === handle) active = null;
+    },
+    callerAside(line) {
+      const row = el('div', { text: line, attrs: { 'data-caller-aside': '' } });
+      lessons.append(row);
+      return () => row.remove();
     },
     lesson(line): void {
       const row = el('div', { text: line, attrs: { 'data-lesson-commentary': '' } });

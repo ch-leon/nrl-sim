@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(() => { voice?.destroy(); vi.unstubAllGlobals(); });
 async function ready() {
   voice = new VoiceCommentary('caller-c', audio, ['marlow', 'sampson', 'barrow', 'barrow']);
-  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(12));
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(16));
 }
 
 it('schedules the tested name gaps, falls back at speed and stops both parts at full time', async () => {
@@ -66,7 +66,7 @@ it('limits requests across teardown and never plays a stale call or an isolated 
   expect(load).toHaveBeenCalledTimes(2);
   expect(load.mock.calls.every(([, signal]) => signal?.aborted)).toBe(true);
   release();
-  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(12));
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(16));
   expect(audio.playCommentaryClip).not.toHaveBeenCalled();
   voice.offer('try', 'Score', { name: 'marlow', milestone: 'first' });
   voice.flush();
@@ -98,7 +98,7 @@ it('does no work while muted and loads only shared clips if no names apply', asy
   expect(load).not.toHaveBeenCalled();
   audio.commentaryVolume = 1;
   bus.emit('state:changed', createNewGame('Test', 41));
-  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(9));
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(13));
   voice.offer('try', 'Score', { payoff: true }); voice.flush();
   expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer('payoff'));
   voice.destroy();
@@ -160,4 +160,43 @@ it('cuts a credited break joke short as soon as the try lands', async () => {
   voice.offer('try', '', { milestone: 'first' }); voice.flush();
   expect(cancel).toHaveBeenCalledOnce();
   expect(audio.playCommentaryClip.mock.calls[1]?.[0]).toEqual(buffer('first'));
+});
+
+it('pairs the selected name with the correct break call and lets a score interrupt', async () => {
+  await ready();
+  voice.offer('line-break', '', { name: 'barrow', one: true }); voice.flush();
+  expect(audio.playCommentaryClip).toHaveBeenLastCalledWith(buffer('one'), expect.any(Function), buffer('barrow'), .12);
+  voice.offer('try', '', { milestone: 'first' }); voice.flush();
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(audio.playCommentaryClip.mock.calls[1]?.[0]).toEqual(buffer('first'));
+});
+
+it.each(['two', 'twenty'])('plays %s on its own route', async id => {
+  await ready();
+  voice.offer('caller:' + id, ''); voice.flush();
+  expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer(id));
+});
+
+it('only captions an audible scrum joke and removes it on interruption', async () => {
+  await ready();
+  const remove = vi.fn(), show = vi.fn(() => remove);
+  voice.offer('scrum:knock-on', '', { scrumJoke: 'That’s going straight in the group chat.' }, 200); voice.flush(201, show);
+  expect(show).not.toHaveBeenCalled();
+  voice.offer('scrum:knock-on', '', { scrumJoke: 'That’s going straight in the group chat.' }, 300); voice.flush(300, show);
+  expect(show).toHaveBeenCalledWith('That’s going straight in the group chat.');
+  expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer('scrum-joke'));
+  voice.offer('injury', ''); voice.flush();
+  expect(remove).toHaveBeenCalledOnce();
+});
+
+it('avoids repeating a break nickname on the immediate score, without dropping the try call', async () => {
+  await ready();
+  voice.offer('line-break', '', { name: 'sampson' }); voice.flush();
+  expect(audio.playCommentaryClip).toHaveBeenLastCalledWith(buffer('break'), expect.any(Function), buffer('sampson'), .12);
+  audio.playCommentaryClip.mock.calls[0]![1]();
+  voice.offer('try', '', { name: 'sampson' }); voice.flush();
+  expect(audio.playCommentaryClip).toHaveBeenLastCalledWith(buffer('try'), expect.any(Function), undefined, undefined);
+  voice.stop();
+  voice.offer('try', '', { name: 'barrow' }); voice.flush();
+  expect(audio.playCommentaryClip).toHaveBeenLastCalledWith(buffer('try'), expect.any(Function), buffer('barrow'), .12);
 });

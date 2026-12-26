@@ -10,12 +10,15 @@
 
 ## An ordinary Saturday
 
-**26 December 2026 · Private experiment for [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** The [verified inventory](../../scripts/caller-c-lines.json) adds three edits from the chosen audition, bringing the private trial to 139,105 bytes. These selection rules are for listening feedback.
+**26 December 2026 · Private experiment for [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** The [verified inventory](../../scripts/caller-c-lines.json) contains sixteen edits from the chosen sessions totalling 167,952 bytes. These selection rules are for listening feedback.
 
 - At ×1 or ×2, offer “Last tackle!” on entering the ruck with one tackle left and “Short ball!” on launch of a 1–4 metre pass to a teammate. Give each one opportunity per regulation half, including silent catch-up. The eight-second gap still applies. A coached set play that earns a full line break can use the existing coach joke. A score interrupts it.
 - On a try that takes the lead after the opening score, offer “They’ve hit the front!” Keep milestones and the verified former-club story ahead of this call. The replay can show “Against his old club!” while the speaker uses the standard try fallback. The spoken old-club line remains outstanding.
 - For a player with a unique, explicitly chosen nickname, try a 120 ms gap before “He’s in!” or 140 ms before the lead call. Omit this extra name at ×4 and ×8. Keep automatic names for personal milestones and stories.
-- The kick, intercept, held-up, scrum and new nickname scripts below still await recordings. Keep the trial private pending phone testing and clearance.
+- Offer “Two down!” once per half on a new ruck at two completed tackles after 30 seconds. Offer “Twenty out!” once per half within a metre of twenty physical metres from the attacking goal line. Allow for the change of ends. Last tackle takes priority, then field position, then tackle count. These calls share the eight-second gap with passes and breaks.
+- On a clean break use “One to beat!” only when exactly one active defender is still ahead. Otherwise keep “Straight through!” A unique recorded choice can lead either call by 120 ms. If that name has just played on the break, omit it on an ordinary try within eight real seconds. Preserve personal milestones.
+- When the existing knock-on joke is eligible and the chuckle actually starts, show one of three seeded captions for 2.4 seconds. A score, injury, pause, mute or exit can cut it short. No microphone, runtime voice generation or new save field.
+- The kick, intercept, held-up, spoken scrum punchline and new nickname scripts below still await recordings. Keep the trial private pending phone testing and clearance.
 
 The bomb goes up. **“Who wants it?”** The fullback takes it cleanly. Let the crowd settle. A few sets later the defence gets underneath a runner. **“Held up! How’d they stop him?”** Then a knock-on brings both packs together. **“Knock-on. That’s going straight in the group chat.”** When the game’s on the line, lose the grin and call the footy.
 
@@ -41,7 +44,7 @@ Give both sides the same attention. Use the [live event keys](../../src/match/vi
 
 ## Spoken nicknames in the player editor
 
-**25 December 2026 · Private implementation [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** Choose Caller C in the developer settings, then use Player → Rename. Marlow, Barrow and Sampson are available now. The proposed Rocket example below shows the intended experience once recorded. Rocket, Chook and Big Red are labelled “phrase only” in the current trial. Preview and play keep the milestone without speaking those names.
+**25 December 2026 · Private implementation [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** Choose Caller C in the developer settings, then use Player → Rename. Marlow, Barrow and Sampson are available now. The proposed Rocket example below shows the intended experience once recorded. In the 26 December build Rocket, Chook and Big Red are labelled “replay text”. They can appear in an unambiguous scorer’s replay caption. Keep the old-club story ahead of the nickname. Preview and play keep the phrase without speaking those names.
 
 | Player → Rename | Example |
 | --- | --- |

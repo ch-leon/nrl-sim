@@ -1,3 +1,4 @@
+import { commentaryNicknames } from '../../src/data/commentaryNames';
 import { careerNamespace, setCareerNamespace } from '../../src/core/storage/local';
 import { FINALS_PREFIX } from '../../src/core/storageKeys';
 import { expect, it } from 'vitest';
@@ -265,4 +266,29 @@ it('saves the coach payoff for a full break credited to our set play', () => {
   expect(trial.cue({ ...event, side: 'away' }, commentator, paid)).toBeUndefined();
   expect(trial.cue({ ...event, detail: 'half' }, commentator, paid)).toBeUndefined();
   expect(trial.cue(event, commentator, paid)).toEqual({ payoff: true });
+});
+
+it('uses only explicit unambiguous names on a full break and preserves the scorer’s history', () => {
+  const { finn, mick, start, us } = match();
+  const e = { playerId: finn.id, kind: 'line-break' };
+  expect(start()(e)).toBeUndefined();
+  finn.name = us.roster![0]!.name = 'Leon Baker';
+  finn.commentaryName = 'marlow';
+  const call = start();
+  expect(call({ ...e, detail: 'half' })).toBeUndefined();
+  expect(call(e)).toEqual({ name: 'marlow' });
+  expect(call({ playerId: finn.id })).toEqual({ name: 'marlow', milestone: 'first' });
+  mick.commentaryName = 'marlow';
+  expect(start()(e)).toBeUndefined();
+});
+
+it.each(['rocket', 'chook', 'big-red'] as const)('uses %s in replay text without changing the player identity', name => {
+  const { finn, start, us } = match();
+  finn.name = us.roster![0]!.name = 'Leon Baker';
+  finn.commentaryName = name;
+  const cue = start()({ playerId: finn.id });
+  expect(cue).toEqual({ name, milestone: 'first' });
+  expect(callerReplay(cue)).toContain(commentaryNicknames[name]);
+  expect(callerReplay({ name, story: 'former' })).toBe('Against his old club!');
+  expect(finn.name).toBe('Leon Baker');
 });
