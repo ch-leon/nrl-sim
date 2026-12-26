@@ -271,7 +271,7 @@ a full match, navigation and lag on the phone before expanding.
 **[Caller C career stories](../specs/caller-c-career-stories.md) · 25 December 2026 · Private trial [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).**
 The 26 December trial adds short passes, last tackles, lead changes, named breaks and captioned knock-on banter. Caller C explains scrum feeds, one-on-one strips, last-tackle handovers and penalties. Rocket, Chook and Big Red have break and replay captions and still await recordings. Leon heard the recorded play on iPhone. Confirm live [commentary and banter](../specs/caller-c-career-stories.md#an-ordinary-saturday) after the playback change and repeat Skip and Back to Club. Old-club replay text is ready for testing. The spoken comparison still needs a recording.
 The private build includes an optional [spoken nickname](../specs/caller-c-career-stories.md#spoken-nicknames-in-the-player-editor)
-in the player editor so a renamed player can still get a personal call.
+in the player editor with 30 new recordings and the original three surnames. Check pronunciation, pacing and a full match on iPhone before expanding the pack.
 Grand Final selection awaits recordings. Standard derby eligibility remains open. Academy graduates, droughts and club records
 need reliable career evidence. The [staged plan](../superpowers/plans/2026-12-25-caller-c-career-stories.md)
 keeps wider recording, downloads and public rollout open.

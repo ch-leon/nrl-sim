@@ -10,7 +10,7 @@
 
 ## An ordinary Saturday
 
-**26 December 2026 · Private experiment for [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** The [verified inventory](../../scripts/caller-c-lines.json) contains 26 edits from the chosen sessions totalling 320,398 bytes. These selection rules are for listening feedback.
+**26 December 2026 · Private experiment for [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** The [verified inventory](../../scripts/caller-c-lines.json) contains 56 edits from the chosen sessions totalling 498,031 bytes. These selection rules are for listening feedback.
 
 **26 December 2026 · Trial decision.** Leon missed possession changes while watching and heard “One to beat!” without Rocket in the comparison. Explain the ruling as it happens. Make text-only names visible on the break and keep them out of the voice preview.
 
@@ -22,7 +22,7 @@
 - Offer “Two down!” once per half on a new ruck at two completed tackles after 30 seconds. Offer “Twenty out!” once per half within a metre of twenty physical metres from the attacking goal line. Allow for the change of ends. Last tackle takes priority, then field position, then tackle count. These calls share the eight-second gap with passes and breaks.
 - On a clean break use “One to beat!” only when exactly one active defender is still ahead. Otherwise keep “Straight through!” A unique recorded choice can lead either call by 120 ms. If that name has just played on the break, omit it on an ordinary try within eight real seconds. Preserve personal milestones.
 - When the existing knock-on joke is eligible and the chuckle actually starts, show one of three seeded captions for 2.4 seconds. A score, injury, pause, mute or exit can cut it short. No microphone, runtime voice generation or new save field.
-- The kick, intercept, held-up, spoken scrum punchline and new nickname scripts below still await recordings. Keep the trial private pending phone testing and clearance.
+- The kick, intercept, held-up, spoken scrum punchline and three text-only nicknames below still await recordings. Keep the trial private pending phone testing and clearance.
 
 The bomb goes up. **“Who wants it?”** The fullback takes it cleanly. Let the crowd settle. A few sets later the defence gets underneath a runner. **“Held up! How’d they stop him?”** Then a knock-on brings both packs together. **“Knock-on. That’s going straight in the group chat.”** When the game’s on the line, lose the grin and call the footy.
 
@@ -48,18 +48,20 @@ Give both sides the same attention. Use the [live event keys](../../src/match/vi
 
 ## Spoken nicknames in the player editor
 
-**25 December 2026 · Private implementation [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** Choose Caller C in the developer settings, then use Player → Rename. Marlow, Barrow and Sampson are available now. The proposed Rocket example below shows the intended experience once recorded. In the 26 December build Rocket, Chook and Big Red are labelled “text only”. They can appear with the break call and in an unambiguous scorer’s replay caption. Keep the old-club story ahead of the nickname. Disable the sample for these choices. The match keeps the phrase without speaking those names.
+**26 December 2026 · Leon approved a private trial of 30–50 spoken nicknames.** After the Rocket listening test, add 30 short reusable recordings alongside the three original surnames. See the [alphabetical list](../../src/data/recordedCommentaryNames.json). Keep automatic matching restricted to the original three identities. Check the selected name in the editor, on a line break and on an awarded try.
+
+**25 December 2026 · Private implementation [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** Choose Caller C in the developer settings, then use Player → Rename. In the 26 December build Rocket, Chook and Big Red are labelled “text only”. They can appear with the break call and in an unambiguous scorer’s replay caption. Keep the old-club story ahead of the nickname. Disable the sample for these choices. The match keeps the phrase without speaking those names.
 
 | Player → Rename | Example |
 | --- | --- |
 | Player name | Leon Baker |
-| Commentary nickname | Rocket ▾ |
-| Hear a sample | ▶ “Rocket! That’s his hat-trick!” |
+| Commentary nickname | Turbo ▾ |
+| Hear a sample | ▶ “Turbo! That’s his hat-trick!” |
 | Actions | Save · Cancel |
 
-The squad, scoreboard and reports use **Leon Baker** for new text. Caller C can say **Rocket** wherever a name already fits. The sample is a listening preview only. A real hat-trick still needs three awarded tries by that player. Existing reports keep their original wording.
+The squad, scoreboard and reports use **Leon Baker** for new text. Caller C can say **Turbo** wherever a name already fits. The sample is a listening preview only. A real hat-trick still needs three awarded tries by that player. Existing reports keep their original wording.
 
-- Offer **Automatic** (default), **No spoken name** and a small list of recorded nicknames. Audition *Rocket*, *Chook* and *Big Red* first. These are examples for feedback. Keep free typing for the written name. Never send typed names to a speech service.
+- Offer **Automatic** (default), **No spoken name** and the recorded nicknames followed by the three text-only choices. Keep free typing for the written name. Never send typed names to a speech service.
 - **Automatic** uses an approved, unambiguous pronunciation of the current name or just the phrase. A selected nickname takes precedence, even if a surname exists. **No spoken name** keeps the phrase. Never fall back to an old surname. If two players on either match sheet, including reserves, would sound the same, omit the ambiguous audio name for both.
 - Preview only on tap and respect mute. Saving can change either field or both together. Cancel discards both drafts and stops the preview. A later rename shows the existing choice so the coach can keep, change or clear it. A names-file import changes written names only.
 - Keep the choice with the player ID in this career through reloads and transfers. Old saves default to Automatic. Freeze choices with the match sheets. A missing, retired or overlong nickname clip leaves the earned phrase intact. Never infer a scorer from a nickname.

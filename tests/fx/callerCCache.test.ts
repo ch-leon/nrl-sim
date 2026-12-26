@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { CallerCCache } from '../../src/fx/callerCCache';
 import { hasCallerClip } from '../../src/fx/callerCAssets';
 
-vi.mock('../../src/fx/callerCAssets', () => ({ hasCallerClip: vi.fn(() => true) }));
+vi.mock('../../src/fx/callerCAssets', () => ({ callerClipLimit: () => 4, hasCallerClip: vi.fn(() => true) }));
 
 function sample(id: string) {
   return { id, length: 48000, duration: 1, numberOfChannels: 1 } as unknown as AudioBuffer;

@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Pick a name Caller C can say (private trial).** Player → Rename now offers 33 recorded choices. Try Turbo, Bluey or Wombat, hear a sample and save it alongside any written name. Only eligible players on the two team sheets need their name loaded.
+
 - **Rep footy (tests only).** The selectors pick Bush and Beach and run a seeded match for
   the Hotplate. Confirmed travellers miss their club game, including in scouting, quick scores
   and walkover checks. No career is opted in yet.
