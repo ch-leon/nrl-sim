@@ -4,11 +4,11 @@ import type { CallerTitle } from './callerCTitle';
 import type { CallerRoutine } from './callerCGeneral';
 import { hasCallerClip } from './callerCAssets';
 
-const routines: readonly CallerRoutine[] = ['bomb', 'intercept', 'held', 'scrum', 'scrum-joke'];
-const shared = ['try', 'first', 'hundred', 'hat', 'break', 'payoff'] as const;
+const routines: readonly CallerRoutine[] = ['last', 'short', 'bomb', 'intercept', 'held', 'scrum', 'scrum-joke'];
+const shared = ['try', 'first', 'hundred', 'hat', 'break', 'payoff', 'front'] as const;
 type Clip = typeof shared[number] | CallerName | CallerRoutine | CallerTitle | 'former';
 type Loader = Pick<AudioEngine, 'loadCommentaryClip' | 'commentarySampleRate'>;
-const gapSeconds = { first: .13, hundred: .19, hat: .22, former: .16 };
+const gapSeconds = { first: .13, hundred: .19, hat: .22, former: .16, front: .14, try: .12 };
 const sampleLimit = 12_000_000;
 const bytes = (buffer: AudioBuffer) => buffer.length * buffer.numberOfChannels * 4;
 
@@ -98,20 +98,20 @@ export class CallerCCache {
 
   /** Keep the milestone if the surname is missing or the combination is too long. */
   select(isBreak: boolean, cue: CallerCue, limit: number) {
-    const personal = cue.milestone ?? cue.story;
-    const key = isBreak ? 'break' : personal ?? (cue.payoff ? 'payoff' : 'try');
+    const personal = cue.milestone ?? cue.story ?? (cue.front ? 'front' : undefined);
+    const key = personal ?? (cue.payoff ? 'payoff' : isBreak ? 'break' : 'try');
     const phrase = this.buffers.get(key);
     if (phrase && phrase.duration <= limit) {
-      if (!isBreak && personal && cue.name) {
+      if (!isBreak && key !== 'payoff' && cue.name) {
         const name = this.buffers.get(cue.name);
-        const gap = gapSeconds[personal];
+        const gap = gapSeconds[personal ?? 'try'];
         if (name && name.duration + gap + phrase.duration <= limit) {
           return { phrase, name, gap, seconds: name.duration + gap + phrase.duration };
         }
       }
       return { phrase, seconds: phrase.duration };
     }
-    const fallback = !isBreak && this.buffers.get('try');
+    const fallback = this.buffers.get(isBreak ? 'break' : 'try');
     return fallback && fallback.duration <= limit ? { phrase: fallback, seconds: fallback.duration } : undefined;
   }
 

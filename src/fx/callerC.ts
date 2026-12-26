@@ -15,6 +15,11 @@ export interface CallerCue {
   milestone?: 'first' | 'hundred' | 'hat';
   story?: 'former';
   payoff?: boolean;
+  front?: boolean;
+}
+
+export function callerReplay(cue?: CallerCue) {
+  return cue?.story === 'former' ? 'Against his old club!' : undefined;
 }
 
 export interface CallerContext {
@@ -90,6 +95,7 @@ export function callerContext(
   const own = byPlayer(state.squad);
   const other = byPlayer(state.league.clubs.find(c => c.id === opponent)?.squad ?? []);
   const former = new Set<string>();
+  const selected = new Set<CallerName>();
   const names = { home: new Map<string, CallerName>(), away: new Map<string, CallerName>() };
   const heard = new Set<string>(), ambiguous = new Set<string>();
   for (const side of [mine, rival] as const) {
@@ -100,6 +106,7 @@ export function callerContext(
       if (person && side === mine && formerOpponent(person, opponent, state)) former.add(person.id);
       const stale = actor.id && squad.has(actor.id) && person?.name !== actor.name;
       const key = stale ? undefined : spokenName(actor.name, person?.commentaryName);
+      if (key && person?.commentaryName === key) selected.add(key);
       if (key && actor.id) names[side].set(actor.id, key);
       // Even an unrecorded player called "Other Marlow" makes "Marlow!" ambiguous.
       const surname = actor.name.trim().toLowerCase().split(/\s+/).pop();
@@ -117,6 +124,9 @@ export function callerContext(
     // Reconstruct the one story slot on resume even when audio is silent.
     cue(event, commentator, said) {
       const side = event.side;
+      if (event.kind === 'line-break' && event.detail !== 'half' && side === mine && said.some(line => line.playHit === 'break')) {
+        return { payoff: true };
+      }
       if (event.kind !== 'try' || !side) return;
       const actor = resolve[side](event);
       if (!actor?.id) return;
@@ -134,6 +144,7 @@ export function callerContext(
         storyUsed = true;
         return { ...named, story: 'former' };
       }
+      if (named.name && selected.has(named.name)) return named;
       return side === mine && said.some(line => line.playHit === 'try') ? { payoff: true } : undefined;
     },
   };

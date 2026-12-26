@@ -138,7 +138,7 @@ export class VoiceCommentary {
     const limit = durationLimit(priority, this.speed);
     // Keep the score at fast speeds, even if a short joke would also fit.
     const payoff = cue.payoff && !cue.milestone && !cue.story;
-    const line = this.speed >= 4 && payoff ? {} : cue;
+    const line = this.speed >= 4 && !cue.milestone && !cue.story ? (cue.front ? { front: true } : {}) : cue;
     const selection: ReturnType<CallerCCache['select']> = routine
       ? cache.selectRoutine(routine, limit)
       : cache.select(isBreak, line, limit);
