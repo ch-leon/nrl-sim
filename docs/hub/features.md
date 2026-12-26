@@ -72,6 +72,10 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Rep footy (headless tests only).** The selectors can pick Bush and Beach from one division,
+  recheck replacements and run a seeded match for the Hotplate. No career is opted in yet.
+  [Selection and match](https://github.com/ch-leon/nrl-sim/issues/1926)
+
 - **Why the ball changed hands (private Caller C trial).** Hear the strip, handover, scrum or penalty and see which side benefits. Rocket, Chook and Big Red now show up on a clean break as well as the try replay. The editor marks them as text only. [Trial details](../specs/caller-c-career-stories.md#an-ordinary-saturday)
 
 - **More Caller C moments (private trial).** Hear a chosen name when a runner breaks clear, “One to beat!” when a single defender remains, and two more calls at the play-the-ball. A knock-on can earn a chuckle and a cheeky caption. Rocket, Chook and Big Red are available as try replay text in Player → Rename. [Trial coverage](../specs/caller-c-career-stories.md#an-ordinary-saturday).
