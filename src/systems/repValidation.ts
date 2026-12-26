@@ -7,7 +7,7 @@ import type { PlayerCareerHistory } from '../data/playerCareer';
 import { REP_RULES, REP_SIDES, type RepGame, type RepPick, type RepSeries, type RepSide } from '../data/repFooty';
 import { matchIncomeTier } from './matchIncomeTier';
 import { repJob } from './repCoach';
-import { repSide } from './repFooty';
+import { repDeparture, repSide } from './repFooty';
 import { repPayment } from './repHonours';
 import { ownLeague } from './sponsorFixture';
 
@@ -49,7 +49,7 @@ function validSides(s: RepSeries, week: number, picks: RepPick[], people: People
   });
 }
 
-function validGame(s: RepSeries, g: RepGame, club: string, people: People, due: boolean, refusals: Map<string, number>): boolean {
+function validGame(state: GameState, s: RepSeries, g: RepGame, club: string, people: People, due: boolean, refusals: Map<string, number>): boolean {
   if (g.status === 'cancelled') return fields(g, 'week status');
   if (due) {
     if (g.status === 'played' || !validSides(s, g.week, g.named, people, false, g.status === 'confirmed' ? g.keep : undefined)) return false;
@@ -62,6 +62,12 @@ function validGame(s: RepSeries, g: RepGame, club: string, people: People, due: 
     const withdrawn = g.named.filter(p => p.playerId !== g.keep && !ids.has(p.playerId));
     if (!Array.isArray(g.withdrawn) || g.withdrawn.length !== withdrawn.length ||
       !withdrawn.every((p, i) => p.playerId === g.withdrawn[i])) return false;
+    // A custom side may replace rival picks, never quietly refuse a second healthy
+    // club player. Recompute only the present call, with the real fitness and floor.
+    if (s.job && withdrawn.some(p => p.clubId === club)) {
+      const released = repDeparture(state, g.named, g.keep);
+      if (!released || released.some(p => p.clubId === club && !ids.has(p.playerId))) return false;
+    }
     return g.travellers.every(p => p.playerId !== g.keep && (p.clubId !== club || own.some(q => q.playerId === p.playerId)
         || !!s.job && p.side === s.support && !g.keep))
       && REP_SIDES.every(side => g.travellers.filter(p => p.side === side).length <= g.named.filter(p => p.side === side).length);
@@ -122,7 +128,7 @@ export function validRepFooty(state: GameState): boolean {
     if (s.games.length !== weeks.length) return false;
     const refusals = new Map<string, number>();
     for (const [i, g] of s.games.entries()) {
-      if (!g || g.week !== weeks[i] || !validGame(s, g, state.clubId, people, current && g.week === state.week, refusals)) return false;
+      if (!g || g.week !== weeks[i] || !validGame(state, s, g, state.clubId, people, current && g.week === state.week, refusals)) return false;
     }
     last = s.season;
     support = s.support;

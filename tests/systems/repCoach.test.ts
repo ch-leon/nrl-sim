@@ -10,9 +10,11 @@ import { coachedTeams, repJob } from '../../src/systems/repCoach';
 import { confirmRepCall } from '../../src/systems/repCommit';
 import { currentRepGame, currentRepSeries } from '../../src/systems/repDuty';
 import { repPool } from '../../src/systems/repFooty';
+import { validRepFooty } from '../../src/systems/repValidation';
 import { answerRepCall, departForReps, openRepSeries } from '../../src/systems/repSeries';
 import { clone, fixtureHooks, installCupTestHooks } from '../helpers/openCupCareer';
-import { repWeek } from '../helpers/repCareer';
+import { renewEarly } from '../../src/systems/contracts';
+import { nextYear, repStart, repWeek } from '../helpers/repCareer';
 
 installCupTestHooks();
 let premiers: GameState;
@@ -110,6 +112,36 @@ describe('the big job', () => {
     delete currentRepSeries(state)!.job;
     expect(answerRepCall(state, { ...reply, selection: selected }).ok).toBe(false);
   });
+
+  it('checks a second omission against genuine withdrawal and floor protection, even on a coached side', () => {
+    loadState(repStart());
+    fixtureHooks();
+    advanceWeeks(25);
+    for (const p of getState().squad) if (p.deal?.endSeason === 2 && !p.deal.renewal) renewEarly(getState(), p.id);
+    loadState(openRepSeries(nextYear(getState())));
+    advanceWeeks(8);
+    const state = getState();
+    expect(currentRepSeries(state)!.job).toBeDefined();
+    const named = (currentRepGame(state) as RepCall).named.filter(p => p.clubId === state.clubId);
+    const keep = named[0]!.playerId;
+    const omitted = named[1]!.playerId;
+    const answer = answerRepCall(state, { ...reply, season: state.season, keep });
+    if (!answer.ok) throw Error(answer.message);
+    const booked = answer.state;
+    expect(validRepFooty(booked)).toBe(true);
+    expect(migrateState(clone({ ...booked })).ok).toBe(true);
+    const game = currentRepGame(booked) as RepBooking;
+    game.travellers = game.travellers.filter(p => p.playerId !== omitted);
+    game.withdrawn.push(omitted);
+    expect(validRepFooty(booked)).toBe(false);
+    expect(migrateState({ ...booked }).ok).toBe(false);
+    booked.squad.find(p => p.id === omitted)!.injuredWeeks = 5;
+    expect(validRepFooty(booked)).toBe(true);
+    booked.squad.find(p => p.id === omitted)!.injuredWeeks = 0;
+    for (const p of booked.squad.filter(p => p.id !== omitted && p.id !== keep).slice(0, booked.squad.length - 13))
+      p.injuredWeeks = 5;
+    expect(validRepFooty(booked)).toBe(true);
+  }, 30000);
 
   it('will not silently drop a called player, use the wrong side or exceed a club allowance', () => {
     const state = repWeek();
