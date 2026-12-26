@@ -54,9 +54,13 @@ function validGame(s: RepSeries, g: RepGame, club: string, people: People, due: 
     if (g.status === 'played' || !validSides(s, g.week, g.named, people, false, g.status === 'confirmed' ? g.keep : undefined)) return false;
     const own = g.named.filter(p => p.clubId === club);
     if (g.status === 'called') return fields(g, 'week status named') && own.length > 0;
-    if (g.status !== 'confirmed' || !fields(g, 'week status named travellers keep') || own.length && !s.support
+    if (g.status !== 'confirmed' || !fields(g, 'week status named travellers withdrawn keep') || own.length && !s.support
       || g.keep !== undefined && !own.some(p => p.playerId === g.keep)
       || !validSides(s, g.week, g.travellers, people, false)) return false;
+    const ids = new Set(g.travellers.map(p => p.playerId));
+    const withdrawn = g.named.filter(p => p.playerId !== g.keep && !ids.has(p.playerId));
+    if (!Array.isArray(g.withdrawn) || g.withdrawn.length !== withdrawn.length ||
+      !withdrawn.every((p, i) => p.playerId === g.withdrawn[i])) return false;
     return g.travellers.every(p => p.playerId !== g.keep && (p.clubId !== club || own.some(q => q.playerId === p.playerId)))
       && REP_SIDES.every(side => g.travellers.filter(p => p.side === side).length <= g.named.filter(p => p.side === side).length);
   }

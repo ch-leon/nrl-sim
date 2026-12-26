@@ -8,7 +8,7 @@ import type { MatchResult } from '../sim/events';
 import { applyAssignmentAward } from './assignmentTraining';
 import { creditPlayerPrize } from './competitionRewards';
 import { foldEvents } from './matchEventStats';
-import { fitByKickoff } from './kickoffFitness';
+import { injuryClearsByKickoff } from './kickoffFitness';
 import { matchIncomeTier } from './matchIncomeTier';
 import { playMatchJob, type MatchJob } from './matchJobs';
 import { clampMorale } from './morale';
@@ -50,7 +50,13 @@ export function callForReps(state: GameState): GameState {
   if (!named) return record(state, { week, status: 'cancelled' });
   return named.some(p => p.clubId === state.clubId)
     ? record(state, { week, status: 'called', named })
-    : record(state, { week, status: 'confirmed', named, travellers: named });
+    : record(state, { week, status: 'confirmed', named, travellers: named, withdrawn: [] });
+}
+
+function booking(week: number, named: RepPick[], travellers: RepPick[], keep?: string): RepBooking {
+  const away = new Set(travellers.map(p => p.playerId));
+  const withdrawn = named.map(p => p.playerId).filter(id => id !== keep && !away.has(id));
+  return { status: 'confirmed', week, named, travellers, withdrawn, ...(keep ? { keep } : {}) };
 }
 
 export interface RepAnswer {
@@ -76,7 +82,7 @@ export function answerRepCall(state: GameState, answer: RepAnswer): RepDecision 
     return { ok: false, message: 'You can keep one of your named players home.' };
   const travellers = repDeparture(state, game.named, keep);
   const next: RepGame = travellers
-    ? { status: 'confirmed', named: game.named, week, travellers, ...(keep ? { keep } : {}) }
+    ? booking(week, game.named, travellers, keep)
     : { week, status: 'cancelled' };
   return { ok: true, state: record(state, next, answer.support) };
 }
@@ -102,7 +108,7 @@ export function repResult(state: GameState, booking: RepBooking, job: MatchJob, 
   const payment = players.filter(p => p.clubId === state.clubId).length * repPayment(series.tier);
   return {
     week: state.week, status: 'played', bush: result.homeScore, beach: result.awayScore, players, payment,
-    ...(refused && fitByKickoff(refused, state) ? { refusal: { playerId: refused.id, name: refused.name, cost: refusalCost(series, refused.id) } } : {}),
+    ...(refused && injuryClearsByKickoff(refused, state) ? { refusal: { playerId: refused.id, name: refused.name, cost: refusalCost(series, refused.id) } } : {}),
   };
 }
 
@@ -114,9 +120,9 @@ export function departForReps(state: GameState): RepTrip {
   if (game?.status !== 'confirmed') return { state };
   const travellers = repDeparture(state, game.named, game.keep);
   if (!travellers) return { state: record(state, { week: game.week, status: 'cancelled' }) };
-  const booking = { ...game, travellers };
+  const booked = booking(game.week, game.named, travellers, game.keep);
   const job = repMatchJob(state, travellers);
-  return { state: record(state, booking), result: repResult(state, booking, job, playMatchJob(job)) };
+  return { state: record(state, booked), result: repResult(state, booked, job, playMatchJob(job)) };
 }
 
 /** After club training, recovery and mission facts, on the detached settlement candidate. */

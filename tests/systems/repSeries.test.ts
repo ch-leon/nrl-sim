@@ -15,6 +15,10 @@ import { advanceWeek, advanceWeeks, clearHeldWeek, failedIntervalProblem, weekHe
 import type { RepBooking, RepCall, RepReceipt } from '../../src/data/repFooty';
 import * as labs from '../../src/labs/flags';
 import { asOldSave } from '../../src/qa/soak';
+import { postMissionOffer } from '../../src/systems/missionOffers';
+import { applyMission, previewMission } from '../../src/systems/missions';
+import { releasePlayer } from '../../src/systems/freeagency';
+import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { registerFixturesSystem } from '../../src/systems/fixtures';
 import { registerPlayerMatchSystem } from '../../src/systems/matchday';
 import { awayPlayerIds } from '../../src/systems/playerAvailability';
@@ -135,6 +139,36 @@ describe('annual entry and the saved call', () => {
       const fact = miniMissionFixtureFact({ terms, phase: 'active', acceptedAt: 1, won: 0, used: 0, log: [] }, match);
       expect(fact).toMatchObject({ proof: 'pause', reason: expect.stringContaining(player.name) });
     }
+  });
+
+  it('protects a named withdrawal when another release takes the club below its original allowance', () => {
+    const { state, ours } = call();
+    const other = state.squad.find(p => !ours.some(q => q.playerId === p.id) && !state.capAccount.protectedIds.includes(p.id))!;
+    expect(releasePlayer(state, other.id).ok).toBe(true);
+    expect(confirmRepCall(getState(), release).ok).toBe(true);
+    const booked = getState();
+    const g = currentRepGame(booked) as RepBooking;
+    expect(g.withdrawn.length).toBeGreaterThan(0);
+    const id = g.withdrawn.find(id => ours.some(p => p.playerId === id))!;
+    expect(id).toBeTruthy();
+    expect(awayPlayerIds(booked).has(id)).toBe(false);
+    expect(releasePlayer(booked, id)).toMatchObject({ ok: false, reason: 'assignment' });
+    expect(transferBetweenClubs(booked, state.clubId, 'other', id, 0)).toMatchObject({ ok: false, reason: 'assignment' });
+    expect(reload(booked)).toEqual(booked);
+    expect(play().week).toBe(10);
+  });
+
+  it('keeps the cost of refusing a healthy player who gets another job before Saturday', () => {
+    const { state, ours } = call();
+    const id = ours[0]!.playerId;
+    const offered = postMissionOffer(answer(state, id), 'roundabout', 'random');
+    const mission = previewMission(offered, 'roundabout', id);
+    if (!mission.ok) throw Error(mission.message);
+    const sent = applyMission(offered, mission.preview);
+    loadState(sent);
+    fixtureHooks();
+    advanceWeeks(1);
+    expect(currentRepSeries(reload(getState()))!.games[0]).toMatchObject({ refusal: { playerId: id, cost: 10 } });
   });
 
   it('never charges a refusal when an injury rules the player out before departure', () => {
@@ -379,6 +413,7 @@ it('rejects wrong dates, IDs, fields, sequence, two refusals, duplicate receipts
     (g: RepBooking) => { g.named[0] = g.named[1]!; },
     (g: RepBooking) => { g.travellers[0] = g.travellers[1]!; },
     (g: RepBooking) => { g.keep = [g.keep, g.keep] as never; },
+    (g: RepBooking) => { g.travellers = g.travellers.filter(p => p.playerId !== ours[1]!.playerId); },
     (g: RepBooking) => { Object.assign(g, { keepAlso: ours[1]!.playerId }); },
     (g: RepBooking) => { g.keep = 'another'; },
     (g: RepBooking) => { g.status = 'played' as never; },

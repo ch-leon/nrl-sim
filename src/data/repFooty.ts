@@ -37,6 +37,8 @@ export interface RepBooking {
   status: 'confirmed';
   named: RepPick[];
   travellers: RepPick[];
+  /** Named players ruled out by fitness or cover, separate from the one refusal. */
+  withdrawn: string[];
   keep?: string;
 }
 

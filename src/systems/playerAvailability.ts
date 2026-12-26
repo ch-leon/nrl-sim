@@ -41,8 +41,9 @@ export function reservationCovers(r: Pick<PlayerReservation, 'week' | 'lastWeek'
 export function clubReservations(state: ClubRoster): PlayerReservation[] {
   const result = nonRepReservations(state);
   const game = currentRepGame(state);
-  if (game?.status === 'called') {
-    for (const p of game.named) if (p.clubId === state.clubId) result.push({
+  if (game?.status === 'called' || game?.status === 'confirmed') {
+    for (const p of game.named) if (p.clubId === state.clubId
+      && (game.status === 'called' || game.withdrawn.includes(p.playerId))) result.push({
       id: `rep:${state.season}:${game.week}:${p.playerId}`, playerId: p.playerId,
       week: game.week, lastWeek: game.week, title: 'Rep duty', away: false,
     });

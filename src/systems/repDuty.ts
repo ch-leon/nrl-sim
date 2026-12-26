@@ -41,7 +41,8 @@ export function repDuty(state: Week): RepDuty | undefined {
 
 export function repCallPending(state: Week, id: string): boolean {
   const game = currentRepGame(state);
-  return game?.status === 'called' && game.named.some(p => p.playerId === id);
+  return game?.status === 'confirmed' ? game.withdrawn.includes(id)
+    : game?.status === 'called' && game.named.some(p => p.playerId === id);
 }
 
 export function repAdvanceProblem(state: Week): string | null {
