@@ -11,7 +11,7 @@ import type { CompetitionRewardRecord } from '../data/competitionRewards';
 import type { CareerCompletion } from '../systems/careerScore';
 import { bus } from './events';
 import { getState, hasCareer, peekState, putState } from './stateStore';
-import { REP_COACH_SAVE_VERSION } from './saveVersions';
+import { REP_LIVE_SAVE_VERSION } from './saveVersions';
 import type { MiniMissionsState } from '../data/miniMissions';
 import type { MissionId, MissionOfferReason } from '../data/missions';
 import type { GearId, GearSource } from '../data/gear';
@@ -294,7 +294,7 @@ export type WeatherKind = 'clear' | 'rain' | 'wind';
 
 /** v30 adds player histories, v31 optional league progression, and v32 exact
  * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006), v58 the club loop's named sponsors (#1017) v59 the supporter milestones and outreach markers (#984), v60 the boot deal in match income receipts (#1009), v61 fixed grounds coordinates, v62 head-to-head challenge rules, v63 the Champions Series score and v64 club mini missions (#1353), v65 sponsor renewals and Protein camps (#1308), and v66 the squad behind each League title (#578). Finance state migrates from v28; v27 requires a new career. */
-export const SAVE_VERSION = REP_COACH_SAVE_VERSION;
+export const SAVE_VERSION = REP_LIVE_SAVE_VERSION;
 
 /** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
 export type StaffRole = 'assistantCoach' | 'analyst' | 'welfare' | 'attackCoach';
