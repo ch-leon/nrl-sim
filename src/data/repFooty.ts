@@ -47,7 +47,7 @@ export interface RepBooking {
   /** Named players ruled out by fitness or cover, separate from the one refusal. */
   withdrawn: string[];
   /** Club cover at answer or departure. Later signings cannot retroactively free a place. */
-  cover?: { held: string[]; fit: string[]; released: string[] }[];
+  cover?: { held: string[]; fit: string[]; unavailable: string[]; released: string[] }[];
   keep?: string;
   /** Embedded for export and retry. It never occupies the club fixture’s live slot. */
   live?: LiveMatchRecord;

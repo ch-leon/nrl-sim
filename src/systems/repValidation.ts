@@ -7,7 +7,7 @@ import type { PlayerCareerHistory } from '../data/playerCareer';
 import { REP_RULES, REP_SIDES, type RepBooking, type RepGame, type RepPick, type RepSeries, type RepSide } from '../data/repFooty';
 import { matchIncomeTier } from './matchIncomeTier';
 import { repJob } from './repCoach';
-import { repFitSquad, repSide } from './repFooty';
+import { repSide } from './repFooty';
 import { repPayment } from './repHonours';
 import { ownLeague } from './sponsorFixture';
 
@@ -49,23 +49,24 @@ function validSides(s: RepSeries, week: number, picks: RepPick[], people: People
   });
 }
 
-/** A booking can survive transfers and changes to recovery gear. Check both
- * snapshots against the club register and players fit throughout the week. */
+/** Use the pre-match partition of the registered squad. During settlement
+ * injuries and bans have already ticked and a mission may have ended. */
 function validCover(state: GameState, s: RepSeries, game: RepBooking, people: People, missing: string[]): boolean {
   if (!s.job || !missing.length) return game.cover === undefined;
   if (!Array.isArray(game.cover) || !game.cover.length || game.cover.length > 2) return false;
   const { clubId } = state;
-  const continuous = repFitSquad(state).filter(p => !p.injuredWeeks && !p.clubHistory?.spells.some(spell =>
+  const continuous = state.squad.filter(p => !p.clubHistory?.spells.some(spell =>
     spell.clubId === clubId && spell.start.season === s.season && spell.start.week === game.week));
   const check = (ids: string[]) => Array.isArray(ids) && new Set(ids).size === ids.length
     && ids.every(id => registered(people, id, clubId, s.season, game.week));
   const held = new Set<string>();
   for (const snapshot of game.cover) {
-    if (!fields(snapshot, 'held fit released')) return false;
-    const { fit, released, held: stopped } = snapshot;
-    if (!check(fit) || !check(released) || !check(stopped) || !stopped.length
-      || !continuous.every(p => fit.includes(p.id))
-      || !stopped.every(id => missing.includes(id) && !held.has(id))) return false;
+    if (!fields(snapshot, 'held fit unavailable released')) return false;
+    const { fit, unavailable, released, held: stopped } = snapshot;
+    if (!Array.isArray(fit) || !Array.isArray(unavailable) || !check([...fit, ...unavailable])
+      || !check(released) || !check(stopped) || !stopped.length
+      || !continuous.every(p => fit.includes(p.id) || unavailable.includes(p.id))
+      || !stopped.every(id => missing.includes(id) && !held.has(id) && (fit.includes(id) || unavailable.includes(id)))) return false;
     for (const id of stopped) held.add(id);
     const limit = Math.min(REP_RULES.maxAway, Math.max(0, fit.length - REP_RULES.minimumLeft));
     if (released.length > limit || (stopped.some(id => fit.includes(id)) && released.length !== limit)
