@@ -104,6 +104,7 @@ export interface CompetitionInstance {
   winnerId?: string;
 }
 export interface CompetitionCareerState {
+  repFooty?: import('./repFooty').RepSeries[];
   assignments?: CampRecord[];
   individualChallenges?: import('./individualChallenges').IndividualChallengeRecord[];
   openCupEntry?: OpenCupEntryState;
@@ -378,7 +379,7 @@ export function completedCompetition(instance: CompetitionInstance): string | nu
 
 /** Returns the first invalid field; callers retain the entire rejected input. */
 export function validateCompetitions(v: unknown, context: { pack: string; season: number; week?: number; clubIds: readonly string[]; clubId?: string; runningCamp?: RunningCamp; runningChallenge?: IndividualChallengeRecord | undefined }): string | null {
-  if (!record(v) || !keys(v, ['schemaVersion', 'instances', 'calendar', 'world', 'leagueCareer', 'openCupEntry', 'assignments', 'individualChallenges']) || v.schemaVersion !== 1 || !Array.isArray(v.instances)) return 'competitions';
+  if (!record(v) || !keys(v, ['schemaVersion', 'instances', 'calendar', 'world', 'leagueCareer', 'openCupEntry', 'assignments', 'individualChallenges', 'repFooty']) || v.schemaVersion !== 1 || !Array.isArray(v.instances)) return 'competitions';
   const clubIds = new Set(context.clubIds);
   const instanceIds = new Set<string>();
   const fixtureIds = new Set<string>();

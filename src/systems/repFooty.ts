@@ -3,7 +3,7 @@ import { ON_FIELD } from '../config';
 import type { GameState, Player } from '../core/state';
 import { supportedCampCalendar } from '../data/playerAssignments';
 import { overallRating } from '../data/player';
-import { REP_RULES, REP_SIDES, type RepSide } from '../data/repFooty';
+import { REP_RULES, REP_SIDES, type RepPick, type RepSide } from '../data/repFooty';
 import { repSheet, repTeamSize } from '../match/repFooty';
 import { fitByKickoff } from './kickoffFitness';
 import { autoPick, isFieldable } from './lineup';
@@ -25,12 +25,7 @@ function gameNumber(state: GameState): number {
   return REP_RULES.weeks.findIndex(week => week === state.week) + 1;
 }
 
-export interface RepPick {
-  playerId: string;
-  clubId: string;
-  side: RepSide;
-  rating: number;
-}
+export type { RepPick } from '../data/repFooty';
 
 interface Field {
   players: Map<string, Player>;

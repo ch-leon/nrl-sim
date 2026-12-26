@@ -1,4 +1,4 @@
-import { repDuty } from './repDuty';
+import { repCallPending, repDuty } from './repDuty';
 import { awaitingCampReplay } from './parkedLeagueFixture';
 // src/systems/events.ts — the random events deck (GitHub #75). Draws at most one
 // card a week from data/events.ts, resolves the player's choice (or the card's
@@ -257,7 +257,7 @@ export function rivalStar(state: GameState, club: RivalClub | undefined) {
   const own = state.squad.map(overallRating).sort((a, b) => b - a);
   const cut = own[Math.min(ON_FIELD, own.length) - 1] ?? 0;
   const away = repDuty(state)?.get(club.id);
-  const player = club.squad.filter((p) => p.injuredWeeks <= 0 && !away?.has(p.id))
+  const player = club.squad.filter((p) => p.injuredWeeks <= 0 && !away?.has(p.id) && !repCallPending(state, p.id))
     .sort((a, b) => overallRating(b) - overallRating(a) || a.id.localeCompare(b.id))[0];
   if (!player || overallRating(player) <= cut) return;
   const fee = signingFee(state,player);

@@ -9,6 +9,9 @@
 // await, no setTimeout — so pipeline order is exact and no hook can observe a
 // later hook's mutation.
 
+import { callForReps, departForReps, settleReps } from '../systems/repSeries';
+import { repAdvanceProblem } from '../systems/repDuty';
+import type { RepReceipt } from '../data/repFooty';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
 import { dueIndividualChallenge, expireUnavailableDerbyOffer, settleIndividualChallenge } from '../systems/individualChallenges';
 import type { RunningCamp } from '../data/playerAssignments';
@@ -205,6 +208,7 @@ interface LeagueInterval extends IntervalCheckpoint {
   kind: 'league' | 'paid-cup-dev';
   installation: number;
   published: boolean;
+  repResult?: RepReceipt;
   runningCamp?: RunningCamp;
   runningChallenge?: import('../data/individualChallenges').IndividualChallengeRecord;
   miniMissionMatch?: MiniMissionMatch;
@@ -374,7 +378,7 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
   if (weekHeld() || (leagueInterval && ownsInterval(leagueInterval))) return;
   // Also refuse inactive or malformed League markers before any interval work.
   if (structuralAdvanceProblem(getState())) return;
-  const decision = challengeAdvanceProblem(getState());
+  const decision = repAdvanceProblem(getState()) ?? challengeAdvanceProblem(getState());
   if (decision) { const {week,season} = getState(); bus.emit('week:blocked',{week,season,reason:decision}); return; }
   if (demoStops()) return; // the demo's last week is played (#362; never with the commercial flag off)
   const { week, season, competitions } = getState();
@@ -514,6 +518,12 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
 
   runIntervalWork(interval, () => {
     if (interval?.kind === 'league' && verifiedCupInterval(interval)) {
+      const trip = departForReps(checkpoint.source);
+      if (trip.result) interval.repResult = trip.result;
+      if (trip.state !== checkpoint.source) {
+        setState(trip.state);
+        if (!ownsInterval(interval)) return;
+      }
       const contest = dueIndividualChallenge(checkpoint.source);
       if (contest?.status==='ready-for-interval') interval.runningChallenge = structuredClone(contest);
       const departed = departForCamp(checkpoint.source);
@@ -587,12 +597,13 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState, paus
   // The club loop pays this slot in the same change that settles it (#965), so a
   // failed settlement pays nothing and the balance saves with its marker.
   const slot = {season: settled.season, elapsedIntervals: calendar.elapsedIntervals + 1};
-  const progressed = settleMiniMissions(withLessonUses(settled, interval.lessonUses), {
+  const missions = settleMiniMissions(withLessonUses(settled, interval.lessonUses), {
     ...(interval.miniMissionMatch ? {match: interval.miniMissionMatch} : {}),
     ...(interval.conditioning ? {conditioning: interval.conditioning} : {}),
     ...(interval.miniMissionTick ? {tick: interval.miniMissionTick} : {}),
     ...(interval.miniMissionDraw ? {draw: interval.miniMissionDraw} : {}),
   });
+  const progressed = interval.repResult ? settleReps(missions, interval.repResult) : missions;
   const due = clubLoopSlotDue(progressed, slot);
   const gear = due ? interval.matchGear : undefined;
   const boot = gear?.bootDeal ? payBootDeal(progressed, gear.fixture) : { state: progressed, amount: 0 };
@@ -609,9 +620,10 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState, paus
   // (#997); then offers lapse and turn up for the same slot, on the week it leads to
   // (#996), and the season's close lapses them all. All in the slot's own change.
   const returns = due ? settleMissions(advanced) : {state: advanced, returned: null};
-  const offers = due ? settleMissionOffers(returns.state, {final, longInjury: longInjuryIn(interval.source, settled)})
+  const offers = due ? settleMissionOffers(returns.state, {final, longInjury: longInjuryIn(interval.source, progressed)})
     : {state: returns.state, posted: [], lapsed: []};
-  const next = expireUnavailableDerbyOffer(interval.source, settleIndividualChallenge(interval.runningCamp ? completeCamp(offers.state) : offers.state));
+  const returned = settleIndividualChallenge(interval.runningCamp ? completeCamp(offers.state) : offers.state);
+  const next = callForReps(expireUnavailableDerbyOffer(interval.source, returned));
   if (final && (next === settled || advanced === paid)) {
     failLeagueInterval(interval, 'The settled final interval could not be closed. Reload the saved interval to recover.');
     return;
@@ -830,7 +842,7 @@ export function advanceWeeks(n: number): void {
   if (n <= 0 || retryPendingAdvanceSave() || structuralAdvanceProblem(getState())) return;
   withFastForward(() => {
     for (let i = 0; i < n; i++) {
-      if (retryPendingAdvanceSave() || failedIntervalProblem() || structuralAdvanceProblem(getState()) || challengeAdvanceProblem(getState()) || getState().sacked || weekHeld()) return;
+      if (retryPendingAdvanceSave() || failedIntervalProblem() || structuralAdvanceProblem(getState()) || repAdvanceProblem(getState()) || challengeAdvanceProblem(getState()) || getState().sacked || weekHeld()) return;
       if (demoStops()) return; // once, not once per week left (#362)
       const before = getState();
       advanceWeek();

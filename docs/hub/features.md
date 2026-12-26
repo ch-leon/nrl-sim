@@ -76,8 +76,9 @@ What's in the game, with the PR that added each.
 
 - **Rep footy (tests only).** The selectors pick Bush and Beach and run a seeded match for
   the Hotplate. Confirmed travellers miss their club game, including in scouting, quick scores
-  and walkover checks. No career is opted in yet.
-  [Selection](https://github.com/ch-leon/nrl-sim/issues/1926) · [Club absences](https://github.com/ch-leon/nrl-sim/issues/1930)
+  and walkover checks. Save v67 keeps each call, answer and result with the season. XP, morale,
+  payments and injuries settle with the club week. The switch stays hidden until the screens arrive.
+  [Selection](https://github.com/ch-leon/nrl-sim/issues/1926) · [Club absences](https://github.com/ch-leon/nrl-sim/issues/1930) · [Saved series](https://github.com/ch-leon/nrl-sim/issues/1932)
 
 - **Why the ball changed hands (private Caller C trial).** Hear the strip, handover, scrum or penalty and see which side benefits. Rocket, Chook and Big Red now show up on a clean break as well as the try replay. The editor marks them as text only. [Trial details](../specs/caller-c-career-stories.md#an-ordinary-saturday)
 

@@ -1,3 +1,6 @@
+import { demoBlocked } from '../commercial/demo';
+import { experimentOn } from '../labs/flags';
+import { openRepSeries } from './repSeries';
 import type { GameState } from '../core/state';
 import type { Events } from '../core/events';
 import type { CompetitionDefinition } from '../data/competition';
@@ -144,7 +147,9 @@ export function acceptLeagueEntry(state: GameState, selection: LeagueEntrySelect
     const opened = createOpenCupOffer({ ...entry.state, objectives: generateLeagueObjectives(entry.state, p.fieldIds) });
     const scheduled = p.championsSeries ? scheduleChampionsSeries(opened, p.championsSeries) : opened;
     // The season starts here: the Supporters screen counts "up 180 this season" from now (#984).
-    const candidate = { ...scheduled, clubLoop: { ...scheduled.clubLoop,
+    const active = p.phase === 'next-season-choice' && experimentOn('rep-footy') && !demoBlocked(scheduled)
+      ? openRepSeries(scheduled) : scheduled;
+    const candidate = { ...active, clubLoop: { ...scheduled.clubLoop,
       supporters: { ...scheduled.clubLoop.supporters, seasonStart: savedSupporterCount(scheduled.reputation) } } };
     const problem = leagueCareerStateProblem(candidate);
     if (problem) return refusal(problem.reason, problem.message);

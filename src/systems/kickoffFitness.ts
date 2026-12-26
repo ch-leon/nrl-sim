@@ -7,6 +7,11 @@ import { recoveryTape, weeksUntilFit } from './training';
 export function fitByKickoff(player: Player, state: GameState, away = awayPlayerIds(state)): boolean {
   if (player.injuredWeeks <= 0) return isSelectable(player, away);
   if (!isSelectable({ ...player, injuredWeeks: 0 }, away)) return false;
+  return injuryClearsByKickoff(player, state);
+}
+
+/** The injury alone. A voluntary trip or suspension does not waive a rep refusal. */
+export function injuryClearsByKickoff(player: Player, state: GameState): boolean {
   return weeksUntilFit(player.injuredWeeks - Number(!!recoveryTape(state, player.id)), state.facilities) <= 1;
 }
 

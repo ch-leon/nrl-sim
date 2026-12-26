@@ -301,7 +301,7 @@ rather than duplicating their mechanisms or save policy. The
 [original concept](../plans/2026-11-career-competitions.md) is retained as history
 and points to the current spec.
 
-**[Rep footy](../specs/rep-footy.md) · 26 December 2026 · Selection and club absences in tests.**
+**[Rep footy](../specs/rep-footy.md) · 26 December 2026 · Saved series and settlement in tests.**
 Three times a season the best players in your league leave for Bush v Beach, and every club plays
 that week without them. Part 1 is the call-up, behind an experiment that is off by default. Coaching
 the rep side comes later. Names, numbers and release timing are
