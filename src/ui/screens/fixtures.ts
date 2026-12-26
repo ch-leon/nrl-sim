@@ -1,3 +1,4 @@
+import { repDuty } from '../../systems/repDuty';
 import { previewWeeklyFatigue } from '../../systems/fatiguePreview';
 import { fatigueBonusMatchNote } from '../weeklyFatigue';
 import { matchupRead, counterRead, fitRead } from '../matchupRead';
@@ -847,7 +848,8 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   if (p.bestThree.length > 0) {
     line('Their best', p.bestThree.map((b) => `${b.name} (${b.position} ${Math.round(b.overall)})`).join(' · '));
   }
-  const old = formerPlayers(state).filter(f => f.club?.id === p.opponent.id);
+  const away = repDuty(state)?.get(p.opponent.id);
+  const old = formerPlayers(state).filter(f => f.club?.id === p.opponent.id && !away?.has(f.player.id));
   if (old.length) line('Old faces', `${old.slice(0, 3).map(f => `${f.player.name} (left Season ${f.left.end.season})`).join(' · ')}${old.length > 3 ? ` · and ${old.length - 3} more` : ''}`);
   // Nothing to say before they have met, and the card is full at Larger text (#1821).
   if (p.headToHead.length) line('Head to head', fmtHeadToHead(p.headToHead));

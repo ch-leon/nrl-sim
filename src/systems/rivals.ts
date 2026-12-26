@@ -29,7 +29,8 @@ import { signingFeeQuote, type FinanceTier } from '../data/financeRules';
 import { makeRng, type Rng } from '../utils/rng';
 import { GOLD_STAR_STRENGTH, goldStarIndex, withGoldStarTrait } from '../data/traits';
 import { ageAndRetirePlayers } from './aging';
-import { STRENGTH_MAX, STRENGTH_MIN } from './league';
+import { squadStrength } from './league';
+export { squadStrength } from './league';
 import { poolTarget } from './freeagency';
 import { hasStructuralCalendar } from './competitionCalendar';
 
@@ -136,14 +137,6 @@ export function hashString(s: string): number {
 }
 
 // ── Strength ─────────────────────────────────────────────────────────────────
-
-/** Mean overall of the best ON_FIELD players, clamped to the league band. */
-export function squadStrength(squad: readonly Player[]): number {
-  if (squad.length === 0) return STRENGTH_MIN;
-  const best = squad.map(overallRating).sort((a, b) => b - a).slice(0, ON_FIELD);
-  const mean = best.reduce((t, n) => t + n, 0) / best.length;
-  return Math.round(Math.min(STRENGTH_MAX, Math.max(STRENGTH_MIN, mean)));
-}
 
 /** What his shown stats average once he reaches his potential. */
 function ceilingRating(p: Player): number {

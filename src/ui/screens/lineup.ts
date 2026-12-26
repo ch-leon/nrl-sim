@@ -59,7 +59,7 @@ import { TWIN_BOOST, twinBond } from '../../systems/miniMissions/twinBond';
 import { ROMAN, TRAITS, playerTraitTier } from '../../data/traits';
 import { gearIcon } from '../clubLoop';
 import { ensurePartsStyles, fitnessTone, playerCard, skillIcon, starsEl, statusPill } from '../parts';
-import { clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
+import { awayDescription, clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
 import { lineupBoosterLabels } from '../../systems/matchBoosters';
 import { previewWeeklyFatigue, type WeeklyFatiguePreview } from '../../systems/fatiguePreview';
 import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
@@ -564,7 +564,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     const away = clubReservations(getState()).find(t=>t.away && t.playerId===p.id);
     const omitted = curfewOmitted(getState()) === p.id;
     const word = omitted ? `left out this game${cover ? `, ${cover.name} covers` : ''}`
-      : away ? `away at ${away.title}, back Week ${away.lastWeek + 1}${cover ? `, ${cover.name} covers` : ''}` : injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : `fit ${pct}%`;
+      : away ? `${awayDescription(away.title, false)}, back Week ${away.lastWeek + 1}${cover ? `, ${cover.name} covers` : ''}` : injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : `fit ${pct}%`;
     // The traits his match sheet will carry, lent gear included: his card wears their tier's frame (#1584).
     const sheetTraits = traitsWithGear(getState(), p);
     const tier = playerTraitTier(sheetTraits.map(t => t.trait));
@@ -632,7 +632,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     if (swapping && spot && sameSpot(swapping, spot)) c.setAttribute('data-selected', '');
     if (swapping && !(spot && sameSpot(swapping, spot))) c.setAttribute('data-dim', '');
     const fit = slotPos ? playerFit(p, slotPos) : 1;
-    c.title = `${p.name} · ${positionLabel(p.position)}${slotPos && fit < 1 ? ` · at ${positionLabel(slotPos)} ×${fit}` : ''}${away ? ` · Away at ${away.title} · back Week ${away.lastWeek + 1}${cover ? ` · ${cover.name} covers` : ''}` : injured ? ` · injured, out ${p.injuredWeeks}w` : banned ? ` · suspended, banned ${p.suspendedWeeks}w` : ''}`;
+    c.title = `${p.name} · ${positionLabel(p.position)}${slotPos && fit < 1 ? ` · at ${positionLabel(slotPos)} ×${fit}` : ''}${away ? ` · ${awayDescription(away.title)} · back Week ${away.lastWeek + 1}${cover ? ` · ${cover.name} covers` : ''}` : injured ? ` · injured, out ${p.injuredWeeks}w` : banned ? ` · suspended, banned ${p.suspendedWeeks}w` : ''}`;
     // A tap opens his page; while choosing or swapping, it picks the card for the swap.
     let pressed = 0;
     let held = false;

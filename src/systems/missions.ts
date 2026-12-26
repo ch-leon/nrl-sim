@@ -29,7 +29,7 @@ import { leagueFixtureView, leagueSeasonView } from './leagueSeasonView';
 import { isFieldable } from './lineup';
 import { miniMissionBooking } from './miniMissions/settle';
 import { drawOpenCup } from './openCup';
-import { clubReservations, reservationCovers } from './playerAvailability';
+import { awayDescription, clubReservations, reservationCovers } from './playerAvailability';
 import { poolTarget } from './freeagency';
 import { admitGeneratedPeople, admitRecruitIntake, hasFixedRecruitIntake, sampleMarketIntake } from './playerCareer';
 import { scoutOfficeLevel } from './recruitRefresh';
@@ -272,7 +272,7 @@ export function missionBlockText(block: MissionOptionBlock | MissionPlayerBlock)
     case 'no-space': return `The board is full, so lunch with ${SPONSORS[block.sponsor].name} would move nothing. Make a sign space first.`;
     case 'full': return 'The whole town already comes. The kids will have to settle for the telly.';
     case 'short': return `Need ${block.more} more ${CURRENCY_NAME[block.currency]}.`;
-    case 'away': return `Away at ${block.title}.`;
+    case 'away': return `${awayDescription(block.title)}.`;
     case 'injured': return 'Injured.';
     case 'suspended': return 'Suspended.';
     case 'booked': return `Booked for ${block.title}.`;

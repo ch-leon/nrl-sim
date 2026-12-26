@@ -1,4 +1,5 @@
 // Project every known club commitment against the same fixture and cover pool.
+import { repDuty } from './repDuty';
 import type { GameState } from '../core/state';
 import type { CompetitionFixture } from '../data/competition';
 import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
@@ -16,7 +17,7 @@ export function scheduledClubFixtures(state: ClubRoster, fromWeek: number) {
       && (f.homeId === state.clubId || f.awayId === state.clubId)));
 }
 
-/** One player's trip: the camp, a contest or a mission. It covers `week` to `lastWeek`, both counted. */
+/** One player's trip to camp, a contest, a mission or a rep game. It covers `week` to `lastWeek`, both counted. */
 export interface PlayerReservation {
   id: string;
   playerId: string;
@@ -27,12 +28,30 @@ export interface PlayerReservation {
   away: boolean;
 }
 
+export function awayDescription(title: string, capital = true): string {
+  if (title === 'Rep duty') return capital ? 'On rep duty' : 'on rep duty';
+  return `${capital ? 'Away' : 'away'} at ${title}`;
+}
+
 /** Whether `r` keeps its player away from the club in `week`. */
 export function reservationCovers(r: Pick<PlayerReservation, 'week' | 'lastWeek'>, week: number): boolean {
   return week >= r.week && week <= r.lastWeek;
 }
 
 export function clubReservations(state: ClubRoster): PlayerReservation[] {
+  const result = nonRepReservations(state);
+  const travellers = repDuty(state)?.get(state.clubId);
+  if (travellers && state.week !== undefined) {
+    for (const playerId of travellers) result.push({
+      id: `rep:${state.season}:${state.week}:${playerId}`, playerId,
+      week: state.week, lastWeek: state.week, title: 'Rep duty', away: true,
+    });
+  }
+  return result;
+}
+
+/** Selectors must still see their own travellers when rechecking departure. */
+export function nonRepReservations(state: ClubRoster): PlayerReservation[] {
   const result: PlayerReservation[] = [];
   for (const r of state.competitions?.assignments ?? []) {
     if (r.season === state.season && r.clubId === state.clubId && r.booking && (r.status === 'booked' || r.status === 'away'))

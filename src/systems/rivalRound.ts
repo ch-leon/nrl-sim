@@ -5,6 +5,8 @@
 // watches his own match, and the week waits for both. Fast-forward keeps the
 // cheap sim (fixtures.ts, on the live sim's scale). Pure apart from the Worker
 // glue at the bottom: jobs from state, results back into state.
+import { repDuty, type RepDuty } from './repDuty';
+import { rivalForWeek } from './league';
 import { currentRound } from '../core/season';
 import type { GameState, RivalClub } from '../core/state';
 import type { MatchResult, TeamSheet, WeatherKind } from '../sim/events';
@@ -22,7 +24,7 @@ import { withTwinBoost } from './miniMissions/twinBond';
 import { withMatchMorale } from '../data/morale';
 import { weekHeld } from '../core/time';
 import { lineupAbsences } from './playerAvailability';
-import { autoPick, isFieldable, isSelectable, learningProp, resolveLineup, type LineupAvailability } from './lineup';
+import { autoPick, fitRivalSquad, isFieldable, isSelectable, learningProp, resolveLineup, type LineupAvailability } from './lineup';
 import { applyMatchStats } from './stats';
 import { injureRivalPlayers } from './rivals';
 import { calendarFixtureContext, calendarGoldenPoint, currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
@@ -52,7 +54,8 @@ export interface RivalJob {
  * the nine it fields (N11). No difficulty scaling: that is for the sides the
  * player faces.
  */
-export function rivalSheet(club: RivalClub, context?: RivalPlanContext): TeamSheet {
+export function rivalSheet(source: RivalClub, context?: RivalContext): TeamSheet {
+  const club = rivalForWeek(source, context?.duty);
   const fit = (club.squad ?? []).filter(isFieldable);
   const sheet = fit.length >= ON_FIELD
     ? withRivalStyle(teamSheetFromSquad(fit, club.id, club.name, club.colors, resolveLineup(autoPick(fit), fit)), club, context)
@@ -78,15 +81,18 @@ export function kickoffSheet(state: GameState, absent?: LineupAvailability): Tea
     side, away, undefined, learningProp(state)))));
 }
 
+type RivalContext = RivalPlanContext & { duty?: RepDuty };
+
 /** Shared fixed inputs for player-match scouting and kick-off; never includes upcoming tactics. */
-export function playerRivalContext(state: GameState, playerRoster?: readonly StyleEntry[]): RivalPlanContext {
+export function playerRivalContext(state: GameState, playerRoster?: readonly StyleEntry[]): RivalContext {
+  const duty = repDuty(state);
   const roster = playerRoster ?? kickoffRoster(state);
   return { difficulty: state.settings.difficulty, recentPlans: state.recentPlans, playerRoster: roster,
-    ...(state.cardWeek ? {} : { setPlays: true }) };
+    ...(duty ? { duty } : {}), ...(state.cardWeek ? {} : { setPlays: true }) };
 }
 
 /** With player context, the plan it will face us with; without it, the legacy rival-v-rival style. */
-export function rivalStyle(club: RivalClub, context?: RivalPlanContext): TeamTactics {
+export function rivalStyle(club: RivalClub, context?: RivalContext): TeamTactics {
   return rivalSheet(club, context).tactics ?? { attack: 'balanced', defence: 'slide' };
 }
 
@@ -95,6 +101,7 @@ export function rivalJobs(state: GameState, rng: Rng, playerId: string): RivalJo
   const round = currentRound(state);
   const byId = new Map(state.league.clubs.map((c) => [c.id, c] as const));
   const jobs: RivalJob[] = [];
+  const duty = repDuty(state);
   const structural = hasStructuralCalendar(state);
   const fixtures = structural ? currentCalendarFixtures(state).map(fixtureBridge) : state.league.fixtures;
   for (const f of fixtures) {
@@ -105,10 +112,11 @@ export function rivalJobs(state: GameState, rng: Rng, playerId: string): RivalJo
     if (structural) {
       const minimum = calendarFixtureContext(state, f)!.instance.definition.lineup.minSquad;
       // Let the cheap path record a forfeit; never manufacture a replacement sheet.
-      if ([home, away].some(c => (c.squad ?? []).filter(isFieldable).length < minimum)) continue;
+      if ([home, away].some(c => fitRivalSquad(state, c).length < minimum)) continue;
     }
     jobs.push({
-      round: f.round, ...(structural ? { fixture: f } : {}), homeId: f.homeId, awayId: f.awayId, home: rivalSheet(home), away: rivalSheet(away),
+      round: f.round, ...(structural ? { fixture: f } : {}), homeId: f.homeId, awayId: f.awayId,
+      home: rivalSheet(rivalForWeek(home, duty)), away: rivalSheet(rivalForWeek(away, duty)),
       seed: rng.int(1, 2 ** 31), weather: state.weather ?? 'clear',
       // Both sides change plan at the breaks. Hard gives both an AI coach; Normal and Easy do not (N14.1).
       aiCoach: aiCoachSides(['home', 'away'], state.settings.difficulty === 'hard'),

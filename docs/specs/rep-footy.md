@@ -204,10 +204,11 @@ A starting point from main at `5c621de`, not a required structure.
 | --- | --- |
 | Rules, dates and values | New `src/data/repFooty.ts`; compare `src/data/playerAssignmentRules.ts` |
 | Selection and settlement | New `src/systems/repFooty.ts`; compare `src/systems/playerAssignments.ts` |
+| Confirmed travellers | `repDuty` in `src/systems/repDuty.ts`. Step 2 uses a temporary week in tests. Step 3 reads the confirmed series here, including on reload. Keep the selectors on `nonRepReservations` so travellers can play the rep match |
 | Coach's absences | `clubReservations` in `src/systems/playerAvailability.ts`; `campDisposalProblem` for sales |
 | Rival absences, full matches | `rivalSheet`, `rivalJobs` in `src/systems/rivalRound.ts`; every other `rivalSheet` caller in `src/ui`, `src/systems` and `src/labs` |
-| Rival absences, quick scores | `simulateRivalRound` and `cheapSimScore` in `src/systems/fixtures.ts`; `squadStrength` in `src/systems/rivals.ts` |
-| Walkover checks (13 fit) | `fitSquadCount` in `src/systems/matchday.ts`; `resolveCalendarForfeits` in `src/systems/competitionCalendar.ts`; `rivalJobs`; `src/systems/miniMissions/headroom.ts` and `settle.ts`. `src/systems/matchBoosters.ts` has one too, but only Card Week reaches it |
+| Rival absences, quick scores | `simulateRivalRound` and `cheapSimScore` in `src/systems/fixtures.ts`; `rivalForWeek` and `squadStrength` in `src/systems/league.ts` |
+| Walkover checks (13 fit) | `fitRivalSquad` in `src/systems/lineup.ts` serves matchday; `resolveCalendarForfeits` in `src/systems/competitionCalendar.ts`; `rivalJobs`; `src/systems/miniMissions/headroom.ts` and `settle.ts`. `src/systems/matchBoosters.ts` has one too, but only Card Week reaches it |
 | Fitness | Coach's club: `fitByKickoff` in `src/systems/kickoffFitness.ts`. Rivals: `isFieldable` in `src/systems/lineup.ts` |
 | Twins | `src/systems/miniMissions/twinBond.ts` |
 | Playing and saving the week | The League interval in `src/core/time.ts`; `completeCamp` shows the return step |

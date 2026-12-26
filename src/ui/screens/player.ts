@@ -1,3 +1,4 @@
+import { repDuty } from '../../systems/repDuty';
 import { careerActionClock } from '../../core/season';
 import { TWIN_BOOST, twinBond } from '../../systems/miniMissions/twinBond';
 import { quotePlayerSale } from '../../systems/playerTransfers';
@@ -67,7 +68,7 @@ import { addCommentaryNickname } from '../commentaryNickname';
 import { renamePlayer } from '../../systems/rename';
 import { nameField, renameButton } from '../rename';
 import { awayPlayerIds, campDisposalProblem } from '../../systems/playerAssignments';
-import { clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
+import { awayDescription, clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
 import { challengeHonours } from '../../systems/individualChallenges';
 import { nextReservation, reservationText, tripAttr, tripKind } from '../playerReservations';
 import { ordinal } from '../../utils/ordinal';
@@ -248,7 +249,7 @@ export function playerActions(p: Player, ctx: PlayerContext, state: GameState): 
  */
 export function lineupSlotText(state: GameState, playerId: string): string {
   const away = clubReservations(state).find(t=>t.away && t.playerId===playerId);
-  if (away) return `Away at ${away.title}`;
+  if (away) return awayDescription(away.title);
   if (curfewOmitted(state) === playerId) return 'Left out this game';
   if (state.miniMissions?.active?.terms.kind === 'missedCurfew' && state.miniMissions.active.terms.people[0].id === playerId
     && state.squad.find(p => p.id === playerId)?.suspendedWeeks) return 'Suspended';
@@ -324,7 +325,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
     position: positionLabel(p.position),
     age: p.age,
     overall: overallRating(p),
-    where: ctx.kind === 'squad' ? (awayPlayerIds(state).has(p.id) ? 'Your squad' : `Your squad · ${lineupSlotText(state, p.id)}`) : ctx.kind === 'freeAgent' ? (p.junior ? 'Academy prospect' : 'Free agent') : ctx.club.name,
+    where: ctx.kind === 'squad' ? (awayPlayerIds(state).has(p.id) ? 'Your squad' : `Your squad · ${lineupSlotText(state, p.id)}`) : ctx.kind === 'freeAgent' ? (p.junior ? 'Academy prospect' : 'Free agent') : ctx.club.name + (repDuty(state)?.get(ctx.club.id)?.has(p.id) ? ' · Rep duty' : ''),
     assignment,
     // Stats train in fractions; the page shows whole numbers.
     stats: shownStats(p.position).map((key) => ({

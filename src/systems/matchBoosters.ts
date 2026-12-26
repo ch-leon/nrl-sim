@@ -9,7 +9,7 @@ import { applySheetBoosters, playerMatchSheet } from './playerMatchSheet';
 import type { TraitLevel } from '../data/traits';
 import { cardSheetBonuses, withCardAttackBonus, withCardPlayerBonuses } from './cardBonuses';
 import { leagueSeasonView } from './leagueSeasonView';
-import { isSelectable, learningProp, LINEUP_SLOTS, resolveLineup, statsAt } from './lineup';
+import { fitRivalSquad, isSelectable, learningProp, LINEUP_SLOTS, resolveLineup, statsAt } from './lineup';
 import { clubReservations, reservationCovers } from './playerAvailability';
 import { injuryRecoveryPerWeek } from './training';
 
@@ -57,7 +57,7 @@ export function preparationPreview(state: GameState, id: PreparationId, staged =
   const rivalId = match.fixture.homeId === state.clubId ? match.fixture.awayId : match.fixture.homeId;
   const rival = state.league.clubs.find(c => c.id === rivalId);
   if (!selection.starters.some(Boolean)
-    || (competition && (rival?.squad?.filter(p => isSelectable(p)).length ?? 0) < competition.definition.lineup.minSquad)) {
+    || (competition && fitRivalSquad(state, rival).length < competition.definition.lineup.minSquad)) {
     return `${match.label} looks like a walkover.`;
   }
   const projected = { ...state, squad };

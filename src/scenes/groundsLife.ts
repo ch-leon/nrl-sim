@@ -17,7 +17,7 @@ import { advanceInProgress } from '../core/advance';
 import { getState, type Fixture, type GameState, type Player, type RivalClub } from '../core/state';
 import { getCurrentFixture } from '../systems/fixtures';
 import { awayPlayerIds } from '../systems/playerAvailability';
-import { resolveLineup } from '../systems/lineup';
+import { fitRivalSquad, resolveLineup } from '../systems/lineup';
 import { kitFromColors, type Kit } from '../art/match/kit';
 import { resolveKits } from '../art/match/kitClash';
 import type { StandCrowd } from '../art/grounds/clubPitch';
@@ -163,7 +163,7 @@ export class GroundsLife {
     const opponentId = this.preview && this.preview.kind !== 'training' ? this.preview.opponentId : fixtureOpponent;
     const opponent = s.league.clubs.find(c => c.id === opponentId);
     const visitors = opponent?.squad?.length
-      ? opponent.squad.filter(p => !p.injuredWeeks && !p.suspendedWeeks).slice(0, 8).map(lifePlayerLookKey)
+      ? fitRivalSquad(s, opponent).slice(0, 8).map(lifePlayerLookKey)
       : Array.from({ length: 8 }, (_, i) => `${opponent?.id ?? 'visitor'}-${i}`);
     const sig = this.currentSignature(s, available, fixture, homeColours, opponent, visitors);
     if (sig === this.signature) return;

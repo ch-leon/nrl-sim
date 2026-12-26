@@ -47,7 +47,7 @@ import { grantClubGear, readLeagueMatchGear, wornGear } from './gear';
 import { longInjuryIn } from './missionOffers';
 import { awayPlayerIds } from './playerAssignments';
 import { curfewOmitted, lineupAbsences } from './playerAvailability';
-import { autoPick, describeFills, resolveLineup } from './lineup';
+import { fitRivalSquad, autoPick, describeFills, resolveLineup } from './lineup';
 import { calendarFixtureContext, calendarGoldenPoint, calendarKnockout, finaliseCalendarFixture, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
 
 /**
@@ -392,7 +392,7 @@ export function registerPlayerMatchSystem(): void {
       const context = calendarFixtureContext(state, fixture)!;
       const rivalId = fixture.homeId === PLAYER_ID ? fixture.awayId : fixture.homeId;
       const rival = state.league.clubs.find(c => c.id === rivalId)!;
-      if (fitSquadCount(rival.squad ?? []) < context.instance.definition.lineup.minSquad) {
+      if (fitRivalSquad(state, rival).length < context.instance.definition.lineup.minSquad) {
         const score = forfeitResult(fixture, rivalId);
         const next = finaliseCalendarFixture(state, fixture, score, true);
         commitMatchState(next);

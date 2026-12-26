@@ -74,9 +74,10 @@ What's in the game, with the PR that added each.
 
 - **Pick a name Caller C can say (private trial).** Player → Rename now offers 33 recorded choices. Try Turbo, Bluey or Wombat, hear a sample and save it alongside any written name. Only eligible players on the two team sheets need their name loaded.
 
-- **Rep footy (headless tests only).** The selectors can pick Bush and Beach from one division,
-  recheck replacements and run a seeded match for the Hotplate. No career is opted in yet.
-  [Selection and match](https://github.com/ch-leon/nrl-sim/issues/1926)
+- **Rep footy (tests only).** The selectors pick Bush and Beach and run a seeded match for
+  the Hotplate. Confirmed travellers miss their club game, including in scouting, quick scores
+  and walkover checks. No career is opted in yet.
+  [Selection](https://github.com/ch-leon/nrl-sim/issues/1926) · [Club absences](https://github.com/ch-leon/nrl-sim/issues/1930)
 
 - **Why the ball changed hands (private Caller C trial).** Hear the strip, handover, scrum or penalty and see which side benefits. Rocket, Chook and Big Red now show up on a clean break as well as the try replay. The editor marks them as text only. [Trial details](../specs/caller-c-career-stories.md#an-ordinary-saturday)
 

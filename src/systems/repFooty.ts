@@ -8,7 +8,7 @@ import { repSheet, repTeamSize } from '../match/repFooty';
 import { fitByKickoff } from './kickoffFitness';
 import { autoPick, isFieldable } from './lineup';
 import { playMatchJob, type MatchJob } from './matchJobs';
-import { clubReservations, lineupAbsences, reservationCovers } from './playerAvailability';
+import { nonRepReservations, lineupAbsences, reservationCovers } from './playerAvailability';
 import { hashString } from './rivals';
 import { ownLeague } from './sponsorFixture';
 
@@ -47,7 +47,7 @@ function field(state: GameState): Field {
   const players = new Map<string, Player>();
   const candidates: RepPick[] = [];
   const limits = new Map<string, number>();
-  const reserved = new Set(clubReservations(state).filter(r => reservationCovers(r, state.week)).map(r => r.playerId));
+  const reserved = new Set(nonRepReservations(state).filter(r => reservationCovers(r, state.week)).map(r => r.playerId));
   const absent = lineupAbsences(state, reserved);
   for (const clubId of ownLeague(state)?.entrantIds ?? []) {
     const ours = clubId === state.clubId;

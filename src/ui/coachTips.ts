@@ -1,5 +1,6 @@
 // Mick's one line on a Management week's payout: the next useful thing to do.
 // Derived from the club as it stands. No dice, no state writes, never saved.
+import { repDuty } from '../systems/repDuty';
 import type { GameState } from '../core/state';
 import { DRILLS } from '../data/drills';
 import { FACILITY_CATALOG } from '../data/facility';
@@ -9,7 +10,7 @@ import { buildPrice } from '../systems/buildPrice';
 import { capRoomFor, publishedCap } from '../systems/cap';
 import { canAfford, drillBlock, drillClub, drillUnlocked } from '../systems/drills';
 import { leagueSeasonView, nextSeasonFixture } from '../systems/leagueSeasonView';
-import { isFieldable, isSelectable, LINEUP_SLOTS, validTactics } from '../systems/lineup';
+import { isSelectable, LINEUP_SLOTS, validTactics } from '../systems/lineup';
 import { kickoffSquad } from '../systems/kickoffFitness';
 import { lineupAbsences } from '../systems/playerAvailability';
 import { kickoffRoster, playerRivalContext, rivalSheet } from '../systems/rivalRound';
@@ -95,8 +96,9 @@ function buildTip(s: GameState): CoachTip | null {
 function waitingTips(s: GameState, pointsShown: boolean): CoachTip[] {
   const ready = pointsShown ? [] : playersWithSpendablePoints(s);
   const squad = kickoffSquad(s);
+  const onDuty = repDuty(s)?.get(s.clubId);
   const short = [...new Set(LINEUP_SLOTS)].find(position =>
-    squad.filter(p => p.position === position && isFieldable(p)).length < LINEUP_SLOTS.filter(p => p === position).length);
+    squad.filter(p => p.position === position && isSelectable(p, onDuty)).length < LINEUP_SLOTS.filter(p => p === position).length);
   const board = isScreenOpen(s, 'staff') ? worstObjective(s) : null;
   const tips: (CoachTip | null)[] = [
     planTip(s),
