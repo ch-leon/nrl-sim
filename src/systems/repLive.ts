@@ -5,7 +5,7 @@ import { getActiveSlot, saveRepClock } from '../core/save';
 import { getState, stateInstallation, type GameState } from '../core/state';
 import { careerNamespace } from '../core/storage/local';
 import type { RepBooking } from '../data/repFooty';
-import { NINES } from '../match/league/rules';
+import { repHalfMinutes } from '../match/repFooty';
 import type { MatchResult, TeamSheet } from '../sim/events';
 import type { LiveMatchRecord } from './liveMatchRecord';
 import { matchEngineIdentity } from './matchEngineIdentity';
@@ -25,12 +25,12 @@ export interface RepLiveSession {
 export function sameRepRules(record: LiveMatchRecord) {
   // Rep sheets have no weekly fatigue. The ordinary sidecar uses the
   // presence of sheets for Card week, so its compatibility check differs.
-  return record.halfMinutes === NINES.halfMinutes && record.engineId === matchEngineIdentity();
+  return record.halfMinutes === repHalfMinutes() && record.engineId === matchEngineIdentity();
 }
 
 function kickOff(state: GameState, game: RepBooking): LiveMatchRecord {
   const id = { season: state.season, week: state.week, round: currentRepSeries(state)!.games.length,
-    homeId: 'bush', awayId: 'beach', halfMinutes: NINES.halfMinutes, engineId: matchEngineIdentity() };
+    homeId: 'bush', awayId: 'beach', halfMinutes: repHalfMinutes(), engineId: matchEngineIdentity() };
   if (game.live) {
     if (sameRepRules(game.live)) return structuredClone(game.live);
     return { ...id, sheets: game.live.sheets!, seed: game.live.seed, calls: [], tick: 0 };
