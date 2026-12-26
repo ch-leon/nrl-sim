@@ -692,3 +692,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261226-111220-standard | standard | 0537072 | main | [report](runs/20261226-111220-standard/report.md) |
 | 20261226-121312-standard | standard | 6694073 | main | [report](runs/20261226-121312-standard/report.md) |
 | 20261226-125004-standard | standard | f968c2b | main | [report](runs/20261226-125004-standard/report.md) |
+| 20261226-130034-hotplate-bench | Hotplate bench | f9f6a798 | codex/rep-footy-absences | [report](runs/20261226-130034-hotplate-bench/report.md) |

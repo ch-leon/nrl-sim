@@ -1,0 +1,58 @@
+{
+  "name": "Hotplate bench",
+  "description": "How often does a team with a short bench win against an equally rated full side? Neutral 60 against 60 and both fixture orientations, using the unchanged match engine.",
+  "seeds": 240,
+  "scenarios": [
+    {
+      "name": "even 60 v 60",
+      "home": {
+        "rating": 60,
+        "bench": 4
+      },
+      "away": {
+        "rating": 60,
+        "bench": 4
+      },
+      "track": "home"
+    },
+    {
+      "name": "3 reserves v 4",
+      "home": {
+        "rating": 60,
+        "bench": 3
+      },
+      "away": {
+        "rating": 60,
+        "bench": 4
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "2 reserves v 4",
+      "home": {
+        "rating": 60,
+        "bench": 2
+      },
+      "away": {
+        "rating": 60,
+        "bench": 4
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "0 reserves v 4",
+      "home": {
+        "rating": 60,
+        "bench": 0
+      },
+      "away": {
+        "rating": 60,
+        "bench": 4
+      },
+      "track": "home",
+      "bothWays": true
+    }
+  ]
+}
