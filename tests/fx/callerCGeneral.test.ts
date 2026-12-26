@@ -1,6 +1,7 @@
+import { FIELD_LENGTH } from '../../src/match/core/field';
 import { SET_TACKLES } from '../../src/config';
 import { expect, it } from 'vitest';
-import { CallerCGeneral, callerRoutine, takesLead } from '../../src/fx/callerCGeneral';
+import { CallerCGeneral, callerRoutine, takesLead, oneToBeat } from '../../src/fx/callerCGeneral';
 import type { Side, SimEvent, Snapshot } from '../../src/match/core/snapshot';
 import { lineKey } from '../../src/match/view/commentary';
 
@@ -44,7 +45,7 @@ it('shares the half allowance with the coach, but never spends it on a milestone
   expect(trial.choose('try', early, paid)).toEqual(paid);
   expect(trial.choose(scrum, early, undefined, 'cheeky')).toBeUndefined();
   expect(trial.choose('try', second, paid)).toBeUndefined();
-  expect(trial.choose(scrum, second, undefined, 'cheeky')).toEqual({ scrumJoke: true });
+  expect(trial.choose(scrum, second, undefined, 'cheeky')).toEqual({ scrumJoke: expect.any(String) });
 });
 
 it('uses seed and tick, rebuilding the same decisions on a silent seek', () => {
@@ -53,7 +54,7 @@ it('uses seed and tick, rebuilding the same decisions on a silent seek', () => {
     return [trial.choose(scrum, { ...early, tick }), trial.choose('try', early, paid)];
   };
   const samples = Array.from({ length: 40 }, (_, i) => select(i, 10));
-  expect(samples).toContainEqual([{ scrumJoke: true }, undefined]);
+  expect(samples).toContainEqual([{ scrumJoke: expect.any(String) }, undefined]);
   expect(samples).toContainEqual([undefined, paid]);
   expect(Array.from({ length: 40 }, (_, i) => select(i, 10))).toEqual(samples);
   expect(Array.from({ length: 40 }, (_, i) => select(i, 11))).not.toEqual(samples);
@@ -66,7 +67,7 @@ it('stays straight with four minutes left and six in it, in golden point and at 
     const trial = new CallerCGeneral(8, 2.5);
     expect(trial.choose(scrum, picture, undefined, 'cheeky')).toBeUndefined();
     expect(trial.choose('try', picture, paid)).toBeUndefined();
-    expect(trial.choose(scrum, early, undefined, 'cheeky')).toEqual({ scrumJoke: true });
+    expect(trial.choose(scrum, early, undefined, 'cheeky')).toEqual({ scrumJoke: expect.any(String) });
   }
 });
 
@@ -94,4 +95,54 @@ it('only calls a lead change from a known non-opening score', () => {
   expect(takesLead('home', { home: 0, away: 0 }, before)).toBe(false);
   expect(takesLead('home', { home: 2, away: 6 }, { home: 6, away: 6 })).toBe(false);
   expect(takesLead('away', undefined, before)).toBe(false);
+});
+
+it('counts two completed tackles once per half after the opening 30 seconds', () => {
+  const trial = new CallerCGeneral(4, 2.5);
+  const snap = { ...frame(), phase: { kind: 'ruck', since: 200 }, ball: {} } as Snapshot;
+  snap.clock!.seconds = 29;
+  expect(trial.action(snap, 2)).toBeUndefined();
+  snap.clock!.seconds = 31;
+  expect(trial.action({ ...snap, tick: 201 }, 2)).toBeUndefined();
+  expect(trial.action(snap, 2)).toBe('caller:two');
+  expect(trial.action(snap, 2)).toBeUndefined();
+  snap.clock!.half = 2;
+  expect(trial.action(snap, 2)).toBe('caller:two');
+});
+
+it.each(['home', 'away'] as const)('calls twenty out at the right end for %s and gives the last tackle priority', attacking => {
+  const trial = new CallerCGeneral(4, 2.5);
+  const snap = { ...frame(), attacking, phase: { kind: 'ruck', since: 200 },
+    ball: { x: attacking === 'home' ? FIELD_LENGTH - 20 : 20 } } as Snapshot;
+  const wrong = { ...snap, ball: { ...snap.ball, x: FIELD_LENGTH - snap.ball.x } };
+  expect(trial.action(wrong, 1)).toBeUndefined();
+  expect(trial.action(snap, SET_TACKLES - 1)).toBe('caller:last');
+  expect(trial.action(snap, 1)).toBe('caller:twenty');
+  expect(trial.action(snap, 1)).toBeUndefined();
+  snap.clock!.half = 2;
+  wrong.clock!.half = 2;
+  expect(trial.action(snap, 1)).toBeUndefined();
+  expect(trial.action(wrong, 1)).toBe('caller:twenty');
+});
+
+it('checks goal-side cover on a clean break, excluding empty and binned slots', () => {
+  const event = { side: 'home', slot: 2 } as const;
+  const runner = { side: 'home', slot: 2, x: 48 };
+  const back = { side: 'away', slot: 0, x: 72 };
+  const snap = { ...frame(), players: [runner, back, { ...back, binned: true }, { ...back, absent: true }] } as Snapshot;
+  expect(oneToBeat(event, snap)).toBe(true);
+  expect(oneToBeat({ ...event, slot: 3 }, snap)).toBe(false);
+  snap.players.push({ ...snap.players[1]!, slot: 3 });
+  expect(oneToBeat(event, snap)).toBe(false);
+  snap.clock!.half = 2;
+  expect(oneToBeat(event, snap)).toBe(false);
+  snap.players[1]!.x = 25;
+  expect(oneToBeat(event, snap)).toBe(true);
+});
+
+it('rotates brief scrum captions while keeping the same seed repeatable', () => {
+  const variants = () => Array.from({ length: 50 }, (_, seed) =>
+    new CallerCGeneral(seed, 2.5).choose(scrum, early, undefined, 'cheeky')?.scrumJoke);
+  expect(variants()).toEqual(variants());
+  expect(new Set(variants()).size).toBe(3);
 });

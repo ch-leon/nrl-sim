@@ -2,7 +2,7 @@ import type { LiveMatchData } from '../core/events';
 import { careerNamespace } from '../core/storage/local';
 import type { Fixture, GameState, Player } from '../core/state';
 import type { CareerDate } from '../data/playerCareer';
-import { spokenName, type CommentaryNickname } from '../data/commentaryNames';
+import { commentaryNicknames, spokenName, type CommentaryNickname } from '../data/commentaryNames';
 import { lastSpell } from '../systems/formerPlayers';
 import type { Side, SimEvent } from '../match/core/snapshot';
 import type { Commentator, Said } from '../match/view/commentary';
@@ -16,10 +16,14 @@ export interface CallerCue {
   story?: 'former';
   payoff?: boolean;
   front?: boolean;
+  one?: boolean;
 }
 
 export function callerReplay(cue?: CallerCue) {
-  return cue?.story === 'former' ? 'Against his old club!' : undefined;
+  if (cue?.story === 'former') return 'Against his old club!';
+  const key = cue?.name;
+  if (key === 'rocket' || key === 'chook' || key === 'big-red') return commentaryNicknames[key] + ' is in!';
+  return;
 }
 
 export interface CallerContext {
@@ -109,8 +113,8 @@ export function callerContext(
       if (key && person?.commentaryName === key) selected.add(key);
       if (key && actor.id) names[side].set(actor.id, key);
       // Even an unrecorded player called "Other Marlow" makes "Marlow!" ambiguous.
-      const surname = actor.name.trim().toLowerCase().split(/\s+/).pop();
-      for (const word of new Set([surname, key])) {
+      const words = actor.name.trim().toLowerCase().split(/\s+/);
+      for (const word of new Set([words[words.length - 1], words.join('-'), key])) {
         if (!word) continue;
         if (heard.has(word)) ambiguous.add(word);
         heard.add(word);
@@ -127,24 +131,27 @@ export function callerContext(
       if (event.kind === 'line-break' && event.detail !== 'half' && side === mine && said.some(line => line.playHit === 'break')) {
         return { payoff: true };
       }
-      if (event.kind !== 'try' || !side) return;
+      const cleanBreak = event.kind === 'line-break' && event.detail !== 'half';
+      if (!side || (event.kind !== 'try' && !cleanBreak)) return;
       const actor = resolve[side](event);
       if (!actor?.id) return;
+      const key = names[side].get(actor.id);
+      const named = key && !ambiguous.has(key) && (event.player === undefined || event.player === actor.name)
+        ? { name: key } : {};
+      const nickname = named.name && selected.has(named.name) ? named : undefined;
+      if (cleanBreak) return nickname;
       const tries = commentator.triesFor(side, actor.id);
       const before = side === mine ? history.get(actor.id) : undefined;
       const milestone = tries === 3 ? 'hat'
         : tries === 1 && before?.tries === 0 ? 'first'
         : tries === 1 && before?.games === 99 && starters.has(actor.id) ? 'hundred'
         : undefined;
-      const key = names[side].get(actor.id);
-      const named = key && !ambiguous.has(key) && (event.player === undefined || event.player === actor.name)
-        ? { name: key } : {};
       if (milestone) return { ...named, milestone };
       if (side === mine && tries === 1 && !storyUsed && former.has(actor.id)) {
         storyUsed = true;
         return { ...named, story: 'former' };
       }
-      if (named.name && selected.has(named.name)) return named;
+      if (nickname) return nickname;
       return side === mine && said.some(line => line.playHit === 'try') ? { payoff: true } : undefined;
     },
   };

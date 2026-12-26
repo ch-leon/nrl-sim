@@ -44,7 +44,7 @@ import { impactTier, playImpact, reducedMotion, saveKind } from './impact';
 import { GroundMarks, SprintLayer } from './sprintLayer';
 import { WrestleBar } from './wrestleBar';
 import { ZoneLayer, bonusTryEnd } from './zoneLayer';
-import { CallerCGeneral, takesLead } from '../../fx/callerCGeneral';
+import { CallerCGeneral, oneToBeat, takesLead } from '../../fx/callerCGeneral';
 import { callerReplay, type CallerContext } from '../../fx/callerC';
 import type { VoiceCommentary } from '../../fx/voiceCommentary';
 import { Commentator, lessonCommentary, lineKey, type PlayHit } from './commentary';
@@ -1179,7 +1179,7 @@ export class LivePlayback {
       picture.ms = (picture.ms ?? 0) + deltaMs;
       if (picture.ms >= picture.total) this.endRunOn();
     }
-    this.opts.voice?.flush(r.cur.phase?.since);
+    this.opts.voice?.flush(r.cur.phase?.since, this.opts.overlay?.callerAside);
     // The walk-off and the huddle play on behind the half-time card and after the full-time whistle (#675),
     // but not under the player's own pause: the sim is stood still then, and the picture with it (#682).
     const behindCard = !r.playing && this.cardHolds > 0 && this.cardHolds === this.holds;
@@ -1383,7 +1383,10 @@ export class LivePlayback {
         if (e.kind === 'try' && !cue?.milestone && !cue?.story && takesLead(e.side, this.runner.prev.score, cur.score)) {
           cue = cue?.name ? { name: cue.name, front: true } : { front: true };
         }
-        memory = callerReplay(cue) ?? memory;
+        if (e.kind === 'try') memory = callerReplay(cue) ?? memory;
+        if (e.kind === 'line-break' && e.detail !== HALF_BREAK && !cue?.payoff && oneToBeat(e, cur)) {
+          cue = { ...cue, one: true };
+        }
         const key = lineKey(e, false, cur.score);
         const chosen = this.callerGeneral.choose(key, cur, cue, this.opts.callerScrum);
         if (!this.skipping) this.opts.voice?.offer(key, said[0]?.text ?? e.text, chosen, cur.phase?.since);

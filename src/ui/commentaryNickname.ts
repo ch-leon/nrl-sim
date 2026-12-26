@@ -18,7 +18,7 @@ export function addCommentaryNickname(field: HTMLElement, draft: Choice, onDraft
   option('auto', 'Automatic');
   option('none', 'No spoken name');
   for (const [key, label] of Object.entries(commentaryNicknames)) {
-    option(key, hasCallerClip(key) ? label : `${label} (phrase only)`);
+    option(key, hasCallerClip(key) ? label : `${label} (replay text)`);
   }
   select.value = draft;
   const status = el('span', { attrs: { role: 'status' } });

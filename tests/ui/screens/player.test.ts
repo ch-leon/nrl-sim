@@ -57,7 +57,7 @@ describe('Caller C in the player editor', () => {
     expect(picker()?.value).toBe('auto');
     expect(picker().querySelectorAll('option').map(o => o.textContent))
       .toEqual(['Automatic', 'No spoken name', 'Marlow', 'Barrow', 'Sampson',
-        'Rocket (phrase only)', 'Chook (phrase only)', 'Big Red (phrase only)']);
+        'Rocket (replay text)', 'Chook (replay text)', 'Big Red (replay text)']);
     choose(page, 'big-red');
     page.querySelector('[data-player-rename]')!.value = 'Leon Baker';
     page.querySelector('.nrl-rename-cancel')!.click();
