@@ -3,11 +3,10 @@ import { ON_FIELD } from '../config';
 import type { GameState, Player } from '../core/state';
 import { supportedCampCalendar } from '../data/playerAssignments';
 import { overallRating } from '../data/player';
-import { REP_RULES, REP_SIDES, REP_TEAMS, type RepSide } from '../data/repFooty';
-import { BENCH } from '../match/league/bench';
-import { teamSheetFromSquad } from '../match/league/sheets';
+import { REP_RULES, REP_SIDES, type RepSide } from '../data/repFooty';
+import { repSheet, repTeamSize } from '../match/repFooty';
 import { fitByKickoff } from './kickoffFitness';
-import { autoPick, isFieldable, resolveLineup } from './lineup';
+import { autoPick, isFieldable } from './lineup';
 import { playMatchJob, type MatchJob } from './matchJobs';
 import { clubReservations, lineupAbsences, reservationCovers } from './playerAvailability';
 import { hashString } from './rivals';
@@ -65,7 +64,6 @@ function field(state: GameState): Field {
   return { players, candidates: candidates.sort(ranked), limits };
 }
 
-const full = ON_FIELD + BENCH.size;
 const count = (picks: RepPick[], side: RepSide) => picks.filter(p => p.side === side).length;
 
 /** Two sides share each club's allowance. Check the supply for each side and the
@@ -79,7 +77,7 @@ function capacity(pool: RepPick[], limits: Map<string, number>) {
     total += Math.min(limit, club.length);
   }
   return { minimum: Math.min(bush, beach, Math.floor(total / 2), ON_FIELD),
-    places: Math.min(total, Math.min(full, bush) + Math.min(full, beach)) };
+    places: Math.min(total, Math.min(repTeamSize, bush) + Math.min(repTeamSize, beach)) };
 }
 
 function pickSide(pool: RepPick[], players: Map<string, Player>, side: RepSide): RepPick[] {
@@ -188,9 +186,7 @@ export function repMatchJob(state: GameState, picks: RepPick[]): MatchJob {
   }
   function sheet(side: RepSide) {
     const squad = picks.filter(p => p.side === side).map(p => players.get(p.playerId)!);
-    if (squad.length < ON_FIELD || squad.length > full) throw new Error('Invalid rep team');
-    const team = REP_TEAMS[side];
-    return teamSheetFromSquad(squad, side, team.name, team.colors, resolveLineup(autoPick(squad), squad));
+    return repSheet(side, squad);
   }
   const seed = hashString(`hotplate:${career.scheduleSeed}:${state.season}:${game}`);
   return { home: sheet('bush'), away: sheet('beach'), opts: { seed, weather: state.weather ?? 'clear', goldenPoint: true } };
