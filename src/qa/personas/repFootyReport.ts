@@ -1,5 +1,6 @@
 // A career is the unit of comparison. Three seasons on one seed share players,
 // money, management choices and random streams, so never treat them as independent.
+import { DIVISION_TIERS, FINANCE_TIERS } from '../../data/financeRules';
 import type { REP_RULES } from '../../data/repFooty';
 import type { RepObservation, RepPolicy } from './repFooty';
 
@@ -34,12 +35,17 @@ function median(values: number[]) {
 
 function checkSeason(run: RepRun) {
   const { seed, weeks, seasons, rules, division } = run;
-  if (!Number.isInteger(run.fingerprint) || seasons.length !== 3 || weeks.length !== 9 || run.leagueFixtures !== 168)
+  const years = seasons.length;
+  const tier = DIVISION_TIERS[division];
+  if (!tier || !Number.isInteger(run.fingerprint) || years < 1 || years > 3
+    || (years < 3 && seasons[years - 1]?.status !== 'sacked')
+    || weeks.length !== years * 3 || run.leagueFixtures !== years * 56)
     throw Error('Incomplete career ' + seed);
   for (const [index, s] of seasons.entries()) {
-    const dates = weeks.filter(w => w.season === s.season);
-    if (s.season !== Math.max(division, 1) + 1 + index || s.league !== ['au-local', 'au-championship', 'au-premier'][division]
-      || !(s.status === 'complete' || (index === 2 && s.status === 'sacked'))
+    const dates = weeks.slice(index * 3, index * 3 + 3);
+    if (s.season !== Math.max(division, 1) + 1 + index || s.league !== 'au-' + tier
+      || !(s.status === 'complete' || (index === years - 1 && s.status === 'sacked'))
+      || dates.some(w => w.season !== s.season)
       || s.repGames !== 3 || s.otherGames !== 11 || s.repWins + s.otherWins !== s.wins
       || dates.map(w => w.week).join() !== rules.weeks.join()
       || dates.filter(w => w.clubs.some(c => c.own && c.won)).length !== s.repWins)
@@ -50,9 +56,12 @@ function checkSeason(run: RepRun) {
     const played = w.status === 'played';
     if ((run.policy === 'off' ? w.status !== 'off' : !played && w.status !== 'cancelled')
       || !own || own.away + Number(!!w.refused) > own.named
+      || (run.policy === 'off' && w.clubs.some(c => c.named !== 0))
+      || w.payment !== own.away * FINANCE_TIERS[tier].matchBase * rules.matchBaseShare
       || w.clubs.length !== 8 || w.clubs.filter(c => c.own).length !== 1
-      || w.clubs.some((c, i) => c.rank !== i + 1 || c.named > Math.min(rules.maxAway, Math.max(0, c.fit - rules.minimumLeft))
-        || c.away > rules.maxAway || c.away < 0)
+      || w.clubs.some((c, i) => c.rank !== i + 1 || !Number.isInteger(c.fit) || c.fit < 0
+        || [c.named, c.away].some(n => !Number.isInteger(n) || n < 0
+          || n > Math.min(rules.maxAway, Math.max(0, c.fit - rules.minimumLeft))))
       || sum(w.clubs, c => c.away) !== w.bushPlayers + w.beachPlayers
       || [w.bushPlayers, w.beachPlayers].some(n => played ? n < 9 || n > 13 : n !== 0)
       || w.refused && (!played || run.policy !== 'keep' || !rules.refusalCosts.includes(w.refused)
@@ -75,7 +84,10 @@ function limits(rows: Club[], rules: RepRun['rules']) {
   };
 }
 
+const complete = (r: RepRun) => r.seasons.length === 3;
+
 function totals(runs: RepRun[]) {
+  const full = runs.filter(complete);
   const seasons = runs.flatMap(r => r.seasons);
   const weeks = runs.flatMap(r => r.weeks);
   const games = weeks.filter(w => w.status === 'played');
@@ -84,7 +96,8 @@ function totals(runs: RepRun[]) {
   const rules = runs[0]!.rules;
   const byClub = (filter: (c: Club) => boolean) => limits(clubs.filter(filter), rules);
   return {
-    careers: runs.length, seasons: seasons.length, saves: sum(runs, r => r.saves),
+    careers: runs.length, complete: full.length, seasons: seasons.length, saves: sum(runs, r => r.saves),
+    early: runs.filter(r => !complete(r)).map(r => ({ seed: r.seed, seasons: r.seasons.length })),
     titles: seasons.filter(s => s.title).length, top: seasons.filter(s => s.top).length,
     sacked: seasons.filter(s => s.status === 'sacked').length,
     repWins: sum(seasons, s => s.repWins), repGames: sum(seasons, s => s.repGames),
@@ -93,7 +106,7 @@ function totals(runs: RepRun[]) {
     repDateWalkovers: clubs.filter(c => c.walkover).length / 2,
     clubInjuries: sum(seasons, s => s.injuries), clubWeeksLost: sum(seasons, s => s.injuryWeeks),
     cash: mean(seasons, s => s.cash), payroll: mean(seasons, s => s.payroll),
-    bestNine: mean(seasons, s => s.strength), finalCash: mean(runs, r => r.seasons[2]!.cash),
+    bestNine: mean(seasons, s => s.strength), finalCash: full.length ? mean(full, r => r.seasons[2]!.cash) : null,
     payment: sum(games, w => w.payment), xp: sum(games, w => w.xp), unused: sum(games, w => w.unused),
     injuries: sum(games, w => w.injuries), injuryWeeks: sum(games, w => w.injuryWeeks),
     ownInjuries: sum(games, w => w.ownInjuries), travellers: sum(clubs, c => c.away),
@@ -108,6 +121,12 @@ function totals(runs: RepRun[]) {
     short: games.filter(w => Math.min(w.bushPlayers, w.beachPlayers) < 13).length,
     bushShort: games.filter(w => w.bushPlayers < 13).length, beachShort: games.filter(w => w.beachPlayers < 13).length,
     benches: [0, 1, 2, 3, 4].map(n => games.flatMap(w => [w.bushPlayers, w.beachPlayers]).filter(p => p === 9 + n).length),
+    // Optimistic bound on the exact same rosters. Ignore side, position and refusals.
+    capacity: [4, 5, 6].map(maxAway => {
+      const supply = weeks.map(w => sum(w.clubs, c => Math.min(maxAway, Math.max(0, c.fit - rules.minimumLeft))));
+      return { maxAway, short: supply.filter(n => n < 26).length, unfilled: sum(supply, n => Math.max(0, 26 - n)),
+        cancelled: supply.filter(n => n < 18).length };
+    }),
     byRank: [byClub(c => c.rank <= 2), byClub(c => c.rank > 2 && c.rank <= 6), byClub(c => c.rank > 6)],
     byFit: [byClub(c => c.fit <= 13), byClub(c => c.fit >= 14 && c.fit <= 16), byClub(c => c.fit >= 17)],
     refusals: rules.refusalCosts.map(cost => {
@@ -119,6 +138,7 @@ function totals(runs: RepRun[]) {
 }
 
 function paired(delta: number[]) {
+  if (!delta.length) throw Error('At least one complete pair required');
   const change = mean(delta, n => n);
   const se = delta.length > 1 ? Math.sqrt(sum(delta, d => (d - change) ** 2) / (delta.length * (delta.length - 1))) : null;
   return { change, se };
@@ -130,7 +150,28 @@ const titlesWon = (r: RepRun) => mean(r.seasons, s => Number(s.title));
 
 // Paired differences and their standard errors over whole seeds. The first
 // arm is always the reference and rates are fractions, including draws.
-function contrast(left: RepRun[], right: RepRun[]) {
+// Retain every observed season in totals. A dismissal before year three
+// has no three-year counterpart, so show the shared years separately.
+function contrast(reference: RepRun[], variant: RepRun[]) {
+  const left: RepRun[] = [], right: RepRun[] = [];
+  const early = reference.flatMap((r, i) => {
+    const other = variant[i]!;
+    if (complete(r) && complete(other)) {
+      left.push(r);
+      right.push(other);
+      return [];
+    }
+    const years = Math.min(r.seasons.length, other.seasons.length);
+    const shared = (run: RepRun) => {
+      const seasons = run.seasons.slice(0, years);
+      const weeks = run.weeks.slice(0, years * 3);
+      return { seasons: run.seasons.length, titles: seasons.filter(s => s.title).length,
+        repWins: sum(seasons, s => s.repWins), otherWins: sum(seasons, s => s.otherWins),
+        short: weeks.filter(w => w.status === 'played' && Math.min(w.bushPlayers, w.beachPlayers) < 13).length,
+        cancelled: weeks.filter(w => w.status === 'cancelled').length };
+    };
+    return [{ seed: r.seed, years, reference: shared(r), variant: shared(other) }];
+  });
   function compare(metric: (run: RepRun) => number) {
     return paired(right.map((r, i) => metric(r) - metric(left[i]!)));
   }
@@ -149,7 +190,7 @@ function contrast(left: RepRun[], right: RepRun[]) {
   }
   const titles = right.flatMap((r, i) => r.seasons.map((s, j) => Number(s.title) - Number(left[i]!.seasons[j]!.title)));
   return {
-    n: left.length, topTwo: subset(c => c.rank <= 2), others: subset(c => c.rank > 2),
+    n: left.length, early, topTwo: subset(c => c.rank <= 2), others: subset(c => c.rank > 2),
     thin: subset(c => c.fit <= 13), limited: subset(c => c.fit > 13 && c.fit < 17), deep: subset(c => c.fit >= 17),
     rep: compare(rep), other: compare(other), relative: compare(r => rep(r) - other(r)),
     titles: compare(titlesWon),
@@ -158,7 +199,10 @@ function contrast(left: RepRun[], right: RepRun[]) {
     cancelled: compare(r => mean(r.weeks, w => Number(w.status === 'cancelled'))),
     low: compare(r => mean(r.weeks, w => Number(w.refused > 0 && w.after! <= 10))),
     gained: titles.filter(n => n > 0).length, lost: titles.filter(n => n < 0).length,
-    finalCash: compare(r => r.seasons[2]!.cash), strength: compare(r => r.seasons[2]!.strength),
+    finalCash: compare(r => r.seasons[2]!.cash),
+    finalCashByCoach: Object.fromEntries([...new Set(left.map(r => r.persona))].map(key => [key,
+      paired(right.flatMap((r, i) => r.persona === key ? [r.seasons[2]!.cash - left[i]!.seasons[2]!.cash] : []))])),
+    strength: compare(r => r.seasons[2]!.strength),
     injuryWeeks: compare(r => mean(r.seasons, s => s.injuryWeeks)),
   };
 }
@@ -202,9 +246,9 @@ export function repReport(runs: RepRun[], comparisons: Comparisons = {}) {
     const all = totals(arm);
     const groups = (key: (r: RepRun) => string) => Object.fromEntries([...new Set(arm.map(key))].map(value => {
       const group = totals(arm.filter(r => key(r) === value));
-      const { careers, titles, repWins, repGames, otherWins, otherGames, ownTravellers, travellers, cancelled,
+      const { careers, complete, seasons, titles, repWins, repGames, otherWins, otherGames, ownTravellers, travellers, cancelled,
         bush, beach, draws, short, finalCash, injuries, sacked } = group;
-      return [value, { careers, titles, repWins, repGames, otherWins, otherGames, ownTravellers, travellers,
+      return [value, { careers, complete, seasons, titles, repWins, repGames, otherWins, otherGames, ownTravellers, travellers,
         cancelled, bush, beach, draws, short, finalCash, injuries, sacked }];
     }));
     return { ...all, setting: groups(r => r.liveRivals ? 'live' : 'quick'), league: groups(r => r.seasons[0]!.league),
@@ -238,11 +282,14 @@ export function compareRivalSettings(live: RepRun[], quick: RepRun[]) {
     }
   }
   function byPolicy(policy: 'release' | 'keep') {
-    const change = (metric: (run: RepRun) => number) => paired(playedOut.seeds.map(seed => {
+    const seeds = playedOut.seeds.filter(seed => [live, quick].every(rows =>
+      complete(get(rows, seed, policy)!) && complete(get(rows, seed, 'off')!)));
+    const change = (metric: (run: RepRun) => number) => paired(seeds.map(seed => {
       const effect = (rows: RepRun[]) => metric(get(rows, seed, policy)!) - metric(get(rows, seed, 'off')!);
       return effect(live) - effect(quick);
     }));
-    return { rep: change(rep), other: change(other), titles: change(titlesWon) };
+    return { n: seeds.length, early: playedOut.seeds.filter(seed => !seeds.includes(seed)),
+      rep: change(rep), other: change(other), titles: change(titlesWon) };
   }
   return { playedOut, quickScores, playedOutMinusQuick: { release: byPolicy('release'), keep: byPolicy('keep') } };
 }

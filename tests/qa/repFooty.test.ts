@@ -10,6 +10,7 @@ import { repWeek } from '../helpers/repCareer';
 installCupTestHooks();
 
 function sample(policy: RepPolicy, seed = 43101): RepRun {
+  const rules = { ...REP_RULES, maxAway: 4, refusalCosts: [10, 20, 30], matchBaseShare: 0.25 };
   const playing = policy !== 'off';
   const seasons = [2, 3, 4].map(season => ({
     season, league: 'au-local', title: playing && season === 2, top: false,
@@ -17,7 +18,7 @@ function sample(policy: RepPolicy, seed = 43101): RepRun {
     repWins: 0, otherWins: 5, repGames: 3, otherGames: 11, forfeits: 0,
   }));
   const weeks = seasons.flatMap(({ season }) => REP_RULES.weeks.map((week, i): RepObservation => {
-    const refused = policy === 'keep' ? REP_RULES.refusalCosts[i]! : 0;
+    const refused = policy === 'keep' ? rules.refusalCosts[i]! : 0;
     return {
       season, week, status: playing ? 'played' : 'off',
       clubs: [18, 17, 16, 13, 18, 18, 16, 16].map((fit, j) => {
@@ -31,7 +32,7 @@ function sample(policy: RepPolicy, seed = 43101): RepRun {
     };
   }));
   return { policy, seed, persona: 'casual-weekly', liveRivals: false, division: 0, fingerprint: seed,
-    rules: REP_RULES, seasons, weeks, leagueFixtures: 168, leagueForfeits: 0, saves: 9 };
+    rules, seasons, weeks, leagueFixtures: 168, leagueForfeits: 0, saves: 9 };
 }
 
 describe('paired Hotplate careers', () => {
@@ -65,6 +66,11 @@ describe('paired Hotplate careers', () => {
     expect(report.cap?.byRank[0]).toMatchObject({ four: 36, capOnly: 0, both: 0, floorOnly: 18 });
     expect(report.seeds).toEqual([43101, 43102]);
     expect(report.release).toMatchObject({ careers: 2, played: 18, short: 18, bush: 18, beach: 0 });
+    expect(report.release.capacity).toEqual([
+      { maxAway: 4, short: 18, unfilled: 18, cancelled: 0 },
+      { maxAway: 5, short: 0, unfilled: 0, cancelled: 0 },
+      { maxAway: 6, short: 0, unfilled: 0, cancelled: 0 },
+    ]);
     expect(report.release.byRank[0]).toMatchObject({ four: 36, capOnly: 18, both: 18, floorOnly: 0 });
     expect(report.release.byRank[1]).toMatchObject({ capOnly: 0, floorOnly: 36 });
     expect(report.releaseVsOff.topTwo).toMatchObject({ n: 18, firstAway: 0, secondAway: 72 });
@@ -72,6 +78,28 @@ describe('paired Hotplate careers', () => {
     expect(report.releaseVsOff.titles.change).toBeCloseTo(1 / 6);
     expect(report.releaseVsOff.titles.se).toBeCloseTo(1 / 6);
     expect(report.alternative?.refusals[2]).toMatchObject({ n: 6, low: 0, after: 20 });
+  });
+
+  it('retains a sacking and shows the shared years outside full-length effects', () => {
+    const runs = [1, 2].flatMap(seed => policies.map(p => sample(p, seed)));
+    const cap = runs.filter(r => r.policy === 'release').map(r => ({ ...structuredClone(r), rules: { ...r.rules, maxAway: 5 } }));
+    const early = cap[1]!;
+    early.seasons.pop();
+    early.weeks.splice(6);
+    early.leagueFixtures = 112;
+    expect(() => repReport(runs, { cap })).toThrow('Incomplete');
+    early.seasons[1]!.status = 'sacked';
+    early.seasons[1]!.cash = 99;
+    early.seasons[1]!.title = true;
+    const result = repReport(runs, { cap });
+    expect(result.cap).toMatchObject({ careers: 2, complete: 1, seasons: 5, sacked: 1, titles: 3,
+      played: 15, finalCash: 10000, early: [{ seed: 2, seasons: 2 }] });
+    expect(result.capVsRelease).toMatchObject({ n: 1, titles: { change: 0, se: null },
+      early: [{ seed: 2, years: 2, reference: { titles: 1, short: 6 }, variant: { titles: 2, short: 6 } }] });
+    expect(result.releaseVsOff.n).toBe(2);
+    expect(() => repReport(runs.filter(r => r.seed === 2), { cap: [early] })).toThrow('complete pair');
+    early.weeks.reverse();
+    expect(() => repReport(runs, { cap })).toThrow('Unmatched League season');
   });
 
   it('matches rival settings only when setup differs by the switch alone', () => {
@@ -82,6 +110,14 @@ describe('paired Hotplate careers', () => {
     expect(report.playedOutMinusQuick.release.titles.change).toBeCloseTo(-1 / 6);
     expect(report.playedOutMinusQuick.release.titles.se).toBeCloseTo(1 / 6);
     expect(report.playedOutMinusQuick.keep.other.change).toEqual(0);
+    const unfinished = quick.find(r => r.seed === 2 && r.policy === 'release')!;
+    unfinished.seasons.splice(2);
+    unfinished.seasons[1]!.status = 'sacked';
+    unfinished.weeks.splice(6);
+    unfinished.leagueFixtures = 112;
+    const fewer = compareRivalSettings(live, quick).playedOutMinusQuick;
+    expect(fewer.release).toMatchObject({ n: 1, early: [2], titles: { se: null } });
+    expect(fewer.keep.n).toBe(2);
     expect(() => compareRivalSettings(live, live)).toThrow('Unmatched settings');
     quick[1]!.asLive++;
     expect(() => compareRivalSettings(live, quick)).toThrow('Unmatched settings');
@@ -97,6 +133,9 @@ describe('paired Hotplate careers', () => {
     expect(() => repReport([off, release, keep], { cap: [{ ...release, rules: { ...release.rules, maxAway: 7 } }] }))
       .toThrow('Invalid cap');
     expect(() => repReport([off, release, keep], { payment: [release] })).toThrow('Unmatched');
+    release.weeks[0]!.payment++;
+    expect(() => repReport([off, release, keep])).toThrow('Inconsistent');
+    release.weeks[0]!.payment--;
     keep.weeks[0]!.clubs[3]!.named = 1;
     expect(() => repReport([off, release, keep])).toThrow('Inconsistent');
   });
