@@ -6,9 +6,16 @@
 
 **Same-day addition from Leon** — General commentary and banter are part of the brief. A tight game with no tries and no famous names should still sound like Caller C is watching it.
 
-**Trial coverage** — The [build report](../status/2026-12-25-caller-c-integration.md) distinguishes the nine available recordings from unrecorded scripts. New selection rules can be tested with simulated audio. No new story, joke or title recording is in this build.
+**25 December baseline** — The [build report](../status/2026-12-25-caller-c-integration.md) distinguishes the nine available recordings from unrecorded scripts. New selection rules can be tested with simulated audio. No new story, joke or title recording is in this build.
 
 ## An ordinary Saturday
+
+**26 December 2026 · Private experiment for [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** The [verified inventory](../../scripts/caller-c-lines.json) adds three edits from the chosen audition, bringing the private trial to 139,105 bytes. These selection rules are for listening feedback.
+
+- At ×1 or ×2, offer “Last tackle!” on entering the ruck with one tackle left and “Short ball!” on launch of a 1–4 metre pass to a teammate. Give each one opportunity per regulation half, including silent catch-up. The eight-second gap still applies. A coached set play that earns a full line break can use the existing coach joke. A score interrupts it.
+- On a try that takes the lead after the opening score, offer “They’ve hit the front!” Keep milestones and the verified former-club story ahead of this call. The replay can show “Against his old club!” while the speaker uses the standard try fallback. The spoken old-club line remains outstanding.
+- For a player with a unique, explicitly chosen nickname, try a 120 ms gap before “He’s in!” or 140 ms before the lead call. Omit this extra name at ×4 and ×8. Keep automatic names for personal milestones and stories.
+- The kick, intercept, held-up, scrum and new nickname scripts below still await recordings. Keep the trial private pending phone testing and clearance.
 
 The bomb goes up. **“Who wants it?”** The fullback takes it cleanly. Let the crowd settle. A few sets later the defence gets underneath a runner. **“Held up! How’d they stop him?”** Then a knock-on brings both packs together. **“Knock-on. That’s going straight in the group chat.”** When the game’s on the line, lose the grin and call the footy.
 

@@ -65,6 +65,27 @@
       "seconds": 3.42,
       "bytes": 25669,
       "sha256": "1638a7e66db63282ed902d2072b70b67da9ddbc714ae64871e6195779cba981e"
+    },
+    {
+      "key": "last",
+      "text": "Last tackle!",
+      "seconds": 1.05,
+      "bytes": 8741,
+      "sha256": "65e785e6c0c5b20a22228b5018c931d4d1315a0c3c47e9aa9ab6b7827deb1745"
+    },
+    {
+      "key": "short",
+      "text": "Short ball!",
+      "seconds": 0.99,
+      "bytes": 8175,
+      "sha256": "d8ba9341e95459b135bb3c436ac58f92adaefc0e8e0db398eee1d5c59ec0a8fe"
+    },
+    {
+      "key": "front",
+      "text": "They’ve hit the front!",
+      "seconds": 1.34,
+      "bytes": 10911,
+      "sha256": "808b450199f8d018bd3178f69bf1aaa77af5832d5f59c70fecd325138b735389"
     }
   ]
 }

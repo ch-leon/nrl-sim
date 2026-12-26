@@ -44,8 +44,8 @@ import { impactTier, playImpact, reducedMotion, saveKind } from './impact';
 import { GroundMarks, SprintLayer } from './sprintLayer';
 import { WrestleBar } from './wrestleBar';
 import { ZoneLayer, bonusTryEnd } from './zoneLayer';
-import { CallerCGeneral } from '../../fx/callerCGeneral';
-import type { CallerContext } from '../../fx/callerC';
+import { CallerCGeneral, takesLead } from '../../fx/callerCGeneral';
+import { callerReplay, type CallerContext } from '../../fx/callerC';
 import type { VoiceCommentary } from '../../fx/voiceCommentary';
 import { Commentator, lessonCommentary, lineKey, type PlayHit } from './commentary';
 import { HighlightCalls, finishCall, type ReplayCall } from './highlights';
@@ -462,6 +462,11 @@ export class LivePlayback {
       if (!this.skipping) this.kicks.tick(this.runner.cur, this.view.kickPoint(this.runner.cur, this.runner.prev));
       // Every tick, so a break ends on its tackle however many ticks a frame steps.
       if (!this.skipping) this.keyMoments.phase(this.sim.phaseKind);
+      if (this.callerGeneral) {
+        const cur = this.runner.cur;
+        const action = this.callerGeneral.action(cur, this.sim.tackleCount);
+        if (action && !this.skipping) opts.voice?.offer(action, '', undefined, cur.phase?.since);
+      }
       this.finishHighlights();
       this.passVerdicts();
       if (this.runOn?.state === 'armed' && this.sim.phaseKind === 'restart' && this.half === 2) this.stageRunOn(2);
@@ -1372,8 +1377,13 @@ export class LivePlayback {
       let payoff = false;
       // Rebuild the commentator's match memory through a resume or Skip.
       const said = this.commentator.said(e, cur.score, cur.clock?.minute, cur.ball.y);
+      let memory = said[1]?.playHit ? undefined : said[1]?.text;
       if (this.opts.caller && this.callerGeneral) {
-        const cue = this.opts.caller.cue(e, this.commentator, said);
+        let cue = this.opts.caller.cue(e, this.commentator, said);
+        if (e.kind === 'try' && !cue?.milestone && !cue?.story && takesLead(e.side, this.runner.prev.score, cur.score)) {
+          cue = cue?.name ? { name: cue.name, front: true } : { front: true };
+        }
+        memory = callerReplay(cue) ?? memory;
         const key = lineKey(e, false, cur.score);
         const chosen = this.callerGeneral.choose(key, cur, cue, this.opts.callerScrum);
         if (!this.skipping) this.opts.voice?.offer(key, said[0]?.text ?? e.text, chosen, cur.phase?.since);
@@ -1390,7 +1400,6 @@ export class LivePlayback {
           if (cue.playMiss) this.playMissed();
         }
       }
-      const memory = said[1]?.playHit ? undefined : said[1]?.text;
       const call = this.highlights.note(e, cur, memory);
       if (call && !this.skipping) {
         if (e.kind === 'tackle') this.pendingSave = call;

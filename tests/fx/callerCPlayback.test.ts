@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(() => { voice?.destroy(); vi.unstubAllGlobals(); });
 async function ready() {
   voice = new VoiceCommentary('caller-c', audio, ['marlow', 'sampson', 'barrow', 'barrow']);
-  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(9));
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(12));
 }
 
 it('schedules the tested name gaps, falls back at speed and stops both parts at full time', async () => {
@@ -66,7 +66,7 @@ it('limits requests across teardown and never plays a stale call or an isolated 
   expect(load).toHaveBeenCalledTimes(2);
   expect(load.mock.calls.every(([, signal]) => signal?.aborted)).toBe(true);
   release();
-  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(9));
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(12));
   expect(audio.playCommentaryClip).not.toHaveBeenCalled();
   voice.offer('try', 'Score', { name: 'marlow', milestone: 'first' });
   voice.flush();
@@ -98,7 +98,7 @@ it('does no work while muted and loads only shared clips if no names apply', asy
   expect(load).not.toHaveBeenCalled();
   audio.commentaryVolume = 1;
   bus.emit('state:changed', createNewGame('Test', 41));
-  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(6));
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(9));
   voice.offer('try', 'Score', { payoff: true }); voice.flush();
   expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer('payoff'));
   voice.destroy();
@@ -132,4 +132,32 @@ it('rejects stereo and oversized clips and cannot play without an audio context'
   voice.offer('try', 'Score', { name: 'marlow', milestone: 'first' });
   voice.flush();
   expect(audio.playCommentaryClip).not.toHaveBeenCalled();
+});
+
+it.each(['last', 'short'])('plays a ready %s and makes way for a named go-ahead try', async id => {
+  await ready();
+  voice.offer('caller:' + id, ''); voice.flush();
+  expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer(id));
+  voice.offer('try', '', { name: 'barrow', front: true }); voice.flush();
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(audio.playCommentaryClip).toHaveBeenLastCalledWith(buffer('front'), expect.any(Function), buffer('barrow'), .14);
+});
+
+it('uses a selected name at normal speed and the short phrase at high speed', async () => {
+  await ready();
+  voice.offer('try', '', { name: 'barrow' }); voice.flush();
+  expect(audio.playCommentaryClip).toHaveBeenLastCalledWith(buffer('try'), expect.any(Function), buffer('barrow'), .12);
+  voice.stop();
+  voice.setSpeed(4);
+  voice.offer('try', '', { name: 'barrow' }); voice.flush();
+  expect(audio.playCommentaryClip.mock.calls[1]?.[2]).toBeUndefined();
+});
+
+it('cuts a credited break joke short as soon as the try lands', async () => {
+  await ready();
+  voice.offer('line-break', '', { payoff: true }); voice.flush();
+  expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer('payoff'));
+  voice.offer('try', '', { milestone: 'first' }); voice.flush();
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(audio.playCommentaryClip.mock.calls[1]?.[0]).toEqual(buffer('first'));
 });

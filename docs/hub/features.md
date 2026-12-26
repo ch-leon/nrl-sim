@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 What's in the game, with the PR that added each.
 
@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Caller C follows the play (private trial).** Listen for “Short ball!”, “Last tackle!” and “They’ve hit the front!” A chosen nickname can come through on an ordinary try. The coach gets a rare joke for a set play that breaks the line. A verified old-club try can earn a replay caption. [Trial rules](../specs/caller-c-career-stories.md#an-ordinary-saturday).
 
 - **Lists stay where you left them.** On some iPhones, adding a stat point sent the Spend points list back to the top. It now stays on the row you're on, and so do Undo and Auto-spend rest. Squad, Recruit, Contracts, Kit bag, and the Lineup bench and pitch had the same jump when they redrew.
 - **Meet the ladder finish and the board's off your back.** A season that meets the board's ladder goal no longer loses patience over a missed building or rival goal, and can't end in the sack. You still miss that goal's cash and supporters. Miss the ladder goal and every miss counts, as before. The season review and the Guide say so. [Board objectives](../specs/finance-prototype.md#board-objectives-692), [#1901](https://github.com/ch-leon/nrl-sim/issues/1901)

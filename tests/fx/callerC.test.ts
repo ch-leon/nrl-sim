@@ -2,7 +2,7 @@ import { careerNamespace, setCareerNamespace } from '../../src/core/storage/loca
 import { FINALS_PREFIX } from '../../src/core/storageKeys';
 import { expect, it } from 'vitest';
 import { buildNewGameState, newCardWeek } from '../../src/core/state';
-import { callerContext } from '../../src/fx/callerC';
+import { callerContext, callerReplay } from '../../src/fx/callerC';
 import { sideSheet } from '../../src/match/balance/measure';
 import type { Side, SimEvent } from '../../src/match/core/snapshot';
 import { Commentator } from '../../src/match/view/commentary';
@@ -170,8 +170,12 @@ it.each(['home', 'away'] as const)('calls a completed opponent spell once at %s'
   ] };
   const call = start();
   const scorer = { playerId: mick.id };
-  expect(call(scorer)).toEqual({ name: 'barrow', story: 'former' });
-  expect(call(scorer)).toBeUndefined();
+  const first = call(scorer);
+  expect(first).toEqual({ name: 'barrow', story: 'former' });
+  expect(callerReplay(first)).toBe('Against his old club!');
+  const next = call(scorer);
+  expect(next).toBeUndefined();
+  expect(callerReplay(next)).toBeUndefined();
   expect(call(scorer)).toEqual({ name: 'barrow', milestone: 'hat' });
 });
 
@@ -238,4 +242,27 @@ it('does not borrow a choice for a same-named rival or suppress the phrase with 
   call(event);
   call(event);
   expect(call(event)).toEqual({ name: 'sampson', milestone: 'hat' });
+});
+
+it('uses an explicit, unique nickname even for an ordinary try after a rename', () => {
+  const { finn, us, start, mick } = match();
+  finn.career!.games = 10;
+  finn.career!.tries = 6;
+  finn.name = us.roster![0]!.name = 'Leon Baker';
+  finn.commentaryName = 'marlow';
+  expect(start()({ playerId: finn.id })).toEqual({ name: 'marlow' });
+  mick.commentaryName = 'marlow';
+  expect(start()({ playerId: finn.id })).toBeUndefined();
+});
+
+it('saves the coach payoff for a full break credited to our set play', () => {
+  const { prepare } = match();
+  const trial = prepare()!;
+  const commentator = new Commentator(5, { home: 'Town', away: 'Visitors' });
+  const event = { tick: 15, kind: 'line-break', side: 'home', text: '' } as const;
+  const paid = [{ text: 'Drawn up', important: true, playHit: 'break' }] as const;
+  expect(trial.cue(event, commentator, [])).toBeUndefined();
+  expect(trial.cue({ ...event, side: 'away' }, commentator, paid)).toBeUndefined();
+  expect(trial.cue({ ...event, detail: 'half' }, commentator, paid)).toBeUndefined();
+  expect(trial.cue(event, commentator, paid)).toEqual({ payoff: true });
 });
