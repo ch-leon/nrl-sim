@@ -97,7 +97,7 @@ describe('the big job', () => {
     expect(again.some(p => p.playerId === incoming.playerId)).toBe(false);
     expect(again.filter(p => p.side === 'beach').length).toBeGreaterThanOrEqual(9);
     for (const id of currentRepSeries(saved)!.clubs) expect(again.filter(p => p.clubId === id).length).toBeLessThanOrEqual(4);
-  });
+  }, 20000); // Eight club intervals and two full rep matches, as in the playback tests below.
 
   it.each(['bush', 'beach'] as const)('parks plans and calls on the appointed %s side only', support => {
     const { state } = appointed();

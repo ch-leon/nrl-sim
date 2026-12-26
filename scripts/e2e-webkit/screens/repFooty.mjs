@@ -257,10 +257,23 @@ async function playSeries(browser, coach) {
     assert.equal(await page.locator('[data-rep-game] details').count(), 3);
     await shot('all-games');
     await close();
+    // Read the complete record from a fresh installation of the saved
+    // career. Any lineup notices from the final Saturday have cleared.
+    await page.reload();
+    await resume(page);
     await openNav(page, 'history');
     await tap('[data-seg="records"]');
     const book = page.locator('[data-rep-records="2"]');
     await book.scrollIntoViewIfNeeded();
+    const saved = current(await read(page));
+    const caps = new Map();
+    for (const match of saved.games) {
+      for (const p of match.players) if (p.played) caps.set(p.playerId, 1 + (caps.get(p.playerId) ?? 0));
+    }
+    const best = Math.max(...caps.values());
+    assert.equal(await book.locator('[data-rep-leaders="Most games"] b').textContent(), String(best));
+    assert.equal(await book.locator('[data-rep-leaders="Most games"] .rep-leaders > span').count(),
+      [...caps.values()].filter(n => n === best).length);
     await shot('records');
     assert.equal(await book.locator('[data-rep-record-side="all"]').getAttribute('aria-pressed'), 'true');
     for (const side of ['bush', 'beach']) {
