@@ -305,6 +305,34 @@ it('matches an independent allocation across uneven clubs, injuries and refusals
   if (process.env.NRL_REP_COVER_CASES) console.log({ cases, called, played });
 }, process.env.NRL_REP_COVER_CASES ? 900000 : 20000);
 
+it.each(REP_SIDES)('can use an uncalled %s player from an overfull rival to cover a different club', async scarce => {
+  const other = scarce === 'bush' ? 'beach' : 'bush';
+  const s = await week();
+  // Ten plus eight places are safe. Club 5 gets two of the other side's
+  // bench spots and club 6 supplies the only remaining starter.
+  field(s, [17, 17, 15, 17, 17, 15, 14, 13], (c, i) =>
+    c === 3 || c === 4 || c === 6 || (c === 5 && i === 0) ? scarce : other);
+  const all = clubs(s);
+  const shared = all[5]!;
+  const reserve = shared.squad[0]!;
+  rate(reserve, 5);
+  const call = selectRepTeams(s)!;
+  expect(call).toHaveLength(21);
+  expect(call.filter(p => p.clubId === shared.id).map(p => p.side)).toEqual([other, other]);
+  for (const club of [shared, all[6]!]) {
+    const home = club.squad.find(p => p !== reserve && !call.some(q => q.playerId === p.id))!;
+    home.injuredWeeks = 2;
+  }
+  // Club 5 can now spare one, club 6 none. The only legal nine needs
+  // that one spare for club 6, even though both original reserves miss out.
+  expect(possibleTravellers(s, call)).toBe(19);
+  const final = repDeparture(s, call)!;
+  expect(final).toHaveLength(19);
+  expect(final.filter(p => p.clubId === shared.id).map(p => p.playerId)).toEqual([reserve.id]);
+  expect(final.filter(p => p.side === scarce)).toHaveLength(9);
+  legal(s, final);
+});
+
 it('reserves the final travellers only, without disqualifying them from the rep match', async () => {
   const s = await week();
   field(s, Array(8).fill(18), (_, i) => i % 2 ? 'bush' : 'beach');

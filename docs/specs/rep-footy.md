@@ -139,8 +139,9 @@ A pick for the coach's club shows his rating as the reason.
 team's bench could cost the other its ninth starter. If several players withdraw, try a
 different vacancy on the same side before calling off the game. Every replacement must
 still come from a different club to the player whose place he takes. In the regression
-fixture, three injuries reduce a 22-player call to a legal nine against ten. The old
-picker cancelled in both directions. To check more fixtures against an independent
+fixtures, three injuries reduce a 22-player call to a legal nine against ten, and a club
+with only one place left can cover another club's starter by leaving its two reserves
+behind. The old picker cancelled in both directions. To check more fixtures against an independent
 allocation, run `NRL_REP_COVER_CASES=3000 npx vitest run tests/systems/repFooty.test.ts`.
 
 ### What it costs and pays

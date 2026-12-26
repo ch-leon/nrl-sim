@@ -35,13 +35,12 @@ export function possibleTravellers(state: GameState, call?: RepPick[], keep?: st
   for (const [club, places] of pool.limits) {
     const fit = pool.candidates.filter(p => p.clubId === club && p.playerId !== keep);
     const original = fit.filter(p => named.has(p.playerId));
-    if (original.length > places) {
-      options.push(...original);
-      edge('club:' + club, 'finish', places);
-    } else {
-      locked.push(...original);
-      edge('club:' + club, 'finish', places - original.length);
-      if (!call || club !== state.clubId) options.push(...fit.filter(p => !named.has(p.playerId)));
+    const safe = original.length <= places ? original : [];
+    locked.push(...safe);
+    edge('club:' + club, 'finish', places - safe.length);
+    for (const p of fit) {
+      if (safe.includes(p) || call && club === state.clubId && !named.has(p.playerId)) continue;
+      options.push(p);
     }
   }
   for (const p of options) {
