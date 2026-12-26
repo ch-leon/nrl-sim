@@ -109,11 +109,67 @@
       "sha256": "81257af8a92c1e693e12e98da4bbe6709c794e548ece3c99744580bf98abea9b"
     },
     {
+      "key": "scrum",
+      "text": "Knock-on! Back for the scrum.",
+      "seconds": 2.29,
+      "bytes": 17899,
+      "sha256": "7ecd073b327a4b8877d21791aeb0d1ce486a57d3bddb8a31dc63c07f2f91a56b"
+    },
+    {
+      "key": "strip",
+      "text": "One-on-one strip! He’s pinched it!",
+      "seconds": 2.53,
+      "bytes": 21136,
+      "sha256": "179a6d87eab5c4990025570bdea33679161579835cb34be18a11f9960fd39ae7"
+    },
+    {
+      "key": "offside",
+      "text": "Penalty for offside.",
+      "seconds": 1.7,
+      "bytes": 13449,
+      "sha256": "44ae6a235cabb63c87e982fdd3546fdfc7659738c744dee5d52133a638624f61"
+    },
+    {
+      "key": "high",
+      "text": "High tackle. Penalty!",
+      "seconds": 1.9,
+      "bytes": 15780,
+      "sha256": "a9c72f52599dd1ce537344e596dceee851cea1ca3baa66e9900e2428eb15b329"
+    },
+    {
+      "key": "recall",
+      "text": "No advantage. Back for the penalty.",
+      "seconds": 2.36,
+      "bytes": 18295,
+      "sha256": "b225ade0cf6b6411d7c13dc2b5e7cd5fc5b3301b3721153126d0e7e766c428bc"
+    },
+    {
+      "key": "penalty",
+      "text": "Penalty given!",
+      "seconds": 1.6,
+      "bytes": 13645,
+      "sha256": "b4c703a2f0e0944e62d2bfdd187d99054a25b4e35a22abcefb7250f2942a2484"
+    },
+    {
+      "key": "forward",
+      "text": "Forward pass. Scrum.",
+      "seconds": 1.87,
+      "bytes": 14571,
+      "sha256": "a7501f7ea105e6d9e2891527ccb17e39959d689b884fbea7833327a3998ba062"
+    },
+    {
+      "key": "handover",
+      "text": "Held on the last. Handover.",
+      "seconds": 1.92,
+      "bytes": 14097,
+      "sha256": "d6b3947ae4305f32218e140fdb1034a80486b1a62a690d28935040efae906684"
+    },
+    {
       "key": "scrum-joke",
-      "text": "Oh-ho!",
-      "seconds": 0.715,
-      "bytes": 6461,
-      "sha256": "4a61f140abc319b3755d54c27c869ebcd684f6debdb1655240fca0907863d0af"
+      "text": "Knock-on! Oh-ho!",
+      "seconds": 1.546,
+      "bytes": 13653,
+      "sha256": "7078d19bb4ba31888a32fec6e76830ce8c96790a644ba18770a98478740a4de8"
     }
   ]
 }

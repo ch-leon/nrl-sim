@@ -1,10 +1,10 @@
 import type { AudioEngine } from './audio';
 import type { CallerCue, CallerName } from './callerC';
 import type { CallerTitle } from './callerCTitle';
-import type { CallerRoutine } from './callerCGeneral';
+import { awardClips, type CallerRoutine } from './callerCGeneral';
 import { hasCallerClip } from './callerCAssets';
 
-const routines: readonly CallerRoutine[] = ['last', 'short', 'two', 'twenty', 'bomb', 'intercept', 'held', 'scrum', 'scrum-joke'];
+const routines: readonly CallerRoutine[] = ['last', 'short', 'two', 'twenty', 'bomb', 'intercept', 'held', ...awardClips, 'scrum-joke'];
 const shared = ['try', 'first', 'hundred', 'hat', 'break', 'payoff', 'front', 'one'] as const;
 type Clip = typeof shared[number] | CallerName | CallerRoutine | CallerTitle | 'former';
 type Loader = Pick<AudioEngine, 'loadCommentaryClip' | 'commentarySampleRate'>;

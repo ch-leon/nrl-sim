@@ -57,7 +57,11 @@ describe('Caller C in the player editor', () => {
     expect(picker()?.value).toBe('auto');
     expect(picker().querySelectorAll('option').map(o => o.textContent))
       .toEqual(['Automatic', 'No spoken name', 'Marlow', 'Barrow', 'Sampson',
-        'Rocket (replay text)', 'Chook (replay text)', 'Big Red (replay text)']);
+        'Rocket (text only)', 'Chook (text only)', 'Big Red (text only)']);
+    choose(page, 'rocket');
+    expect(page.querySelector('[data-commentary-preview]')!.disabled).toBe(true);
+    choose(page, 'barrow');
+    expect(page.querySelector('[data-commentary-preview]')!.disabled).toBe(false);
     choose(page, 'big-red');
     page.querySelector('[data-player-rename]')!.value = 'Leon Baker';
     page.querySelector('.nrl-rename-cancel')!.click();
@@ -131,7 +135,19 @@ describe('Caller C in the player editor', () => {
     expect(getState()).toBe(before);
   });
 
-  it.each(['auto', 'none', 'rocket'])('previews only the phrase for %s on an unrecognised draft and releases it on close', async choice => {
+  it.each(['rocket', 'chook', 'big-red'])('does not offer a misleading voice preview for %s', choice => {
+    const { audio } = soundFixture();
+    const page = edit();
+    choose(page, choice);
+    const preview = page.querySelector('[data-commentary-preview]')!;
+    expect(preview.disabled).toBe(true);
+    expect(preview.textContent).toBe('Text only');
+    preview.click();
+    expect(audio.resume).not.toHaveBeenCalled();
+    expect(audio.loadCommentaryClip).not.toHaveBeenCalled();
+  });
+
+  it.each(['auto', 'none'])('previews only the phrase for %s on an unrecognised draft and releases it on close', async choice => {
     const { audio, cancel } = soundFixture();
     getState().squad[0]!.name = 'Finn Marlow';
     const page = edit();

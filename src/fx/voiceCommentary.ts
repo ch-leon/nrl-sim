@@ -3,7 +3,8 @@ import { getState, type Fixture } from '../core/state';
 import { watchTitle, type CallerTitle } from './callerCTitle';
 import { hasCallerClip } from './callerCAssets';
 import type { CallerName } from './callerC';
-import { callerInterruption, callerRoutine, type CallerLine } from './callerCGeneral';
+import { commentaryNicknames } from '../data/commentaryNames';
+import { awardClip, callerInterruption, callerRoutine, type CallerLine } from './callerCGeneral';
 import { CallerCCache } from './callerCCache';
 import type { AudioEngine } from './audio';
 import { commentaryClipFor, commentaryClips, type CommentaryClipId } from './commentaryClips';
@@ -38,6 +39,7 @@ type Call = {
   /** A slow frame can leave a routine call behind the current phase. */
   phaseStart?: number;
   joke?: boolean;
+  award?: 'penalty' | 'turnover';
   aside?: string;
   play: (end: () => void) => (() => void) | null;
 };
@@ -127,8 +129,11 @@ export class VoiceCommentary {
       return;
     }
     const score = key === 'try' || key === 'try:bonus';
+    const award = awardClip(key);
+    // A bin can be announced in the same frame as the whistle that caused it.
+    if (key.split(':', 1)[0] === 'sin-bin' && this.pending?.award === 'penalty') return;
     // Even without an available recording, don't talk over a score or an injury.
-    if (score || key === 'conversion:good' || key === 'penalty-goal:good' || key === 'field-goal:good'
+    if (score || award || key === 'scrum-win:steal' || key === 'conversion:good' || key === 'penalty-goal:good' || key === 'field-goal:good'
       || callerInterruption(key.split(':', 1)[0]!)) {
       this.clearAside?.();
       if (this.active?.call.priority === 1 || this.active?.call.joke) this.stop();
@@ -138,7 +143,9 @@ export class VoiceCommentary {
     const routine = callerRoutine(key, cue);
     if (!score && !isBreak && !routine) return;
     const priority = score ? 2 : 1;
-    if (!score && (this.speed >= 4 || performance.now() < this.nextRoutine || this.pending?.priority === 2)) return;
+    if (!score && (this.speed >= 4 || this.pending?.priority === 2)) return;
+    // Explain a referee's decision before more chatter, even just after a routine call.
+    if (!score && !award && (this.pending?.award || performance.now() < this.nextRoutine)) return;
     const limit = durationLimit(priority, this.speed);
     // Keep the score at fast speeds, even if a short joke would also fit.
     const payoff = cue.payoff && !cue.milestone && !cue.story;
@@ -149,9 +156,16 @@ export class VoiceCommentary {
       ? cache.selectRoutine(routine, limit)
       : cache.select(isBreak, line, limit);
     if (!selection) return;
+    let aside = cue.award;
+    if (routine === 'scrum-joke' && cue.scrumJoke) aside = aside ? aside + '\n' + cue.scrumJoke : cue.scrumJoke;
+    if (isBreak && cue.name && !hasCallerClip(cue.name)) {
+      aside = commentaryNicknames[cue.name] + (cue.one ? ' · One to beat!' : ' · Straight through!');
+    }
     this.pending = {
-      priority, seconds: selection.seconds, joke: routine === 'scrum-joke' || (!!payoff && this.speed < 4),
-      ...(routine === 'scrum-joke' && cue.scrumJoke ? { aside: cue.scrumJoke } : {}),
+      priority, seconds: selection.seconds,
+      ...(award ? { award: key.startsWith('penalty') ? 'penalty' as const : 'turnover' as const } : {}),
+      joke: routine === 'scrum-joke' || (!!payoff && this.speed < 4),
+      ...(aside ? { aside } : {}),
       ...(!score && phaseStart !== undefined ? { phaseStart } : {}),
       play: end => {
         const cancel = this.audio.playCommentaryClip(selection.phrase, end, selection.name, selection.gap);

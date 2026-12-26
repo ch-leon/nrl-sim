@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(() => { voice?.destroy(); vi.unstubAllGlobals(); });
 async function ready() {
   voice = new VoiceCommentary('caller-c', audio, ['marlow', 'sampson', 'barrow', 'barrow']);
-  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(16));
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(24));
 }
 
 it('schedules the tested name gaps, falls back at speed and stops both parts at full time', async () => {
@@ -66,7 +66,7 @@ it('limits requests across teardown and never plays a stale call or an isolated 
   expect(load).toHaveBeenCalledTimes(2);
   expect(load.mock.calls.every(([, signal]) => signal?.aborted)).toBe(true);
   release();
-  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(16));
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(24));
   expect(audio.playCommentaryClip).not.toHaveBeenCalled();
   voice.offer('try', 'Score', { name: 'marlow', milestone: 'first' });
   voice.flush();
@@ -98,7 +98,7 @@ it('does no work while muted and loads only shared clips if no names apply', asy
   expect(load).not.toHaveBeenCalled();
   audio.commentaryVolume = 1;
   bus.emit('state:changed', createNewGame('Test', 41));
-  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(13));
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(21));
   voice.offer('try', 'Score', { payoff: true }); voice.flush();
   expect(audio.playCommentaryClip.mock.calls[0]?.[0]).toEqual(buffer('payoff'));
   voice.destroy();
@@ -199,4 +199,14 @@ it('avoids repeating a break nickname on the immediate score, without dropping t
   voice.stop();
   voice.offer('try', '', { name: 'barrow' }); voice.flush();
   expect(audio.playCommentaryClip).toHaveBeenLastCalledWith(buffer('try'), expect.any(Function), buffer('barrow'), .12);
+});
+
+it('shows a text-only nickname at the break while keeping the real phrase audible', async () => {
+  await ready();
+  const remove = vi.fn(), show = vi.fn(() => remove);
+  voice.offer('line-break', '', { name: 'rocket', one: true }); voice.flush(undefined, show);
+  expect(audio.playCommentaryClip).toHaveBeenCalledWith(buffer('one'), expect.any(Function), undefined, undefined);
+  expect(show).toHaveBeenCalledWith('Rocket · One to beat!');
+  voice.stop();
+  expect(remove).toHaveBeenCalledOnce();
 });

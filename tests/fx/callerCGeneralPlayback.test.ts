@@ -106,3 +106,43 @@ it('drops a pending joke for a try in the same frame and stops a playing joke on
   expect(cancel).toHaveBeenCalledTimes(2);
   expect(spoken()).toEqual(['try', 'scrum-joke']);
 });
+
+it.each([
+  ['strip', 'strip'], ['penalty:high', 'high'], ['penalty:recalled', 'recall'], ['penalty:offside', 'offside'],
+  ['penalty:scuffle', 'penalty'], ['penalty', 'penalty'], ['scrum:knock-on', 'scrum'],
+  ['scrum:forward-pass', 'forward'], ['handover', 'handover'],
+])('explains %s even just after a routine call and yields to a score', (key, clip) => {
+  const remove = vi.fn(), show = vi.fn(() => remove);
+  voice.offer('caller:short', ''); voice.flush();
+  now += 1600;
+  voice.offer(key, '', { award: 'Award' });
+  voice.offer('caller:two', '');
+  voice.flush(undefined, show);
+  expect(spoken()).toEqual(['short', clip]);
+  expect(show).toHaveBeenCalledWith('Award');
+  voice.offer('try', 'Score'); voice.flush();
+  expect(remove).toHaveBeenCalledOnce();
+  expect(spoken()).toEqual(['short', clip, 'try']);
+});
+
+it('keeps the score ahead of an award and drops explanations at fast speeds', () => {
+  voice.offer('try', ''); voice.offer('strip', ''); voice.flush();
+  voice.setSpeed(4); voice.offer('penalty:offside', ''); voice.flush();
+  expect(spoken()).toEqual(['try']);
+});
+
+it('keeps the whistle when a bin follows in the same frame and supersedes the handover', () => {
+  voice.offer('handover', '', undefined, 120);
+  voice.offer('penalty:offside', '', undefined, 120);
+  voice.offer('sin-bin:offside', '', undefined, 120);
+  voice.flush(120);
+  expect(spoken()).toEqual(['offside']);
+});
+
+it('drops the feed explanation immediately when the other side steals the scrum', () => {
+  const remove = vi.fn();
+  voice.offer('scrum:knock-on', '', { award: 'Knock-on · Your feed' });
+  voice.flush(undefined, () => remove);
+  voice.offer('scrum-win:steal', '');
+  expect(remove).toHaveBeenCalledOnce();
+});

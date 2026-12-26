@@ -10,8 +10,12 @@
 
 ## An ordinary Saturday
 
-**26 December 2026 · Private experiment for [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** The [verified inventory](../../scripts/caller-c-lines.json) contains sixteen edits from the chosen sessions totalling 167,952 bytes. These selection rules are for listening feedback.
+**26 December 2026 · Private experiment for [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** The [verified inventory](../../scripts/caller-c-lines.json) contains 24 edits from the chosen sessions totalling 304,016 bytes. These selection rules are for listening feedback.
 
+**26 December 2026 · Trial decision.** Leon missed possession changes while watching and heard “One to beat!” without Rocket in the comparison. Explain the ruling as it happens. Make text-only names visible on the break and keep them out of the voice preview.
+
+- At ×1 and ×2 the referee’s decision or a clean steal can cut in after a routine call. Give the award and show the benefiting side for 2.4 seconds when speech starts. The scrum side gets the feed, which the opposition can steal. The tackler takes the strip. The opponent of the held runner or penalised player gets the handover or penalty.
+- Wait for the scrum award after a knock-on or forward pass. Leave advantage live. Distinguish offside, a high tackle, a recalled penalty and a general whistle. Never treat the kick or tap choice as another penalty. Scores have priority. Drop explanations at ×4 and ×8.
 - At ×1 or ×2, offer “Last tackle!” on entering the ruck with one tackle left and “Short ball!” on launch of a 1–4 metre pass to a teammate. Give each one opportunity per regulation half, including silent catch-up. The eight-second gap still applies. A coached set play that earns a full line break can use the existing coach joke. A score interrupts it.
 - On a try that takes the lead after the opening score, offer “They’ve hit the front!” Keep milestones and the verified former-club story ahead of this call. The replay can show “Against his old club!” while the speaker uses the standard try fallback. The spoken old-club line remains outstanding.
 - For a player with a unique, explicitly chosen nickname, try a 120 ms gap before “He’s in!” or 140 ms before the lead call. Omit this extra name at ×4 and ×8. Keep automatic names for personal milestones and stories.
@@ -29,7 +33,7 @@ Give both sides the same attention. Use the [live event keys](../../src/match/vi
 | High kick in flight · `kick:bomb` | “Up it goes! Who wants it?” | | First |
 | Intercept · `intercept` | “Picked off! Back the other way!” | | First |
 | Held up over the line · `held-up` | “Held up! How’d they stop him?” | | First |
-| Scrum awarded for a knock-on · `scrum:knock-on` | “Knock-on. Scrum down.” | “Knock-on. That’s going straight in the group chat.” | First |
+| Scrum awarded for a knock-on · `scrum:knock-on` | “Knock-on! Back for the scrum.” | “Knock-on!” and a chuckle with a written punchline | Private |
 | Awarded 40/20 · `40-20` | “Forty-twenty! What a kick!” | “Forty-twenty! Give that boot a pay rise.” | Later |
 | Try-saving tackle · `tackle:try-saver` | “He’s saved one there!” | “Someone owes him a lift home.” | Later |
 | Level at the break · `half-time:level` | “All square at half-time.” | “All square. Might come down to who brought the better oranges.” | Later |
@@ -44,7 +48,7 @@ Give both sides the same attention. Use the [live event keys](../../src/match/vi
 
 ## Spoken nicknames in the player editor
 
-**25 December 2026 · Private implementation [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** Choose Caller C in the developer settings, then use Player → Rename. Marlow, Barrow and Sampson are available now. The proposed Rocket example below shows the intended experience once recorded. In the 26 December build Rocket, Chook and Big Red are labelled “replay text”. They can appear in an unambiguous scorer’s replay caption. Keep the old-club story ahead of the nickname. Preview and play keep the phrase without speaking those names.
+**25 December 2026 · Private implementation [#1912](https://github.com/ch-leon/nrl-sim/issues/1912).** Choose Caller C in the developer settings, then use Player → Rename. Marlow, Barrow and Sampson are available now. The proposed Rocket example below shows the intended experience once recorded. In the 26 December build Rocket, Chook and Big Red are labelled “text only”. They can appear with the break call and in an unambiguous scorer’s replay caption. Keep the old-club story ahead of the nickname. Disable the sample for these choices. The match keeps the phrase without speaking those names.
 
 | Player → Rename | Example |
 | --- | --- |
