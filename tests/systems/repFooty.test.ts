@@ -220,3 +220,19 @@ it('can move a replacement when two withdrawals compete for the last club place'
   expect(final.find(p => p.clubId === all[6]!.id)?.side).toBe('beach');
   expect(final.find(p => p.clubId === all[7]!.id)?.side).toBe('bush');
 });
+
+it('keeps a scarce starter over a higher-rated reserve when a teammate injury reduces the allowance', async () => {
+  const s = await week();
+  field(s, [17, 17, 15, 17, 17, 14, 13, 13], (c, i) => c < 2 || (c === 2 && i === 0) ? 'bush' : 'beach');
+  const shared = clubs(s)[2]!;
+  rate(shared.squad[0]!, 5);
+  rate(shared.squad[1]!, 99);
+  const call = selectRepTeams(s)!;
+  expect(call).toHaveLength(19);
+  shared.squad[2]!.injuredWeeks = 2;
+  const final = repDeparture(s, call)!;
+  legal(s, final);
+  expect(final).toHaveLength(18);
+  expect(final.filter(p => p.clubId === shared.id).map(p => p.playerId)).toEqual([shared.squad[0]!.id]);
+  expect(repMatchJob(s, final).home.roster).toHaveLength(9);
+});

@@ -122,25 +122,27 @@ export function repDeparture(state: GameState, named: RepPick[], keep?: string):
   const original = new Set(named.map(p => p.playerId));
   if (original.size !== named.length || named.some(p => repSide(p.playerId) !== p.side))
     throw new Error('Invalid rep call');
-  const picks: RepPick[] = [];
-  const gaps: RepPick[] = [];
-  for (const p of [...named].sort(ranked)) {
-    const left = limits.get(p.clubId);
-    if (p.playerId !== keep && byId.get(p.playerId)?.clubId === p.clubId && left) {
-      picks.push(p);
-      limits.set(p.clubId, left - 1);
-    } else gaps.push(p);
-  }
+  const available = named.filter(p => p.playerId !== keep && byId.get(p.playerId)?.clubId === p.clubId);
+  const crowded = new Set([...limits].filter(([id, limit]) =>
+    available.filter(p => p.clubId === id).length > limit).map(([id]) => id));
 
-  const reserves = candidates.filter(p => p.clubId !== state.clubId && !original.has(p.playerId));
-  // Keep the named travellers fixed. If two gaps compete for the last club place,
-  // try moving an earlier replacement to another club before giving up a starter.
+  // Lock unaffected calls. Where an injury has reduced a club's allowance,
+  // decide which of its original travellers can still go alongside the other gaps.
+  const picks = available.filter(p => !crowded.has(p.clubId));
+  for (const p of picks) limits.set(p.clubId, limits.get(p.clubId)! - 1);
+  const gaps = named.filter(p => !picks.includes(p));
+  const reserves = candidates.filter(p => p.clubId !== state.clubId && !original.has(p.playerId)
+    && !crowded.has(p.clubId) && limits.get(p.clubId));
+
+  // When two gaps compete for the last club place, try moving an earlier
+  // replacement to another club before giving up a starter.
   const replacements = new Map<RepPick, RepPick>();
   function fill(gap: RepPick, seen: Set<RepPick>): boolean {
     if (seen.has(gap)) return false;
     seen.add(gap);
     const taken = [...replacements.values()];
     const options = reserves.filter(p => p.side === gap.side && p.clubId !== gap.clubId);
+    if (available.includes(gap)) options.unshift(gap);
     const free = options.find(p => !taken.includes(p)
       && taken.filter(q => q.clubId === p.clubId).length < limits.get(p.clubId)!);
     if (free) {
