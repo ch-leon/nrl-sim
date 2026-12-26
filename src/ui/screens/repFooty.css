@@ -115,6 +115,18 @@
 .rep-report .rep-score { grid-template-columns:minmax(0,1fr) 32px minmax(0,1fr); }
 .rep-report .rep-score-team { font-size:.9rem; padding:7px 8px; gap:5px; }
 .rep-report .rep-score-team b { font-size:1.3rem; }
+.rep-report-lines { display:grid; align-content:start; gap:inherit; min-height:0; overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere; }
+.rep-report .nrl-mo-sheet-actions { flex-shrink:0; }
+@media (max-height: 400px) {
+  .nrl-mo-sheet-card.rep-report { padding-block:10px; gap:4px; }
+  .rep-report .nrl-mo-sheet-actions { margin-top:4px; }
+}
+@media (max-height: 355px) {
+  .nrl-mo-sheet-card.rep-report { padding-block:7px; gap:2px; }
+  .rep-report .rep-score-team { padding-block:3px; }
+  .rep-report .nrl-mo-sheet-head { font-size:1.15rem; }
+  .rep-report .nrl-mo-sheet-actions { margin-top:2px; }
+}
 .rep-report .nrl-mo-sheet-actions .nrl-btn { grid-column:1/-1; flex-shrink:0; min-height:44px; }
 .rep-dialog footer .nrl-btn { flex-shrink:0; }
 .rep-dialog footer .rep-total { flex:1; }

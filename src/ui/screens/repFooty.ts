@@ -194,7 +194,7 @@ function seriesDialog(state: GameState, series: RepSeries) {
       body.append(el('article', { class: 'rep-pick', attrs: { 'data-rep-player': p.playerId, 'data-kept': String(held) } },
         el('img', { attrs: { src: portraitDataUrl(p.player, kit), alt: '', width: '48', height: '52' } }),
         el('div', { class: 'rep-name' }, el('strong', { text: p.player.name }),
-          el('p', {}, sideBadge(p.side), ` ${positionLabel(p.player.position)} · Rated ${p.rating}`),
+          el('p', {}, sideBadge(p.side), ` ${positionLabel(p.player.position)} · Rated ${Math.round(p.rating)}`),
           el('p', { class: 'rep-cover', text: p.reason })),
         p.extra ? el('strong', { class: 'rep-green', text: 'Your pick' }) : el('div', { class: 'rep-answer' }, toggle,
           el('small', { text: held ? (cost ? `−${cost} morale` : 'No cost') : p.cost ? `Keep · −${p.cost} morale` : 'No cost' }))));

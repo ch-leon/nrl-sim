@@ -78,8 +78,11 @@ What's in the game, with the PR that added each.
   the Hotplate. Confirmed travellers miss their club game, including in scouting, quick scores
   and walkover checks. Save v67 keeps each call, answer and result with the season. XP, morale,
   payments and injuries settle with the club week. Turn on Rep footy in Developer settings before
-  choosing an AU league for Season 2 or later. Preview your cover, keep one player home if
-  you want, and check the Hotplate under Season → Events or History → Trophies.
+  choosing an AU league for Season 2 or later. Check your cover, keep one player home if
+  you want, and follow the Hotplate under Season → Events or History → Trophies.
+  [Ratings](https://github.com/ch-leon/nrl-sim/issues/1948) on the call and team lists
+  now read as whole numbers, just like Contracts. The full-time card keeps Back to Club
+  in view while you scroll through your players.
   Finish top or win the grand final to [pick your side](https://github.com/ch-leon/nrl-sim/issues/1937)
   from across the league next year. [Watch or coach live](https://github.com/ch-leon/nrl-sim/issues/1938)
   before your club game. Save & exit keeps your place, or let Play Week run the rep game for you.

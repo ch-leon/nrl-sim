@@ -113,7 +113,12 @@ When the calendar enters a rep week, pick both sides once and save them.
 Break ties by player ID. Resolving both sides together matters: choosing Bush first uses up club
 places and leaves Beach short. A limit of three is too low, because eight clubs then supply 24 players for 26 places.
 
-A pick for the coach's club shows his rating as the reason.
+A pick for the coach's club shows his rating as the reason. The call, team and swap
+list show whole numbers, like Contracts. Rank and save the original value. In the
+[Championship phone check](https://github.com/ch-leon/nrl-sim/issues/1948) on 26 December
+2026 a player rated 79.525 appeared with a string of extra decimal places. Show 80.
+With five player lines at full time, keep Back to Club in view. Longer player lines can
+scroll together under the score.
 
 ### The selectors' call
 

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getState, loadState, type GameState } from '../../src/core/state';
+import { shownStats } from '../../src/data/player';
 import type { RepCall, RepReceipt } from '../../src/data/repFooty';
+import { repPool } from '../../src/systems/repFooty';
 import { clubWithoutReps } from '../../src/systems/repRecords';
 import { ownLeague } from '../../src/systems/sponsorFixture';
 import { currentRepGame, repDuty } from '../../src/systems/repDuty';
@@ -46,6 +48,30 @@ describe('Bush v Beach on the phone', () => {
     expect(JSON.stringify(state)).toBe(before);
     state.squad.find(p => p.id === keep)!.injuredWeeks = 8;
     expect(repPreview(state, 'beach', keep)!.cost).toBe(0);
+  });
+
+  it('shows whole ratings in the call, the team and its available swaps without rounding the stored picks', () => {
+    const state = call();
+    const game = currentRepGame(state) as RepCall;
+    const pick = game.named.find(p => p.clubId === state.clubId)!;
+    pick.rating = 79.52500000000002;
+    state.competitions!.repFooty![0]!.job = 'title';
+    const pool = repPool(state);
+    const next = pool.candidates.find(p => p.side === pick.side && !game.named.some(q => q.playerId === p.playerId))!;
+    const player = pool.players.get(next.playerId)!;
+    for (const stat of shownStats(player.position)) player.stats[stat] = 60.150000000000006;
+    const saved = JSON.stringify(state);
+
+    stubDocument();
+    const modal = node(openRepFooty());
+    const find = (s: string) => modal.querySelector(s)!;
+    expect(find(`[data-rep-player="${pick.playerId}"]`).words()).toMatch(/Rated 80(?![.\d])/);
+    find(`[data-support="${pick.side}"]`).click();
+    find('[data-rep-select]').click();
+    expect(find(`[data-rep-option="${pick.playerId}"]`).words()).toContain('Rated 80 ·');
+    find('[data-rep-swap]').click();
+    expect(find(`[data-rep-option="${next.playerId}"]`).words()).toContain('Rated 60 ·');
+    expect(JSON.stringify(state)).toBe(saved);
   });
 
   it('requires a side, lets one refusal replace another, and keeps the draft when checking the series', () => {
